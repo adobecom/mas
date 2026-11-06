@@ -80,6 +80,62 @@ describe('MasRepository dictionary helpers', () => {
         ...overrides,
     });
 
+    describe('searchFragmentList', () => {
+        it('returns flattened cached Fragment instances across every page', async () => {
+            const repository = createFullRepository();
+            repository.aem = createAemMock({
+                fragments: {
+                    search: async function* () {
+                        yield [createFragment({ id: 'first' })];
+                        yield [createFragment({ id: 'second' })];
+                    },
+                },
+            });
+            const fragments = await repository.searchFragmentList({ path: '/content/dam/mas/acom' }, 50);
+            expect(fragments.map((fragment) => fragment.id)).to.deep.equal(['first', 'second']);
+            expect(fragments.every((fragment) => fragment instanceof Fragment)).to.be.true;
+        });
+
+        it('does not start an AEM search after cancellation', async () => {
+            const repository = createFullRepository();
+            const search = sandbox.stub();
+            repository.aem = createAemMock({ fragments: { search } });
+            const controller = new AbortController();
+            controller.abort();
+            const error = await repository
+                .searchFragmentList({ path: '/content/dam/mas/acom' }, 50, controller)
+                .catch((error) => error);
+            expect(error.name).to.equal('AbortError');
+            expect(search.called).to.be.false;
+        });
+
+        it('stops caching and does not request another page if cancelled during hydration', async () => {
+            const repository = createFullRepository();
+            const controller = new AbortController();
+            const next = sandbox.stub().resolves({
+                value: [createFragment({ id: 'cancelled-first' }), createFragment({ id: 'cancelled-second' })],
+                done: false,
+            });
+            repository.aem = createAemMock({
+                fragments: {
+                    search: sandbox.stub().resolves({
+                        next,
+                        [Symbol.asyncIterator]() {
+                            return this;
+                        },
+                    }),
+                },
+            });
+            const add = sandbox.stub(mockFragmentCache, 'add').callsFake(() => controller.abort());
+            const error = await repository
+                .searchFragmentList({ path: '/content/dam/mas/acom' }, 50, controller)
+                .catch((error) => error);
+            expect(error.name).to.equal('AbortError');
+            expect(next.calledOnce).to.be.true;
+            expect(add.calledOnce).to.be.true;
+        });
+    });
+
     describe('loadFolders', () => {
         it('should filter out images, promotions and bulk-publish-projects by default', async () => {
             const repository = createRepository();

@@ -51,7 +51,7 @@ import {
     resolveDefaultPathFromPromoVariation,
 } from './promotions/promotion-model.js';
 import { VARIATION_FILTER } from './fragments/variation-filter.js';
-import { loadBulkEditProjects } from './bulk-edit/bulk-edit-repository.js';
+import { loadBulkEditProjects, searchBulkEditFragmentPages } from './bulk-edit/bulk-edit-repository.js';
 import { loadBaselines } from './baselines/baseline-model.js';
 import { getSearchSurface, loadProjectList, mergePendingProjects } from './common/utils/project-list-utils.js';
 
@@ -405,15 +405,25 @@ export class MasRepository extends LitElement {
     }
 
     async searchFragmentList(options, limit, abortController) {
+        abortController?.signal.throwIfAborted();
         const cursor = await this.aem.sites.cf.fragments.search(options, limit, abortController);
         const fragments = [];
         for await (const result of cursor) {
+            abortController?.signal.throwIfAborted();
             for await (const item of result) {
                 const fragment = await this.#addToCache(item);
+                abortController?.signal.throwIfAborted();
                 fragments.push(fragment);
             }
+            abortController?.signal.throwIfAborted();
         }
+        abortController?.signal.throwIfAborted();
         return fragments;
+    }
+
+    /** Finds fragments through Bulk Edit jobs; does not use Studio's AEM search/cache cursor. */
+    searchBulkEditFragmentPages(options, limit, abortController) {
+        return searchBulkEditFragmentPages(options, limit, abortController);
     }
 
     #skipVariant(variants, item) {
@@ -751,8 +761,7 @@ export class MasRepository extends LitElement {
         } else if (userQuery) {
             const tokens = userQuery.match(/\S+/g) || [];
             if (tokens.length > 1) {
-                const longest = tokens.reduce((a, b) => (b.length > a.length ? b : a));
-                localSearch.query = longest;
+                localSearch.query = tokens.reduce((longest, term) => (term.length > longest.length ? term : longest));
                 clientQuery = userQuery;
             }
         }

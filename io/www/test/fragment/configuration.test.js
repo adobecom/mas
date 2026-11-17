@@ -168,6 +168,14 @@ describe('getApiKeyDefaults', () => {
         ).to.deep.equal({ surface: 'sandbox' });
     });
 
+    it('defaults the commerce server key to the aup mapping in json on sandbox', () => {
+        expect(getApiKeyDefaults({ api_key: 'unified_checkout_server_v3' })).to.deep.equal({
+            surface: 'sandbox',
+            type: 'json',
+            mapping: 'aup',
+        });
+    });
+
     it('merges apiKeyDefaults over the hardcoded and legacy surface ones', () => {
         const apiKeyDefaults = { '/^my-k.y$/': { type: 'text' }, AdobeExpressWeb: { surface: 'acom', type: 'json' } };
         expect(getApiKeyDefaults({ api_key: 'my-key', apiKeySurfaces, apiKeyDefaults })).to.deep.equal({

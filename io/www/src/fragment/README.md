@@ -4,7 +4,7 @@
 
 This action sits behind `mas/io/fragment` in the CDN and serves M@S fragments with their placeholders, settings, promotions, masks, regional and personalization variations and baselines. Each of these is a transformer; to limit Odin calls, transformers create promises at init time, some depending on others. The pipeline order is:
 
-`fetchFragment → defaultLanguage → offer → promotions → mask → customize → settings → replace → wcs → corrector → render → serialize`
+`fetchFragment → defaultLanguage → offer → promotions → mask → customize → settings → replace → wcs → corrector → render → aup → serialize`
 
 ![flow](flow.png)
 
@@ -23,6 +23,24 @@ Implementation details on top of [CONT-0005](../../../../docs/decisions/content/
 - icons and their alt text: a layer setting its own icons (`mnemonicIcon`) drops the icons and alt text (`mnemonicAlt`) of every lower layer (baseline, fragment, variation or mask), while it can still override the alt text alone. Cleared icons (`['']`) count as setting icons for variations and masks, not over baselines. On cards without baselines, a variation or mask changing the icon keeps the card alt text.
 - offer baselines are synced by the `offers` action into the namespace state, and fetched per locale (en_US fallback included) from `https://www.adobe.com/mas/io/offers?api_key=…&locale=<locale>&id` (the bare `id` is only there for the CDN to accept the request until WPS-36294).
 - nothing is requested twice: distinct offers are resolved in one WCS batch reused by the `wcs` transformer (and shipped in `body.wcs`); fragment baselines are fetched with one paginated listing per template, in parallel with WCS. Both are kept in a single-flight SWR cache (5 min TTL), absence included.
+
+## aup transformer (MWPW-214840)
+
+Mock of the AUP response mapping of the M@S & AUP integration architecture (§4.4.1), only active for api keys whose
+`apiKeyDefaults` set `mapping: "aup"` (hardcoded for `unified_checkout_server_v3`; a `mapping` request parameter is
+ignored), with a `type`, on cards (collections are left as delivered). It runs after render and replaces the body with:
+`fragment`, `template`, `analyticsId` (`mas:product_code/` tag), `offerId`, `osi`, `productArrangementCode` (cached
+WCS offer), `title`, `subtitle`, `badge` & `trialBadge` (`{ text, color, backgroundColor, borderColor }`, from
+`merch-badge` attributes or the card's color fields, documented defaults otherwise), `mnemonics`, `description`,
+`shortDescription`, `promoText`, `promoCode`, `callout`, `price`, `ctas` (`{ text, variant, style, isCheckout, url,
+target, analyticsId, wcsOsi, checkout }`, checkout urls built with `checkout/src` from the cached WCS offers),
+`features` (the in-card what's included list), `addon`, `quantitySelect`, `secureTransaction`, `customFields`,
+`perUnitLabel`, `backgroundImage`, `style`, `seeTerms` (first `/offer-terms/` link), `tags` & `pznTags`. Text-bearing
+values are emitted per `type` with serialize (`json` nodes, `html` or `text` strings).
+
+Mock limitations: `price` is the rendered price markup, not a price object; badge colors are authored tokens, not hex;
+`features` only holds what's included; checkout urls are prod, `adobe_com` client, without the page context (`cli`
+etc. defaults); a missing cached offer leaves the url out (logged); no preview support.
 
 ## render transformer (MWPW-210316)
 

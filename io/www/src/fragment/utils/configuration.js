@@ -9,6 +9,7 @@ const API_KEY_DEFAULTS = {
     unified_checkout_client_v3: {},
     'concierge-conversation-service': {},
     'acom-bc-service': {},
+    unified_checkout_server_v3: { surface: 'sandbox', type: 'json', mapping: 'aup' },
 };
 
 // state `configuration` members, never read from request parameters

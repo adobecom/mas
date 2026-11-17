@@ -34,6 +34,7 @@ import { transformer as mask } from './transformers/mask.js';
 import { transformer as settings } from './transformers/settings.js';
 import { transformer as customize } from './transformers/customize.js';
 import { transformer as wcs } from './transformers/wcs.js';
+import { transformer as render } from './transformers/render.js';
 import { transformer as serialize } from './transformers/serialize.js';
 import { isKnownLocale, resolveTerritoryCountries } from './locales.js';
 
@@ -91,6 +92,7 @@ const PIPELINE = [
     replace,
     wcs,
     corrector,
+    render,
     serialize,
 ];
 

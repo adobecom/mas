@@ -4,7 +4,7 @@
 
 This action sits behind `mas/io/fragment` in the CDN and serves M@S fragments with their placeholders, settings, promotions, masks, regional and personalization variations and baselines. Each of these is a transformer; to limit Odin calls, transformers create promises at init time, some depending on others. The pipeline order is:
 
-`fetchFragment → defaultLanguage → offer → promotions → mask → customize → settings → replace → wcs → corrector → serialize`
+`fetchFragment → defaultLanguage → offer → promotions → mask → customize → settings → replace → wcs → corrector → render → serialize`
 
 ![flow](flow.png)
 
@@ -24,20 +24,29 @@ Implementation details on top of [CONT-0005](../../../../docs/decisions/content/
 - offer baselines are synced by the `offers` action into the namespace state, and fetched per locale (en_US fallback included) from `https://www.adobe.com/mas/io/offers?api_key=…&locale=<locale>&id` (the bare `id` is only there for the CDN to accept the request until WPS-36294).
 - nothing is requested twice: distinct offers are resolved in one WCS batch reused by the `wcs` transformer (and shipped in `body.wcs`); fragment baselines are fetched with one paginated listing per template, in parallel with WCS. Both are kept in a single-flight SWR cache (5 min TTL), absence included.
 
-## Inactive price-render transformer
+## render transformer (MWPW-210316)
 
-`transformers/render.js` is available for direct execution only. It is **not**
-registered in the pipeline, and does not change production responses or fetch
-offers. It imports the shared framework-free implementation directly from
+Only active with a `type` (see serialize): every inline price (`<span is="inline-price">`) of the body and its
+referenced cards is rendered in place, keeping its wrapper, from the prod WCS cache the `wcs` transformer stored in
+`body.wcs`. Options are resolved by `resolvePriceOptions` as the browser's `collectPriceOptions` does: data
+attributes (final substituted `data-wcs-osi`, `data-template`, `data-display-*`, `data-quantity`…), the element's
+promotion code or else its fragment's `promoCode` (`cancel-context` meaning none), the request commerce country and
+locale language, `displayPlanType`/`displayAnnual` card settings and the resolved price literals (price library
+defaults otherwise). A price that can't be rendered (e.g. offer missing from the cache) is logged, and leaves every
+field unrendered.
+
+`transformers/render.js` imports the shared framework-free implementation directly from
 `price/src/price.js` and `price/src/offers.js` via relative paths, following the server's existing
 cross-directory import convention. No installed price package or workspace
 symlink is required; keep the repository's `price/src/` directory alongside
 `io/www` when running or bundling the server. `parse5` remains a runtime dependency.
 
-```js
-import { transformer as render } from './transformers/render.js';
+Direct invocation, with an explicit environment and options provider:
 
-await render.process(context, {
+```js
+import { render } from './transformers/render.js';
+
+await render(context, {
     environment: 'prod', // Required; no default or cross-environment fallback.
     resolveOptions: ({ context, fragment, fieldName, valueIndex, attributes }) => {
         // The caller supplies already-resolved options for this particular price.

@@ -173,6 +173,7 @@ describe('getApiKeyDefaults', () => {
             surface: 'sandbox',
             type: 'json',
             mapping: 'aup',
+            wcsApiKey: 'wcms-commerce-ims-ro-user-milo',
         });
     });
 

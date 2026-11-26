@@ -237,6 +237,13 @@ describe('bulk-publish/report.js', () => {
             expect(report.rows.find((row) => row.path === card).status).to.equal(REPORT_STATUS.LIVE);
         });
 
+        it('reports the index as unreadable, not empty, when the response has no entries array', async () => {
+            sinon.stub(global, 'fetch').resolves({ ok: true, json: async () => ({ fields: {} }) });
+            const report = await generate();
+            expect(report.rows.find((row) => row.path === INDEX).reason).to.equal('published-index-unreadable');
+            expect(report.rows.find((row) => row.path === placeholder).status).to.equal(REPORT_STATUS.LIVE);
+        });
+
         it('bounds each published index read with a 10s abort signal', async () => {
             const timeout = sinon.spy(AbortSignal, 'timeout');
             const fetch = sinon.stub(global, 'fetch').resolves({ ok: true, json: async () => ({ fields: { entries: [] } }) });
@@ -251,6 +258,16 @@ describe('bulk-publish/report.js', () => {
             expect(report.rows.find((row) => row.path === INDEX).reason).to.equal('published-index-unreadable');
             expect(report.rows.find((row) => row.path === card).status).to.equal(REPORT_STATUS.LIVE);
         });
+    });
+
+    it('fails a placeholder whose index exists but is not live', async () => {
+        const placeholder = `${ROOT}/dictionary/new-key`;
+        const fragments = { [placeholder]: found(placeholder, 'PUBLISHED'), [INDEX]: found(INDEX, 'DRAFT') };
+        const report = await run([placeholder], { fragments });
+        const row = report.rows.find((r) => r.path === placeholder);
+        expect(row.status).to.equal(REPORT_STATUS.FAILED);
+        expect(row.reason).to.equal('placeholder-index-not-live');
+        expect(report.summary.live).to.equal(0);
     });
 
     it('fails a row whose AEM status is neither live nor not-live', async () => {

@@ -44,7 +44,8 @@ async function readPublishedIndexEntries(indexFragment, odinEndpoint) {
         );
         if (!response.ok) return null;
         const body = await response.json();
-        return body.fields?.[INDEX_ENTRIES_FIELD] || [];
+        const entries = body.fields?.[INDEX_ENTRIES_FIELD];
+        return Array.isArray(entries) ? entries : null;
     } catch {
         return null;
     }
@@ -177,8 +178,11 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
             verdict = { status: REPORT_STATUS.FAILED, reason: 'placeholder-index-missing' };
         } else {
             verdict = statusFromAem(result);
-            const liveEntries = type === ROW_TYPE.PLACEHOLDER ? entriesByIndex.get(indexPathOf(path)) : null;
-            if (verdict.status === REPORT_STATUS.LIVE && liveEntries && !liveEntries.includes(result.fragment.id)) {
+            const indexPath = type === ROW_TYPE.PLACEHOLDER ? indexPathOf(path) : null;
+            const liveEntries = indexPath ? entriesByIndex.get(indexPath) : null;
+            if (verdict.status === REPORT_STATUS.LIVE && indexPath && !entriesByIndex.has(indexPath)) {
+                verdict = { status: REPORT_STATUS.FAILED, reason: 'placeholder-index-not-live' };
+            } else if (verdict.status === REPORT_STATUS.LIVE && liveEntries && !liveEntries.includes(result.fragment.id)) {
                 verdict = { status: REPORT_STATUS.FAILED, reason: 'not-in-published-index' };
             }
         }

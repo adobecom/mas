@@ -45,12 +45,9 @@ const attributesOf = (node) => Object.fromEntries(node.attrs.map(({ name, value 
 const normalizeSpaces = (value) => value.replace(/[ \t\n\r\f]+/g, ' ');
 const isInline = (node) => node.nodeType === 'text' || node.nodeType === 'link' || node.nodeType === 'line-break';
 
-/** sanitized text of a node (rejected and hidden elements excluded) */
-function textOf(node, report) {
-    const nodes = [];
-    for (const child of node.childNodes) visit(child, nodes, [], report);
-    return nodes.map(({ value = '' }) => value).join('');
-}
+/** inline nodes of a node list, blocks flattened */
+const inlineOf = (nodes) => nodes.flatMap((node) => (isInline(node) ? [node] : inlineOf(node.content)));
+const valueOf = (nodes) => nodes.map(({ value = '' }) => value).join('');
 
 function pushText(container, value, variants) {
     const last = container.at(-1);
@@ -90,7 +87,11 @@ function visit(node, container, variants, report) {
             return children(container);
         }
         const data = { href, ...(attributes.target === '_blank' && { target: '_blank' }) };
-        return container.push({ nodeType: 'link', data, value: textOf(node, report).trim() });
+        // `value` is the Odin plain label, `content` keeps the label formatting (inherited and nested)
+        const content = [];
+        children(content);
+        const label = inlineOf(content);
+        return container.push({ nodeType: 'link', data, value: valueOf(label), content: label });
     }
     if (!UNWRAPPED.has(tag)) report(`unwrapped unknown <${tag}>`);
     const strikethrough = STRIKETHROUGH_CLASSES.some((name) => classes.includes(name));
@@ -117,6 +118,18 @@ function groupRoot(nodes) {
     return root;
 }
 
+const TRIMS = { start: (value) => value.trimStart(), end: (value) => value.trimEnd() };
+const withoutEmptyText = (nodes) => nodes.filter((node) => node.nodeType !== 'text' || node.value);
+
+/** trims one edge of an inline node, the label of a link at a block edge included */
+function trimEdge(node, edge) {
+    if (node?.nodeType === 'text') node.value = TRIMS[edge](node.value);
+    if (node?.nodeType !== 'link') return;
+    trimEdge(edge === 'start' ? node.content[0] : node.content.at(-1), edge);
+    node.content = withoutEmptyText(node.content);
+    node.value = valueOf(node.content);
+}
+
 /** trims the edges of the blocks' text, and drops the empty blocks */
 function trimBlocks(nodes) {
     return nodes.filter((node) => {
@@ -125,9 +138,9 @@ function trimBlocks(nodes) {
         // lists only hold list items
         if (node.nodeType.endsWith('-list')) node.content = node.content.filter((child) => !isInline(child));
         const inline = node.content.filter(isInline);
-        if (inline[0]?.nodeType === 'text') inline[0].value = inline[0].value.trimStart();
-        if (inline.at(-1)?.nodeType === 'text') inline.at(-1).value = inline.at(-1).value.trimEnd();
-        node.content = node.content.filter((child) => child.nodeType !== 'text' || child.value);
+        trimEdge(inline[0], 'start');
+        trimEdge(inline.at(-1), 'end');
+        node.content = withoutEmptyText(node.content);
         return node.content.length > 0;
     });
 }
@@ -156,7 +169,7 @@ function toHtml(nodes) {
             if (node.nodeType === 'link') {
                 const { href, target } = node.data;
                 const targetAttributes = target ? ` target="${target}" rel="noopener noreferrer"` : '';
-                return `<a href="${escapeHtml(href)}"${targetAttributes}>${escapeHtml(node.value)}</a>`;
+                return `<a href="${escapeHtml(href)}"${targetAttributes}>${toHtml(node.content)}</a>`;
             }
             const tag = node.style ?? HTML_BLOCKS[node.nodeType];
             return `<${tag}>${toHtml(node.content)}</${tag}>`;
@@ -168,6 +181,7 @@ function toText(nodes) {
     return nodes
         .map((node) => {
             if (node.nodeType === 'line-break') return '\n';
+            if (node.nodeType === 'link') return toText(node.content);
             if (isInline(node)) return node.value;
             return `\n${toText(node.content)}\n`;
         })

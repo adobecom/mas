@@ -11,6 +11,8 @@ const API_KEY_DEFAULTS = {
     'acom-bc-service': {},
 };
 
+const API_KEY_SETTINGS = ['apiKeys', 'apiKeySurfaces', 'apiKeyDefaults'];
+
 const HARDCODED_WCS_CONFIGURATION = [{ wcsURL: 'https://www.adobe.com/web_commerce_artifact', env: 'prod' }];
 
 const REGEX_FORM = /^\/(.+)\/$/;
@@ -75,7 +77,9 @@ async function readConfiguration(context, now) {
 
 export async function loadConfiguration(context, now) {
     const configuration = await readConfiguration(context, now);
-    const merged = configuration ? { ...context, ...configuration } : context;
+    // ADR DLV-0002: api key settings come from the State configuration only, never from request parameters
+    const params = Object.fromEntries(Object.entries(context).filter(([name]) => !API_KEY_SETTINGS.includes(name)));
+    const merged = configuration ? { ...params, ...configuration } : params;
     merged.wcsConfiguration = mergeWcsConfiguration(merged.wcsConfiguration);
     return merged;
 }
@@ -95,14 +99,15 @@ const findApiKeyEntry = (api_key, config) =>
 /**
  * Request parameter defaults bound to the request api key by the `apiKeyDefaults` configuration
  * (`{ [apiKey or /regex/]: { surface, type } }`), see ADR DLV-0002.
- * The legacy `apiKeySurfaces` configuration (`{ [apiKey or /regex/]: surface }`) is still honoured during the rollout.
+ * The legacy `apiKeySurfaces` configuration (`{ [apiKey or /regex/]: surface }`) is still honoured during the rollout:
+ * hardcoded defaults, then legacy surfaces, then `apiKeyDefaults`, each overriding the previous ones.
  * @returns {{ surface?: string, type?: string }}
  */
 export function getApiKeyDefaults({ api_key, apiKeyDefaults, apiKeySurfaces }) {
     const surface = findApiKeyEntry(api_key, apiKeySurfaces);
     return {
-        ...(surface && { surface }),
         ...findApiKeyEntry(api_key, API_KEY_DEFAULTS),
+        ...(surface && { surface }),
         ...findApiKeyEntry(api_key, apiKeyDefaults),
     };
 }

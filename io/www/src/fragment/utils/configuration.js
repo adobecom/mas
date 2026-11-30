@@ -11,7 +11,8 @@ const API_KEY_DEFAULTS = {
     'acom-bc-service': {},
 };
 
-const API_KEY_SETTINGS = ['apiKeys', 'apiKeySurfaces', 'apiKeyDefaults'];
+// state `configuration` members, never read from request parameters
+const CONFIGURATION_KEYS = ['wcsConfiguration', 'apiKeys', 'apiKeyDefaults', 'apiKeySurfaces', 'debugLogs', 'networkConfig'];
 
 const HARDCODED_WCS_CONFIGURATION = [{ wcsURL: 'https://www.adobe.com/web_commerce_artifact', env: 'prod' }];
 
@@ -77,8 +78,7 @@ async function readConfiguration(context, now) {
 
 export async function loadConfiguration(context, now) {
     const configuration = await readConfiguration(context, now);
-    // ADR DLV-0002: api key settings come from the State configuration only, never from request parameters
-    const params = Object.fromEntries(Object.entries(context).filter(([name]) => !API_KEY_SETTINGS.includes(name)));
+    const params = Object.fromEntries(Object.entries(context).filter(([name]) => !CONFIGURATION_KEYS.includes(name)));
     const merged = configuration ? { ...params, ...configuration } : params;
     merged.wcsConfiguration = mergeWcsConfiguration(merged.wcsConfiguration);
     return merged;

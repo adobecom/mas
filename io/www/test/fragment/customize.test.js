@@ -1677,6 +1677,15 @@ describe('customize icon alt text', function () {
             expect(body.fields).to.not.have.property('mnemonicAlt');
         });
 
+        it('never gives its own icon the alt text of a card with a plan baseline only', async function () {
+            const { body } = await processCard(icon('Card'), {
+                variation: { mnemonicIcon: ['pzn.svg'] },
+                baselines: { fragmentPlanBaseline: baseline('plan', { badge: 'Plan badge' }) },
+            });
+            expect(body.fields.mnemonicIcon).to.deep.equal(['pzn.svg']);
+            expect(body.fields).to.not.have.property('mnemonicAlt');
+        });
+
         it('keeps the card alt text on cleared icons when the card has no baselines', async function () {
             const { body } = await processCard(icon('Card'), { variation: { mnemonicIcon: [''] } });
             expect(body.fields.mnemonicAlt).to.deep.equal(['Card']);

@@ -47,7 +47,11 @@ function deepMerge(...objects) {
  */
 function mergeLayer(fragment, layer) {
     const icons = layer.fields?.mnemonicIcon;
-    const usesBaselines = fragment.offerBaselineId || fragment.fragmentBaselineId || fragment.fragmentSegmentBaselineId;
+    const usesBaselines =
+        fragment.offerBaselineId ||
+        fragment.fragmentBaselineId ||
+        fragment.fragmentSegmentBaselineId ||
+        fragment.fragmentPlanBaselineId;
     if (!usesBaselines || icons === undefined || (Array.isArray(icons) && !icons.length)) return deepMerge(fragment, layer);
     const { mnemonicAlt, ...fields } = fragment.fields;
     return deepMerge({ ...fragment, fields }, layer);

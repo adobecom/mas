@@ -58,14 +58,13 @@ describe('merch-card-editor whats-included variant routing', () => {
         expect(editor.whatsIncluded.bullets).to.have.lengthOf(1);
     });
 
-    it('ignores section markup for the shared (plans) path', () => {
-        // The standard parser looks for <merch-whats-included>; given section
-        // markup it finds none, so the model is empty — proving pro
-        // logic does not leak into other variants.
+    it('reads section markup by its stored format on the shared (plans) path', () => {
+        // The reader follows the stored markup, not the current template, so
+        // a Template change never hides the items.
         const editor = makeEditor(VARIANT_NAMES.PLANS, SECTIONS);
         const wi = editor.whatsIncluded;
-        expect(wi.label).to.equal('');
-        expect(wi.bullets).to.have.lengthOf(0);
+        expect(wi.values).to.have.lengthOf(0);
+        expect(wi.bullets).to.have.lengthOf(1);
     });
 });
 

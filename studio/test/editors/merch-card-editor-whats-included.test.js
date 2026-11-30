@@ -3,6 +3,7 @@ import '../../src/swc.js';
 import '../../src/editors/merch-card-editor.js';
 import { Fragment } from '../../src/aem/fragment.js';
 import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
+import Events from '../../src/events.js';
 import { VARIANT_NAMES } from '../../src/editors/variant-picker.js';
 import { serializeProWhatsIncluded } from '../../src/utils/pro-whats-included.js';
 import '../../../web-components/src/merch-card.js';
@@ -624,5 +625,162 @@ describe('merch-card-editor whats-included popup', () => {
             await confirm(editor);
             expect(storedOf(editor)).to.equal(seed);
         });
+    });
+});
+
+describe('merch-card-editor whats-included template change', () => {
+    const PRO_BULLETS = [
+        { icon: 'sp-icon-star', alt: '<p>First</p><p>row one</p><p>row two</p>', link: '' },
+        { icon: 'sp-icon-brush', alt: '<p>Second</p>', link: '' },
+    ];
+    const MCC_VALUES = [
+        { icon: LOGOS[0].icon, alt: '<p>Photoshop</p>', link: '' },
+        { icon: LOGOS[1].icon, alt: '<p>Illustrator</p>', link: '' },
+    ];
+
+    const seedOf = (variant, label, values, bullets) => {
+        const helper = createEditor(variant);
+        const markup = helper.createIncludedElement(label, values, bullets).outerHTML;
+        helper.remove();
+        return markup;
+    };
+    const proSeed = () => serializeProWhatsIncluded(PRO_BULLETS, 'Includes:');
+    const mccSeed = () => seedOf(VARIANT_NAMES.MINI_COMPARE_CHART, '', MCC_VALUES, []);
+
+    const toasts = [];
+    const onToast = (toast) => toasts.push(toast.content);
+
+    const switchTemplate = async (editor, variant) => {
+        editor.updateFragment = ({ target }) => editor.fragmentStore.updateField(target.dataset.field, [target.value]);
+        const picker = editor.querySelector('#card-variant');
+        picker.value = variant;
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+        await editor.updateComplete;
+    };
+
+    beforeEach(() => {
+        toasts.length = 0;
+        Events.toast.subscribe(onToast);
+    });
+
+    afterEach(() => {
+        Events.toast.unsubscribe(onToast);
+        document.querySelectorAll('merch-card-editor').forEach((editor) => editor.remove());
+    });
+
+    it("reads What's included by stored format regardless of the current template", async () => {
+        const onPro = await setup(VARIANT_NAMES.PRO, '', standardSeed());
+        expect(onPro.whatsIncluded.values).to.have.lengthOf(2);
+        expect(onPro.whatsIncluded.bullets).to.have.lengthOf(3);
+        const onPlans = await setup(VARIANT_NAMES.PLANS, '', proSeed());
+        expect(onPlans.whatsIncluded.bullets).to.have.lengthOf(PRO_BULLETS.length);
+    });
+
+    it("stores What's included unchanged when a list, Mini Compare Chart or Pro card is only confirmed", async () => {
+        for (const [variant, seed] of [
+            [VARIANT_NAMES.PLANS, standardSeed()],
+            [VARIANT_NAMES.MINI_COMPARE_CHART, mccSeed()],
+            [VARIANT_NAMES.PRO, proSeed()],
+        ]) {
+            const editor = await setup(variant, '', seed);
+            rowsOf(editor)[0].click();
+            await editor.updateComplete;
+            await confirm(editor);
+            expect(storedOf(editor)).to.equal(seed);
+        }
+    });
+
+    it('list card switched to Pro shows its items and adding one keeps the others', async () => {
+        const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        await editor.updateComplete;
+        expect(rowsOf(editor)).to.have.lengthOf(STANDARD_BULLETS.length);
+        const items = [...editor.whatsIncluded.bullets, { icon: 'sp-icon-brush', alt: '<p>New</p>', link: '' }];
+        modalOf(editor).dispatchEvent(new CustomEvent('save', { detail: { tab: 'icon', label: 'Includes:', items } }));
+        await editor.updateComplete;
+        expect(editor.whatsIncluded.bullets).to.have.lengthOf(STANDARD_BULLETS.length + 1);
+        expect(editor.whatsIncluded.label).to.equal('Includes:');
+    });
+
+    it('Pro to a list template keeps icon and title and reports the dropped bullet rows', async () => {
+        const editor = await setup(VARIANT_NAMES.PRO, '', proSeed());
+        await switchTemplate(editor, VARIANT_NAMES.PLANS);
+        expect(editor.whatsIncluded.bullets).to.have.lengthOf(PRO_BULLETS.length);
+        expect(editor.whatsIncluded.bullets[0].icon).to.equal('sp-icon-star');
+        expect(storedOf(editor)).to.not.contain('row one');
+        expect(toasts).to.deep.equal(["What's included: removed bullet rows"]);
+    });
+
+    it('list to Pro drops logo items, list to Mini Compare Chart drops icon items and the label', async () => {
+        const toPro = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+        await switchTemplate(toPro, VARIANT_NAMES.PRO);
+        expect(toasts).to.deep.equal(["What's included: removed logo items"]);
+        toasts.length = 0;
+        const toMcc = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+        await switchTemplate(toMcc, VARIANT_NAMES.MINI_COMPARE_CHART);
+        expect(toMcc.whatsIncluded.values).to.have.lengthOf(LOGOS.length);
+        expect(toMcc.whatsIncluded.bullets).to.have.lengthOf(0);
+        expect(toasts).to.deep.equal(["What's included: removed icon items, label"]);
+    });
+
+    it('Pro to Mini Compare Chart drops all sections and the label', async () => {
+        const editor = await setup(VARIANT_NAMES.PRO, '', proSeed());
+        await switchTemplate(editor, VARIANT_NAMES.MINI_COMPARE_CHART);
+        expect(toasts).to.deep.equal(["What's included: removed sections, label"]);
+    });
+
+    it('switching between templates of the same group neither writes nor reports', async () => {
+        const seed = standardSeed();
+        const editor = await setup(VARIANT_NAMES.PLANS, '', seed);
+        await switchTemplate(editor, VARIANT_NAMES.PRODUCT);
+        expect(storedOf(editor)).to.equal(seed);
+        expect(toasts).to.have.lengthOf(0);
+    });
+
+    it('switching back to the original template restores the original markup exactly', async () => {
+        const seed = mccSeed();
+        const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', seed);
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        expect(storedOf(editor)).to.not.equal(seed);
+        await switchTemplate(editor, VARIANT_NAMES.MINI_COMPARE_CHART);
+        expect(storedOf(editor)).to.equal(seed);
+    });
+
+    it('converts from the original markup, never from a previous conversion', async () => {
+        const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        await switchTemplate(editor, VARIANT_NAMES.PLANS);
+        expect(editor.whatsIncluded.values).to.have.lengthOf(MCC_VALUES.length);
+    });
+
+    it("leaves the inherited What's included of a variation alone", async () => {
+        const editor = createEditor(VARIANT_NAMES.PLANS);
+        editor.isVariation = true;
+        editor.localeDefaultFragment = new Fragment({
+            model: { path: '/conf/mas/settings/dam/cfm/models/card' },
+            fields: [
+                { name: 'variant', values: [VARIANT_NAMES.PLANS] },
+                { name: 'whatsIncluded', values: [standardSeed()] },
+            ],
+            tags: [],
+        });
+        await finishRendering(editor);
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        expect(editor.fragmentStore.get().getFieldValue('whatsIncluded') ?? '').to.equal('');
+        expect(editor.whatsIncluded.bullets).to.have.lengthOf(STANDARD_BULLETS.length);
+    });
+
+    it('shows unrecognized non-empty markup read-only and never overwrites it', async () => {
+        const seed = '<div class="custom">Legacy content</div>';
+        const editor = await setup(VARIANT_NAMES.PLANS, '', seed);
+        expect(editor.querySelector('.whats-included-unrecognized')).to.exist;
+        expect(editor.querySelector('#whatsIncluded .add-feature')).to.be.null;
+        modalOf(editor).dispatchEvent(
+            new CustomEvent('save', {
+                detail: { tab: 'icon', label: 'New', items: [{ icon: 'sp-icon-star', alt: 'x', link: '' }] },
+            }),
+        );
+        await editor.updateComplete;
+        expect(storedOf(editor)).to.equal(seed);
     });
 });

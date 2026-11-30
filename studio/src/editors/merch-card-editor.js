@@ -175,6 +175,49 @@ export const parseWhatsIncludedDivider = (html) => {
     return { divider: divider.toLowerCase() === 'default' ? '' : divider };
 };
 
+/** Classifies stored What's included markup by what it contains, not by the card's Template. */
+const whatsIncludedFormat = (html) => {
+    if (!html?.trim() || isExplicitEmptySentinel(html)) return 'empty';
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    if (doc.querySelector('merch-whats-included')) return 'list';
+    if (doc.querySelector('div.section')) return 'pro';
+    return 'unrecognized';
+};
+
+/** Templates sharing a What's included shape: Pro sections, Mini Compare Chart logos only, or the list. */
+const whatsIncludedGroup = (variant) => {
+    const normalized = normalizeVariantName(variant);
+    if (normalized === VARIANT_NAMES.PRO) return 'pro';
+    if (normalized === VARIANT_NAMES.MINI_COMPARE_CHART) return 'mcc';
+    return 'list';
+};
+
+/**
+ * Converts a parsed What's included model to what the target group renders.
+ * @returns {{ model: object, dropped: string[] }}
+ */
+const convertWhatsIncluded = ({ label, values, bullets }, sourceFormat, targetGroup) => {
+    const dropped = [];
+    if (targetGroup === 'pro') {
+        if (values.length) dropped.push('logo items');
+        return { model: { label, values: [], bullets }, dropped };
+    }
+    if (targetGroup === 'mcc') {
+        if (bullets.length) dropped.push(sourceFormat === 'pro' ? 'sections' : 'icon items');
+        if (label) dropped.push('label');
+        return { model: { label: '', values, bullets: [] }, dropped };
+    }
+    if (sourceFormat !== 'pro') return { model: { label, values, bullets }, dropped };
+    let hadRows = false;
+    const titled = bullets.map((bullet) => {
+        const paragraphs = new DOMParser().parseFromString(bullet.alt, 'text/html').querySelectorAll('p');
+        if (paragraphs.length > 1) hadRows = true;
+        return { ...bullet, alt: paragraphs[0]?.outerHTML ?? bullet.alt };
+    });
+    if (hadRows) dropped.push('bullet rows');
+    return { model: { label, values, bullets: titled }, dropped };
+};
+
 const parseAddonBackground = (html) => {
     const element = new DOMParser().parseFromString(html || '', 'text/html').body.firstElementChild;
     return { background: element?.localName === ADDON_TAG ? element.getAttribute('background') || '' : '' };
@@ -1545,7 +1588,9 @@ class MerchCardEditor extends LitElement {
     }
 
     #parseWhatsIncluded(html) {
-        if (this.#isProWhatsIncluded) return parseProWhatsIncluded(html || '');
+        const format = whatsIncludedFormat(html);
+        if (format === 'unrecognized') return { label: '', values: [], bullets: [] };
+        if (format === 'pro' || (format === 'empty' && this.#isProWhatsIncluded)) return parseProWhatsIncluded(html || '');
         const element = new DOMParser().parseFromString(html || '', 'text/html').querySelector('merch-whats-included');
         const label = element?.querySelector('[slot="heading"]')?.textContent || '';
         const values = [];
@@ -2271,6 +2316,12 @@ class MerchCardEditor extends LitElement {
                     box-sizing: border-box;
                 }
 
+                #whatsIncluded .whats-included-unrecognized pre {
+                    white-space: pre-wrap;
+                    word-break: break-all;
+                    color: var(--spectrum-gray-700);
+                }
+
                 #whatsIncluded .feature-rows {
                     display: flex;
                     flex-direction: column;
@@ -2902,12 +2953,17 @@ class MerchCardEditor extends LitElement {
                           <div class="editor-section" data-section="What's included">
                               ${this.#sectionHeaderTemplate('whatsIncluded')}
                               <sp-field-group class="toggle" id="whatsIncluded">
-                                  ${this.#isMiniCompareChartWhatsIncluded
-                                      ? this.#whatsIncludedDividerTemplate
-                                      : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
-                                            ${this.#renderWhatsIncludedLabel()}
-                                            ${this.renderWhatsIncludedLabelStatusIndicator()}`}
-                                  ${this.#featureRowsTemplate}
+                                  ${this.#whatsIncludedUnrecognized
+                                      ? html`<div class="whats-included-unrecognized">
+                                            <p>This What's included content can't be edited here. It is kept as is.</p>
+                                            <pre>${this.getEffectiveFieldValue(WHAT_IS_INCLUDED, 0)}</pre>
+                                        </div>`
+                                      : html`${this.#isMiniCompareChartWhatsIncluded
+                                            ? this.#whatsIncludedDividerTemplate
+                                            : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
+                                                  ${this.#renderWhatsIncludedLabel()}
+                                                  ${this.renderWhatsIncludedLabelStatusIndicator()}`}
+                                        ${this.#featureRowsTemplate}`}
                                   <mas-whats-included-modal
                                       .open=${this.whatsIncludedPopup.open}
                                       .tab=${this.whatsIncludedPopup.tab}
@@ -2926,7 +2982,7 @@ class MerchCardEditor extends LitElement {
                                   ></mas-whats-included-modal>
                                   ${this.renderWhatsIncludedStatusIndicator()}
                               </sp-field-group>
-                              ${this.#isMiniCompareChartWhatsIncluded
+                              ${this.#isMiniCompareChartWhatsIncluded || this.#whatsIncludedUnrecognized
                                   ? nothing
                                   : html`<sp-field-group class="toggle" id="whatsIncludedIconPicker">
                                         ${this.#whatsIncludedDividerTemplate}
@@ -3005,13 +3061,45 @@ class MerchCardEditor extends LitElement {
     }
 
     #handleVariantChange(e) {
+        const previousVariant = this.getEffectiveFieldValue('variant');
         this.#handleFragmentUpdate(e);
         this.#updateCurrentVariantMapping();
+        this.#carryWhatsIncludedToTemplate(previousVariant);
         this.#updateAvailableSizes();
         this.#updateAvailableColors();
         this.#updateBackgroundColors();
         this.toggleFields();
         this.#handleFragmentTitleUpdate();
+    }
+
+    #initialFieldValue(name) {
+        return this.fragment.initialValue?.fields?.find((field) => field.name === name)?.values?.[0];
+    }
+
+    /**
+     * Keeps the card's own What's included usable after a Template change. Always converts from the markup as
+     * the card was opened, so switching back to the original Template restores it exactly.
+     */
+    #carryWhatsIncludedToTemplate(previousVariant) {
+        if (this.getFieldState(WHAT_IS_INCLUDED) === 'inherited') return;
+        const original = this.#initialFieldValue(WHAT_IS_INCLUDED);
+        const format = whatsIncludedFormat(original);
+        if (format === 'empty' || format === 'unrecognized') return;
+        const group = whatsIncludedGroup(this.getEffectiveFieldValue('variant'));
+        if (group === whatsIncludedGroup(previousVariant)) return;
+        const originalVariant = this.#initialFieldValue('variant') ?? this.inheritanceParent?.getFieldValue('variant');
+        if (group === whatsIncludedGroup(originalVariant)) {
+            this.fragmentStore.updateField(WHAT_IS_INCLUDED, [original]);
+            return;
+        }
+        const { model, dropped } = convertWhatsIncluded(this.#parseWhatsIncluded(original), format, group);
+        this.#saveWhatsIncluded(model);
+        if (dropped.length) showToast(`What's included: removed ${dropped.join(', ')}`, 'info');
+    }
+
+    /** Non-empty markup neither reader understands; it is shown read-only so no edit can replace it. */
+    get #whatsIncludedUnrecognized() {
+        return whatsIncludedFormat(this.getEffectiveFieldValue(WHAT_IS_INCLUDED, 0)) === 'unrecognized';
     }
 
     #handeTagsChange(e) {
@@ -3430,6 +3518,7 @@ class MerchCardEditor extends LitElement {
     }
 
     #handleWhatsIncludedSave = (event) => {
+        if (this.#whatsIncludedUnrecognized) return;
         const { tab, label, items, index, logo } = event.detail;
         if (tab === 'logo') {
             const value = [...this.whatsIncluded.values];
@@ -3472,6 +3561,7 @@ class MerchCardEditor extends LitElement {
     }
 
     #updateWhatsIncluded(event, isBullet) {
+        if (this.#whatsIncludedUnrecognized) return;
         const fromMultifield = Array.isArray(event.target.value);
         // pro only uses the bullet multifield (sections) and the label textfield (toggle copy);
         // the "Add application" multifield has no pro equivalent, so ignore its events.

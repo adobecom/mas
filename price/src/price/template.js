@@ -102,6 +102,39 @@ function decodeLinksAndPrices(literal) {
     return literal;
 }
 
+const MAX_SCRIPT_HOSTS = 5;
+const MAX_SOURCE_LENGTH = 120;
+
+/**
+ * Describes the page's Intl.NumberFormat to identify which client replaces it (MWPW-214625).
+ * Keeps the output short: LANA payloads are capped at 2000 characters.
+ */
+export function getIntlDiagnostics() {
+    try {
+        const { NumberFormat } = Intl;
+        const source = Function.prototype.toString.call(NumberFormat);
+        const native = /\{\s*\[native code\]\s*\}\s*$/.test(source);
+        const scriptHosts = [
+            ...new Set(
+                [...(globalThis.document?.scripts ?? [])]
+                    .filter(({ src }) => src)
+                    .map(({ src }) => new URL(src).hostname)
+                    .filter((host) => !/(^|\.)adobe\.(com|net|io)$/.test(host)),
+            ),
+        ];
+        return {
+            native,
+            name: NumberFormat.name,
+            ownKeys: Object.getOwnPropertyNames(NumberFormat).join(','),
+            source: native ? undefined : source.slice(0, MAX_SOURCE_LENGTH),
+            webdriver: globalThis.navigator?.webdriver,
+            scriptHosts: scriptHosts.slice(0, MAX_SCRIPT_HOSTS).join(','),
+        };
+    } catch (error) {
+        return { diagnosticsError: `${error}` };
+    }
+}
+
 export function formatLiteral(literals, locale, key, parameters, logger = console) {
     let literal = literals[key];
     if (literal == undefined) {
@@ -117,7 +150,8 @@ export function formatLiteral(literals, locale, key, parameters, logger = consol
         const formattedLiteral = formatMessage(literal, locale, parameters);
         return hasLinks || hasPrices ? decodeLinksAndPrices(formattedLiteral) : formattedLiteral;
     } catch (error) {
-        logger.error('Failed to format literal:', literal, { error: `${error}`, parameters });
+        const intl = `${error}`.includes('supportedLocalesOf') ? getIntlDiagnostics() : undefined;
+        logger.error('Failed to format literal:', literal, { error: `${error}`, parameters, ...(intl && { intl }) });
         return '';
     }
 }

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import {
     formatLiteral,
+    getIntlDiagnostics,
     renderAttributes,
     renderSpan,
     createPriceTemplate,
@@ -66,6 +67,93 @@ describe('formatLiteral error logging', () => {
                 { error: 'ReferenceError: Missing value: taxTerm', parameters: { perUnit: 'LICENSE' } },
             ],
         ]);
+    });
+
+    const recurrenceLiteral = '{recurrenceTerm, select, MONTH {/Monat} YEAR {/Jahr} other {}}';
+    const formatRecurrence = () => {
+        const errors = [];
+        const actual = formatLiteral(
+            { label: recurrenceLiteral },
+            'de-DE',
+            'label',
+            { recurrenceTerm: 'MONTH' },
+            {
+                error: (...args) => errors.push(args),
+            },
+        );
+        return { actual, errors };
+    };
+
+    it('logs Intl diagnostics when Intl.NumberFormat.supportedLocalesOf is removed', () => {
+        const descriptor = Object.getOwnPropertyDescriptor(Intl.NumberFormat, 'supportedLocalesOf');
+        delete Intl.NumberFormat.supportedLocalesOf;
+        try {
+            const { actual, errors } = formatRecurrence();
+            assert.equal(actual, '');
+            assert.equal(errors.length, 1);
+            const [, , { error, intl }] = errors[0];
+            assert.match(error, /^TypeError: .*supportedLocalesOf/);
+            assert.deepEqual(intl, {
+                native: true,
+                name: 'NumberFormat',
+                ownKeys: 'length,name,prototype',
+                source: undefined,
+                webdriver: globalThis.navigator?.webdriver,
+                scriptHosts: '',
+            });
+        } finally {
+            Object.defineProperty(Intl.NumberFormat, 'supportedLocalesOf', descriptor);
+        }
+    });
+
+    it('logs the replacement source and third-party script hosts when Intl.NumberFormat is wrapped', () => {
+        const { NumberFormat } = Intl;
+        const hadDocument = 'document' in globalThis;
+        Intl.NumberFormat = function NumberFormat(...args) {
+            return new NumberFormat.original(...args);
+        };
+        Intl.NumberFormat.original = NumberFormat;
+        globalThis.document = {
+            scripts: [
+                { src: '' },
+                { src: 'https://www.adobe.com/libs/utils.js' },
+                { src: 'https://assets.adobedtm.com/launch.js' },
+                ...Array.from({ length: 6 }, (_, i) => ({ src: `https://cdn${i}.example.com/a.js` })),
+                { src: 'https://cdn0.example.com/b.js' },
+            ],
+        };
+        try {
+            const { actual, errors } = formatRecurrence();
+            assert.equal(actual, '');
+            const [, , { intl }] = errors[0];
+            assert.equal(intl.native, false);
+            assert.equal(intl.ownKeys, 'length,name,prototype,original');
+            assert.match(intl.source, /^function NumberFormat\(\.\.\.args\) \{/);
+            assert.ok(intl.source.length <= 120);
+            assert.equal(
+                intl.scriptHosts,
+                'assets.adobedtm.com,cdn0.example.com,cdn1.example.com,cdn2.example.com,cdn3.example.com',
+            );
+        } finally {
+            Intl.NumberFormat = NumberFormat;
+            if (!hadDocument) delete globalThis.document;
+        }
+    });
+
+    it('does not log Intl diagnostics for other errors', () => {
+        const errors = [];
+        formatLiteral({ label: '{taxTerm}' }, 'de-DE', 'label', {}, { error: (...args) => errors.push(args) });
+        assert.equal(errors[0][2].intl, undefined);
+    });
+
+    it('reports when Intl diagnostics cannot be collected', () => {
+        const { NumberFormat } = Intl;
+        Intl.NumberFormat = {};
+        try {
+            assert.match(getIntlDiagnostics().diagnosticsError, /^TypeError/);
+        } finally {
+            Intl.NumberFormat = NumberFormat;
+        }
     });
 });
 

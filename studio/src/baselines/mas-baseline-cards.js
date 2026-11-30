@@ -33,9 +33,7 @@ import {
     reuse,
     runBaselineCardsPlan,
 } from './baseline-cards-runner.js';
-import { filterDisclaimerKeys, findDisclaimerKey, loadDisclaimerKeys } from './disclaimer-keys.js';
 import '../common/components/mas-offer-field.js';
-import '../mas-fragment-status.js';
 
 const FETCH_CONCURRENCY = 4;
 const LOOKUP_DELAY_MS = 300;
@@ -127,9 +125,6 @@ export class MasBaselineCards extends LitElement {
         unresolvedIds: { state: true },
         offers: { state: true },
         checks: { state: true },
-        disclaimerKeys: { state: true },
-        disclaimers: { state: true },
-        disclaimerQueries: { state: true },
         label: { state: true },
         existing: { state: true },
         results: { state: true },
@@ -155,10 +150,6 @@ export class MasBaselineCards extends LitElement {
     #runIdentities = new Map();
     #runAbortController = null;
     #statusByPath = new Map();
-    #disclaimerKeysToLoad = false;
-    #disclaimersAbortController = null;
-    #defaultDisclaimers = {};
-    #disclaimerOptions = {};
 
     constructor() {
         super();
@@ -170,9 +161,6 @@ export class MasBaselineCards extends LitElement {
         this.unresolvedIds = new Set();
         this.offers = new Map();
         this.checks = new Map();
-        this.disclaimerKeys = null;
-        this.disclaimers = {};
-        this.disclaimerQueries = {};
         this.label = '';
         this.existing = new Map();
         this.results = new Map();
@@ -197,7 +185,6 @@ export class MasBaselineCards extends LitElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         window.removeEventListener('beforeunload', this.#onBeforeUnload);
-        this.#disclaimersAbortController?.abort();
         this.#fetchAbortController.abort();
         this.#runAbortController?.abort();
         clearTimeout(this.#lookUpTimeout);
@@ -216,10 +203,7 @@ export class MasBaselineCards extends LitElement {
     get hasChanges() {
         if (this.running) return true;
         if (this.#settled && !this.#hasLinkError && this.items.length > 0 && !this.#hasUncreatedItems) return false;
-        return (
-            Boolean(this.linksText.trim() || this.label.trim()) ||
-            PLAN_TYPES.some((plan) => (this.disclaimers[plan] ?? '') !== (this.#defaultDisclaimers[plan] ?? ''))
-        );
+        return Boolean(this.linksText.trim() || this.label.trim());
     }
 
     async promptDiscardChanges() {
@@ -259,24 +243,17 @@ export class MasBaselineCards extends LitElement {
         const linksChanged =
             surfaceChanged || landscapeChanged || this.#linksStale || changed.has('linksText') || changed.has('freeOverrides');
         if (linksChanged) this.#updateLinks();
-        if (linksChanged || ['products', 'checks', 'label', 'disclaimers'].some((name) => changed.has(name))) {
+        if (linksChanged || ['products', 'checks', 'label'].some((name) => changed.has(name))) {
             this.items = this.#buildItems();
             this.#pruneResults();
             const items = this.items.filter(({ path }) => !this.#lookedUpPaths.has(path) && !this.#pendingLookups.has(path));
             for (const { path } of items) this.#pendingLookups.add(path);
             this.#itemsToLookUp.push(...items);
         }
-        if (changed.has('disclaimerKeys') || changed.has('disclaimerQueries')) {
-            this.#disclaimerOptions = this.#buildDisclaimerOptions();
-        }
         this.#statusByPath = new Map(this.items.map((item) => [item.path, this.#buildStatus(item)]));
     }
 
     updated(changed) {
-        if (this.#disclaimerKeysToLoad) {
-            this.#disclaimerKeysToLoad = false;
-            this.#loadDisclaimerKeys(this.#surface);
-        }
         if (this.#cardsToGroup) {
             this.#groupProducts(this.#cardsToGroup);
             this.#cardsToGroup = null;
@@ -290,11 +267,6 @@ export class MasBaselineCards extends LitElement {
 
     #changeSurface(surface) {
         this.#surface = surface;
-        this.disclaimers = {};
-        this.#defaultDisclaimers = {};
-        this.disclaimerQueries = {};
-        this.disclaimerKeys = null;
-        this.#disclaimerKeysToLoad = true;
         this.products = [];
         this.offers = new Map();
         this.checks = new Map();
@@ -316,24 +288,6 @@ export class MasBaselineCards extends LitElement {
         this.#offerCache = new OfferCache();
         this.#cardsKey = null;
         this.#groupingId += 1;
-    }
-
-    async #loadDisclaimerKeys(surface) {
-        this.#disclaimersAbortController?.abort();
-        if (!surface) return;
-        const abortController = new AbortController();
-        this.#disclaimersAbortController = abortController;
-        try {
-            const keys = await loadDisclaimerKeys(this.repository, surface, abortController);
-            if (abortController.signal.aborted) return;
-            this.disclaimerKeys = keys;
-            this.disclaimers = Object.fromEntries(PLAN_TYPES.map((plan) => [plan, findDisclaimerKey(keys, plan)]));
-            this.#defaultDisclaimers = this.disclaimers;
-        } catch (error) {
-            if (abortController.signal.aborted) return;
-            this.disclaimerKeys = [];
-            this.repository.processError(error, 'Could not load the dictionary.');
-        }
     }
 
     #updateLinks() {
@@ -504,7 +458,6 @@ export class MasBaselineCards extends LitElement {
             freeCards: this.freeCards,
             cardIds: this.cardIds,
             label: this.label,
-            disclaimerKeys: this.disclaimers,
         });
     }
 
@@ -572,39 +525,23 @@ export class MasBaselineCards extends LitElement {
     }
 
     get #canCreate() {
-        return (
-            !this.running &&
-            this.products.length > 0 &&
-            this.disclaimerKeys !== null &&
-            this.#settled &&
-            this.#toCreateCount > 0
-        );
+        return !this.running && this.products.length > 0 && this.#settled && this.#toCreateCount > 0;
     }
 
     /**
-     * Whether the links are loaded, the offers & disclaimers valid and the items checked.
+     * Whether the links are loaded, the offers valid and the items checked.
      */
     get #settled() {
         return (
             !this.links.some(({ loading }) => loading) &&
             !this.#checking &&
             !this.#hasInvalidOffer &&
-            !this.#hasUnknownDisclaimer &&
             !this.items.some((item) => this.#statusOf(item).status === CHECKING)
         );
     }
 
     get #hasLinkError() {
         return this.links.some((link) => !link.duplicate && this.#linkMessage(link));
-    }
-
-    get #hasUnknownDisclaimer() {
-        return PLAN_TYPES.some((plan) => this.#isUnknownDisclaimer(plan));
-    }
-
-    #isUnknownDisclaimer(plan) {
-        const key = this.disclaimers[plan];
-        return Boolean(key) && !this.disclaimerKeys?.some((entry) => entry.key === key);
     }
 
     async #create() {
@@ -690,24 +627,6 @@ export class MasBaselineCards extends LitElement {
         await this.updateComplete;
         await offerField.updateComplete;
         offerField.focus();
-    }
-
-    #setDisclaimer(plan, key) {
-        this.disclaimers = { ...this.disclaimers, [plan]: key.trim() };
-        this.disclaimerQueries = { ...this.disclaimerQueries, [plan]: '' };
-    }
-
-    #buildDisclaimerOptions() {
-        const keys = this.disclaimerKeys ?? [];
-        return Object.fromEntries(
-            PLAN_TYPES.map((plan) => {
-                const options = filterDisclaimerKeys(keys, this.disclaimerQueries[plan] ?? '').map(({ key }) => ({
-                    value: key,
-                    itemText: key,
-                }));
-                return [plan, options.length ? options : undefined];
-            }),
-        );
     }
 
     /**
@@ -907,46 +826,6 @@ export class MasBaselineCards extends LitElement {
         </section>`;
     }
 
-    #disclaimerTemplate(plan) {
-        const PLAN = plan.toUpperCase();
-        const key = this.disclaimers[plan] ?? '';
-        const status = this.disclaimerKeys?.find((entry) => entry.key === key)?.status;
-        const unknown = this.#isUnknownDisclaimer(plan);
-        let message = nothing;
-        if (unknown) {
-            message = html`<sp-help-text slot="negative-help-text" variant="negative"
-                >Not a key of the ${BASELINE_SOURCE_LOCALE} dictionary.</sp-help-text
-            >`;
-        } else if (!key && this.disclaimerKeys) {
-            message = html`<sp-help-text slot="help-text">${PLAN} cards will have no legal disclaimer.</sp-help-text>`;
-        }
-        return html`<div class="disclaimer" data-plan=${plan}>
-            <sp-field-label for="disclaimer-${plan}">${PLAN} legal disclaimer</sp-field-label>
-            <div class="disclaimer-input">
-                <sp-combobox
-                    id="disclaimer-${plan}"
-                    placeholder="No legal disclaimer"
-                    .options=${this.#disclaimerOptions[plan]}
-                    .value=${key}
-                    ?pending=${!this.disclaimerKeys}
-                    ?invalid=${unknown}
-                    @input=${(event) => (this.disclaimerQueries = { ...this.disclaimerQueries, [plan]: event.target.value })}
-                    @change=${(event) => this.#setDisclaimer(plan, event.target.value)}
-                    >${message}</sp-combobox
-                >
-                ${status ? html`<mas-fragment-status variant=${status.toLowerCase()}></mas-fragment-status>` : nothing}
-            </div>
-        </div>`;
-    }
-
-    get #disclaimersTemplate() {
-        return html`<section class="form-field step" ?inert=${this.running}>
-            <h2>3 · Legal disclaimer</h2>
-            <p class="hint">Placeholder shown in the callout of the cards of each plan.</p>
-            <div class="disclaimers">${PLAN_TYPES.map((plan) => this.#disclaimerTemplate(plan))}</div>
-        </section>`;
-    }
-
     #differenceTemplate({ label, existing, planned }) {
         return html`<div class="item-difference">
             <dt>${label}</dt>
@@ -1023,7 +902,7 @@ export class MasBaselineCards extends LitElement {
             </sp-table>`;
         }
         return html`<section class="form-field step">
-            <h2 id="items-heading" tabindex="-1">4 · What will be created</h2>
+            <h2 id="items-heading" tabindex="-1">3 · What will be created</h2>
             <p class="hint">
                 Existing items are reused, with baselines enabled on those that miss them, so running again only creates what is
                 missing.
@@ -1049,8 +928,7 @@ export class MasBaselineCards extends LitElement {
 
     render() {
         return html`<div class="page-container">
-            ${this.#headerTemplate} ${this.#cardsTemplate} ${this.#offersTemplate} ${this.#disclaimersTemplate}
-            ${this.#itemsTemplate}
+            ${this.#headerTemplate} ${this.#cardsTemplate} ${this.#offersTemplate} ${this.#itemsTemplate}
         </div>`;
     }
 }

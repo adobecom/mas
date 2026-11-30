@@ -174,8 +174,7 @@ export default [
             margin-bottom: 10px;
         }
 
-        .plans,
-        .disclaimers {
+        .plans {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 24px;
@@ -200,25 +199,6 @@ export default [
             mas-offer-field {
                 flex: 1;
                 min-width: 0;
-            }
-        }
-
-        .disclaimer sp-field-label {
-            padding-top: 0;
-        }
-
-        .disclaimer-input {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-
-            sp-combobox {
-                flex: 1;
-                min-width: 0;
-            }
-
-            mas-fragment-status {
-                margin-block-start: 5px;
             }
         }
 

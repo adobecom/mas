@@ -683,10 +683,7 @@ describe('baseline-cards-runner', () => {
     describe('reuse', () => {
         const freeTrialCta = (osi) => `<a data-analytics-id="free-trial" data-wcs-osi="${osi}">Free trial</a>`;
         const withFields = (item, fields) => ({ ...item, fields: [...item.fields, ...fields] });
-        const planCard = withFields(card('abm'), [
-            { name: 'ctas', values: [freeTrialCta('abm-trial-osi')] },
-            { name: 'callout', values: ['<p>{{cc-pricing-legal-disclaimer-abm}}</p>'] },
-        ]);
+        const planCard = withFields(card('abm'), [{ name: 'ctas', values: [freeTrialCta('abm-trial-osi')] }]);
         const labelledCollection = withFields(collection('abm'), [{ name: 'label', values: ['CC Pro'] }]);
         const withValues = (item, name, values) =>
             existingFragment(
@@ -696,7 +693,6 @@ describe('baseline-cards-runner', () => {
 
         for (const [item, name, values] of [
             [planCard, 'ctas', [freeTrialCta('other-trial-osi')]],
-            [planCard, 'callout', ['<p>{{cc-pricing-legal-disclaimer-m2m}}</p>']],
             [labelledCollection, 'label', ['CC: Pro']],
         ]) {
             it(`reports an existing ${item.type} with another ${name} as a conflict, with another identity`, () => {
@@ -707,26 +703,16 @@ describe('baseline-cards-runner', () => {
             });
         }
 
-        it('reuses an existing card whose CTAs & callout only differ in markup', () => {
+        it('reuses an existing card whose CTAs only differ in markup', () => {
             const fragment = existingFragment(planCard, [
                 ...card('abm').fields,
                 {
                     name: 'ctas',
                     values: ['<a class="con-button" data-wcs-osi="abm-trial-osi" data-analytics-id="free-trial">Try</a>'],
                 },
-                { name: 'callout', values: ['<p class="note">{{cc-pricing-legal-disclaimer-abm}}</p>'] },
             ]);
 
             expect(reuse(planCard, fragment).status).to.equal(ITEM_STATUS.EXISTS);
-        });
-
-        it('reports an existing card with a static callout as a conflict when its plan has no disclaimer', () => {
-            const fragment = existingFragment(card('abm'), [
-                ...card('abm').fields,
-                { name: 'callout', values: ['<p>Billed monthly.</p>'] },
-            ]);
-
-            expect(reuse(card('abm'), fragment).status).to.equal(ITEM_STATUS.CONFLICT);
         });
 
         it('reports an existing fragment of another model as a conflict, naming only its model', () => {

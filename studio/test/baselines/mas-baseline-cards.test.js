@@ -13,7 +13,6 @@ import { clearProductCache } from '../../src/services/product-api.js';
 
 const CARD_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const FOLDER = '/content/dam/mas/acom-cc/en_US/mini-compare';
-const DICTIONARY = '/content/dam/mas/acom-cc/en_US/dictionary';
 
 const wcsOffer = (commitment, term) => ({
     productArrangementCode: 'ccsn_direct_individual',
@@ -63,15 +62,6 @@ const createCard = ({
     ],
 });
 
-const dictionaryEntry = (key, status) => ({ path: `${DICTIONARY}/${key}`, status, fields: [{ name: 'key', values: [key] }] });
-
-const DICTIONARY_ENTRIES = [
-    dictionaryEntry('cc-pricing-legal-disclaimer-abm', 'PUBLISHED'),
-    dictionaryEntry('cc-pricing-legal-disclaimer-abm-edu', 'PUBLISHED'),
-    dictionaryEntry('cc-pricing-legal-disclaimer-puf', 'DRAFT'),
-    dictionaryEntry('cc-pricing-buy-now', 'PUBLISHED'),
-];
-
 const notFound = () => Object.assign(new Error('Fragment not found'), { status: 404 });
 
 describe('mas-baseline-cards', () => {
@@ -106,7 +96,6 @@ describe('mas-baseline-cards', () => {
                     },
                 },
             },
-            searchFragmentList: sandbox.stub().resolves(DICTIONARY_ENTRIES),
             createFragment: sandbox
                 .stub()
                 .callsFake(async ({ modelId, parentPath, name, fields = [], data = {}, tags = [] }) => {
@@ -126,11 +115,7 @@ describe('mas-baseline-cards', () => {
         };
     };
 
-    const mount = async () => {
-        const el = await fixture(html`<mas-baseline-cards></mas-baseline-cards>`);
-        await waitUntil(() => el.disclaimerKeys, 'dictionary keys not loaded');
-        return el;
-    };
+    const mount = () => fixture(html`<mas-baseline-cards></mas-baseline-cards>`);
 
     const query = (el, selector) => el.shadowRoot.querySelector(selector);
     const createButton = (el) => query(el, '.create-actions sp-button');
@@ -275,23 +260,6 @@ describe('mas-baseline-cards', () => {
         expect(getById.callCount).to.equal(2);
     });
 
-    it('preselects the ABM & PUF legal disclaimers of acom-cc and warns about M2M cards without one', async () => {
-        const el = await mount();
-
-        expect(query(el, '#disclaimer-abm').value).to.equal('cc-pricing-legal-disclaimer-abm');
-        expect([...el.shadowRoot.querySelectorAll('sp-combobox')].map(({ disabled }) => disabled)).to.deep.equal([
-            false,
-            false,
-            false,
-        ]);
-        expect(query(el, '#disclaimer-puf').value).to.equal('cc-pricing-legal-disclaimer-puf');
-        expect(query(el, '#disclaimer-m2m').value).to.equal('');
-        expect(query(el, '.disclaimer[data-plan="puf"] mas-fragment-status').getAttribute('variant')).to.equal('draft');
-        expect(query(el, '.disclaimer[data-plan="m2m"] sp-help-text').textContent.trim()).to.equal(
-            'M2M cards will have no legal disclaimer.',
-        );
-    });
-
     it('disables Create without cards and while an offer is invalid', async () => {
         const el = await mount();
         expect(createButton(el).disabled).to.be.true;
@@ -305,33 +273,6 @@ describe('mas-baseline-cards', () => {
         expect(offerField(el, 'm2m').error).to.equal('The offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.');
         expect(createButton(el).disabled).to.be.true;
     });
-
-    for (const plan of ['abm', 'm2m', 'puf']) {
-        it(`blocks Create for an unknown ${plan.toUpperCase()} disclaimer until it is cleared`, async () => {
-            const el = await mount();
-            await pasteLinks(el, CARD_ID);
-            await waitForCreatable(el, 3);
-            const disclaimer = query(el, `#disclaimer-${plan}`);
-
-            disclaimer.value = 'unknown-disclaimer';
-            disclaimer.dispatchEvent(new Event('change'));
-            await el.updateComplete;
-
-            expect(disclaimer.invalid).to.be.true;
-            expect(query(el, `#disclaimer-${plan} sp-help-text`).textContent.trim()).to.equal(
-                'Not a key of the en_US dictionary.',
-            );
-            expect(createButton(el).disabled).to.be.true;
-            createButton(el).click();
-            expect(repository.createFragment.called).to.be.false;
-
-            disclaimer.value = '';
-            disclaimer.dispatchEvent(new Event('change'));
-            await waitForCreatable(el, 3);
-
-            expect(disclaimer.invalid).to.be.false;
-        });
-    }
 
     it('reports a conflict in a negative toast, keeps unsaved changes and does not retry it', async () => {
         const el = await mount();
@@ -668,14 +609,9 @@ describe('mas-baseline-cards', () => {
         await waitForCreatable(el, 5);
         const accessibleName = (id) => query(el, `#${id}`).focusElement.getAttribute('aria-label');
 
-        await waitUntil(() => accessibleName('disclaimer-m2m'), 'field labels not applied');
+        await waitUntil(() => accessibleName('links'), 'field labels not applied');
         expect(accessibleName('links')).to.equal('Links to the ABM cards');
         expect(accessibleName('collection-label')).to.equal('Collection label');
-        expect(['abm', 'm2m', 'puf'].map((plan) => accessibleName(`disclaimer-${plan}`))).to.deep.equal([
-            'ABM legal disclaimer',
-            'M2M legal disclaimer',
-            'PUF legal disclaimer',
-        ]);
         const field = offerField(el, 'm2m', 'trialOsi');
         const group = field.shadowRoot.querySelector('[role="group"]');
         expect(field.shadowRoot.getElementById(group.getAttribute('aria-labelledby')).textContent.trim()).to.equal(
@@ -704,24 +640,6 @@ describe('mas-baseline-cards', () => {
 
         expect(offerButton(el, 'm2m').hasAttribute('aria-invalid')).to.be.false;
         expect(offerButton(el, 'm2m').hasAttribute('aria-describedby')).to.be.false;
-    });
-
-    it('associates an unknown disclaimer error with its disclaimer field', async () => {
-        const el = await mount();
-        const disclaimer = query(el, '#disclaimer-puf');
-
-        disclaimer.value = 'unknown-disclaimer';
-        disclaimer.dispatchEvent(new Event('change'));
-        await el.updateComplete;
-        await disclaimer.updateComplete;
-
-        const input = disclaimer.focusElement;
-        expect(input.getAttribute('aria-invalid')).to.equal('true');
-        const [helpTextId] = input.getAttribute('aria-describedby').split(' ');
-        const slot = disclaimer.shadowRoot.getElementById(helpTextId).querySelector('slot');
-        expect(slot.assignedElements().map(({ textContent }) => textContent.trim())).to.deep.equal([
-            'Not a key of the en_US dictionary.',
-        ]);
     });
 
     it('opens the offer selector of an offer field with the keyboard', async () => {
@@ -766,22 +684,6 @@ describe('mas-baseline-cards', () => {
         expect(removeButton(el, 'm2m')).to.be.null;
     });
 
-    it('filters the disclaimer options as a key is typed and shows them all once one is picked', async () => {
-        const el = await mount();
-        const disclaimer = query(el, '#disclaimer-abm');
-        expect(disclaimer.options).to.have.length(DICTIONARY_ENTRIES.length);
-
-        disclaimer.value = 'EDU';
-        disclaimer.dispatchEvent(new Event('input'));
-        await el.updateComplete;
-        expect(disclaimer.options.map(({ value }) => value)).to.deep.equal(['cc-pricing-legal-disclaimer-abm-edu']);
-
-        disclaimer.value = 'cc-pricing-legal-disclaimer-abm-edu';
-        disclaimer.dispatchEvent(new Event('change'));
-        await el.updateComplete;
-        expect(disclaimer.options).to.have.length(DICTIONARY_ENTRIES.length);
-    });
-
     it('goes back to the Baselines page, except during a run', async () => {
         Store.page.set(PAGE_NAMES.BASELINE_CARDS);
         const el = await mount();
@@ -806,44 +708,6 @@ describe('mas-baseline-cards', () => {
 
         back.click();
         await waitUntil(() => Store.page.value === PAGE_NAMES.BASELINES, 'not back on the Baselines page');
-    });
-
-    it('reports a dictionary that cannot be loaded and leaves the disclaimers empty', async () => {
-        const error = new Error('Failed to search fragments.');
-        repository.searchFragmentList.rejects(error);
-
-        const el = await mount();
-
-        expect(el.disclaimerKeys).to.deep.equal([]);
-        expect(repository.processError.calledOnceWithExactly(error, 'Could not load the dictionary.')).to.be.true;
-        expect(query(el, '#disclaimer-abm').value).to.equal('');
-        expect(query(el, '#disclaimer-abm').pending).to.be.false;
-    });
-
-    it('loads the dictionary of the new surface and ignores the one of the previous surface', async () => {
-        let releaseFirst;
-        const firstLoad = new Promise((resolve) => (releaseFirst = resolve));
-        repository.searchFragmentList.onFirstCall().returns(firstLoad);
-        repository.searchFragmentList.onSecondCall().resolves([
-            {
-                path: '/content/dam/mas/express/en_US/dictionary/express-legal-disclaimer-abm',
-                status: 'PUBLISHED',
-                fields: [{ name: 'key', values: ['express-legal-disclaimer-abm'] }],
-            },
-        ]);
-        const el = await fixture(html`<mas-baseline-cards></mas-baseline-cards>`);
-
-        Store.search.set((prev) => ({ ...prev, path: 'express' }));
-        await waitUntil(() => el.disclaimerKeys, 'express dictionary not loaded');
-        releaseFirst(DICTIONARY_ENTRIES);
-        await firstLoad;
-        await el.updateComplete;
-
-        expect(repository.searchFragmentList.secondCall.args[0]).to.deep.equal({
-            path: '/content/dam/mas/express/en_US/dictionary',
-        });
-        expect(el.disclaimerKeys.map(({ key }) => key)).to.deep.equal(['express-legal-disclaimer-abm']);
-        expect(query(el, '#disclaimer-abm').value).to.equal('express-legal-disclaimer-abm');
     });
 
     it('asks to confirm leaving the page once something is entered, until all items are created', async () => {
@@ -886,22 +750,6 @@ describe('mas-baseline-cards', () => {
         await waitUntil(() => statuses(el).includes('conflict'), 'changed card not reported');
 
         expect(statuses(el)).to.deep.equal(['created', 'created', 'conflict', 'created', 'created']);
-        expect(el.hasChanges).to.be.true;
-    });
-
-    it('shows a created card as a conflict once its disclaimer changes', async () => {
-        const el = await mount();
-        await pasteLinks(el, CARD_ID);
-        await waitForCreatable(el, 3);
-
-        createButton(el).click();
-        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
-        const disclaimer = query(el, '#disclaimer-abm');
-        disclaimer.value = 'cc-pricing-buy-now';
-        disclaimer.dispatchEvent(new Event('change'));
-        await waitUntil(() => statuses(el).includes('conflict'), 'changed card not reported');
-
-        expect(statuses(el)).to.deep.equal(['created', 'conflict', 'created']);
         expect(el.hasChanges).to.be.true;
     });
 
@@ -1099,7 +947,6 @@ describe('mas-baseline-cards', () => {
         await el.updateComplete;
 
         expect(statuses(el)).to.have.length(3);
-        expect(query(el, '#disclaimer-abm').value).to.equal('cc-pricing-legal-disclaimer-abm');
 
         release();
         await waitUntil(() => !el.running, 'run not finished');
@@ -1110,7 +957,7 @@ describe('mas-baseline-cards', () => {
         expect(query(el, '.link-error').textContent).to.equal('Surface acom-cc, not express.');
     });
 
-    it('has unsaved changes when the label or a disclaimer differs from its default', async () => {
+    it('has unsaved changes when the label is set', async () => {
         const el = await mount();
         expect(el.hasChanges).to.be.false;
 
@@ -1120,14 +967,6 @@ describe('mas-baseline-cards', () => {
         expect(el.hasChanges).to.be.true;
         label.value = ' ';
         label.dispatchEvent(new Event('input'));
-        expect(el.hasChanges).to.be.false;
-
-        const disclaimer = query(el, '#disclaimer-m2m');
-        disclaimer.value = 'cc-pricing-buy-now';
-        disclaimer.dispatchEvent(new Event('change'));
-        expect(el.hasChanges).to.be.true;
-        disclaimer.value = '';
-        disclaimer.dispatchEvent(new Event('change'));
         expect(el.hasChanges).to.be.false;
     });
 
@@ -1141,7 +980,7 @@ describe('mas-baseline-cards', () => {
         expect(Store.confirmDialogOptions.get().title).to.equal('Unsaved changes');
     });
 
-    it('creates the items with the chosen disclaimers, then reuses them all on a second run', async () => {
+    it('creates the items, then reuses them all on a second run', async () => {
         const el = await mount();
         await pasteLinks(el, CARD_ID);
         await selectOffer(el, 'm2m', 'ccpro-m2m');
@@ -1164,15 +1003,6 @@ describe('mas-baseline-cards', () => {
         await el.updateComplete;
 
         expect(statuses(el)).to.deep.equal(Array(7).fill('created'));
-        const cards = createFragment.args.map(([fragment]) => fragment).filter(({ tags }) => tags?.length === 1);
-        const callouts = Object.fromEntries(
-            cards.map(({ tags, fields }) => [tags[0], fields.find(({ name }) => name === 'callout').values[0]]),
-        );
-        expect(callouts).to.deep.equal({
-            'mas:plan_type/abm': '<p>{{cc-pricing-legal-disclaimer-abm}}</p>',
-            'mas:plan_type/m2m': '',
-            'mas:plan_type/puf': '<p>{{cc-pricing-legal-disclaimer-puf}}</p>',
-        });
 
         fixtureCleanup();
         const createCount = createFragment.callCount;

@@ -28,12 +28,7 @@ const MODEL_IDS = {
 };
 const MODEL_TITLES = { baseline: 'Card', card: 'Card', collection: 'Collection' };
 const ENABLE_BASELINES = 'enableBaselines';
-const DISCLAIMER_KEY_PATTERN = /\{\{([^}]+)\}\}/;
 const readField = (name) => (fragment) => fieldValues(fragment, name);
-const readDisclaimerKey = (fragment) => {
-    const [callout] = fieldValues(fragment, 'callout');
-    return [callout?.match(DISCLAIMER_KEY_PATTERN)?.[1] ?? callout ?? ''];
-};
 const readTrialOsi = (fragment) => [getTrialOsi(fragment) ?? ''];
 const identityField = (name, label, readItem) => ({ name, label, read: readField(name), readItem });
 const BASELINES_READER = identityField(ENABLE_BASELINES, 'Baselines enabled');
@@ -49,7 +44,6 @@ const IDENTITY_READERS = {
         identityField('variant', 'Variant'),
         BASELINES_READER,
         { name: 'trialOsi', label: 'Free trial offer (OSI)', read: readTrialOsi },
-        { name: 'disclaimer', label: 'Legal disclaimer', read: readDisclaimerKey },
     ],
     collection: [identityField('cards', 'Cards', (item) => item.cards), BASELINES_READER, identityField('label', 'Label')],
 };
@@ -75,8 +69,8 @@ const sameValues = (values, expected) =>
 
 /**
  * Values of the fragment at an item path that differ from the item's: its model only when that differs, else `variant`
- * for a baseline, `osi`, `variant`, `enableBaselines`, free trial OSI & disclaimer key (else static callout) for a card,
- * or `cards`, `enableBaselines` & `label` for a collection.
+ * for a baseline, `osi`, `variant`, `enableBaselines` & free trial OSI for a card, or `cards`, `enableBaselines` &
+ * `label` for a collection.
  * @returns {(Difference & { name: string })[]}
  */
 function findDifferences(item, fragment) {

@@ -77,8 +77,8 @@ The rich text fields of the card model (`badge`, `trialBadge`, `prices`, `shortD
 
 The tree vocabulary:
 
-- kept: `paragraph`, `header` (`style` `h1`…`h6`), `unordered-list`, `ordered-list`, `list-item`, `line-break`, `link` (`data: { href, target }`, `https:`, `mailto:` and `tel:` only, unwrapped otherwise; `value` is the Odin plain label, `content` its inline nodes, keeping its spaces and formatting), `text` with `bold`, `italic`, `underline` and `strikethrough` variants (resolved strikethrough prices included);
-- unwrapped (content kept): `span`, `div`, `sup`, `sub`, `small` and unknown elements (logged);
+- kept: `paragraph`, `header` (`style` `h1`…`h6`), `unordered-list`, `ordered-list`, `list-item`, `line-break`, `link` (`data: { href, target }`, `https:`, `mailto:` and `tel:` only, unwrapped otherwise; `value` is the Odin plain label, `content` its inline nodes, keeping its spaces and formatting), `text` with `bold`, `italic`, `underline` and `strikethrough` variants, and `span` (`data: { class }` or `{ template }`, `format`): a rendered price (`is="inline-price"`) is kept as its tree of `span` nodes for consumers to style it as adobe.com does, in a wrapper keeping only its `data-template` (`<span data-template="price"><span class="price …">…</span></span>` in html); its other attributes, hidden spans and non `span` elements are dropped;
+- unwrapped (content kept), outside prices: `span`, `div`, `sup`, `sub`, `small` and unknown elements (logged);
 - dropped: hidden (`.disabled`, `sr-only`) and unsafe (`script`, `style`, `iframe`…) elements, and, logged as errors, elements that aren't rich text (checkout links, `img`, `button`, `merch-icon`, `mas-mnemonic`).
 
 The effective type is part of the request key (`.y-<type>`, e.g. `req-<id>-fr_FR.y-html`, DLV-0001), so each type is cached apart.

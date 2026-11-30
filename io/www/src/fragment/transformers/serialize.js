@@ -43,11 +43,28 @@ const LINK_SCHEMES = /^(https:|mailto:|tel:)/i;
 
 const attributesOf = (node) => Object.fromEntries(node.attrs.map(({ name, value }) => [name, value]));
 const normalizeSpaces = (value) => value.replace(/[ \t\n\r\f]+/g, ' ');
-const isInline = (node) => node.nodeType === 'text' || node.nodeType === 'link' || node.nodeType === 'line-break';
+const INLINE = new Set(['text', 'link', 'line-break', 'span']);
+const isInline = (node) => INLINE.has(node.nodeType);
+const isHidden = (tag, classes) => DROPPED.has(tag) || classes.includes('disabled');
 
 /** inline nodes of a node list, blocks flattened */
 const inlineOf = (nodes) => nodes.flatMap((node) => (isInline(node) ? [node] : inlineOf(node.content)));
-const valueOf = (nodes) => nodes.map(({ value = '' }) => value).join('');
+
+/** inline text of nodes, prices included */
+const valueOf = (nodes) => nodes.map((node) => node.value ?? (node.nodeType === 'span' ? valueOf(node.content) : '')).join('');
+
+/** tree of a rendered price: its spans with their classes only, hidden ones dropped, other elements unwrapped */
+function priceNodes(node) {
+    return node.childNodes.flatMap((child) => {
+        if (child.nodeName === '#text') return [{ nodeType: 'text', value: child.value }];
+        if (!child.tagName) return [];
+        const { class: className } = attributesOf(child);
+        if (isHidden(child.tagName, (className ?? '').split(/\s+/))) return [];
+        const content = priceNodes(child);
+        if (child.tagName !== 'span') return content;
+        return [{ nodeType: 'span', ...(className && { data: { class: className } }), content }];
+    });
+}
 
 function pushText(container, value, variants) {
     const last = container.at(-1);
@@ -65,7 +82,7 @@ function visit(node, container, variants, report) {
     const tag = node.tagName;
     const attributes = attributesOf(node);
     const classes = (attributes.class ?? '').split(/\s+/);
-    if (DROPPED.has(tag) || classes.includes('disabled')) return;
+    if (isHidden(tag, classes)) return;
     if (REJECTED.has(tag) || attributes.is === 'checkout-link' || (tag === 'a' && attributes['data-wcs-osi'])) {
         return report(`rejected <${tag}${attributes.is ? ` is="${attributes.is}"` : ''}>`, true);
     }
@@ -79,6 +96,19 @@ function visit(node, container, variants, report) {
         return;
     }
     if (tag === 'br') return container.push({ nodeType: 'line-break' });
+    // a rendered price: its sanitized span tree, in a wrapper keeping its template only (`is` being a client hook)
+    if (attributes.is === 'inline-price') {
+        const content = priceNodes(node);
+        if (!valueOf(content).trim()) return;
+        const template = attributes['data-template'];
+        const format = variants.length ? { variants: [...new Set(variants)] } : undefined;
+        return container.push({
+            nodeType: 'span',
+            ...(template && { data: { template } }),
+            content,
+            ...(format && { format }),
+        });
+    }
     if (VARIANTS[tag]) return children(container, [...variants, VARIANTS[tag]]);
     if (tag === 'a') {
         const href = attributes.href?.trim();
@@ -156,14 +186,20 @@ const escapeHtml = (value) =>
 const HTML_VARIANTS = { bold: 'strong', italic: 'em', underline: 'u', strikethrough: 's' };
 const HTML_BLOCKS = { paragraph: 'p', 'unordered-list': 'ul', 'ordered-list': 'ol', 'list-item': 'li' };
 
+const withVariants = (node, html) =>
+    (node.format?.variants ?? []).reduce(
+        (wrapped, variant) => `<${HTML_VARIANTS[variant]}>${wrapped}</${HTML_VARIANTS[variant]}>`,
+        html,
+    );
+
 function toHtml(nodes) {
     return nodes
         .map((node) => {
-            if (node.nodeType === 'text') {
-                return (node.format?.variants ?? []).reduce(
-                    (html, variant) => `<${HTML_VARIANTS[variant]}>${html}</${HTML_VARIANTS[variant]}>`,
-                    escapeHtml(node.value),
-                );
+            if (node.nodeType === 'text') return withVariants(node, escapeHtml(node.value));
+            if (node.nodeType === 'span') {
+                const { class: className, template } = node.data ?? {};
+                const attributes = `${className ? ` class="${escapeHtml(className)}"` : ''}${template ? ` data-template="${escapeHtml(template)}"` : ''}`;
+                return withVariants(node, `<span${attributes}>${toHtml(node.content)}</span>`);
             }
             if (node.nodeType === 'line-break') return '<br>';
             if (node.nodeType === 'link') {
@@ -182,6 +218,7 @@ function toText(nodes) {
         .map((node) => {
             if (node.nodeType === 'line-break') return '\n';
             if (node.nodeType === 'link') return toText(node.content);
+            if (node.nodeType === 'span') return valueOf(node.content);
             if (isInline(node)) return node.value;
             return `\n${toText(node.content)}\n`;
         })

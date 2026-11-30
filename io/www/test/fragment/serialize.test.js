@@ -49,9 +49,19 @@ describe('serialize transformer', () => {
                         { nodeType: 'text', value: ',' },
                         { nodeType: 'line-break' },
                         { nodeType: 'text', value: 'see ' },
-                        { nodeType: 'link', data: { href: 'https://www.adobe.com/terms', target: '_blank' }, value: 'terms' },
+                        {
+                            nodeType: 'link',
+                            data: { href: 'https://www.adobe.com/terms', target: '_blank' },
+                            value: 'terms',
+                            content: [{ nodeType: 'text', value: 'terms' }],
+                        },
                         { nodeType: 'text', value: ' & ' },
-                        { nodeType: 'link', data: { href: 'mailto:a@adobe.com' }, value: 'us' },
+                        {
+                            nodeType: 'link',
+                            data: { href: 'mailto:a@adobe.com' },
+                            value: 'us',
+                            content: [{ nodeType: 'text', value: 'us' }],
+                        },
                     ],
                 },
                 {
@@ -113,9 +123,52 @@ describe('serialize transformer', () => {
             { nodeType: 'paragraph', content: [{ nodeType: 'text', value: 'unwrapped' }] },
             {
                 nodeType: 'paragraph',
-                content: [{ nodeType: 'link', data: { href: 'tel:123' }, value: 'call' }, { nodeType: 'line-break' }],
+                content: [
+                    {
+                        nodeType: 'link',
+                        data: { href: 'tel:123' },
+                        value: 'call',
+                        content: [{ nodeType: 'text', value: 'call' }],
+                    },
+                    { nodeType: 'line-break' },
+                ],
             },
         ]);
+    });
+
+    it('keeps the spaces of link labels, trimming them at block edges only', async () => {
+        const description = html('<p><a href="https://adobe.com"> Get</a><a href="https://adobe.com"> more </a>apps.</p>');
+        const { description: text } = await run('text', { description: structuredClone(description) });
+        expect(text.value).to.equal('Get more apps.');
+        const { description: json } = await run('json', { description: structuredClone(description) });
+        expect(json.json[0].content.map(({ value }) => value)).to.deep.equal(['Get', ' more ', 'apps.']);
+        const { description: markup } = await run('html', { description });
+        expect(markup.value).to.equal('<p><a href="https://adobe.com">Get</a><a href="https://adobe.com"> more </a>apps.</p>');
+    });
+
+    it('keeps the inherited and nested formatting of link labels', async () => {
+        const description = html(
+            '<p><strong>Read <a href="https://adobe.com">important <em>terms</em><br>now</a></strong></p><a href="tel:1"><h3>call</h3></a>',
+        );
+        const { description: json } = await run('json', { description: structuredClone(description) });
+        expect(json.json[0].content[1]).to.deep.equal({
+            nodeType: 'link',
+            data: { href: 'https://adobe.com' },
+            value: 'important termsnow',
+            content: [
+                { nodeType: 'text', value: 'important ', format: { variants: ['bold'] } },
+                { nodeType: 'text', value: 'terms', format: { variants: ['bold', 'italic'] } },
+                { nodeType: 'line-break' },
+                { nodeType: 'text', value: 'now', format: { variants: ['bold'] } },
+            ],
+        });
+        const { description: markup } = await run('html', { description: structuredClone(description) });
+        expect(markup.value).to.equal(
+            '<p><strong>Read </strong><a href="https://adobe.com"><strong>important </strong><em><strong>terms</strong></em>' +
+                '<br><strong>now</strong></a></p><p><a href="tel:1">call</a></p>',
+        );
+        const { description: text } = await run('text', { description });
+        expect(text.value).to.equal('Read important terms\nnow\ncall');
     });
 
     it('drops unsafe links and non rich text elements, and reports them', async () => {

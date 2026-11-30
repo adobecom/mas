@@ -57,7 +57,7 @@ An api key is accepted if it is listed, as a literal or a `/regex/`, in `API_KEY
 | `concierge-conversation-service`              | none                       |
 | `acom-bc-service`                             | none                       |
 
-The `apiKeyDefaults` State configuration (`{ "<apiKey or /regex/>": { "surface": "…", "type": "…" } }`) is merged over them, and over the legacy `apiKeySurfaces` one (`{ "<apiKey or /regex/>": "<surface>" }`), so a workspace can add or change defaults without a deployment.
+The legacy `apiKeySurfaces` State configuration (`{ "<apiKey or /regex/>": "<surface>" }`) overrides their surface, and the `apiKeyDefaults` one (`{ "<apiKey or /regex/>": { "surface": "…", "type": "…" } }`) overrides both, so a workspace can add or change defaults without a deployment. Api key settings (`apiKeys`, `apiKeySurfaces`, `apiKeyDefaults`) are read from the State configuration only, never from request parameters.
 
 ### Surface resolution
 
@@ -77,7 +77,7 @@ The rich text fields of the card model (`badge`, `trialBadge`, `prices`, `shortD
 
 The tree vocabulary:
 
-- kept: `paragraph`, `header` (`style` `h1`…`h6`), `unordered-list`, `ordered-list`, `list-item`, `line-break`, `link` (`data: { href, target }`, `https:`, `mailto:` and `tel:` only, unwrapped otherwise), `text` with `bold`, `italic`, `underline` and `strikethrough` variants (resolved strikethrough prices included);
+- kept: `paragraph`, `header` (`style` `h1`…`h6`), `unordered-list`, `ordered-list`, `list-item`, `line-break`, `link` (`data: { href, target }`, `https:`, `mailto:` and `tel:` only, unwrapped otherwise; `value` is the Odin plain label, `content` its inline nodes, keeping its spaces and formatting), `text` with `bold`, `italic`, `underline` and `strikethrough` variants (resolved strikethrough prices included);
 - unwrapped (content kept): `span`, `div`, `sup`, `sub`, `small` and unknown elements (logged);
 - dropped: hidden (`.disabled`, `sr-only`) and unsafe (`script`, `style`, `iframe`…) elements, and, logged as errors, elements that aren't rich text (checkout links, `img`, `button`, `merch-icon`, `mas-mnemonic`).
 

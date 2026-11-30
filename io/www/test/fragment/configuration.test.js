@@ -25,6 +25,22 @@ describe('loadConfiguration', () => {
         expect(merged.wcsConfiguration).to.deep.equal([HARDCODED_PROD_WCS]);
     });
 
+    it('ignores api key settings passed as request parameters', async () => {
+        const params = {
+            apiKeys: ['evil-key'],
+            apiKeySurfaces: { AdobeExpressWeb: 'acom' },
+            apiKeyDefaults: { AdobeExpressWeb: { surface: 'acom' } },
+        };
+        const merged = await loadConfiguration(makeContext(params), 0);
+        expect(merged).to.not.have.any.keys('apiKeys', 'apiKeySurfaces', 'apiKeyDefaults');
+        const state = new MockState();
+        await state.put('configuration', JSON.stringify({ apiKeySurfaces: { AdobeExpressWeb: 'sandbox' } }));
+        resetCache();
+        const withState = await loadConfiguration(makeContext({ state, ...params }), 0);
+        expect(withState.apiKeySurfaces).to.deep.equal({ AdobeExpressWeb: 'sandbox' });
+        expect(withState).to.not.have.any.keys('apiKeys', 'apiKeyDefaults');
+    });
+
     it('lets state override hardcoded prod wcs row by env', async () => {
         const state = new MockState();
         const override = { wcsURL: 'https://stage.example/wca', env: 'prod' };
@@ -140,6 +156,13 @@ describe('getApiKeyDefaults', () => {
 
     it('maps api keys to their legacy surface', () => {
         expect(getApiKeyDefaults({ api_key: 'my-key', apiKeySurfaces })).to.deep.equal({ surface: 'acom' });
+    });
+
+    it('lets the legacy surface override the hardcoded one', () => {
+        expect(getApiKeyDefaults({ api_key: 'AdobeExpressWeb', apiKeySurfaces })).to.deep.equal({ surface: 'ccd' });
+        expect(
+            getApiKeyDefaults({ api_key: 'CreativeCloud_v6_4', apiKeySurfaces: { '/^CreativeCloud_v\\d+_\\d+$/': 'sandbox' } }),
+        ).to.deep.equal({ surface: 'sandbox' });
     });
 
     it('merges apiKeyDefaults over the hardcoded and legacy surface ones', () => {

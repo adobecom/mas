@@ -4119,6 +4119,95 @@
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
+                                describe('feature rows', () => {
+                                    const LOGO = { icon: 'https://example.com/logo.svg', alt: 'Logo', link: '' };
+                                    const OWN_LOGO = { icon: 'https://example.com/own-logo.svg', alt: 'Own logo', link: '' };
+                                    const mountPlans = async (id, baseline, own) => {
+                                        const editor = document.createElement('merch-card-editor');
+                                        editor.isVariation = false;
+                                        editor.fragmentStore = generateFragmentStore(
+                                            new Fragment({
+                                                ...structuredClone(baseMockData),
+                                                id,
+                                                path: `/content/dam/mas/nala/en_US/${id}`,
+                                                fields: baseMockData.fields.map((field) => ({
+                                                    ...field,
+                                                    values: field.name === 'variant' ? ['plans'] : [],
+                                                })),
+                                            }),
+                                            null,
+                                            { lazy: true },
+                                        );
+                                        const html = (items) =>
+                                            editor.createIncludedElement('Included', items.values, items.bullets, '').outerHTML;
+                                        const parent = new Fragment({
+                                            fields: [{ name: 'whatsIncluded', values: [html(baseline)] }],
+                                        });
+                                        editor.baselinesController.parent = parent;
+                                        editor.baselinesController.hostUpdate = () => {};
+                                        editor.fragmentStore.setBaselineParent(parent);
+                                        if (own) editor.fragmentStore.updateField('whatsIncluded', [html(own)]);
+                                        document.body.append(editor);
+                                        await editor.updateComplete;
+                                        return editor;
+                                    };
+                                    const rowNotes = (editor) =>
+                                        [...editor.querySelectorAll('#whatsIncluded .feature-row-item')].map((row) =>
+                                            (row.querySelector('.field-status-indicator')?.textContent ?? '')
+                                                .replace(/\s+/g, ' ')
+                                                .trim(),
+                                        );
+                                    const unmount = (editor) => {
+                                        editor.remove();
+                                        editor.fragmentStore.previewStore.dispose();
+                                    };
+
+                                    it('shows From baseline under each inherited feature and logo row', async () => {
+                                        const editor = await mountPlans('wi-rows-baseline', {
+                                            values: [LOGO],
+                                            bullets: [BULLET],
+                                        });
+                                        expect(rowNotes(editor)).to.deep.equal(['From baseline', 'From baseline']);
+                                        unmount(editor);
+                                    });
+
+                                    it('restores an overridden feature row without opening the popup', async () => {
+                                        const editor = await mountPlans(
+                                            'wi-rows-feature',
+                                            { values: [], bullets: [BULLET] },
+                                            { values: [], bullets: [OWN_BULLET] },
+                                        );
+                                        expect(rowNotes(editor)).to.deep.equal(['Overridden. Overridden. Click to restore.']);
+                                        editor.querySelector('#whatsIncluded .feature-rows .field-status-restore-link').click();
+                                        await delay(0);
+                                        await editor.updateComplete;
+                                        expect(editor.whatsIncludedPopup?.open).to.not.be.true;
+                                        expect(editor.fragment.getField('whatsIncluded')).to.be.undefined;
+                                        expect(editor.whatsIncluded.bullets).to.deep.equal([BULLET]);
+                                        unmount(editor);
+                                    });
+
+                                    it('restores only the overridden logo row', async () => {
+                                        const editor = await mountPlans(
+                                            'wi-rows-logo',
+                                            { values: [LOGO], bullets: [BULLET] },
+                                            { values: [OWN_LOGO], bullets: [BULLET] },
+                                        );
+                                        expect(rowNotes(editor)).to.deep.equal([
+                                            'From baseline',
+                                            'Overridden. Overridden. Click to restore.',
+                                        ]);
+                                        editor
+                                            .querySelectorAll('#whatsIncluded .feature-row-item')[1]
+                                            .querySelector('.field-status-restore-link')
+                                            .click();
+                                        await delay(0);
+                                        expect(editor.whatsIncluded.values).to.deep.equal([LOGO]);
+                                        expect(editor.whatsIncluded.bullets).to.deep.equal([BULLET]);
+                                        unmount(editor);
+                                    });
+                                });
+
                                 it('restores the baseline label and inherits the field again', async () => {
                                     const editor = withBaselineWhatsIncluded(makeBaselineCard([]), 'Included', [BULLET]);
                                     ownWhatsIncluded(editor, 'Own label', [BULLET]);
@@ -4307,13 +4396,11 @@
                                         editor.addSection('whatsIncluded');
                                         document.body.append(editor);
                                         await editor.updateComplete;
-                                        editor
-                                            .querySelector('#whatsIncluded mas-whats-included-modal')
-                                            .dispatchEvent(
-                                                new CustomEvent('save', {
-                                                    detail: { tab: 'icon', label: '', items: [APPLICATION] },
-                                                }),
-                                            );
+                                        editor.querySelector('#whatsIncluded mas-whats-included-modal').dispatchEvent(
+                                            new CustomEvent('save', {
+                                                detail: { tab: 'icon', label: '', items: [APPLICATION] },
+                                            }),
+                                        );
                                         await editor.updateComplete;
                                         expect(editor.whatsIncluded.values).to.have.length(1);
                                         expect(editor.whatsIncludedDividerFromMarkup).to.equal(DIVIDER);

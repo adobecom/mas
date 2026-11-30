@@ -5,7 +5,7 @@ import '../fields/icon-picker-field.js';
 import '../fields/whats-included-modal.js';
 import { ADOBE_PRODUCTS } from '../constants/adobe-products.js';
 import { ICON_LIBRARY, renderSpIcon } from '../constants/icon-library.js';
-import { BASELINE_FIELD_STATE } from '../common/fields/item-status.js';
+import { BASELINE_FIELD_STATE, itemStatusIndicator } from '../common/fields/item-status.js';
 import '../aem/aem-tag-picker-field.js';
 import '../promotions/mas-promo-variation-geos.js';
 import { isPromoVariationPath } from '../promotions/promotion-model.js';
@@ -3348,14 +3348,39 @@ class MerchCardEditor extends LitElement {
         );
     }
 
+    /** The item note sits below the row, not inside it, so its restore link doesn't open the popup. */
+    #withItemStatus(row, listName, index, fieldState) {
+        return html`<div class="feature-row-item" @restore-field=${() => this.#restoreWhatsIncludedItemAt(listName, index)}>
+            ${row} ${itemStatusIndicator(fieldState)}
+        </div>`;
+    }
+
     get #featureRowsTemplate() {
         const { bullets, values } = this.whatsIncluded;
+        const states = this.whatsIncludedItems;
         const mcc = this.#isMiniCompareChartWhatsIncluded;
         const items = mcc ? values : bullets;
+        const listName = mcc ? 'values' : 'bullets';
         return html`
             <div class="feature-rows">
-                ${items.map((item, index) => this.#renderFeatureRow(item, index))}
-                ${this.#isProWhatsIncluded || mcc ? nothing : values.map((logo, index) => this.#renderLogoRow(logo, index))}
+                ${items.map((item, index) =>
+                    this.#withItemStatus(
+                        this.#renderFeatureRow(item, index),
+                        listName,
+                        index,
+                        states[listName][index]?.fieldState,
+                    ),
+                )}
+                ${this.#isProWhatsIncluded || mcc
+                    ? nothing
+                    : values.map((logo, index) =>
+                          this.#withItemStatus(
+                              this.#renderLogoRow(logo, index),
+                              'values',
+                              index,
+                              states.values[index]?.fieldState,
+                          ),
+                      )}
             </div>
             <sp-action-button
                 quiet
@@ -3494,7 +3519,10 @@ class MerchCardEditor extends LitElement {
         const field = event
             .composedPath()
             .find((element) => ['mas-included-field', 'mas-icon-picker-field'].includes(element.localName));
-        const index = event.currentTarget.getFieldIndex(field);
+        this.#restoreWhatsIncludedItemAt(listName, event.currentTarget.getFieldIndex(field));
+    }
+
+    #restoreWhatsIncludedItemAt(listName, index) {
         const { items, parentItem } = restoreParentItem(
             this.whatsIncluded[listName],
             this.parentWhatsIncluded[listName],

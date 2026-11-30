@@ -34,7 +34,7 @@ const BASELINE_LAYERS = [
     ['fragmentSegmentBaseline', 'segment'],
 ];
 
-const CARD_OWN_FIELDS = new Set([...NON_INHERITED_FIELDS, 'variant']);
+export const CARD_OWN_FIELDS = new Set([...NON_INHERITED_FIELDS, 'variant']);
 
 export const buildBaselineFolderPath = ({ surface, locale, template, productArrangementCode, marketSegment }) => {
     const folder = `${getBaselinesPath({ surface, locale })}/${template}/${productArrangementCode}`;
@@ -127,33 +127,53 @@ export async function prepareBaselineFolder(fragmentsApi, baseline) {
     return { folder, exists: Boolean(existing) };
 }
 
-export async function resolveBaselineOffer(offerSelectorId, offer, timeoutMs) {
+/**
+ * PA code, market segment & product code of an offer: read from an OST offer, else resolved from its selector.
+ * @param {string} offerSelectorId
+ * @param {object} offer - OST offer, `{}` when only the selector is known
+ * @param {{ timeoutMs?: number, cache?: Map }} [options] - `cache` is shared with `loadOfferData` so each selector is
+ * resolved once
+ */
+export async function resolveBaselineOffer(offerSelectorId, offer, { timeoutMs, cache } = {}) {
     if (offer.productArrangementCode) {
         return {
             productArrangementCode: offer.productArrangementCode,
             marketSegment: offer.market_segments?.[0],
             productCode: offer.product_code,
+            commitment: offer.commitment,
+            term: offer.term,
         };
     }
-    const resolvedOffer = await loadOfferData({}, { fallbackWcsOsi: offerSelectorId, timeoutMs });
+    const resolvedOffer = await loadOfferData({}, { fallbackWcsOsi: offerSelectorId, timeoutMs, cache });
     return {
         productArrangementCode: resolvedOffer?.productArrangementCode,
         marketSegment: resolvedOffer?.marketSegments?.[0],
         productCode: resolvedOffer?.productArrangement?.productCode,
+        commitment: resolvedOffer?.commitment,
+        term: resolvedOffer?.term,
     };
 }
 
-export async function createBaseline(repository, { title, osi, ...baseline }) {
+/**
+ * Creates the baseline card of a template & PA code [& market segment] unless it exists.
+ * @param {object} repository - mas-repository element
+ * @param {{ title: string, osi: string, fields?: Array }} baseline - `fields` seed the baseline content (AEM field
+ * format); a seeded `cardTitle` replaces the title
+ */
+export async function createBaseline(repository, { title, osi, fields, ...baseline }) {
     const { folder, exists } = await prepareBaselineFolder(repository.aem.sites.cf.fragments, baseline);
     if (exists) return { exists };
     const tags = await filterExistingTags(repository.aem.tags, buildBaselineTags(baseline));
+    const data = { osi, cardTitle: title, variant: baseline.template, compatVersion: COMPAT_VERSION };
+    for (const { name } of fields ?? []) delete data[name];
     const fragment = await repository.createFragment({
         modelId: TAG_MODEL_ID_MAPPING[TAG_MERCH_CARD],
         title,
         name: BASELINE_NAME,
         parentPath: folder,
         tags,
-        data: { osi, cardTitle: title, variant: baseline.template, compatVersion: COMPAT_VERSION },
+        ...(fields && { fields }),
+        data,
     });
     if (fragment?.id) {
         const store = new FragmentStore(fragment);
@@ -204,8 +224,9 @@ export async function findCardBaselines(fragmentsApi, { surface, locale, osi, te
 /**
  * Merges a card's baselines into one parent fragment, with the same layering as `applyBaselines` in the `customize`
  * transformer: offer < template < segment, field by field; empty values inherit, the explicit_empty sentinel clears; the
- * offer icon & its alt text are dropped when a higher baseline or the card has its own icon. Card identity & system
- * fields never come from a baseline. Arrays listed in the `MERGE_CONFIG` of the effective variant (card, else highest
+ * icon & its alt text only come from the highest layer setting an icon (or a higher one), so an icon never gets the alt
+ * text of a lower layer. Card identity & system fields never come from a baseline. Arrays listed in the `MERGE_CONFIG`
+ * of the effective variant (card, else highest
  * baseline) are concatenated across baselines, as `deepMerge` does; their source is the highest contributing baseline.
  * `variant` is that effective variant, for the card to merge its own arrays with. `null` when no baseline provides any
  * field.
@@ -213,19 +234,18 @@ export async function findCardBaselines(fragmentsApi, { surface, locale, osi, te
  */
 export function buildBaselineParent(baselines, card) {
     const fieldValues = (layer, fieldName) => layer?.fields.find(({ name }) => name === fieldName)?.values;
-    const hasOwnIcon = [baselines.fragmentBaseline, baselines.fragmentSegmentBaseline, card].some((layer) =>
-        hasContent(fieldValues(layer, 'mnemonicIcon')),
-    );
+    const layers = [...BASELINE_LAYERS.map(([key]) => baselines[key]), card];
+    const iconLayer = layers.findLastIndex((layer) => hasContent(fieldValues(layer, 'mnemonicIcon')));
     const variant = [card, baselines.fragmentSegmentBaseline, baselines.fragmentBaseline, baselines.offerBaseline]
         .map((layer) => fieldValues(layer, 'variant')?.[0])
         .find(Boolean);
     const arraysToMerge = MERGE_CONFIG[variant]?.arraysToMerge ?? [];
     const fields = new Map();
     const sources = {};
-    for (const [key, source] of BASELINE_LAYERS) {
+    for (const [index, [key, source]] of BASELINE_LAYERS.entries()) {
         for (const field of baselines[key]?.fields ?? []) {
             if (CARD_OWN_FIELDS.has(field.name) || !hasContent(field.values)) continue;
-            if (source === 'offer' && hasOwnIcon && ICON_FIELDS.has(field.name)) continue;
+            if (index < iconLayer && ICON_FIELDS.has(field.name)) continue;
             const lower = arraysToMerge.includes(field.name) && fields.get(field.name);
             fields.set(field.name, lower ? { ...field, values: [...lower.values, ...field.values] } : field);
             sources[field.name] = source;

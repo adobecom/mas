@@ -4,10 +4,8 @@ import { renderSpIcon } from '../constants/icon-library.js';
 import { fieldStatusStyles } from '../common/fields/field-status.css.js';
 import { imageRowStyles } from '../common/fields/image-row.css.js';
 import { imageAddIcon } from '../icons.js';
+import { blurFocusedElement, itemStatusIndicator } from '../common/fields/item-status.js';
 import '../mas-mnemonic-modal.js';
-
-/** Item state of a visual inherited from a baseline (other states are the variation ones, e.g. `overridden`). */
-export const BASELINE_FIELD_STATE = 'baseline';
 
 class MnemonicField extends LitElement {
     static get properties() {
@@ -147,7 +145,7 @@ class MnemonicField extends LitElement {
         this.alt = alt;
         this.link = link;
         this.modalOpen = false;
-        this.#blurFocusedElement();
+        blurFocusedElement(this.shadowRoot);
 
         this.dispatchEvent(
             new CustomEvent(EVENT_CHANGE, {
@@ -201,37 +199,6 @@ class MnemonicField extends LitElement {
                 @error=${(e) => (e.target.style.display = 'none')}
             />`;
         }
-    }
-
-    /** The parent multifield skips re-rendering while focus is inside a field, which would keep this field's state stale. */
-    #blurFocusedElement() {
-        let element = this.shadowRoot.activeElement;
-        while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
-        element?.blur();
-    }
-
-    #handleRestoreClick(event) {
-        event.preventDefault();
-        event.currentTarget.blur();
-        this.dispatchEvent(new CustomEvent('restore-field', { bubbles: true, composed: true }));
-    }
-
-    get fieldStatusIndicator() {
-        if (this.iconLibrary) return nothing;
-        if (this.fieldState === BASELINE_FIELD_STATE) {
-            return html`<div class="field-status-indicator field-status-indicator--baseline">
-                <span class="field-status-label">From baseline</span>
-            </div>`;
-        }
-        if (this.fieldState !== 'overridden') return nothing;
-        return html`<div class="field-status-indicator">
-            <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-            <span class="field-status-label">Overridden.</span>
-            <a href="#" class="field-status-restore-link" @click=${this.#handleRestoreClick}
-                ><span class="field-status-restore-link-prefix" aria-hidden="true">Overridden. </span>
-                <span class="field-status-restore-link-text">Click to restore.</span></a
-            >
-        </div>`;
     }
 
     get addButtonTemplate() {
@@ -305,7 +272,7 @@ class MnemonicField extends LitElement {
                 @modal-close=${this.#handleModalClose}
                 @save=${this.#handleModalSave}
             ></mas-mnemonic-modal>
-            ${this.fieldStatusIndicator}
+            ${this.iconLibrary ? nothing : itemStatusIndicator(this.fieldState)}
         `;
     }
 }

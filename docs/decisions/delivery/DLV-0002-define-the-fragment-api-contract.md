@@ -57,7 +57,7 @@ An api key is accepted if it is listed, as a literal or a `/regex/`, in `API_KEY
 | `concierge-conversation-service`              | none                       |
 | `acom-bc-service`                             | none                       |
 
-The legacy `apiKeySurfaces` State configuration (`{ "<apiKey or /regex/>": "<surface>" }`) overrides their surface, and the `apiKeyDefaults` one (`{ "<apiKey or /regex/>": { "surface": "…", "type": "…" } }`) overrides both, so a workspace can add or change defaults without a deployment. Api key settings (`apiKeys`, `apiKeySurfaces`, `apiKeyDefaults`) are read from the State configuration only, never from request parameters.
+The legacy `apiKeySurfaces` State configuration (`{ "<apiKey or /regex/>": "<surface>" }`) overrides their surface, and the `apiKeyDefaults` one (`{ "<apiKey or /regex/>": { "surface": "…", "type": "…" } }`) overrides both, so a workspace can add or change defaults without a deployment. Like every `configuration` member, api key settings (`apiKeys`, `apiKeySurfaces`, `apiKeyDefaults`) are read from the State configuration only, never from request parameters.
 
 ### Surface resolution
 

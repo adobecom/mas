@@ -25,20 +25,23 @@ describe('loadConfiguration', () => {
         expect(merged.wcsConfiguration).to.deep.equal([HARDCODED_PROD_WCS]);
     });
 
-    it('ignores api key settings passed as request parameters', async () => {
+    it('ignores configuration passed as request parameters', async () => {
         const params = {
             apiKeys: ['evil-key'],
             apiKeySurfaces: { AdobeExpressWeb: 'acom' },
             apiKeyDefaults: { AdobeExpressWeb: { surface: 'acom' } },
+            networkConfig: { mainTimeout: 1 },
+            wcsConfiguration: [{ wcsURL: 'https://evil.example', env: 'prod' }],
         };
         const merged = await loadConfiguration(makeContext(params), 0);
-        expect(merged).to.not.have.any.keys('apiKeys', 'apiKeySurfaces', 'apiKeyDefaults');
+        expect(merged).to.not.have.any.keys('apiKeys', 'apiKeySurfaces', 'apiKeyDefaults', 'networkConfig', 'debugLogs');
+        expect(merged.wcsConfiguration).to.deep.equal([HARDCODED_PROD_WCS]);
         const state = new MockState();
         await state.put('configuration', JSON.stringify({ apiKeySurfaces: { AdobeExpressWeb: 'sandbox' } }));
         resetCache();
         const withState = await loadConfiguration(makeContext({ state, ...params }), 0);
         expect(withState.apiKeySurfaces).to.deep.equal({ AdobeExpressWeb: 'sandbox' });
-        expect(withState).to.not.have.any.keys('apiKeys', 'apiKeyDefaults');
+        expect(withState).to.not.have.any.keys('apiKeys', 'apiKeyDefaults', 'networkConfig');
     });
 
     it('lets state override hardcoded prod wcs row by env', async () => {

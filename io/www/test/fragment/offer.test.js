@@ -63,7 +63,7 @@ const M2M_BASELINE = {
     id: 'm2m-baseline-id',
     path: `/content/dam/mas/sandbox/en_US/baselines/plans/${PA}/m2m/baseline`,
     model: CARD_MODEL,
-    fields: { osi: M2M_OSI, badge: 'No commitment' },
+    fields: { osi: M2M_OSI, subtitle: 'No commitment' },
 };
 
 const OFFER_ID = '257E1D82082387D152029F93C1030624';
@@ -238,7 +238,7 @@ describe('offer transformer', () => {
             const { body } = await getFragment({ offer: OSI, template: 'plans', surface: 'sandbox', locale: 'en_US' });
             expect(body.id).to.equal('m2m-baseline-id');
             expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
-            expect(body.fields.badge).to.equal('No commitment');
+            expect(body.fields.subtitle).to.equal('No commitment');
             expect(body.fields.cardTitle).to.equal('Photoshop baseline');
             // the requested osi still drives prices
             expect(body.fields.osi).to.equal(OSI);
@@ -257,7 +257,7 @@ describe('offer transformer', () => {
                 expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
                 expect(body.offerBaselineId).to.equal('offer-baseline-id');
                 expect(body.fields.osi).to.equal(M2M_OSI);
-                expect(body.fields.badge).to.equal('No commitment');
+                expect(body.fields.subtitle).to.equal('No commitment');
                 expect(wcsCalls(OFFER_ID)).to.have.length(0);
                 resetCache();
                 await request();

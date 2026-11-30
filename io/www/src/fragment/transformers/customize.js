@@ -754,9 +754,10 @@ async function customize(context) {
         return { ...context, status, message };
     }
     const skimmed = skimFragmentFromReferences(body);
-    const baseFragment = context.offer
-        ? { ...skimmed, fields: { ...retargetOsi(skimmed.fields, context.offer), osi: context.offer } }
-        : skimmed;
+    const baseFragment =
+        context.offer && !context.offerId
+            ? { ...skimmed, fields: { ...retargetOsi(skimmed.fields, context.offer), osi: context.offer } }
+            : skimmed;
     const { references, referencesTree } = body;
     const regionLocale = context.regionLocale ?? regionLocaleFromInit;
     const isRegionLocale = regionLocale !== defaultLocale;

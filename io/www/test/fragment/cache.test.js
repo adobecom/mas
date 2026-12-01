@@ -55,6 +55,11 @@ describe('request metadata key', () => {
         ).to.equal('req-.offer-en_US.o-some-osi.t-plans.s-acom.y-json');
     });
 
+    it('keys a requested type apart from the authored fields (no type)', async () => {
+        expect(await requestKey({ id: 'some-id', locale: 'en_US', type: 'html' })).to.equal('req-some-id-en_US.y-html');
+        expect(await requestKey({ id: 'some-id', locale: 'en_US' })).to.equal('req-some-id-en_US');
+    });
+
     it('keeps an offer override of a fragment apart from the fragment itself', async () => {
         const fragment = await requestKey({ id: 'some-id', locale: 'en_US' });
         const overridden = await requestKey({ id: 'some-id', locale: 'en_US', offer: 'some-osi' });

@@ -34,7 +34,7 @@ We will define the fragment API by the request parameters below, each with wheth
 | `offer`       | see `id`                                        | An OSI: without `id`, the most specific baseline of that offer and `template` is the response; with `id`, it overrides the root card's offer ([CONT-0005](../content/CONT-0005-layer-merch-content-through-baselines.md)).                                                                                          |
 | `template`    | see `id`                                        | A card variant, with the same use as `offer`.                                                                                                                                                                                                                                                                       |
 | `surface`     | no                                              | See [surface resolution](#surface-resolution).                                                                                                                                                                                                                                                                      |
-| `type`        | no, `400` if not `html`, `json` or `text`       | Representation of the rich text fields, see [response types](#response-types). Defaults to the api key's, then to `html`.                                                                                                                                                                                           |
+| `type`        | no, `400` if not `html`, `json` or `text`       | Representation of the rich text fields, see [response types](#response-types). Defaults to the api key's; without any, the fields are served as authored.                                                                                                                                                           |
 | `country`     | no                                              | Visitor country: picks the region locale and regional variations ([CONT-0006](../content/CONT-0006-select-one-fragment-variation.md)), promotion geos ([CONT-0003](../content/CONT-0003-model-promotions-as-projects-and-variations.md)) and the WCS pricing country, restricted to the locale's market family.     |
 | `pzn`         | no                                              | Comma separated personalization tokens, matched against PZN variations' `pznTags` ([CONT-0006](../content/CONT-0006-select-one-fragment-variation.md)). Ignored (and logged) if a token isn't `[a-zA-Z0-9_-]`.                                                                                                      |
 | `mask`        | no                                              | Name of a mask of the surface, overlaid on the cards. Ignored (and logged) if not `[a-zA-Z0-9_-]` or not found.                                                                                                                                                                                                     |
@@ -69,9 +69,11 @@ The `surface` parameter wins, then the surface of the `id` fragment, then the ap
 
 ### Response types
 
-The rich text fields of the card model (`badge`, `trialBadge`, `prices`, `shortDescription`, `description`, `callout`, `customFields`; not `ctas`) of the response and of its referenced cards are parsed once, as the last step of the pipeline (`serialize` transformer), into an allowlisted tree in the Odin multi-line `json` format, then emitted per `type`:
+Without a `type` (no parameter, no api key default), the rich text fields are served as authored, for web clients hydrating them (`merch-card`, `inline-price`, `checkout-link`).
 
-- `html` (default): `{ "value": "<p>…</p>", "mimeType": "text/html" }`, re-serialized from that tree;
+With a `type`, the rich text fields of the card model (its `text/html` fields: `badge`, `trialBadge`, `prices`, `shortDescription`, `description`, `callout`, `customFields`; not `ctas`, checkout links not being rich text) of the response and of its referenced cards are parsed once, as the last step of the pipeline (`serialize` transformer), into an allowlisted tree in the Odin multi-line `json` format, then emitted per `type`:
+
+- `html`: `{ "value": "<p>…</p>", "mimeType": "text/html" }`, re-serialized from that tree;
 - `json`: `{ "json": [ { "nodeType": "paragraph", "content": [ { "nodeType": "text", "value": "…", "format": { "variants": ["bold"] } } ] } ] }`;
 - `text`: `{ "value": "…", "mimeType": "text/plain" }`, one line per block.
 
@@ -81,4 +83,8 @@ The tree vocabulary:
 - unwrapped (content kept): `span`, `div`, `sup`, `sub`, `small` and unknown elements (logged);
 - dropped: hidden (`.disabled`, `sr-only`) and unsafe (`script`, `style`, `iframe`…) elements, and, logged as errors, elements that aren't rich text (checkout links, `img`, `button`, `merch-icon`, `mas-mnemonic`).
 
-The effective type is part of the request key (`.y-<type>`, e.g. `req-<id>-fr_FR.y-html`, DLV-0001), so each type is cached apart.
+The collection model has no rich text field (`compareChart` is `text/plain`): its fields are left as they are.
+
+`type` only changes the representation of these fields: the response stays a JSON document (`Content-Type: application/json`) for every type.
+
+The effective type, when there is one, is part of the request key (`.y-<type>`, e.g. `req-<id>-fr_FR.y-html`, DLV-0001), so each type is cached apart; requests without a type keep their `req-<id>-fr_FR` key.

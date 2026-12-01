@@ -2,6 +2,10 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import { transformer as serialize } from '../../src/fragment/transformers/serialize.js';
 import { CARD_MODEL_ID, COLLECTION_MODEL_ID } from '../../src/fragment/utils/common.js';
+import FRAGMENT from './mocks/fragment.json' with { type: 'json' };
+import FRAGMENT_EN from './mocks/fragment-en-default.json' with { type: 'json' };
+import FRAGMENT_FR from './mocks/fragment-fr.json' with { type: 'json' };
+import FRAGMENT_CORRUPTED from './mocks/fragment-ah-de_DE-corrupted.json' with { type: 'json' };
 
 const card = (fields, id = 'card') => ({ id, model: { id: CARD_MODEL_ID }, fields });
 const html = (value) => ({ value, mimeType: 'text/html' });
@@ -196,6 +200,7 @@ describe('serialize transformer', () => {
             customFields: html(['<p>one</p>', '<p>two</p>']),
             shortDescription: '<p>raw</p>',
             badge: { mimeType: 'text/html' },
+            callout: null,
             ctas: html('<a is="checkout-link">Buy</a>'),
             cardTitle: 'Title',
         });
@@ -204,7 +209,8 @@ describe('serialize transformer', () => {
         expect(fields.badge).to.deep.equal(html(''));
         expect(fields.ctas).to.deep.equal(html('<a is="checkout-link">Buy</a>'));
         expect(fields.cardTitle).to.equal('Title');
-        expect(fields.callout).to.be.undefined;
+        expect(fields.callout).to.be.null;
+        expect(fields.trialBadge).to.be.undefined;
         expect((await run('json', { customFields: ['<p>one</p>'] })).customFields).to.deep.equal({
             json: [[{ nodeType: 'paragraph', content: [{ nodeType: 'text', value: 'one' }] }]],
         });
@@ -228,4 +234,15 @@ describe('serialize transformer', () => {
         expect(body.fields.description).to.equal('<p>collection</p>');
         expect(body.references.card.value.fields.description).to.deep.equal({ value: 'card', mimeType: 'text/plain' });
     });
+
+    // ADR DLV-0002: the collection model has no rich text field, card's are listed in RICH_TEXT_FIELDS
+    for (const [name, fixture] of Object.entries({ FRAGMENT, FRAGMENT_EN, FRAGMENT_FR, FRAGMENT_CORRUPTED })) {
+        it(`serializes the published ${name} fixture without any report`, async () => {
+            for (const type of ['html', 'json', 'text']) {
+                const { body } = await serialize.process({ type, api_key: 'test', body: structuredClone(fixture) });
+                expect(body.fields.description, type).to.have.property(type === 'json' ? 'json' : 'value');
+            }
+            expect(logs.log.called || logs.error.called).to.be.false;
+        });
+    }
 });

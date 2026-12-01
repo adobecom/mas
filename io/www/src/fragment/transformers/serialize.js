@@ -6,7 +6,7 @@ import { log, logError } from '../utils/log.js';
  * ADR DLV-0002: text-bearing fields are parsed once into a sanitized tree, in the Odin (AEM GraphQL) multi-line `json`
  * format, which is then emitted in the requested `type`: `json` as is, `html` re-serialized, `text` flattened.
  * Fields are explicitly listed per model (rich text `text/html` fields of the model), `ctas` excepted: checkout links
- * are not rich text.
+ * are not rich text. The collection model has none.
  */
 const RICH_TEXT_FIELDS = {
     [CARD_MODEL_ID]: ['badge', 'trialBadge', 'prices', 'shortDescription', 'description', 'callout', 'customFields'],
@@ -203,7 +203,7 @@ const EMITTERS = {
 };
 
 function serializeField(field, { format, mimeType }, report) {
-    const value = typeof field === 'string' || Array.isArray(field) ? field : (field.value ?? '');
+    const value = field.mimeType ? (field.value ?? '') : field;
     const serialized = Array.isArray(value)
         ? value.map((entry) => format(toNodes(entry, report)))
         : format(toNodes(value, report));
@@ -219,7 +219,7 @@ async function serialize(context) {
     }
     for (const fragment of fragments) {
         for (const fieldName of RICH_TEXT_FIELDS[fragment.model?.id] ?? []) {
-            if (fragment.fields?.[fieldName] === undefined) continue;
+            if (fragment.fields?.[fieldName] == null) continue;
             const report = (message, isError) =>
                 (isError ? logError : log)(`serialize ${fragment.id}.${fieldName}: ${message}`, context);
             fragment.fields[fieldName] = serializeField(fragment.fields[fieldName], emitter, report);

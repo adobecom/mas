@@ -23,6 +23,11 @@ export {
     resolvePriceTaxFlags,
 };
 
+// Shared runtime exports imported by merch-card.js via external ./commerce.js
+// (along with Log above). Because commerce.js and merch-card.js are cached
+// independently (2h TTL), do not rename or remove these exports without a
+// two-phase rollout: stop importing them in merch-card.js, deploy, and wait
+// past the cache window first.
 export {
     createTag,
     getHeadlessCtaVariant,

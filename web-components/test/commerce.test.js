@@ -1,5 +1,8 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+// Intentionally imports built dist bundles (like checkout-capability.test.js)
+// to verify the external ./commerce.js boundary; run `npm run build:bundle`
+// before `npm test` locally after changing build.mjs or shared imports.
 import * as commerce from '../dist/commerce.js';
 import '../dist/merch-card.js';
 

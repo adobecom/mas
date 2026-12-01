@@ -1,4 +1,4 @@
-import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, fixtureCleanup, html, oneEvent, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../src/swc.js';
@@ -64,6 +64,7 @@ describe('mas-promotion-publish-dialog', () => {
         const { repository, promotion } = makeRequest();
         const pending = element.requestPublish(repository, promotion);
         await waitUntil(() => element.phase === 'confirm');
+        await waitForOverlay();
         await waitUntil(
             () => element.shadowRoot.querySelector('sp-dialog-wrapper')?.matches(':focus-within'),
             'Focus should move into confirmation',
@@ -225,12 +226,15 @@ describe('mas-promotion-publish-dialog', () => {
         expect(open.called).to.be.false;
     });
 
+    async function waitForOverlay() {
+        await element.updateComplete;
+        const overlay = element.shadowRoot.querySelector('sp-overlay');
+        if (overlay.state !== 'opened') await oneEvent(overlay, 'sp-opened');
+    }
+
     async function confirmPublishing() {
         element.phase = 'confirm';
-        await element.updateComplete;
-        await waitUntil(() => element.shadowRoot.querySelector('sp-overlay').state === 'opened', 'Confirmation should open', {
-            timeout: 1500,
-        });
+        await waitForOverlay();
         const dialog = element.shadowRoot.querySelector('sp-dialog-wrapper');
         const button = dialog.shadowRoot.querySelector('sp-button[variant="accent"]');
         button.focus();
@@ -308,8 +312,7 @@ describe('mas-promotion-publish-dialog', () => {
             const { repository, promotion } = makePendingDiscovery();
             const pending = element.requestPublish(repository, promotion);
             await waitUntil(() => repository.aem.sites.cf.fragments.search.calledOnce);
-            await element.updateComplete;
-            await waitUntil(() => element.shadowRoot.querySelector('sp-overlay').state === 'opened');
+            await waitForOverlay();
             if (action === 'Cancel') {
                 const dialog = element.shadowRoot.querySelector('sp-dialog-wrapper');
                 await waitUntil(() => dialog.shadowRoot.querySelector('sp-button[variant="secondary"]'));

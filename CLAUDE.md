@@ -21,7 +21,7 @@ Run commands from the repo root unless a `cd` is shown. Node 20 (`.nvmrc`), Node
 
 Run one web-components test file with `cd web-components && npx wtr --config ./web-test-runner.config.mjs --files test/<file>`.
 
-Lint and format the files you change with `npx eslint <files>` and `npx prettier --write <files>`. `npx prettier --check .` must pass.
+Lint and format only the files you change: `npx eslint <files>` and `npx prettier --write <files>`. Do not reformat other files.
 
 ## Build outputs
 

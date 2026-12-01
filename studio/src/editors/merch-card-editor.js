@@ -175,6 +175,66 @@ export const parseWhatsIncludedDivider = (html) => {
     return { divider: divider.toLowerCase() === 'default' ? '' : divider };
 };
 
+const whatsIncludedFormat = (html) => {
+    if (!html?.trim() || isExplicitEmptySentinel(html)) return 'empty';
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    if (doc.querySelector('merch-whats-included')) return 'mnemonic';
+    if (doc.querySelector('div.section')) return 'sections';
+    return 'unrecognized';
+};
+
+const whatsIncludedGroup = (variant) => {
+    const normalized = normalizeVariantName(variant);
+    if (normalized === VARIANT_NAMES.PRO) return 'pro';
+    if (normalized === VARIANT_NAMES.MINI_COMPARE_CHART) return 'mcc';
+    return 'list';
+};
+
+const rowHtml = (alt) => {
+    if (alt.startsWith('<p>')) return new DOMParser().parseFromString(alt, 'text/html').querySelector('p').innerHTML;
+    const element = document.createElement('div');
+    element.textContent = alt;
+    return element.innerHTML;
+};
+
+const toRows = ({ values, bullets }, format) => {
+    if (format !== 'sections')
+        return [...bullets, ...values].map(({ icon, alt, link }) => ({ icon, html: rowHtml(alt), link }));
+    const rows = [];
+    for (const { icon, alt, link } of bullets) {
+        const [title, ...rest] = new DOMParser().parseFromString(alt, 'text/html').querySelectorAll('p');
+        rows.push({ icon, html: title?.innerHTML ?? '', link });
+        for (const paragraph of rest) rows.push({ icon: '', html: paragraph.innerHTML, link: '' });
+    }
+    return rows;
+};
+
+const toParagraphItems = (rows) => rows.map(({ icon, html, link }) => ({ icon, alt: html ? `<p>${html}</p>` : '', link }));
+
+const WHATS_INCLUDED_WRITERS = {
+    pro: (rows, label) => {
+        const sections = [];
+        for (const { icon, html } of rows) {
+            if (icon || !sections.length) sections.push({ icon, title: html, rows: [] });
+            else sections.at(-1).rows.push(html);
+        }
+        const bullets = sections.map(({ icon, title, rows: items }) => ({
+            icon,
+            alt: `<p>${title}</p>${items.map((html) => `<p>${html}</p>`).join('')}`,
+            link: '',
+        }));
+        return { model: { label, values: [], bullets }, dropped: rows.some(({ link }) => link) ? ['links'] : [] };
+    },
+    mcc: (rows, label) => ({
+        model: { label: '', values: toParagraphItems(rows), bullets: [] },
+        dropped: label ? ['Section title'] : [],
+    }),
+    list: (rows, label) => ({
+        model: { label, values: [], bullets: toParagraphItems(rows) },
+        dropped: [],
+    }),
+};
+
 const parseAddonBackground = (html) => {
     const element = new DOMParser().parseFromString(html || '', 'text/html').body.firstElementChild;
     return { background: element?.localName === ADDON_TAG ? element.getAttribute('background') || '' : '' };
@@ -737,7 +797,7 @@ class MerchCardEditor extends LitElement {
      *  editor's first-open normalization cannot trigger it. */
     renderCtaModificationWarning() {
         if (!HEADLESS_STYLE_CTA_VARIANTS.includes(this.getEffectiveFieldValue('variant'))) return nothing;
-        const initial = this.fragment?.initialValue?.fields?.find((field) => field.name === 'ctas')?.values?.[0] ?? '';
+        const initial = this.#initialFieldValue('ctas') ?? '';
         const current = this.fragment?.getFieldValue('ctas', 0) ?? '';
         if (initial === current) return nothing;
         return html`
@@ -1499,7 +1559,7 @@ class MerchCardEditor extends LitElement {
         return true;
     }
 
-    getWhatsIncludedProps(el, fallback = true) {
+    getWhatsIncludedProps(el, fallback = true, htmlAlt = false) {
         const descParent = el.querySelector('[slot="description"]');
         const desc = descParent?.querySelector(':scope > span') ?? descParent ?? undefined;
         const descHtml = desc?.innerHTML?.trim() ?? '';
@@ -1508,7 +1568,7 @@ class MerchCardEditor extends LitElement {
 
         const variantValue = this.getEffectiveFieldValue('variant');
         const isMiniChart = variantValue === VARIANT_NAMES.MINI_COMPARE_CHART;
-        const altForVariant = isMiniChart ? altWrapped : textAlt;
+        const altForVariant = htmlAlt || isMiniChart ? altWrapped : textAlt;
 
         const iconEl = el.querySelector('merch-icon');
         if (iconEl) {
@@ -1536,26 +1596,33 @@ class MerchCardEditor extends LitElement {
      * this variant so every other card keeps the shared merch-whats-included path.
      */
     get #isProWhatsIncluded() {
-        return this.getEffectiveFieldValue('variant') === VARIANT_NAMES.PRO;
+        return whatsIncludedGroup(this.getEffectiveFieldValue('variant')) === 'pro';
     }
 
     /** Mini compare chart keeps its items in the card's content list (`values`), not in the bullets. */
     get #isMiniCompareChartWhatsIncluded() {
-        return this.getEffectiveFieldValue('variant') === VARIANT_NAMES.MINI_COMPARE_CHART;
+        return whatsIncludedGroup(this.getEffectiveFieldValue('variant')) === 'mcc';
     }
 
-    #parseWhatsIncluded(html) {
-        if (this.#isProWhatsIncluded) return parseProWhatsIncluded(html || '');
+    #parseWhatsIncluded(html, { htmlAlt = false } = {}) {
+        const format = whatsIncludedFormat(html);
+        if (format === 'unrecognized') return { label: '', values: [], bullets: [] };
+        if (
+            format === 'sections' ||
+            (format === 'empty' && whatsIncludedGroup(this.getEffectiveFieldValue('variant')) === 'pro')
+        ) {
+            return parseProWhatsIncluded(html || '');
+        }
         const element = new DOMParser().parseFromString(html || '', 'text/html').querySelector('merch-whats-included');
         const label = element?.querySelector('[slot="heading"]')?.textContent || '';
         const values = [];
         element?.querySelectorAll('[slot="content"] merch-mnemonic-list').forEach((listEl) => {
-            values.push(this.getWhatsIncludedProps(listEl));
+            values.push(this.getWhatsIncludedProps(listEl, true, htmlAlt));
         });
 
         const bullets = [];
         element?.querySelectorAll('[slot="contentBullets"] merch-mnemonic-list').forEach((listEl) => {
-            const props = this.getWhatsIncludedProps(listEl, false);
+            const props = this.getWhatsIncludedProps(listEl, false, htmlAlt);
             if (props.icon) {
                 bullets.push(props);
             } else {
@@ -1563,7 +1630,9 @@ class MerchCardEditor extends LitElement {
                 const desc = listEl.querySelector('[slot="description"] > span');
                 const text = listEl.querySelector('[slot="description"]')?.textContent || '';
                 let alt;
-                if (desc?.innerHTML == text) {
+                if (htmlAlt) {
+                    alt = desc?.innerHTML ? `<p>${desc.innerHTML}</p>` : '';
+                } else if (desc?.innerHTML == text) {
                     alt = text;
                 } else {
                     alt = desc?.innerHTML ? `<p>${desc.innerHTML}</p>` : '';
@@ -2271,6 +2340,12 @@ class MerchCardEditor extends LitElement {
                     box-sizing: border-box;
                 }
 
+                #whatsIncluded .whats-included-unrecognized pre {
+                    white-space: pre-wrap;
+                    word-break: break-all;
+                    color: var(--spectrum-gray-700);
+                }
+
                 #whatsIncluded .feature-rows {
                     display: flex;
                     flex-direction: column;
@@ -2902,12 +2977,17 @@ class MerchCardEditor extends LitElement {
                           <div class="editor-section" data-section="What's included">
                               ${this.#sectionHeaderTemplate('whatsIncluded')}
                               <sp-field-group class="toggle" id="whatsIncluded">
-                                  ${this.#isMiniCompareChartWhatsIncluded
-                                      ? this.#whatsIncludedDividerTemplate
-                                      : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
-                                            ${this.#renderWhatsIncludedLabel()}
-                                            ${this.renderWhatsIncludedLabelStatusIndicator()}`}
-                                  ${this.#featureRowsTemplate}
+                                  ${this.#whatsIncludedUnrecognized
+                                      ? html`<div class="whats-included-unrecognized">
+                                            <p>This What's included content can't be edited here. It is kept as is.</p>
+                                            <pre>${this.getEffectiveFieldValue(WHAT_IS_INCLUDED, 0)}</pre>
+                                        </div>`
+                                      : html`${this.#isMiniCompareChartWhatsIncluded
+                                            ? this.#whatsIncludedDividerTemplate
+                                            : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
+                                                  ${this.#renderWhatsIncludedLabel()}
+                                                  ${this.renderWhatsIncludedLabelStatusIndicator()}`}
+                                        ${this.#featureRowsTemplate}`}
                                   <mas-whats-included-modal
                                       .open=${this.whatsIncludedPopup.open}
                                       .tab=${this.whatsIncludedPopup.tab}
@@ -2926,7 +3006,7 @@ class MerchCardEditor extends LitElement {
                                   ></mas-whats-included-modal>
                                   ${this.renderWhatsIncludedStatusIndicator()}
                               </sp-field-group>
-                              ${this.#isMiniCompareChartWhatsIncluded
+                              ${this.#isMiniCompareChartWhatsIncluded || this.#whatsIncludedUnrecognized
                                   ? nothing
                                   : html`<sp-field-group class="toggle" id="whatsIncludedIconPicker">
                                         ${this.#whatsIncludedDividerTemplate}
@@ -3005,13 +3085,47 @@ class MerchCardEditor extends LitElement {
     }
 
     #handleVariantChange(e) {
+        const previousVariant = this.getEffectiveFieldValue('variant');
         this.#handleFragmentUpdate(e);
         this.#updateCurrentVariantMapping();
+        this.#carryWhatsIncludedToTemplate(previousVariant);
         this.#updateAvailableSizes();
         this.#updateAvailableColors();
         this.#updateBackgroundColors();
         this.toggleFields();
         this.#handleFragmentTitleUpdate();
+    }
+
+    #initialFieldValue(name) {
+        return this.fragment.initialValue?.fields?.find((field) => field.name === name)?.values?.[0];
+    }
+
+    #carryWhatsIncludedToTemplate(previousVariant) {
+        if (this.getFieldState(WHAT_IS_INCLUDED) === 'inherited') return;
+        const original = this.#initialFieldValue(WHAT_IS_INCLUDED);
+        const format = whatsIncludedFormat(original);
+        if (format === 'empty' || format === 'unrecognized') return;
+        const group = whatsIncludedGroup(this.getEffectiveFieldValue('variant'));
+        if (group === whatsIncludedGroup(previousVariant)) return;
+        const originalVariant = this.#initialFieldValue('variant') ?? this.inheritanceParent?.getFieldValue('variant');
+        if (group === whatsIncludedGroup(originalVariant)) {
+            this.fragmentStore.updateField(WHAT_IS_INCLUDED, [original]);
+            return;
+        }
+        if (format === 'mnemonic' && group === 'list') {
+            if (this.fragment.getFieldValue(WHAT_IS_INCLUDED, 0) !== original) {
+                this.fragmentStore.updateField(WHAT_IS_INCLUDED, [original]);
+            }
+            return;
+        }
+        const parsed = this.#parseWhatsIncluded(original, { htmlAlt: true });
+        const { model, dropped } = WHATS_INCLUDED_WRITERS[group](toRows(parsed, format), parsed.label);
+        this.#saveWhatsIncluded(model);
+        if (dropped.length) showToast(`What's included: removed ${dropped.join(', ')}`, 'info');
+    }
+
+    get #whatsIncludedUnrecognized() {
+        return whatsIncludedFormat(this.getEffectiveFieldValue(WHAT_IS_INCLUDED, 0)) === 'unrecognized';
     }
 
     #handeTagsChange(e) {
@@ -3430,6 +3544,7 @@ class MerchCardEditor extends LitElement {
     }
 
     #handleWhatsIncludedSave = (event) => {
+        if (this.#whatsIncludedUnrecognized) return;
         const { tab, label, items, index, logo } = event.detail;
         if (tab === 'logo') {
             const value = [...this.whatsIncluded.values];
@@ -3472,6 +3587,7 @@ class MerchCardEditor extends LitElement {
     }
 
     #updateWhatsIncluded(event, isBullet) {
+        if (this.#whatsIncludedUnrecognized) return;
         const fromMultifield = Array.isArray(event.target.value);
         // pro only uses the bullet multifield (sections) and the label textfield (toggle copy);
         // the "Add application" multifield has no pro equivalent, so ignore its events.
@@ -3486,7 +3602,7 @@ class MerchCardEditor extends LitElement {
     }
 
     #saveWhatsIncluded({ label, values, bullets }) {
-        if (this.#isProWhatsIncluded) {
+        if (whatsIncludedGroup(this.getEffectiveFieldValue('variant')) === 'pro') {
             const isEdu = this.#whatsIncludedLabelIsRich;
             // Non-edu is plain text only: flatten any rich (edu) markup so a
             // size switch or a bullet edit can never escape a live OST label.

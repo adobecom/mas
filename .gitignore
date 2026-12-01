@@ -33,6 +33,7 @@ nala/.runs/
 /.cursor*/
 .CLAUDE.md
 **/CLAUDE.md
+!/CLAUDE.md
 .claude/*
 !.claude/commands/
 !.claude/commands/**

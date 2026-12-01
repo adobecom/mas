@@ -34,6 +34,7 @@ export const plan = (changed, studioTests) => [
         argv: ['npm', 'run', 'test:ci', '-w', ws],
     })),
     ...studioCommands(changed, studioTests),
+    ...(changed.some((f) => f.startsWith('checkout/')) ? [{ argv: ['npm', 'run', 'test:checkout'] }] : []),
     ...STANDALONE.filter((dir) => changed.some((f) => f.startsWith(`${dir}/`))).flatMap((cwd) => [
         { argv: ['npm', 'ci'], cwd },
         { argv: ['npm', 'run', 'test:ci'], cwd },

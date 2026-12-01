@@ -11,6 +11,13 @@ regeneration:
 generated:
     - 'web-components/dist/**'
     - 'web-components/docs/**'
+    # studio/build.mjs outputs. studio/libs/fragment-client.js is source.
+    - 'studio/libs/swc.js'
+    - 'studio/libs/prosemirror.js'
+    - 'studio/libs/spectrum.js'
+    - 'studio/libs/markdown.js'
+    - 'studio/libs/fragment-version.js'
+    - 'studio/ost/ost-new.js'
 
 # Command gates need the pinned devDeps. CI's extra milo#stage install is
 # vestigial — nothing here imports milo.
@@ -77,14 +84,16 @@ gates:
 
     dist-sync:
         template: command
-        name: Rebuild web-components artifacts
-        # Demo pages load the checked-in dist/mas.js, so a stale bundle hides
-        # src changes from the visual gate. Must run before it. Drift is not a
-        # failure: CI rebuilds and commits dist on the PR.
+        name: Rebuild web-components and Studio artifacts
+        # Demo pages load the checked-in dist/mas.js and Studio loads
+        # studio/libs, so a stale bundle hides src changes from the visual
+        # gate. Must run before it. web-components drift is not a failure: CI
+        # rebuilds and commits dist on the PR. Studio drift fails a candidate
+        # that touches the Studio build, since nothing else rebuilds it.
         cmd: bash .pinata/scripts/check-dist-sync.sh
         timeout_s: 300
         blocking: true
-        # Only a failing build lands here; the producer redoes the candidate.
+        # A failing build or stale Studio outputs land here; the producer redoes the candidate.
         failure_route: regenerate
 
     visual:

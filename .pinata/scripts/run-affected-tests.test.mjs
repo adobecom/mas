@@ -47,6 +47,9 @@ test('io/www installs its own deps and runs its suite', () =>
         ['io/www: npm ci', 'io/www: npm run test:ci'],
     ));
 
+test('checkout runs the root checkout suite', () =>
+    assert.deepEqual(argvs(['checkout/src/decisions.js']), ['npm run test:checkout']));
+
 test('diffs against main when it is there, else the parent commit Pinata adds', () => {
     const has = (refs) => (ref) => refs.includes(ref);
     assert.equal(diffBase(has(['origin/main', 'HEAD~1'])), 'origin/main');

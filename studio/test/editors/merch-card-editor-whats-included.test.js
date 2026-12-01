@@ -555,6 +555,48 @@ describe('merch-card-editor whats-included popup', () => {
             expect(rows[0].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.false;
             expect(rows[2].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.true;
         });
+
+        it('keeps the reordered bullets of a variation inherited', async () => {
+            const editor = createEditor(VARIANT_NAMES.PLANS);
+            editor.isVariation = true;
+            editor.localeDefaultFragment = new Fragment({
+                model: { path: '/conf/mas/settings/dam/cfm/models/card' },
+                fields: [
+                    { name: 'variant', values: [VARIANT_NAMES.PLANS] },
+                    { name: 'whatsIncluded', values: [standardSeed()] },
+                ],
+                tags: [],
+            });
+            await finishRendering(editor);
+            const before = editor.whatsIncludedItems.bullets;
+            expect(before).to.have.lengthOf(STANDARD_BULLETS.length);
+            const inherited = before[0].fieldState;
+            for (const bullet of before) expect(bullet.fieldState).to.not.equal('overridden');
+            chooseMenu(rowsOf(editor)[0], 'move-down');
+            await editor.updateComplete;
+            expect(storedOf(editor)).to.equal(reordered(editor, [1, 0, 2]));
+            const after = editor.whatsIncludedItems.bullets;
+            expect(after.map(({ icon, alt, link }) => ({ icon, alt, link }))).to.deep.equal([
+                STANDARD_BULLETS[1],
+                STANDARD_BULLETS[0],
+                STANDARD_BULLETS[2],
+            ]);
+            for (const bullet of after) {
+                expect(bullet.fieldState).to.equal(inherited);
+                expect(bullet.fieldState).to.not.equal('overridden');
+            }
+        });
+
+        it('renders Plans logo rows without drag and without Move items', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            const logoRows = logoRowsOf(editor);
+            expect(logoRows).to.have.lengthOf(LOGOS.length);
+            for (const row of logoRows) {
+                expect(row.getAttribute('draggable')).to.not.equal('true');
+                expect(row.querySelectorAll('sp-menu-item[value="move-up"]')).to.have.lengthOf(0);
+                expect(row.querySelectorAll('sp-menu-item[value="move-down"]')).to.have.lengthOf(0);
+            }
+        });
     });
 
     describe('mini compare chart', () => {

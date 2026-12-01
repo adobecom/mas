@@ -128,6 +128,31 @@ fixtures assert exact price contents inside preserved wrappers. The shared
 package's empty-offer/missing-option fixtures intentionally produce errors at
 this transformer boundary, rather than blank prices.
 
+## Orion offer selection (stage and production)
+
+The optional fragment parameter `serveLatest=true` selects latest WCS offers;
+`serveLatest=false` selects legacy, on both stage and production. Without it,
+stage defaults to legacy; production keeps WCS's default.
+Early lookup and final prefill share `body.wcs` namespaces: `stage-legacy`,
+`stage-latest`, `prod` (default), `prod-legacy`, and `prod-latest`.
+OSI/country/language/promotion keys are unchanged.
+
+IO metadata/ETag and stored-response keys isolate selections; stage-only
+configurations share the default and explicit legacy key, while mixed
+stage/production defaults remain separate. The CDN must retain and forward
+`serveLatest`, including `false`.
+
+**Rollout:** `-latest-v2` avoids old IO responses but does not invalidate CDN entries.
+Deploy IO, then complete CDN invalidation for all fragment URL variants on every
+serving hostname before enabling the updated client. Verify mixed-environment
+`serveLatest=true` responses contain both `prod-latest` and `stage-latest`.
+
+**Cache cardinality:** no parameter / `true` / `false` can create up to three
+variants per fragment URL at the CDN and in IO request metadata/stored responses
+(two in IO for stage-only configurations). Production use of `mas.orion` can
+lower CDN hit ratio and increase origin load. Verify cache isolation and
+coordinate WCS cache expiry or purge when `wcs.feature.enableServeLatest` changes.
+
 ## configuration
 
 you can configure a few things via state with `aio app state put/del` command

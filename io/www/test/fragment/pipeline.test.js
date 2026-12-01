@@ -1,6 +1,9 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { main as action, resetCache } from '../../src/fragment/pipeline.js';
+import { main as action, resetCache, handleGarbageCollection } from '../../src/fragment/pipeline.js';
+import { constants } from 'node:perf_hooks';
+import v8 from 'v8';
+import { createSwrCache, getMemoryStats, setHeapBudget } from '../../src/fragment/utils/swr-cache.js';
 import { clearSettingsCache } from '../../src/fragment/transformers/settings.js';
 import { clearDictionaryCache } from '../../src/fragment/transformers/replace.js';
 import { clearPromoCache } from '../../src/fragment/transformers/promotions.js';
@@ -17,6 +20,97 @@ import { MockState } from './mocks/MockState.js';
 import { createResponse } from './mocks/MockFetch.js';
 
 let fetchStub;
+
+describe('fragment pipeline garbage collection observer', () => {
+    let cache;
+    let clock;
+    let heapUsed;
+    let maxHeapUsed;
+    let name;
+
+    beforeEach(function () {
+        maxHeapUsed = getMemoryStats().maxHeapUsed;
+        setHeapBudget();
+        clock = sinon.stub(performance, 'now').returns(1000);
+        name = `observer-${this.currentTest.title}`;
+        cache = createSwrCache({ name });
+        heapUsed = 0;
+        setHeapBudget(1000, () => heapUsed);
+        for (const key of ['a', 'b', 'c', 'd']) cache.set({}, key, key.repeat(98));
+        heapUsed = 1000 + getMemoryStats().bytes - 250;
+        cache.set({}, 'e', 'e'.repeat(98));
+    });
+
+    afterEach(() => {
+        cache.clear();
+        sinon.restore();
+        setHeapBudget(maxHeapUsed, () => v8.getHeapStatistics().used_heap_size);
+    });
+
+    const gc = (startTime, kind = constants.NODE_PERFORMANCE_GC_MAJOR) => ({ startTime, detail: { kind } });
+    const notify = (...entries) => handleGarbageCollection({ getEntries: () => entries });
+    const stats = () => getMemoryStats().caches[name];
+
+    it('preserves credit for a batch containing only minor GCs', () => {
+        notify(gc(1500, constants.NODE_PERFORMANCE_GC_MINOR), gc(2500, constants.NODE_PERFORMANCE_GC_MINOR));
+        cache.set({}, 'f', 'f'.repeat(98));
+
+        expect(stats()).to.deep.equal({ entries: 4, bytes: 400, evictions: 2 });
+    });
+
+    it('clears credit older than a major GC but preserves credit before a newer minor GC', () => {
+        clock.returns(2000);
+        heapUsed += 100;
+        cache.set({}, 'f', 'f'.repeat(98));
+        heapUsed = 1150;
+
+        notify(gc(1500), gc(2500, constants.NODE_PERFORMANCE_GC_MINOR));
+        cache.set({}, 'g', 'g'.repeat(98));
+
+        expect(stats()).to.deep.equal({ entries: 3, bytes: 300, evictions: 4 });
+    });
+
+    it('uses the newest major GC in a batch containing several major GCs', () => {
+        clock.returns(2000);
+        heapUsed += 100;
+        cache.set({}, 'f', 'f'.repeat(98));
+        clock.returns(3000);
+        heapUsed += 100;
+        cache.set({}, 'g', 'g'.repeat(98));
+        heapUsed = 1150;
+
+        notify(gc(1500), gc(2500), gc(3500, constants.NODE_PERFORMANCE_GC_MINOR));
+        cache.set({}, 'h', 'h'.repeat(98));
+
+        expect(stats()).to.deep.equal({ entries: 3, bytes: 300, evictions: 5 });
+    });
+
+    it('accumulates repeated eviction rounds until the next major GC clears them together', () => {
+        notify(gc(500));
+        clock.returns(2000);
+        heapUsed += 100;
+        cache.set({}, 'f', 'f'.repeat(98));
+        clock.returns(3000);
+        heapUsed += 100;
+        cache.set({}, 'g', 'g'.repeat(98));
+        cache.set({}, 'h', 'h'.repeat(98));
+        expect(stats()).to.deep.equal({ entries: 4, bytes: 400, evictions: 4 });
+        heapUsed = 1250;
+
+        notify(gc(3500));
+        cache.set({}, 'i', 'i'.repeat(98));
+
+        expect(stats()).to.deep.equal({ entries: 2, bytes: 200, evictions: 7 });
+    });
+
+    it('ignores batches with no major GC entries', () => {
+        notify({ startTime: 1500 }, gc(2500, constants.NODE_PERFORMANCE_GC_INCREMENTAL));
+        notify();
+        cache.set({}, 'f', 'f'.repeat(98));
+
+        expect(stats()).to.deep.equal({ entries: 4, bytes: 400, evictions: 2 });
+    });
+});
 
 function decompress(response) {
     const body =
@@ -117,7 +211,11 @@ describe('Orion fragment pipeline', () => {
             .withArgs(sinon.match((url) => typeof url === 'string' && url.includes('web_commerce_artifact')))
             .callsFake((url) =>
                 createResponse(200, {
-                    resolvedOffers: [{ offerId: new URL(url).searchParams.has('serveLatest') ? 'orion' : 'legacy' }],
+                    resolvedOffers: [
+                        {
+                            offerId: new URL(url).searchParams.get('serveLatest') === 'true' ? 'orion' : 'legacy',
+                        },
+                    ],
                 }),
             );
     });
@@ -128,7 +226,7 @@ describe('Orion fragment pipeline', () => {
         clearSettingsCache();
     });
 
-    it('returns isolated latest prefill and keeps production requests unchanged', async () => {
+    it('returns isolated latest prefill for both stage and production', async () => {
         const state = new MockState();
         await state.put(
             'configuration',
@@ -151,13 +249,13 @@ describe('Orion fragment pipeline', () => {
         expect(latest).not.to.be.empty;
         expect(latest.every(({ offerId }) => offerId === 'orion')).to.be.true;
         expect(
-            Object.values(response.body.wcs.prod)
+            Object.values(response.body.wcs['prod-latest'])
                 .flat()
-                .every(({ offerId }) => offerId === 'legacy'),
+                .every(({ offerId }) => offerId === 'orion'),
         ).to.be.true;
     });
 
-    it('uses normal response metadata for latest requests without a Stage configuration', async () => {
+    it('isolates latest production response metadata without a stage configuration', async () => {
         const state = new MockState();
         const response = await getFragment({
             id: 'some-en-us-fragment',
@@ -166,9 +264,66 @@ describe('Orion fragment pipeline', () => {
             state,
         });
         expect(response.statusCode).to.equal(200);
-        expect(state.store).to.have.property('req-some-en-us-fragment-en_US');
-        expect(state.store).not.to.have.property('req-some-en-us-fragment-en_US-latest');
-        expect(response.body.wcs).to.have.all.keys('prod');
+        expect(state.store).not.to.have.property('req-some-en-us-fragment-en_US');
+        expect(state.store).to.have.property('req-some-en-us-fragment-en_US-latest-v2');
+        expect(response.body.wcs).to.have.all.keys('prod-latest');
+    });
+
+    it('rebuilds latest offers instead of serving a fresh pre-rollout mixed-environment response', async () => {
+        const state = new MockState();
+        const files = new MockFiles();
+        const oldKey = 'req-some-en-us-fragment-en_US-latest';
+        const oldBody = { ...EXPECTED_BODY, wcs: { prod: {}, 'stage-latest': {} } };
+        await state.put(
+            'configuration',
+            JSON.stringify({
+                wcsConfiguration: [
+                    { env: 'stage', wcsURL: 'https://www.stage.adobe.com/web_commerce_artifact_stage', landscape: 'ALL' },
+                ],
+            }),
+        );
+        await state.put(oldKey, JSON.stringify({ hash: 'old-hash', lastModified: RANDOM_OLD_DATE, refreshedAt: Date.now() }));
+        await files.write(
+            'fragment-cache/res-some-en-us-fragment-en_US-latest.json',
+            JSON.stringify({
+                hash: 'old-hash',
+                body: zlib.brotliCompressSync(JSON.stringify(oldBody)).toString('base64'),
+            }),
+        );
+        const request = { id: 'some-en-us-fragment', locale: 'en_US', serveLatest: 'true', state, files };
+
+        const response = await getFragment(request);
+
+        expect(response.statusCode).to.equal(200);
+        expect(response.body.wcs).to.have.all.keys('prod-latest', 'stage-latest');
+        expect(Object.values(response.body.wcs['prod-latest']).flat()).not.to.be.empty;
+        const fetchCount = fetchStub.callCount;
+        expect((await getFragment(request)).body).to.deep.equal(response.body);
+        expect(fetchStub.callCount).to.equal(fetchCount);
+    });
+
+    it('keeps production default, legacy and latest stored responses separate', async () => {
+        const state = new MockState();
+        const files = new MockFiles();
+        for (const [serveLatest, namespace, suffix] of [
+            [undefined, 'prod', ''],
+            [false, 'prod-legacy', '-legacy'],
+            [true, 'prod-latest', '-latest-v2'],
+        ]) {
+            const response = await getFragment({
+                id: 'some-en-us-fragment',
+                locale: 'en_US',
+                serveLatest,
+                state,
+                files,
+            });
+            expect(response.statusCode).to.equal(200);
+            expect(response.body.wcs).to.have.all.keys(namespace);
+            expect(state.store).to.have.property(`req-some-en-us-fragment-en_US${suffix}`);
+            const offers = Object.values(response.body.wcs[namespace]).flat();
+            expect(offers).not.to.be.empty;
+            expect(offers.every(({ offerId }) => offerId === (serveLatest ? 'orion' : 'legacy'))).to.be.true;
+        }
     });
 });
 

@@ -738,7 +738,8 @@ async function customize(context) {
     };
     const customizedTree = customizeTree(baseFragment, referencesTree, customizeContext);
     const { fragment: customizedFragment } = customizedTree;
-    if (context.offer) customizedFragment.fields = { ...customizedFragment.fields, osi: context.offer };
+    // an AOS offer id selects baselines only, it never overrides the osi
+    if (context.offer && !context.offerId) customizedFragment.fields = { ...customizedFragment.fields, osi: context.offer };
     const { references: customizedReferences, referencesTree: customizedReferenceTree } = customizedTree;
 
     const activeReferences = new Set([customizedFragment.id]);

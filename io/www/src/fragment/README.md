@@ -128,7 +128,7 @@ You can see the full flow on below diagram:
 
 See ADR [CONT-0005](../../../../docs/decisions/content/CONT-0005-layer-merch-content-through-baselines.md).
 
-Request parameters: `locale` (required), `id`, `offer` (an OSI for now), `template` (a card variant), `surface`.
+Request parameters: `locale` (required), `id`, `offer` (an OSI or an AOS offer id, see below), `template` (a card variant), `surface`.
 
 Surface resolution: the `surface` parameter is the source of truth, then the surface of the `id` fragment, then the api key's (`apiKeySurfaces` configuration). A `surface` parameter different from the api key's or the fragment's surface returns `404`.
 
@@ -143,7 +143,9 @@ Baselines locations (`<pa>` being the product arrangement code, e.g. `phsp_direc
 
 Baselines are fields only: their references are not hydrated.
 
-Baselines' own variations are ignored. Each customized fragment exposes `offerBaselineId` / `fragmentBaselineId` / `fragmentSegmentBaselineId`, and the root `fields.osi` is forced to the `offer` param.
+Baselines' own variations are ignored. Each customized fragment exposes `offerBaselineId` / `fragmentBaselineId` / `fragmentSegmentBaselineId`, and the root `fields.osi` is forced to the `offer` param when it is an OSI.
+
+`offer` may be an AOS offer id (32 hexadecimal characters, e.g. `257E1D82082387D152029F93C1030624`) instead of an OSI: it is resolved through an AOS offer lookup (`AOS_URL` & `AOS_API_KEY` action inputs, api key only, cached for a day) to its product arrangement & market segment, which select baselines as above (404 for an unknown offer id, 503 when AOS fails or is not configured). Limitation: an offer id never overrides the osi, prices & CTAs are those of the selected baselines or of the requested fragment; the exact offer (e.g. a promotional price point) requires its OSI.
 
 Nothing is requested twice, whatever the collection size: distinct offers are resolved in one WCS batch whose artifacts are reused by the `wcs` transformer (and always shipped in `body.wcs`). Fragment baselines are fetched in bulk, in parallel with WCS, with one (paginated) listing of `/content/dam/mas/<surface>/<locale>/baselines/<template>` per template used; offer baselines are fetched once per locale. Both are kept in a single-flight SWR cache (5 min TTL) shared by all fragments and requests, absence included.
 

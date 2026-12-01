@@ -57,6 +57,11 @@ const EDU_BASELINE = {
     fields: { cardTitle: 'Photoshop for students', eduNote: 'Students & teachers', variations: ['some-edu-variation'] },
 };
 
+const OFFER_ID = '257E1D82082387D152029F93C1030624';
+const AOS = { AOS_URL: 'https://aos.example/offers', AOS_API_KEY: 'aos-key' };
+const aosUrl = (offerId = OFFER_ID) => `https://aos.example/offers/${offerId}?country=US&landscape=PUBLISHED&api_key=aos-key`;
+const AOS_EDU_OFFER = [{ offer_id: OFFER_ID, product_arrangement_code: PA, market_segments: ['EDU'] }];
+
 const PLANS_FOLDER = '/content/dam/mas/sandbox/en_US/baselines/plans';
 const listing = (folder, cursor) => `${ODIN}/?path=${folder}&limit=50${cursor ? `&cursor=${cursor}` : ''}`;
 // template folders may hold other fragments, only `<pa>/baseline` & `<pa>/<segment>/baseline` are baselines
@@ -216,6 +221,47 @@ describe('offer transformer', () => {
             expect(wcsCalls()).to.have.length(1);
         });
 
+        describe('with an offer id', () => {
+            const request = (offer = OFFER_ID) =>
+                getFragment({ offer, template: 'plans', surface: 'sandbox', locale: 'en_US', ...AOS });
+
+            it('selects baselines from the AOS offer, the main body osi driving prices', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+                const { statusCode, body } = await request();
+                expect(statusCode).to.equal(200);
+                expect(body.id).to.equal('edu-baseline-id');
+                expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
+                expect(body.offerBaselineId).to.equal('offer-baseline-id');
+                expect(body.fields.osi).not.to.equal(OFFER_ID);
+                expect(body.fields.eduNote).to.equal('Students & teachers');
+                expect(wcsCalls(OFFER_ID)).to.have.length(0);
+                resetCache();
+                await request();
+                expect(fetchStub.getCalls().filter(({ args: [url] }) => url === aosUrl())).to.have.length(1);
+            });
+
+            it('returns 404 for an unknown offer id', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(404, { status: 404 }, 'Not Found'));
+                expect((await request()).statusCode).to.equal(404);
+            });
+
+            it('returns 503 when AOS fails or is not configured', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(500, {}, 'Internal Server Error'));
+                expect((await request()).statusCode).to.equal(503);
+                resetCache();
+                const { statusCode } = await getFragment({
+                    offer: OFFER_ID,
+                    template: 'plans',
+                    surface: 'sandbox',
+                    locale: 'en_US',
+                });
+                expect(statusCode).to.equal(503);
+            });
+        });
+
         it('only maps the MCS fields an offer baseline has', async () => {
             const fields = { paCode: PA, description: 'Photoshop', icons: [PS_ICON] };
             mockOdin({ offerBaseline: { ...OFFER_BASELINE, fields } });
@@ -373,6 +419,30 @@ describe('offer transformer', () => {
             expect(body.fields.mnemonicIcon).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.mnemonicIcon);
             expect(body.fields.mnemonicAlt).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.mnemonicAlt);
             expect(body.fields).not.to.have.property('variations');
+        });
+
+        it('layers the baselines of an offer id, keeping the fragment osi', async () => {
+            mockOdin();
+            fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+            const { statusCode, body } = await getFragment({
+                id: 'some-en-us-fragment',
+                offer: OFFER_ID,
+                template: 'plans',
+                locale: 'en_US',
+                ...AOS,
+            });
+            expect(statusCode).to.equal(200);
+            expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
+            expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
+            expect(body.fields.osi).to.equal(FRAGMENT_RESPONSE_EN.fields.osi);
+        });
+
+        it('skips baselines when an offer id does not resolve', async () => {
+            mockOdin();
+            const { statusCode, body } = await getFragment({ id: 'some-en-us-fragment', offer: OFFER_ID, locale: 'en_US' });
+            expect(statusCode).to.equal(200);
+            expect(body.offerBaselineId).to.be.undefined;
+            expect(body.fields.osi).to.equal(FRAGMENT_RESPONSE_EN.fields.osi);
         });
 
         it("resolves the fragment's own osi when only a template is requested", async () => {

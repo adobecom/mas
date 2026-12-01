@@ -498,6 +498,18 @@ describe('pipeline corner cases', () => {
         expect(fetchStub.called).to.be.false;
     });
 
+    it("should 400 on an invalid api key's type", async () => {
+        const state = new MockState();
+        await state.put(
+            'configuration',
+            JSON.stringify({ apiKeyDefaults: { 'wcms-commerce-ims-ro-user-milo': { type: 'txt' } } }),
+        );
+        const result = await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', state });
+        expect(result.statusCode).to.equal(400);
+        expect(result.body.message).to.equal("invalid parameter 'type'");
+        expect(fetchStub.called).to.be.false;
+    });
+
     it("keys the request metadata on the requested type, or the api key's one", async () => {
         setupFragmentMocks(fetchStub, {});
         const state = new MockState();

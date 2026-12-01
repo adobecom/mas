@@ -286,11 +286,11 @@ async function mainProcess(context, refresh) {
     }
     if (!context.id) context.surface ??= apiKeySurface;
     // ADR DLV-0002: the requested `type` wins over the api key's one; without any, fields are served as authored.
-    // validated before the default applies: an empty `type` is invalid, not omitted.
+    // the effective type is validated, the api key's one included; an empty `type` stays invalid, not omitted.
+    context.type ??= apiKeyDefaults.type;
     if (context.type !== undefined && !TYPES.includes(context.type)) {
         return { statusCode: 400, body: JSON.stringify({ message: `invalid parameter 'type'` }) };
     }
-    context.type ??= apiKeyDefaults.type;
     const { id, locale, offer, template, surface } = context;
     // without a fragment id, the offer baseline is resolved from `offer`, `template` & `surface`.
     if (!locale || (!id && !(offer && template && surface))) {

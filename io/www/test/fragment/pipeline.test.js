@@ -383,6 +383,17 @@ describe('pipeline corner cases', () => {
         expect(fetchStub.called).to.be.false;
     });
 
+    it('should 401 when the request parameters list the api_key', async () => {
+        const result = await getFragment({
+            id: 'some-en-us-fragment',
+            locale: 'en_US',
+            api_key: 'not-a-real-client',
+            apiKeys: ['not-a-real-client'],
+            state: new MockState(),
+        });
+        expect(result.statusCode).to.equal(401);
+    });
+
     it('should 200 when api_key matches a hardcoded CreativeCloud version regex', async () => {
         setupFragmentMocks(fetchStub, {
             id: 'some-en-us-fragment',

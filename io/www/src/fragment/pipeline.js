@@ -11,6 +11,7 @@ import {
 import {
     getApiKeyDefaults,
     loadConfiguration,
+    withoutConfiguration,
     resetCache as resetConfiguration,
     validateApiKey,
 } from './utils/configuration.js';
@@ -109,7 +110,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
         'X-Correlation-ID': requestId,
     };
     let context = {
-        ...params,
+        ...withoutConfiguration(params),
         requestId,
         loggedTransformer: 'pipeline',
         DEFAULT_HEADERS,

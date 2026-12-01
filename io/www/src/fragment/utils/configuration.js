@@ -11,7 +11,7 @@ const API_KEY_DEFAULTS = {
     'acom-bc-service': {},
 };
 
-// state `configuration` members, never read from request parameters
+// state `configuration` members, never read from request parameters (trusted callers, e.g. Studio, may pass them)
 const CONFIGURATION_KEYS = ['wcsConfiguration', 'apiKeys', 'apiKeyDefaults', 'apiKeySurfaces', 'debugLogs', 'networkConfig'];
 
 const HARDCODED_WCS_CONFIGURATION = [{ wcsURL: 'https://www.adobe.com/web_commerce_artifact', env: 'prod' }];
@@ -76,10 +76,13 @@ async function readConfiguration(context, now) {
     return refreshFromState(context, now);
 }
 
+/** Request parameters without the `configuration` members: to be applied at the HTTP entry points. */
+export const withoutConfiguration = (params) =>
+    Object.fromEntries(Object.entries(params).filter(([name]) => !CONFIGURATION_KEYS.includes(name)));
+
 export async function loadConfiguration(context, now) {
     const configuration = await readConfiguration(context, now);
-    const params = Object.fromEntries(Object.entries(context).filter(([name]) => !CONFIGURATION_KEYS.includes(name)));
-    const merged = configuration ? { ...params, ...configuration } : params;
+    const merged = configuration ? { ...context, ...configuration } : { ...context };
     merged.wcsConfiguration = mergeWcsConfiguration(merged.wcsConfiguration);
     return merged;
 }

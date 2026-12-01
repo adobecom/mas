@@ -1,6 +1,12 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { getApiKeyDefaults, loadConfiguration, resetCache, validateApiKey } from '../../src/fragment/utils/configuration.js';
+import {
+    getApiKeyDefaults,
+    loadConfiguration,
+    resetCache,
+    validateApiKey,
+    withoutConfiguration,
+} from '../../src/fragment/utils/configuration.js';
 import { MockState } from './mocks/MockState.js';
 
 const HARDCODED_PROD_WCS = { wcsURL: 'https://www.adobe.com/web_commerce_artifact', env: 'prod' };
@@ -25,23 +31,28 @@ describe('loadConfiguration', () => {
         expect(merged.wcsConfiguration).to.deep.equal([HARDCODED_PROD_WCS]);
     });
 
-    it('ignores configuration passed as request parameters', async () => {
+    it('strips configuration members from request parameters', () => {
         const params = {
+            id: 'some-id',
             apiKeys: ['evil-key'],
             apiKeySurfaces: { AdobeExpressWeb: 'acom' },
             apiKeyDefaults: { AdobeExpressWeb: { surface: 'acom' } },
+            debugLogs: true,
             networkConfig: { mainTimeout: 1 },
             wcsConfiguration: [{ wcsURL: 'https://evil.example', env: 'prod' }],
         };
-        const merged = await loadConfiguration(makeContext(params), 0);
-        expect(merged).to.not.have.any.keys('apiKeys', 'apiKeySurfaces', 'apiKeyDefaults', 'networkConfig', 'debugLogs');
-        expect(merged.wcsConfiguration).to.deep.equal([HARDCODED_PROD_WCS]);
+        expect(withoutConfiguration(params)).to.deep.equal({ id: 'some-id' });
+    });
+
+    it("keeps a trusted caller's configuration (Studio preview), state winning", async () => {
+        const networkConfig = { mainTimeout: 20000 };
+        const merged = await loadConfiguration(makeContext({ networkConfig }), 0);
+        expect(merged).to.include({ networkConfig, debugLogs: true });
         const state = new MockState();
-        await state.put('configuration', JSON.stringify({ apiKeySurfaces: { AdobeExpressWeb: 'sandbox' } }));
+        await state.put('configuration', JSON.stringify({ networkConfig: { mainTimeout: 5 } }));
         resetCache();
-        const withState = await loadConfiguration(makeContext({ state, ...params }), 0);
-        expect(withState.apiKeySurfaces).to.deep.equal({ AdobeExpressWeb: 'sandbox' });
-        expect(withState).to.not.have.any.keys('apiKeys', 'apiKeyDefaults', 'networkConfig');
+        const withState = await loadConfiguration(makeContext({ state, networkConfig }), 0);
+        expect(withState.networkConfig).to.deep.equal({ mainTimeout: 5 });
     });
 
     it('lets state override hardcoded prod wcs row by env', async () => {

@@ -199,6 +199,26 @@ describe('Checkout', () => {
             expect(url).to.include('ctx=if');
         });
 
+        it('adds control scid attribution to 3-in-1 URLs', () => {
+            meta = document.createElement('meta');
+            meta.name = 'mas-page-id';
+            meta.content = 'cc-plans';
+            document.head.append(meta);
+            const crm = checkout.buildCheckoutURL(mockOffers, { modal: 'crm' });
+            expect(new URL(crm).searchParams.get('scid')).to.equal(
+                'creative|cc-plans|ctl',
+            );
+            const twp = checkout.buildCheckoutURL(mockOffers, { modal: 'twp' });
+            expect(new URL(twp).searchParams.get('scid')).to.equal(
+                'mini_plans|cc-plans|ctl',
+            );
+        });
+
+        it('does not add scid outside 3-in-1', () => {
+            const url = checkout.buildCheckoutURL(mockOffers, {});
+            expect(new URL(url).searchParams.has('scid')).to.be.false;
+        });
+
         it('keeps 3-in-1 disabled when the page flag is off', () => {
             meta = document.createElement('meta');
             meta.name = 'mas-ff-3in1';

@@ -6,6 +6,7 @@ import generateFragmentStore from '../../src/reactivity/source-fragment-store.js
 import { VARIANT_NAMES } from '../../src/editors/variant-picker.js';
 import '../../../web-components/src/merch-card.js';
 import { getFragmentMapping } from '../../src/utils.js';
+import { serializeProWhatsIncluded } from '../../src/utils/pro-whats-included.js';
 
 /**
  * Verifies the variant gating: pro routes "What's included" through
@@ -310,6 +311,112 @@ describe('merch-card-editor pro appearance mapping', () => {
         editor.querySelector('sp-field-group#addonStyle sp-picker').value = 'Default';
         editor.querySelector('sp-field-group#addonStyle sp-picker').dispatchEvent(new Event('change'));
         expect(store.get().getFieldValue('addon')).to.equal('{{addon-placeholder}}');
+    });
+});
+
+describe('merch-card-editor pro whats-included reorder', () => {
+    const SECTIONS = [
+        { icon: 'sp-icon-star', alt: '<p>T1</p><p>row a</p><p>row b</p>', link: '' },
+        { icon: 'sp-icon-brush', alt: '<p>T2</p>', link: '' },
+        { icon: 'sp-icon-bell', alt: '<p>T3</p><p>row c</p>', link: '' },
+    ];
+    const LABEL = 'Voir :';
+
+    async function setup() {
+        const emptyFields = [
+            'cardName',
+            'osi',
+            'cardTitle',
+            'subtitle',
+            'backgroundImage',
+            'backgroundImageAltText',
+            'description',
+            'prices',
+            'ctas',
+            'backgroundColor',
+        ];
+        const fragment = new Fragment({
+            model: { path: '/conf/mas/settings/dam/cfm/models/card' },
+            fields: [
+                { name: 'variant', values: [VARIANT_NAMES.PRO] },
+                { name: 'size', values: [] },
+                { name: 'whatsIncluded', values: [serializeProWhatsIncluded(SECTIONS, LABEL, false)] },
+                ...emptyFields.map((name) => ({ name, values: [] })),
+            ],
+            tags: [],
+            title: '',
+            description: '',
+        });
+        const editor = new (customElements.get('merch-card-editor'))();
+        editor.fragmentStore = generateFragmentStore(fragment);
+        document.body.append(editor);
+        await editor.updateComplete;
+        editor.fieldsReady = true;
+        await editor.updateComplete;
+        return editor;
+    }
+
+    const rowsOf = (editor) => [...editor.querySelectorAll('#whatsIncluded .feature-row')];
+    const storedOf = (editor) => editor.fragmentStore.get().getFieldValue('whatsIncluded');
+
+    const chooseMenu = (row, value) => {
+        const menu = row.querySelector('sp-action-menu');
+        menu.value = value;
+        menu.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const dragRow = (from, to) => {
+        const dataTransfer = new DataTransfer();
+        const fire = (row, type) => row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+        fire(from, 'dragstart');
+        fire(to, 'dragover');
+        fire(to, 'drop');
+        fire(from, 'dragend');
+    };
+
+    const expectOrder = (editor, initial, order) => {
+        const expected = order.map((index) => initial[index]);
+        expect(editor.whatsIncluded.bullets).to.deep.equal(expected);
+        expect(storedOf(editor)).to.equal(serializeProWhatsIncluded(expected, LABEL, false));
+    };
+
+    afterEach(() => {
+        document.querySelectorAll('merch-card-editor').forEach((editor) => editor.remove());
+    });
+
+    it('Move up moves a whole section and keeps its content', async () => {
+        const editor = await setup();
+        const initial = editor.whatsIncluded.bullets;
+        expect(initial).to.have.lengthOf(3);
+        chooseMenu(rowsOf(editor)[2], 'move-up');
+        await editor.updateComplete;
+        expectOrder(editor, initial, [0, 2, 1]);
+        expect(editor.whatsIncluded.bullets[1]).to.deep.equal(initial[2]);
+    });
+
+    it('Move down moves a whole section', async () => {
+        const editor = await setup();
+        const initial = editor.whatsIncluded.bullets;
+        chooseMenu(rowsOf(editor)[0], 'move-down');
+        await editor.updateComplete;
+        expectOrder(editor, initial, [1, 0, 2]);
+    });
+
+    it('dragging a section onto another moves it there', async () => {
+        const editor = await setup();
+        const initial = editor.whatsIncluded.bullets;
+        dragRow(rowsOf(editor)[0], rowsOf(editor)[2]);
+        await editor.updateComplete;
+        expectOrder(editor, initial, [1, 2, 0]);
+    });
+
+    it('disables Move up on the first row and Move down on the last', async () => {
+        const editor = await setup();
+        const rows = rowsOf(editor);
+        expect(rows[0].querySelector('sp-menu-item[value="move-up"]').hasAttribute('disabled')).to.be.true;
+        expect(rows[0].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.false;
+        expect(rows[2].querySelector('sp-menu-item[value="move-up"]').hasAttribute('disabled')).to.be.false;
+        expect(rows[2].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.true;
     });
 });
 

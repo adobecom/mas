@@ -59,7 +59,7 @@ const EDU_BASELINE = {
 
 const OFFER_ID = '257E1D82082387D152029F93C1030624';
 const AOS = { AOS_URL: 'https://aos.example/offers', AOS_API_KEY: 'aos-key' };
-const aosUrl = (offerId = OFFER_ID) => `https://aos.example/offers/${offerId}?country=US&landscape=PUBLISHED&api_key=aos-key`;
+const aosUrl = (offerId = OFFER_ID) => `https://aos.example/offers/${offerId}?country=US&landscape=PUBLISHED`;
 const AOS_EDU_OFFER = [{ offer_id: OFFER_ID, product_arrangement_code: PA, market_segments: ['EDU'] }];
 
 const PLANS_FOLDER = '/content/dam/mas/sandbox/en_US/baselines/plans';
@@ -238,13 +238,31 @@ describe('offer transformer', () => {
                 expect(wcsCalls(OFFER_ID)).to.have.length(0);
                 resetCache();
                 await request();
-                expect(fetchStub.getCalls().filter(({ args: [url] }) => url === aosUrl())).to.have.length(1);
+                const aosCalls = fetchStub.getCalls().filter(({ args: [url] }) => url === aosUrl());
+                expect(aosCalls).to.have.length(1);
+                // the api key is a header, out of the logged url & cache key
+                expect(aosCalls[0].args[1].headers['x-api-key']).to.equal('aos-key');
             });
 
-            it('returns 404 for an unknown offer id', async () => {
+            it('returns 404 for an unknown offer id, looked up again once published', async () => {
                 mockOdin();
                 fetchStub.withArgs(aosUrl()).returns(createResponse(404, { status: 404 }, 'Not Found'));
                 expect((await request()).statusCode).to.equal(404);
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+                const now = Date.now();
+                const clock = sinon.stub(Date, 'now').returns(now + 2 * 60 * 1000);
+                try {
+                    resetCache();
+                    // the expired 404 is served once while it is looked up again in the background
+                    expect((await request()).statusCode).to.equal(404);
+                    await new Promise((resolve) => setTimeout(resolve, 10));
+                    resetCache();
+                    const { statusCode, body } = await request();
+                    expect(statusCode).to.equal(200);
+                    expect(body.id).to.equal('edu-baseline-id');
+                } finally {
+                    clock.restore();
+                }
             });
 
             it('returns 503 when AOS fails or is not configured', async () => {
@@ -435,6 +453,22 @@ describe('offer transformer', () => {
             expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
             expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
             expect(body.fields.osi).to.equal(FRAGMENT_RESPONSE_EN.fields.osi);
+        });
+
+        it('rebuilds a response whose offer id failed to resolve once AOS recovers', async () => {
+            mockOdin();
+            fetchStub
+                .withArgs(`${ODIN}/?path=/content/dam/mas/promotions&limit=50`)
+                .returns(createResponse(200, { items: [] }));
+            fetchStub.withArgs(aosUrl()).returns(createResponse(500, {}, 'Internal Server Error'));
+            const params = { id: 'some-en-us-fragment', offer: OFFER_ID, template: 'plans', locale: 'en_US', ...AOS };
+            const failed = await getFragment(params);
+            expect(failed.statusCode).to.equal(200);
+            expect(failed.body.fragmentBaselineId).to.be.undefined;
+            fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+            // the degraded response was not stored: the same request is rebuilt
+            const { body } = await getFragment(params);
+            expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
         });
 
         it('skips baselines when an offer id does not resolve', async () => {

@@ -21,8 +21,14 @@ const OFFERS_API_KEY = 'wcms-commerce-ims-ro-user-milo';
 // collection.
 const baselineCache = createSwrCache({ name: 'baselines', previewMemory: true });
 const offersCache = createSwrCache({ name: 'offers', maxEntries: 50 });
-// an AOS offer never changes its product arrangement & market segment
-const aosOffersCache = createSwrCache({ name: 'aos-offers', ttl: 24 * 60 * 60 * 1000, maxEntries: 500 });
+// an AOS offer never changes its product arrangement & market segment, but an unknown one may be published any time
+const AOS_NOT_FOUND_TTL = 60 * 1000;
+const aosOffersCache = createSwrCache({
+    name: 'aos-offers',
+    ttl: 24 * 60 * 60 * 1000,
+    maxEntries: 500,
+    shouldCache: ({ status }) => status == 200 || { ttl: AOS_NOT_FOUND_TTL },
+});
 
 // AOS offer ids, e.g. `257E1D82082387D152029F93C1030624`, as opposed to offer selector ids (OSIs)
 const OFFER_ID_REGEXP = /^[0-9A-F]{32}$/;
@@ -60,21 +66,18 @@ async function resolveProductArrangements(context, tokens, prefetched) {
 }
 
 /**
- * Product arrangement code & market segment of an AOS offer id, through an AOS offer lookup (api key only):
- * `{ status: 200, … }`, `{ status: 404 }` for an unknown offer, or `{ status: 503 }` when AOS is not configured or fails.
- * Successful lookups are cached.
+ * Product arrangement code & market segment of an AOS offer id, through an AOS offer lookup (api key only, sent as a
+ * header so it stays out of logs & cache keys): `{ status: 200, … }`, `{ status: 404 }` for an unknown offer, or
+ * `{ status: 503 }` when AOS is not configured or fails. Successful lookups are cached for a day, unknown offers briefly.
  */
 export async function resolveOfferId(context, offerId) {
     const { AOS_URL, AOS_API_KEY } = context;
     if (!AOS_URL || !AOS_API_KEY) return { status: 503, message: 'AOS is not configured to resolve offer ids' };
     const url = new URL(`${AOS_URL.replace(/\/offers$/, '')}/offers/${offerId}`);
-    url.search = new URLSearchParams({
-        country: createWcsContext(context).country,
-        landscape: 'PUBLISHED',
-        api_key: AOS_API_KEY,
-    });
+    url.search = new URLSearchParams({ country: createWcsContext(context).country, landscape: 'PUBLISHED' });
     const load = async () => {
-        const response = await fetch(url.toString(), context, 'aos-offer');
+        const aosContext = { ...context, DEFAULT_HEADERS: { ...context.DEFAULT_HEADERS, 'x-api-key': AOS_API_KEY } };
+        const response = await fetch(url.toString(), aosContext, 'aos-offer');
         if (response.status == 200) {
             const [offer] = response.body;
             return {
@@ -87,12 +90,11 @@ export async function resolveOfferId(context, offerId) {
         logError(`failed to resolve offer '${offerId}': ${response.status} ${response.message}`, context);
         return null;
     };
-    return (
-        (await aosOffersCache.get({ ...context, preview: false }, url.toString(), load)) ?? {
-            status: 503,
-            message: `AOS failed to resolve offer '${offerId}'`,
-        }
-    );
+    const resolved = await aosOffersCache.get({ ...context, preview: false }, url.toString(), load);
+    if (resolved) return resolved;
+    // not cached without the baselines of the offer, so that it is rebuilt once AOS recovers
+    markDegraded(context, `aos offer ${offerId}`);
+    return { status: 503, message: `AOS failed to resolve offer '${offerId}'` };
 }
 
 /**

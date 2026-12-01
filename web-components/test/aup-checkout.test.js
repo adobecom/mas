@@ -1,6 +1,7 @@
 import { CheckoutLink } from '../src/checkout-link.js';
 import { CheckoutButton } from '../src/checkout-button.js';
 import { launchAupCheckout } from '../src/aup-checkout.js';
+import { getPageId } from '../src/checkout-attribution.js';
 import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
 import { mockLana, unmockLana } from './mocks/lana.js';
@@ -523,6 +524,7 @@ describe('aup-select checkout routing', () => {
                             ot: 'BASE',
                             items: `${element.value[0].offerId}|1`,
                             step: 'email',
+                            via: `${getPageId()}|ch2`,
                         },
                         enableRenderIn: 'iframe',
                     },
@@ -1217,6 +1219,7 @@ describe('aup-select checkout routing', () => {
                 rtc: 't',
                 lo: 'sl',
                 af: 'feature',
+                via: `${getPageId()}|ch2`,
             },
             enableRenderIn: 'iframe',
         });
@@ -1236,6 +1239,31 @@ describe('aup-select checkout routing', () => {
             ot: element.value[0].offerType,
         });
         expect(legacy.called).to.be.false;
+    });
+
+    it('forwards the page and bucket attribution as via', async () => {
+        const pageId = document.createElement('meta');
+        pageId.name = 'mas-page-id';
+        pageId.content = 'catalog';
+        document.head.append(pageId);
+        cleanup.push(() => pageId.remove());
+        const element = await create();
+        click(element);
+        await element.aupCheckoutPromise;
+        expect(launch.firstCall.args[0].params.via).to.equal('catalog|ch2');
+    });
+
+    it('labels ucv3_in_iframe launches as challenger 1', async () => {
+        meta.content = 'ucv3_in_iframe';
+        removeMasCommerceService();
+        service = initMasCommerceService(
+            { 'checkout-client-id': 'creative' },
+            () => ({ handler: legacy }),
+        );
+        const element = await create();
+        click(element);
+        await element.aupCheckoutPromise;
+        expect(launch.firstCall.args[0].params.via).to.match(/\|ch1$/);
     });
 
     it('forwards the addon product arrangement of a checked Stock offer on segmentation', async () => {

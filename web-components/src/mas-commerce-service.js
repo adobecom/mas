@@ -12,7 +12,7 @@ import { Ims } from './ims.js';
 import { getPriceLiterals } from './literals.js';
 import { Log } from './log.js';
 import { Price } from './price.js';
-import { getAupSelect, getSettings } from './settings.js';
+import { getAupSelect, getCheckoutBucket, getSettings } from './settings.js';
 import { Wcs } from './wcs.js';
 import { updateConfig as updateLanaConfig } from './lana.js';
 import { printMeasure } from './utils.js';
@@ -208,6 +208,7 @@ export class MasCommerceService extends HTMLElement {
     // read at activation, so a late value updates them and the checkout links.
     attributeChangedCallback() {
         if (!this.settings) return;
+        this.settings.checkoutBucket = getCheckoutBucket(this);
         const aupSelect = getAupSelect(this);
         if (aupSelect === this.settings.aupSelect) return;
         this.settings.aupSelect = aupSelect;

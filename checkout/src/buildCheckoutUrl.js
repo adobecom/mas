@@ -180,9 +180,10 @@ export function setItemsParameter(items, parameters) {
  * @param {URL} url - The URL object to add parameters to
  * @param {string} modal - The type of modal: 'crm', 'twp', or 'd2p'
  * @param {boolean} is3in1 - Whether 3-in-1 is enabled
+ * @param {string} [via] - `<pageId>|<bucket>` attribution, sent as `scid=<cli>|<via>`
  * @returns URL object
  */
-export function add3in1Parameters({ url, modal, is3in1 }) {
+export function add3in1Parameters({ url, modal, is3in1, via }) {
     if (!is3in1 || !url?.searchParams) return url;
     url.searchParams.set('rtc', 't');
     url.searchParams.set('lo', 'sl');
@@ -191,6 +192,7 @@ export function add3in1Parameters({ url, modal, is3in1 }) {
     if (url.searchParams.get('cli') !== 'doc_cloud') {
         url.searchParams.set('cli', modal === MODAL_TYPE_3_IN_1.CRM ? 'creative' : 'mini_plans');
     }
+    if (via) url.searchParams.set('scid', `${url.searchParams.get('cli')}|${via}`);
     return url;
 }
 
@@ -235,6 +237,7 @@ export function buildCheckoutUrl(checkoutData, pageContext = {}) {
         modal,
         is3in1,
         preselectPlan,
+        via,
         ...rest
     } = checkoutData;
 
@@ -274,6 +277,7 @@ export function buildCheckoutUrl(checkoutData, pageContext = {}) {
             url,
             modal,
             is3in1,
+            via,
         });
     }
     return applyPageLocaleToCheckoutUrl(url, pageContext);

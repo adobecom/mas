@@ -92,6 +92,30 @@ The original link URL and click event remain available to the host's analytics. 
 
 On cancellation, M@S uses the SDK's `System/AppClosed` cart report to synchronize the originating card's addon and quantity. Only products matching that card's main offer and authored addon are applied. Product identity comes from resolved offer data, so hash-based host actions and checkout URLs without `pa` can synchronize. If addon offer data is unavailable, the card retains its current state. Cart synchronization errors do not trigger checkout fallback. Host and SDK default message handlers remain in the delegation chain. Addon presentation in Select (`showaddon`: `off`, `checkbox`, or `toggle`) remains controlled by the experience campaign; it does not preselect the card's addon.
 
+### Checkout attribution {#checkout-attribution}
+
+AUP launches send `via=<pageId>|<bucket>` in the workflow params, and 3-in-1 checkout URLs add `scid=<cli>|<pageId>|<bucket>` (for example `scid=creative|cc-plans|ctl`). Non-3-in-1 URLs get no `scid`.
+
+The bucket comes from `aup-select`: `ctl` when disabled, `ch1` for `ucv3_in_iframe` (any value containing `ucv3`), and `ch2` for any other enabled value (for example `on`).
+
+The page ID has at most 12 characters from `[a-z0-9-]` and is the same in every locale. Set it explicitly with:
+
+```html
+<meta name="mas-page-id" content="cc-plans" />
+```
+
+Without the meta tag, M@S derives it from the path. It drops leading locale segments (such as `fr`, `jp`, `la`, `ch_de`), file extensions and a trailing `index`. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with `-`. The site root is `home`.
+
+| Path                                 | Page ID        |
+| ------------------------------------ | -------------- |
+| `/acrobat/free-trial-download.html`  | `acroba-free`  |
+| `/fr/products/photoshop.html`        | `produc-photo` |
+| `/creativecloud/plans.html`          | `creati-plans` |
+| `/creativecloud/business/teams.html` | `crea-bus-tea` |
+| `/`                                  | `home`         |
+
+Two-letter non-locale first segments are treated as locales; use the meta tag on those pages.
+
 ## Attributes {#attributes}
 
 | Attribute                     | Description                                                                                                                                                                                                                                  | Default Value | Required | Provider                |

@@ -14,18 +14,25 @@ import { getParameter, toBoolean, toEnumeration } from '@dexter/tacocat-core';
 
 import { toQuantity } from './utilities.js';
 import { resolveMasIOUrl } from './utils.js';
+import { toCheckoutBucket } from './checkout-attribution.js';
 
 const isAupSelectEnabled = (value) =>
     value != null && value !== 'off' && value !== 'false';
 
-export const getAupSelect = (service) =>
-    isAupSelectEnabled(
-        getParameter(
-            'aup-select',
-            { 'aup-select': service.getAttribute('aup-select') },
-            { search: true, storage: false },
-        ),
+const getAupSelectValue = (service) =>
+    getParameter(
+        'aup-select',
+        { 'aup-select': service.getAttribute('aup-select') },
+        { search: true, storage: false },
     );
+
+export const getAupSelect = (service) =>
+    isAupSelectEnabled(getAupSelectValue(service));
+
+export const getCheckoutBucket = (service) => {
+    const value = getAupSelectValue(service);
+    return toCheckoutBucket(value, isAupSelectEnabled(value));
+};
 
 const PREVIEW_REGISTERED_SURFACE = {
     'wcms-commerce-ims-ro.+': 'acom',
@@ -159,6 +166,7 @@ function getSettings(config = {}, service) {
         ...getLocaleSettings(config),
         ...previewSettings,
         aupSelect: getAupSelect(service),
+        checkoutBucket: getCheckoutBucket(service),
         displayOldPrice,
         checkoutClientId,
         checkoutWorkflowStep,

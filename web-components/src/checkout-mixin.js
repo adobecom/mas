@@ -5,6 +5,7 @@ import {
 } from './mas-element.js';
 import { applyPageLocaleToCheckoutUrl } from './buildCheckoutUrl.js';
 import { isAupCheckoutSupported, launchAupCheckout } from './aup-checkout.js';
+import { getCheckoutVia } from './checkout-attribution.js';
 import { getService } from './utilities.js';
 import { selectOffers } from '../../price/src/offers.js';
 import { isPromotionActive } from '../../price/src/price/utilities.js';
@@ -379,6 +380,7 @@ export function CheckoutMixin(Base) {
                 ...this.options,
                 cs: this.customerSegment,
                 ms: this.marketSegment,
+                via: getCheckoutVia(getService()?.settings),
             };
             const hasUpgradeAction =
                 this.classList.contains(CLASS_NAME_UPGRADE);

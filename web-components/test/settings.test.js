@@ -42,6 +42,7 @@ describe('getSettings', () => {
         expect(getSettings(undefined, mockService)).to.deep.equal({
             ...Defaults,
             aupSelect: false,
+            checkoutBucket: 'ctl',
             locale: `${Defaults.language}_${Defaults.country}`,
             masIOUrl: 'https://www.adobe.com/mas/io',
             quantity: [Defaults.quantity],
@@ -76,6 +77,7 @@ describe('getSettings', () => {
         expect(getSettings(config, mockService)).to.deep.equal({
             ...Defaults,
             aupSelect: false,
+            checkoutBucket: 'ctl',
             checkoutClientId,
             checkoutWorkflowStep,
             promotionCode,
@@ -287,6 +289,7 @@ describe('getSettings', () => {
         ).to.deep.equal({
             ...Defaults,
             aupSelect: false,
+            checkoutBucket: 'ctl',
             forceTaxExclusive: true,
             promotionCode: 'promo1',
             country: 'NO',

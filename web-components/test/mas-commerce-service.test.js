@@ -164,6 +164,17 @@ describe('commerce service', () => {
                 expect(service.settings.aupSelect).to.be.false;
             });
 
+            it('updates the checkout bucket when the attribute is set after initialization', () => {
+                const service = initMasCommerceService();
+                expect(service.settings.checkoutBucket).to.equal('ctl');
+                service.setAttribute('aup-select', 'on');
+                expect(service.settings.checkoutBucket).to.equal('ch2');
+                service.setAttribute('aup-select', 'ucv3_in_iframe');
+                expect(service.settings.checkoutBucket).to.equal('ch1');
+                service.setAttribute('aup-select', 'off');
+                expect(service.settings.checkoutBucket).to.equal('ctl');
+            });
+
             it('ignores aup-select changes that do not alter the setting', () => {
                 const service = initMasCommerceService();
                 service.setAttribute('aup-select', 'on');
@@ -269,6 +280,7 @@ describe('commerce service', () => {
                 const el = initMasCommerceService({});
                 expect(el.settings).to.deep.equal({
                     aupSelect: false,
+                    checkoutBucket: 'ctl',
                     checkoutClientId: 'adobe_com',
                     checkoutWorkflowStep: 'email',
                     country: 'US',

@@ -556,6 +556,14 @@ describe('merch-card-editor whats-included popup', () => {
             expect(rows[2].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.true;
         });
 
+        it('shows a chevron icon on Move up and Move down in every feature row', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            for (const row of rowsOf(editor)) {
+                expect(!!row.querySelector('sp-menu-item[value="move-up"] > sp-icon-chevron-up[slot="icon"]')).to.be.true;
+                expect(!!row.querySelector('sp-menu-item[value="move-down"] > sp-icon-chevron-down[slot="icon"]')).to.be.true;
+            }
+        });
+
         it('keeps the reordered bullets of a variation inherited', async () => {
             const editor = createEditor(VARIANT_NAMES.PLANS);
             editor.isVariation = true;

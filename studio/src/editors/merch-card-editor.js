@@ -3468,8 +3468,12 @@ class MerchCardEditor extends LitElement {
                           </sp-menu-item>`
                         : nothing}
                     ${move
-                        ? html`<sp-menu-item value="move-up" ?disabled=${move.index === 0}>Move up</sp-menu-item>
-                              <sp-menu-item value="move-down" ?disabled=${move.index === move.last}> Move down </sp-menu-item>`
+                        ? html`<sp-menu-item value="move-up" ?disabled=${move.index === 0}>
+                                  <sp-icon-chevron-up slot="icon"></sp-icon-chevron-up>Move up</sp-menu-item
+                              >
+                              <sp-menu-item value="move-down" ?disabled=${move.index === move.last}>
+                                  <sp-icon-chevron-down slot="icon"></sp-icon-chevron-down>Move down</sp-menu-item
+                              >`
                         : nothing}
                     <sp-menu-item value="delete">
                         <sp-icon-delete slot="icon"></sp-icon-delete>

@@ -2353,6 +2353,14 @@ class MerchCardEditor extends LitElement {
                     margin: 8px 16px 8px 0;
                 }
 
+                #whatsIncluded .feature-row.dragging {
+                    opacity: 0.5;
+                }
+
+                #whatsIncluded .feature-row.dragover {
+                    border: 1px dashed #007bff;
+                }
+
                 #whatsIncluded .feature-row-empty {
                     color: var(--spectrum-gray-700, #505050);
                 }
@@ -3376,8 +3384,25 @@ class MerchCardEditor extends LitElement {
             open();
         };
         const description = this.#featureRowDescription(bullet.alt ?? '').trim();
+        const move = {
+            index,
+            last: items.length - 1,
+            onMove: (to) => this.#moveWhatsIncludedFeature(index, to),
+        };
         return html`
-            <div class="image-row feature-row" role="button" tabindex="0" @click=${open} @keydown=${handleKeydown}>
+            <div
+                class="image-row feature-row"
+                role="button"
+                tabindex="0"
+                draggable="true"
+                @click=${open}
+                @keydown=${handleKeydown}
+                @dragstart=${(event) => this.#handleFeatureDragStart(event, index)}
+                @dragover=${(event) => this.#handleFeatureDragOver(event, index)}
+                @dragleave=${(event) => event.currentTarget.classList.remove('dragover')}
+                @drop=${(event) => this.#handleFeatureDrop(event, index)}
+                @dragend=${(event) => this.#handleFeatureDragEnd(event)}
+            >
                 <div class="image-row-icon">${this.#featureRowIcon(icon)}</div>
                 <div class="image-row-text">
                     <span class="image-row-name">${mcc ? this.#logoRowName(icon) : this.#featureRowName(icon)}</span>
@@ -3386,8 +3411,8 @@ class MerchCardEditor extends LitElement {
                         : html`<span class="image-row-description feature-row-empty">No description</span>`}
                 </div>
                 ${mcc
-                    ? this.#renderRowMenu(() => this.#deleteWhatsIncludedLogo(index), open)
-                    : this.#renderRowMenu(() => this.#deleteWhatsIncludedFeature(index))}
+                    ? this.#renderRowMenu(() => this.#deleteWhatsIncludedLogo(index), open, move)
+                    : this.#renderRowMenu(() => this.#deleteWhatsIncludedFeature(index), undefined, move)}
             </div>
         `;
     }
@@ -3417,7 +3442,7 @@ class MerchCardEditor extends LitElement {
         `;
     }
 
-    #renderRowMenu(onDelete, onEdit) {
+    #renderRowMenu(onDelete, onEdit, move) {
         const stop = (event) => event.stopPropagation();
         return html`
             <sp-action-menu
@@ -3430,6 +3455,8 @@ class MerchCardEditor extends LitElement {
                 @change=${(event) => {
                     if (event.target.value === 'delete') onDelete();
                     if (event.target.value === 'edit') onEdit();
+                    if (event.target.value === 'move-up') move.onMove(move.index - 1);
+                    if (event.target.value === 'move-down') move.onMove(move.index + 1);
                 }}
             >
                 <sp-icon-more slot="icon"></sp-icon-more>
@@ -3439,6 +3466,14 @@ class MerchCardEditor extends LitElement {
                               <sp-icon-edit slot="icon"></sp-icon-edit>
                               Edit
                           </sp-menu-item>`
+                        : nothing}
+                    ${move
+                        ? html`<sp-menu-item value="move-up" ?disabled=${move.index === 0}>
+                                  <sp-icon-chevron-up slot="icon"></sp-icon-chevron-up>Move up</sp-menu-item
+                              >
+                              <sp-menu-item value="move-down" ?disabled=${move.index === move.last}>
+                                  <sp-icon-chevron-down slot="icon"></sp-icon-chevron-down>Move down</sp-menu-item
+                              >`
                         : nothing}
                     <sp-menu-item value="delete">
                         <sp-icon-delete slot="icon"></sp-icon-delete>
@@ -3536,6 +3571,42 @@ class MerchCardEditor extends LitElement {
     #deleteWhatsIncludedLogo(index) {
         const value = this.whatsIncluded.values.filter((_, i) => i !== index);
         this.#updateWhatsIncluded({ target: { value } }, false);
+    }
+
+    #draggingIndex = -1;
+
+    #moveWhatsIncludedFeature(from, to) {
+        const mcc = this.#isMiniCompareChartWhatsIncluded;
+        const value = [...(mcc ? this.whatsIncluded.values : this.whatsIncluded.bullets)];
+        if (to < 0 || to >= value.length || from === to) return;
+        const [item] = value.splice(from, 1);
+        value.splice(to, 0, item);
+        this.#updateWhatsIncluded({ target: { value } }, !mcc);
+    }
+
+    #handleFeatureDragStart(event, index) {
+        this.#draggingIndex = index;
+        event.dataTransfer.effectAllowed = 'move';
+        event.currentTarget.classList.add('dragging');
+    }
+
+    #handleFeatureDragOver(event, index) {
+        event.preventDefault();
+        if (this.#draggingIndex !== index) event.currentTarget.classList.add('dragover');
+    }
+
+    #handleFeatureDrop(event, index) {
+        event.preventDefault();
+        event.currentTarget.classList.remove('dragover');
+        if (this.#draggingIndex < 0) return;
+        const from = this.#draggingIndex;
+        this.#draggingIndex = -1;
+        this.#moveWhatsIncludedFeature(from, index);
+    }
+
+    #handleFeatureDragEnd(event) {
+        event.currentTarget.classList.remove('dragging');
+        this.#draggingIndex = -1;
     }
 
     #deleteWhatsIncludedFeature(index) {

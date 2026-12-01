@@ -507,6 +507,106 @@ describe('merch-card-editor whats-included popup', () => {
         expect(editor.whatsIncluded.bullets[1]).to.deep.equal(STANDARD_BULLETS[1]);
     });
 
+    const chooseMenu = (row, value) => {
+        const menu = row.querySelector('sp-action-menu');
+        menu.value = value;
+        menu.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const dragRow = (from, to) => {
+        const dataTransfer = new DataTransfer();
+        const fire = (row, type) => row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+        fire(from, 'dragstart');
+        fire(to, 'dragover');
+        fire(to, 'drop');
+        fire(from, 'dragend');
+    };
+
+    describe('reordering', () => {
+        const reordered = (editor, order) =>
+            editor.createIncludedElement(
+                'Includes:',
+                LOGOS,
+                order.map((index) => STANDARD_BULLETS[index]),
+            ).outerHTML;
+
+        it('Move up and Move down reorder the bullets and keep the logos', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            chooseMenu(rowsOf(editor)[1], 'move-up');
+            await editor.updateComplete;
+            expect(storedOf(editor)).to.equal(reordered(editor, [1, 0, 2]));
+            chooseMenu(rowsOf(editor)[0], 'move-down');
+            await editor.updateComplete;
+            expect(storedOf(editor)).to.equal(reordered(editor, [0, 1, 2]));
+            expect(editor.whatsIncluded.values).to.deep.equal(LOGOS);
+        });
+
+        it('dragging a row onto another moves it there', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            dragRow(rowsOf(editor)[0], rowsOf(editor)[2]);
+            await editor.updateComplete;
+            expect(storedOf(editor)).to.equal(reordered(editor, [1, 2, 0]));
+        });
+
+        it('disables Move up on the first row and Move down on the last', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            const rows = rowsOf(editor);
+            expect(rows[0].querySelector('sp-menu-item[value="move-up"]').hasAttribute('disabled')).to.be.true;
+            expect(rows[0].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.false;
+            expect(rows[2].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.true;
+        });
+
+        it('shows a chevron icon on Move up and Move down in every feature row', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            for (const row of rowsOf(editor)) {
+                expect(!!row.querySelector('sp-menu-item[value="move-up"] > sp-icon-chevron-up[slot="icon"]')).to.be.true;
+                expect(!!row.querySelector('sp-menu-item[value="move-down"] > sp-icon-chevron-down[slot="icon"]')).to.be.true;
+            }
+        });
+
+        it('keeps the reordered bullets of a variation inherited', async () => {
+            const editor = createEditor(VARIANT_NAMES.PLANS);
+            editor.isVariation = true;
+            editor.localeDefaultFragment = new Fragment({
+                model: { path: '/conf/mas/settings/dam/cfm/models/card' },
+                fields: [
+                    { name: 'variant', values: [VARIANT_NAMES.PLANS] },
+                    { name: 'whatsIncluded', values: [standardSeed()] },
+                ],
+                tags: [],
+            });
+            await finishRendering(editor);
+            const before = editor.whatsIncludedItems.bullets;
+            expect(before).to.have.lengthOf(STANDARD_BULLETS.length);
+            const inherited = before[0].fieldState;
+            for (const bullet of before) expect(bullet.fieldState).to.not.equal('overridden');
+            chooseMenu(rowsOf(editor)[0], 'move-down');
+            await editor.updateComplete;
+            expect(storedOf(editor)).to.equal(reordered(editor, [1, 0, 2]));
+            const after = editor.whatsIncludedItems.bullets;
+            expect(after.map(({ icon, alt, link }) => ({ icon, alt, link }))).to.deep.equal([
+                STANDARD_BULLETS[1],
+                STANDARD_BULLETS[0],
+                STANDARD_BULLETS[2],
+            ]);
+            for (const bullet of after) {
+                expect(bullet.fieldState).to.equal(inherited);
+                expect(bullet.fieldState).to.not.equal('overridden');
+            }
+        });
+
+        it('renders Plans logo rows without drag and without Move items', async () => {
+            const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
+            const logoRows = logoRowsOf(editor);
+            expect(logoRows).to.have.lengthOf(LOGOS.length);
+            for (const row of logoRows) {
+                expect(row.getAttribute('draggable')).to.not.equal('true');
+                expect(row.querySelectorAll('sp-menu-item[value="move-up"]')).to.have.lengthOf(0);
+                expect(row.querySelectorAll('sp-menu-item[value="move-down"]')).to.have.lengthOf(0);
+            }
+        });
+    });
+
     describe('mini compare chart', () => {
         const MCC_ITEMS = [
             { icon: LOGOS[0].icon, alt: '<p>Photoshop</p>', link: 'https://example.com' },
@@ -519,12 +619,6 @@ describe('merch-card-editor whats-included popup', () => {
             const markup = helper.createIncludedElement('', MCC_ITEMS, [], 'spectrum-gray-300-plans').outerHTML;
             helper.remove();
             return markup;
-        };
-
-        const chooseMenu = (row, value) => {
-            const menu = row.querySelector('sp-action-menu');
-            menu.value = value;
-            menu.dispatchEvent(new Event('change', { bubbles: true }));
         };
 
         it('renders one row per item with Add feature and no old item cards or Add application', async () => {
@@ -565,6 +659,41 @@ describe('merch-card-editor whats-included popup', () => {
             await editor.updateComplete;
             expect(modalOf(editor).open).to.be.false;
             expect(editor.whatsIncluded.values.map((item) => item.icon)).to.deep.equal([MCC_ITEMS[1].icon, MCC_ITEMS[2].icon]);
+        });
+
+        const expectValuesOrder = (editor, order) => {
+            expect(editor.whatsIncluded.values.map((item) => item.icon)).to.deep.equal(order.map((item) => item.icon));
+            expect(storedOf(editor)).to.equal(editor.createIncludedElement('', order, [], 'spectrum-gray-300-plans').outerHTML);
+        };
+
+        it('Move down reorders the values', async () => {
+            const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
+            chooseMenu(rowsOf(editor)[0], 'move-down');
+            await editor.updateComplete;
+            expectValuesOrder(editor, [MCC_ITEMS[1], MCC_ITEMS[0], MCC_ITEMS[2]]);
+        });
+
+        it('Move up reorders the values', async () => {
+            const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
+            chooseMenu(rowsOf(editor)[2], 'move-up');
+            await editor.updateComplete;
+            expectValuesOrder(editor, [MCC_ITEMS[0], MCC_ITEMS[2], MCC_ITEMS[1]]);
+        });
+
+        it('dragging a row onto another reorders the values', async () => {
+            const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
+            dragRow(rowsOf(editor)[0], rowsOf(editor)[2]);
+            await editor.updateComplete;
+            expectValuesOrder(editor, [MCC_ITEMS[1], MCC_ITEMS[2], MCC_ITEMS[0]]);
+        });
+
+        it('disables Move up on the first row and Move down on the last', async () => {
+            const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
+            const rows = rowsOf(editor);
+            expect(rows[0].querySelector('sp-menu-item[value="move-up"]').hasAttribute('disabled')).to.be.true;
+            expect(rows[0].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.false;
+            expect(rows[2].querySelector('sp-menu-item[value="move-up"]').hasAttribute('disabled')).to.be.false;
+            expect(rows[2].querySelector('sp-menu-item[value="move-down"]').hasAttribute('disabled')).to.be.true;
         });
 
         it('Add feature opens the popup for a new item and Confirm adds a row', async () => {

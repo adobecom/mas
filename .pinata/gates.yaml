@@ -61,14 +61,16 @@ gates:
     format:
         template: command
         name: Prettier formatting check
-        # Same repo-wide check as CI's check-formatting workflow.
-        cmd: npx prettier --check .
+        # CI checks the whole tree. main is kept prettier-clean, so checking the
+        # changed files is equivalent and never asks for edits outside the change.
+        # {changed_files} keeps deleted paths, so unmatched paths are not errors.
+        cmd: npx prettier --check {changed_files} --ignore-unknown --no-error-on-unmatched-pattern
         blocking: true
         failure_route: repair_loop
         # The tree is prettier-clean at base, so failures are always in the
         # changed files; writing only those keeps the repair inside its boundary.
         repair:
-            cmd: npx prettier --write {changed_files} --ignore-unknown
+            cmd: npx prettier --write {changed_files} --ignore-unknown --no-error-on-unmatched-pattern
 
     # Re-enabled 2026-10-01 (operator decision; disabled 2026-08-17 for flaky
     # workspace suites).

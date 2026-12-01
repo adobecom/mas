@@ -694,39 +694,117 @@ describe('merch-card-editor whats-included template change', () => {
         const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
         await switchTemplate(editor, VARIANT_NAMES.PRO);
         await editor.updateComplete;
-        expect(rowsOf(editor)).to.have.lengthOf(STANDARD_BULLETS.length);
+        expect(rowsOf(editor)).to.have.lengthOf(STANDARD_BULLETS.length + LOGOS.length);
         const items = [...editor.whatsIncluded.bullets, { icon: 'sp-icon-brush', alt: '<p>New</p>', link: '' }];
         modalOf(editor).dispatchEvent(new CustomEvent('save', { detail: { tab: 'icon', label: 'Includes:', items } }));
         await editor.updateComplete;
-        expect(editor.whatsIncluded.bullets).to.have.lengthOf(STANDARD_BULLETS.length + 1);
+        expect(editor.whatsIncluded.bullets).to.have.lengthOf(STANDARD_BULLETS.length + LOGOS.length + 1);
         expect(editor.whatsIncluded.label).to.equal('Includes:');
     });
 
     it('Pro to a list template keeps icon and title and reports the dropped bullet rows', async () => {
         const editor = await setup(VARIANT_NAMES.PRO, '', proSeed());
         await switchTemplate(editor, VARIANT_NAMES.PLANS);
-        expect(editor.whatsIncluded.bullets).to.have.lengthOf(PRO_BULLETS.length);
-        expect(editor.whatsIncluded.bullets[0].icon).to.equal('sp-icon-star');
-        expect(storedOf(editor)).to.not.contain('row one');
-        expect(toasts).to.deep.equal(["What's included: removed bullet rows"]);
+        const { bullets, values, label } = editor.whatsIncluded;
+        expect(bullets.map((bullet) => bullet.icon)).to.deep.equal(['sp-icon-star', '', '', 'sp-icon-brush']);
+        expect(bullets.map((bullet) => bullet.alt)).to.deep.equal(['First', 'row one', 'row two', 'Second']);
+        expect(values).to.have.lengthOf(0);
+        expect(label).to.equal('Includes:');
+        expect(storedOf(editor)).to.contain('row one');
+        expect(toasts).to.deep.equal([]);
     });
 
     it('list to Pro drops logo items, list to Mini Compare Chart drops icon items and the label', async () => {
         const toPro = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
         await switchTemplate(toPro, VARIANT_NAMES.PRO);
-        expect(toasts).to.deep.equal(["What's included: removed logo items"]);
-        toasts.length = 0;
+        const sections = toPro.whatsIncluded.bullets;
+        expect(sections.map((section) => section.icon)).to.deep.equal([
+            ...STANDARD_BULLETS.map((bullet) => bullet.icon),
+            ...LOGOS.map((logo) => logo.icon),
+        ]);
+        expect(sections.map((section) => section.alt)).to.deep.equal(
+            [...STANDARD_BULLETS, ...LOGOS].map((item) => `<p>${item.alt}</p>`),
+        );
+        expect(toPro.whatsIncluded.label).to.equal('Includes:');
+        expect(toasts).to.deep.equal([]);
         const toMcc = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
         await switchTemplate(toMcc, VARIANT_NAMES.MINI_COMPARE_CHART);
-        expect(toMcc.whatsIncluded.values).to.have.lengthOf(LOGOS.length);
-        expect(toMcc.whatsIncluded.bullets).to.have.lengthOf(0);
-        expect(toasts).to.deep.equal(["What's included: removed icon items, label"]);
+        const { values, bullets, label } = toMcc.whatsIncluded;
+        expect(values.map((item) => item.alt)).to.deep.equal(
+            [...STANDARD_BULLETS, ...LOGOS].map((item) => `<p>${item.alt}</p>`),
+        );
+        expect(bullets).to.have.lengthOf(0);
+        expect(label).to.equal('');
+        expect(toasts).to.deep.equal(["What's included: removed label"]);
     });
 
     it('Pro to Mini Compare Chart drops all sections and the label', async () => {
         const editor = await setup(VARIANT_NAMES.PRO, '', proSeed());
         await switchTemplate(editor, VARIANT_NAMES.MINI_COMPARE_CHART);
-        expect(toasts).to.deep.equal(["What's included: removed sections, label"]);
+        const { values, bullets } = editor.whatsIncluded;
+        expect(values.map((item) => item.alt)).to.deep.equal([
+            '<p>First</p>',
+            '<p>row one</p>',
+            '<p>row two</p>',
+            '<p>Second</p>',
+        ]);
+        expect(values[1].icon).to.equal('');
+        expect(values[2].icon).to.equal('');
+        expect(bullets).to.have.lengthOf(0);
+        expect(toasts).to.deep.equal(["What's included: removed label"]);
+    });
+
+    it('Mini Compare Chart to Pro turns each item into a section with icon and title kept and shows no toast', async () => {
+        const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        const { bullets } = editor.whatsIncluded;
+        expect(bullets.map((bullet) => bullet.icon)).to.deep.equal(MCC_VALUES.map((item) => item.icon));
+        expect(bullets.map((bullet) => bullet.alt)).to.deep.equal(['<p>Photoshop</p>', '<p>Illustrator</p>']);
+        expect(toasts).to.deep.equal([]);
+    });
+
+    it('Plans card with icon items [icon, text, text, icon] switched to Pro gives 2 sections, the first with 2 bullet rows and the second with none', async () => {
+        const seed = seedOf(
+            VARIANT_NAMES.PLANS,
+            '',
+            [],
+            [
+                { icon: 'sp-icon-star', alt: 'First', link: '' },
+                { icon: '', alt: 'row one', link: '' },
+                { icon: '', alt: 'row two', link: '' },
+                { icon: 'sp-icon-brush', alt: 'Second', link: '' },
+            ],
+        );
+        const editor = await setup(VARIANT_NAMES.PLANS, '', seed);
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        const { bullets } = editor.whatsIncluded;
+        expect(bullets).to.have.lengthOf(2);
+        expect(bullets[0].alt.match(/<p>/g)).to.have.lengthOf(3);
+        expect(bullets[1].alt.match(/<p>/g)).to.have.lengthOf(1);
+    });
+
+    it('Plans card whose first row has no icon switched to Pro gives a section with no icon and its title kept', async () => {
+        const seed = seedOf(
+            VARIANT_NAMES.PLANS,
+            '',
+            [],
+            [
+                { icon: '', alt: 'Lead', link: '' },
+                { icon: 'sp-icon-brush', alt: 'Second', link: '' },
+            ],
+        );
+        const editor = await setup(VARIANT_NAMES.PLANS, '', seed);
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        const { bullets } = editor.whatsIncluded;
+        expect(bullets[0].icon).to.equal('');
+        expect(bullets[0].alt).to.equal('<p>Lead</p>');
+    });
+
+    it('Plans to Mini Compare Chart writes a different value', async () => {
+        const seed = standardSeed();
+        const editor = await setup(VARIANT_NAMES.PLANS, '', seed);
+        await switchTemplate(editor, VARIANT_NAMES.MINI_COMPARE_CHART);
+        expect(storedOf(editor)).to.not.equal(seed);
     });
 
     it('switching between templates of the same group neither writes nor reports', async () => {

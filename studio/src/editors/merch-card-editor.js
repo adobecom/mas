@@ -192,30 +192,65 @@ const whatsIncludedGroup = (variant) => {
     return 'list';
 };
 
+/** Row text as inner HTML: a `<p>` alt gives its first paragraph, plain text is escaped. */
+const rowHtml = (alt) => {
+    if (alt.startsWith('<p>')) return new DOMParser().parseFromString(alt, 'text/html').querySelector('p').innerHTML;
+    const element = document.createElement('div');
+    element.textContent = alt;
+    return element.innerHTML;
+};
+
+/** Plain text of an HTML string. */
+const htmlText = (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent;
+
 /**
- * Converts a parsed What's included model to what the target group renders.
+ * Converts a parsed What's included model to what the target group renders. Every item is carried as one
+ * ordered list of rows `{ icon, html, link }`: list markup gives its icon items then its logo items, Pro gives
+ * each section's title row followed by one text-only row per remaining paragraph. Only the label is ever
+ * dropped, when the target is Mini Compare Chart.
  * @returns {{ model: object, dropped: string[] }}
  */
 const convertWhatsIncluded = ({ label, values, bullets }, sourceFormat, targetGroup) => {
     const dropped = [];
+    if (sourceFormat !== 'pro' && targetGroup === 'list') return { model: { label, values, bullets }, dropped };
+
+    const rows = [];
+    if (sourceFormat === 'pro') {
+        for (const { icon, alt, link } of bullets) {
+            const [title, ...rest] = new DOMParser().parseFromString(alt, 'text/html').querySelectorAll('p');
+            rows.push({ icon, html: title?.innerHTML ?? '', link });
+            for (const paragraph of rest) rows.push({ icon: '', html: paragraph.innerHTML, link: '' });
+        }
+    } else {
+        for (const item of [...bullets, ...values]) rows.push({ icon: item.icon, html: rowHtml(item.alt), link: item.link });
+    }
+
     if (targetGroup === 'pro') {
-        if (values.length) dropped.push('logo items');
-        return { model: { label, values: [], bullets }, dropped };
+        const sections = [];
+        for (const { icon, html } of rows) {
+            if (icon || !sections.length) sections.push({ icon, title: html, rows: [] });
+            else sections.at(-1).rows.push(html);
+        }
+        return {
+            model: {
+                label,
+                values: [],
+                bullets: sections.map(({ icon, title, rows: items }) => ({
+                    icon,
+                    alt: `<p>${title}</p>${items.map((html) => `<p>${html}</p>`).join('')}`,
+                    link: '',
+                })),
+            },
+            dropped,
+        };
     }
     if (targetGroup === 'mcc') {
-        if (bullets.length) dropped.push(sourceFormat === 'pro' ? 'sections' : 'icon items');
         if (label) dropped.push('label');
-        return { model: { label: '', values, bullets: [] }, dropped };
+        const items = rows.map(({ icon, html, link }) => ({ icon, alt: html ? `<p>${html}</p>` : '', link }));
+        return { model: { label: '', values: items, bullets: [] }, dropped };
     }
-    if (sourceFormat !== 'pro') return { model: { label, values, bullets }, dropped };
-    let hadRows = false;
-    const titled = bullets.map((bullet) => {
-        const paragraphs = new DOMParser().parseFromString(bullet.alt, 'text/html').querySelectorAll('p');
-        if (paragraphs.length > 1) hadRows = true;
-        return { ...bullet, alt: paragraphs[0]?.outerHTML ?? bullet.alt };
-    });
-    if (hadRows) dropped.push('bullet rows');
-    return { model: { label, values, bullets: titled }, dropped };
+    const items = rows.map(({ icon, html, link }) => ({ icon, alt: htmlText(html), link }));
+    return { model: { label, values: [], bullets: items }, dropped };
 };
 
 const parseAddonBackground = (html) => {
@@ -3092,9 +3127,9 @@ class MerchCardEditor extends LitElement {
             this.fragmentStore.updateField(WHAT_IS_INCLUDED, [original]);
             return;
         }
-        const { model, dropped } = convertWhatsIncluded(this.#parseWhatsIncluded(original), format, group);
-        const sameFormat = format === 'pro' ? group === 'pro' : group !== 'pro';
-        if (sameFormat && !dropped.length && this.fragment.getFieldValue(WHAT_IS_INCLUDED, 0) === original) return;
+        const parsed = this.#parseWhatsIncluded(original);
+        const { model, dropped } = convertWhatsIncluded(parsed, format, group);
+        if (deepEquals(model, parsed) && this.fragment.getFieldValue(WHAT_IS_INCLUDED, 0) === original) return;
         this.#saveWhatsIncluded(model);
         if (dropped.length) showToast(`What's included: removed ${dropped.join(', ')}`, 'info');
     }

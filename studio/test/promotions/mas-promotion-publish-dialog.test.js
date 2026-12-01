@@ -323,7 +323,9 @@ describe('mas-promotion-publish-dialog', () => {
                 cancel.click();
             } else {
                 await waitUntil(() => element.shadowRoot.querySelector('sp-dialog-wrapper').matches(':focus-within'));
+                const closed = oneEvent(element, 'promotion-publish-closed');
                 await sendKeys({ press: 'Escape' });
+                await closed;
             }
             await expectSettled(pending);
             expect(element.phase).to.equal('closed');

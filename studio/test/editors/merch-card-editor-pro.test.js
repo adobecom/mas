@@ -59,8 +59,6 @@ describe('merch-card-editor whats-included variant routing', () => {
     });
 
     it('reads section markup by its stored format on the shared (plans) path', () => {
-        // The reader follows the stored markup, not the current template, so
-        // a Template change never hides the items.
         const editor = makeEditor(VARIANT_NAMES.PLANS, SECTIONS);
         const wi = editor.whatsIncluded;
         expect(wi.values).to.have.lengthOf(0);

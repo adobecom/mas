@@ -171,6 +171,8 @@ export default [
         }
 
         .shared-offer {
+            display: flex;
+            align-items: center;
             margin-bottom: 10px;
         }
 

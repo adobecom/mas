@@ -3093,6 +3093,8 @@ class MerchCardEditor extends LitElement {
             return;
         }
         const { model, dropped } = convertWhatsIncluded(this.#parseWhatsIncluded(original), format, group);
+        const sameFormat = format === 'pro' ? group === 'pro' : group !== 'pro';
+        if (sameFormat && !dropped.length && this.fragment.getFieldValue(WHAT_IS_INCLUDED, 0) === original) return;
         this.#saveWhatsIncluded(model);
         if (dropped.length) showToast(`What's included: removed ${dropped.join(', ')}`, 'info');
     }

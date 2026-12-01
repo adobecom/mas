@@ -47,7 +47,7 @@ const createEditor = (variant, size, whatsIncluded) => {
         model: { path: '/conf/mas/settings/dam/cfm/models/card' },
         fields: [
             { name: 'variant', values: [variant] },
-            { name: 'size', values: size ? [size] : [] },
+            { name: 'size', values: size ? [size] : [''] },
             { name: 'whatsIncluded', values: whatsIncluded ? [whatsIncluded] : [] },
             ...EMPTY_FIELDS.map((name) => ({ name, values: [] })),
         ],
@@ -750,6 +750,45 @@ describe('merch-card-editor whats-included template change', () => {
         const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', mccSeed());
         await switchTemplate(editor, VARIANT_NAMES.PRO);
         await switchTemplate(editor, VARIANT_NAMES.PLANS);
+        expect(editor.whatsIncluded.values).to.have.lengthOf(MCC_VALUES.length);
+    });
+
+    it('list markup switched to a list-format template with nothing dropped writes nothing and shows no toast', async () => {
+        const seed = mccSeed();
+        for (const variant of [VARIANT_NAMES.PLANS, VARIANT_NAMES.PRODUCT, VARIANT_NAMES.FRIES, VARIANT_NAMES.HEADLESS]) {
+            const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', seed);
+            await switchTemplate(editor, variant);
+            expect(storedOf(editor)).to.equal(seed);
+            expect(editor.fragmentStore.get().getField('whatsIncluded')).to.exist;
+            expect(toasts).to.have.lengthOf(0);
+        }
+    });
+
+    it("Mini Compare Chart card whose own What's included equals its baseline parent keeps it when switched to Plans", async () => {
+        const seed = mccSeed();
+        const editor = createEditor(VARIANT_NAMES.MINI_COMPARE_CHART, '', seed);
+        editor.fragmentStore.baselineParent = new Fragment({
+            model: { path: '/conf/mas/settings/dam/cfm/models/card' },
+            fields: [
+                { name: 'variant', values: [VARIANT_NAMES.MINI_COMPARE_CHART] },
+                { name: 'whatsIncluded', values: [seed] },
+            ],
+            tags: [],
+        });
+        await finishRendering(editor);
+        await switchTemplate(editor, VARIANT_NAMES.PLANS);
+        expect(editor.fragmentStore.get().getField('whatsIncluded')).to.exist;
+        expect(storedOf(editor)).to.equal(seed);
+        expect(toasts).to.have.lengthOf(0);
+    });
+
+    it('Mini Compare Chart to Pro to Plans still converts and writes the original', async () => {
+        const seed = mccSeed();
+        const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', seed);
+        await switchTemplate(editor, VARIANT_NAMES.PRO);
+        expect(storedOf(editor)).to.not.equal(seed);
+        await switchTemplate(editor, VARIANT_NAMES.PLANS);
+        expect(storedOf(editor)).to.contain('merch-whats-included');
         expect(editor.whatsIncluded.values).to.have.lengthOf(MCC_VALUES.length);
     });
 

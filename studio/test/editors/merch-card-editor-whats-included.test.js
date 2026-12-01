@@ -766,7 +766,7 @@ describe('merch-card-editor whats-included template change', () => {
 
     it("Mini Compare Chart card whose own What's included equals its baseline parent keeps it when switched to Plans", async () => {
         const seed = mccSeed();
-        const editor = createEditor(VARIANT_NAMES.MINI_COMPARE_CHART, '', seed);
+        const editor = await setup(VARIANT_NAMES.MINI_COMPARE_CHART, '', seed);
         editor.fragmentStore.baselineParent = new Fragment({
             model: { path: '/conf/mas/settings/dam/cfm/models/card' },
             fields: [
@@ -775,7 +775,6 @@ describe('merch-card-editor whats-included template change', () => {
             ],
             tags: [],
         });
-        await finishRendering(editor);
         await switchTemplate(editor, VARIANT_NAMES.PLANS);
         expect(editor.fragmentStore.get().getField('whatsIncluded')).to.exist;
         expect(storedOf(editor)).to.equal(seed);

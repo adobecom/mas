@@ -51,15 +51,16 @@ function isDictionaryIndex(path) {
     return path.endsWith(INDEX_SUFFIX);
 }
 
-async function publishResolved(resolved, odinEndpoint, authToken, logger) {
+async function publishResolved(resolved, odinEndpoint, authToken, logger, { publishReferences = true } = {}) {
     const chunks = [false, true].flatMap((replicate) => {
         const paths = resolved.filter((path) => isDictionaryIndex(path) === replicate);
         return groupAndChunk(paths, MAX_CHUNK_SIZE).map((chunk) => ({ ...chunk, replicate }));
     });
     logger.info(JSON.stringify({ event: 'resolved', total: resolved.length, chunks: chunks.length }));
     const details = [];
+    const publishOptions = publishReferences === false ? { filterReferencesByStatus: [] } : {};
     for (const { replicate, ...chunk } of chunks) {
-        const chunkResults = await publishOneChunk(chunk, odinEndpoint, authToken, logger, { replicate });
+        const chunkResults = await publishOneChunk(chunk, odinEndpoint, authToken, logger, { replicate, ...publishOptions });
         details.push(...chunkResults);
     }
     return details;

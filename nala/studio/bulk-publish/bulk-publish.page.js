@@ -54,7 +54,6 @@ export default class BulkPublishPage {
         return this.itemRows.nth(index);
     }
 
-    // mas-bulk-publish-items.js:87-108 renders pending, Validated, or Invalid URL status text.
     getStatusCell(row) {
         return row.locator('.status-cell');
     }

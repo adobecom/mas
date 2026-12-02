@@ -5,8 +5,10 @@ import { sendKeys } from '@web/test-runner-commands';
 import sinon from 'sinon';
 import '../../src/swc.js';
 import '../../src/mas-confirm-dialog.js';
+import '../../src/mas-folder-picker.js';
 import Store from '../../src/store.js';
 import Events from '../../src/events.js';
+import { Router } from '../../src/router.js';
 import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, PAGE_NAMES, WCS_LANDSCAPE_DRAFT } from '../../src/constants.js';
 import { MasBaselineCards } from '../../src/baselines/mas-baseline-cards.js';
 import { MasOfferField } from '../../src/common/components/mas-offer-field.js';
@@ -1018,6 +1020,39 @@ describe('mas-baseline-cards', () => {
 
         expect(createFragment.callCount).to.equal(3);
         expect(query(el, '.link-error').textContent).to.equal('Surface acom-cc, not express.');
+    });
+
+    it('keeps the selected offers when leaving for another folder is cancelled', async () => {
+        const listeners = {};
+        const addEventListener = window.addEventListener.bind(window);
+        sandbox.stub(window, 'addEventListener').callsFake((type, listener, options) => {
+            if (type === 'hashchange') listeners.hashchange = listener;
+            else addEventListener(type, listener, options);
+        });
+        const router = new Router({ hash: `#page=${PAGE_NAMES.BASELINE_CARDS}&path=acom-cc` });
+        router.start();
+        const confirmDialog = document.createElement('mas-confirm-dialog');
+        const folderPicker = document.createElement('mas-folder-picker');
+        document.body.append(confirmDialog, folderPicker);
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await selectOffer(el, 'm2m', 'ccpro-m2m');
+        await waitForCreatable(el, 5);
+
+        folderPicker._handleSelection('express');
+        await el.updateComplete;
+        const navigation = listeners.hashchange({ preventDefault: () => {} });
+        await waitUntil(() => Store.confirmDialogOptions.get()?.title === 'Unsaved changes', 'no confirmation');
+        await confirmDialog.updateComplete;
+        confirmDialog.shadowRoot.querySelector('sp-dialog-wrapper').dispatchEvent(new CustomEvent('cancel'));
+        await navigation;
+        await listeners.hashchange({ preventDefault: () => {} });
+
+        expect(Store.search.value.path).to.equal('acom-cc');
+        await waitForCreatable(el, 5);
+        expect(offerField(el, 'm2m').osi).to.equal('ccpro-m2m');
+        confirmDialog.remove();
+        folderPicker.remove();
     });
 
     it('has unsaved changes when the label is set', async () => {

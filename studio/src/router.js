@@ -80,6 +80,8 @@ export function orderHashParamEntries(entries) {
 }
 
 export class Router extends EventTarget {
+    #restoredHash = null;
+
     #restrictedAccessRouteWatcher = () => {
         this.#resolveRestrictedAccessRoute();
     };
@@ -608,7 +610,9 @@ export class Router extends EventTarget {
         this.previousHash = this.location.hash;
 
         window.addEventListener('hashchange', async (event) => {
-            if (!this.isNavigating) {
+            const restoringHash = this.location.hash === this.#restoredHash;
+            this.#restoredHash = null;
+            if (!this.isNavigating && !restoringHash) {
                 const { editor, shouldCheckUnsavedChanges } = this.getActiveEditor();
                 const skipDiscardForSearchHash =
                     shouldCheckUnsavedChanges &&
@@ -619,6 +623,8 @@ export class Router extends EventTarget {
                     const confirmed = editor ? await editor.promptDiscardChanges() : true;
                     if (!confirmed) {
                         event.preventDefault();
+                        // the hashchange of the restored hash syncs the stores back without asking again
+                        this.#restoredHash = this.previousHash;
                         this.location.hash = this.previousHash;
                         return;
                     }

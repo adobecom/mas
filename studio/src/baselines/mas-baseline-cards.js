@@ -143,6 +143,7 @@ export class MasBaselineCards extends LitElement {
     #cardsKey = '';
     #cardsToGroup = null;
     #groupingId = 0;
+    #leftSurface = null;
     #productNamesRequested = false;
     #checkKeys = new Map();
     #lookedUpPaths = new Set();
@@ -267,10 +268,15 @@ export class MasBaselineCards extends LitElement {
         }
     }
 
+    /**
+     * Switching back to the surface just left, e.g. once leaving is cancelled, restores its products & selected offers.
+     */
     #changeSurface(surface) {
+        const restored = this.#leftSurface?.surface === surface ? this.#leftSurface : { products: [], offers: new Map() };
+        this.#leftSurface = { surface: this.#surface, products: this.products, offers: this.offers };
         this.#surface = surface;
-        this.products = [];
-        this.offers = new Map();
+        this.products = restored.products;
+        this.offers = restored.offers;
         this.checks = new Map();
         this.#checkKeys = new Map();
         this.#cardsKey = null;

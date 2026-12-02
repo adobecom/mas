@@ -10,7 +10,7 @@ const escapeKeyValue = (value) =>
         .replace(/[.!~*'()]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
         .replaceAll('%', '.');
 
-// e.g. `req-<id>-fr_FR-CA.p-edu.m-catalog`, or `req-.offer-en_US.o-<offer>.t-plans.s-acom` without a fragment id;
+// e.g. `req-<id>-fr_FR-CA.p-edu.m-catalog`, or `req-.offer-en_US.o-<offer>.t-plans.s-acom.y-json` without a fragment id;
 // `-latest-v2` / `-legacy` follow the geo for explicit WCS selection; stage-only defaults also use `-legacy`.
 // Mixed configurations default to `-stage-legacy`, keeping production defaults apart from explicit legacy selection.
 const getRequestMetadataKey = ({
@@ -22,6 +22,7 @@ const getRequestMetadataKey = ({
     offer,
     template,
     surface,
+    type,
     serveLatest,
     wcsConfiguration = [],
 }) => {
@@ -35,7 +36,7 @@ const getRequestMetadataKey = ({
         [`req-${id ? escapeKeyValue(id) : '.offer'}`, geo.locale, geo.country].filter(Boolean).join('-') +
         selectionSuffix +
         (selectionSuffix === '-latest' ? '-v2' : '');
-    const parameters = Object.entries({ p: pzn, m: mask, o: offer, t: template, s: surface })
+    const parameters = Object.entries({ p: pzn, m: mask, o: offer, t: template, s: surface, y: type })
         .filter(([, value]) => value)
         .map(([tag, value]) => `.${tag}-${escapeKeyValue(value)}`);
     return [fragment, ...parameters].join('');

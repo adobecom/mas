@@ -70,7 +70,7 @@ const createCard = ({ title, cardName, osi, trialOsi, variant = TEMPLATE }) => (
         field('badge', [''], longText),
         field('prices', [pricesHtml(osi)], longText),
         field('ctas', [ctasHtml(osi, trialOsi)], longText),
-        field('callout', ['<p>{{old-disclaimer}}</p>'], longText),
+        field('callout', ['<p>Callout</p>'], longText),
         field('tags', ['mas:plan_type/abm', 'mas:product_code/ilst'], { type: 'tag', multiple: true }),
         field('variations', [`${FOLDER}/variation`], { type: 'content-fragment', multiple: true }),
         field('originalId', ['original-id']),
@@ -249,6 +249,7 @@ describe('baseline-cards-model', () => {
                 'cardName',
                 'description',
                 'mnemonicIcon',
+                'callout',
             ]);
         });
     });
@@ -264,7 +265,6 @@ describe('baseline-cards-model', () => {
                 'cardName',
                 'prices',
                 'ctas',
-                'callout',
                 'tags',
                 'compatVersion',
                 'enableBaselines',
@@ -293,16 +293,6 @@ describe('baseline-cards-model', () => {
             ]);
         });
 
-        it('puts the disclaimer placeholder in the callout', () => {
-            expect(
-                getField(planCardFields({ disclaimerKey: 'cc-pricing-legal-disclaimer-puf' }), 'callout').values,
-            ).to.deep.equal(['<p>{{cc-pricing-legal-disclaimer-puf}}</p>']);
-        });
-
-        it('empties the callout without a disclaimer key', () => {
-            expect(getField(planCardFields(), 'callout').values).to.deep.equal(['']);
-        });
-
         it('gives prices and Buy now the plan offer and Free trial the plan trial, keeping the rest of the markup', () => {
             const fields = planCardFields();
 
@@ -316,16 +306,15 @@ describe('baseline-cards-model', () => {
             ]);
         });
 
-        it('adds the offer and the callout to a card without them', () => {
+        it('adds the offer to a card without it', () => {
             const card = { fields: [field('variant', [TEMPLATE])] };
 
-            const fields = buildPlanCardFields(card, { plan: 'abm', osi: 'osi', disclaimerKey: 'key' });
+            const fields = buildPlanCardFields(card, { plan: 'abm', osi: 'osi' });
 
             expect(fields.map(({ name, values }) => [name, values])).to.deep.equal([
                 ['variant', [TEMPLATE]],
                 ['osi', ['osi']],
                 ['enableBaselines', [true]],
-                ['callout', ['<p>{{key}}</p>']],
             ]);
         });
     });
@@ -396,12 +385,11 @@ describe('baseline-cards-model', () => {
             offers: { abm: { osi: 'ccpro-edu-abm' } },
         });
 
-        const buildPlan = async (products, disclaimerKeys) =>
+        const buildPlan = async (products) =>
             buildBaselineCardsPlan({
                 surface: 'acom-cc',
                 products: await checkedProducts(products),
                 label: LABEL,
-                disclaimerKeys,
             });
 
         it('builds the Illustrator Team baseline, ABM card without trial and ABM collection', async () => {
@@ -415,6 +403,7 @@ describe('baseline-cards-model', () => {
             expect(getField(items[1].fields, 'ctas').values).to.deep.equal([
                 `<p slot="footer">${buyNow(ILST_TEAM_OSI)}${SEE_TERMS}</p>`,
             ]);
+            expect(items[1].baseline).to.equal(items[0].path);
         });
 
         it('builds the baseline for createBaseline with the card content as seed fields', async () => {
@@ -433,19 +422,14 @@ describe('baseline-cards-model', () => {
             expect(baseline.fields).to.deep.equal(buildBaselineFields(illustratorTeamCard()));
         });
 
-        it('builds a card per plan of Creative Cloud Pro Individual with its title, tags and disclaimer', async () => {
-            const items = await buildPlan([ccProProduct(ALL_CC_PRO_OFFERS)], { abm: 'cc-pricing-legal-disclaimer-abm' });
+        it('builds a card per plan of Creative Cloud Pro Individual with its title and tags', async () => {
+            const items = await buildPlan([ccProProduct(ALL_CC_PRO_OFFERS)]);
             const cards = items.filter(({ type }) => type === 'card');
 
             expect(cards.map(({ plan, title, tags }) => [plan, title, tags.at(-1)])).to.deep.equal([
                 ['abm', 'CC: Mini Compare Mweb: CC Pro: Individual: ABM: default', 'mas:plan_type/abm'],
                 ['m2m', 'CC: Mini Compare Mweb: CC Pro: Individual: M2M: default', 'mas:plan_type/m2m'],
                 ['puf', 'CC: Mini Compare Mweb: CC Pro: Individual: PUF: default', 'mas:plan_type/puf'],
-            ]);
-            expect(cards.map(({ fields }) => getField(fields, 'callout').values[0])).to.deep.equal([
-                '<p>{{cc-pricing-legal-disclaimer-abm}}</p>',
-                '',
-                '',
             ]);
         });
 

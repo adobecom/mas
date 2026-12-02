@@ -1,10 +1,15 @@
-// Control checkout attribution for A/B/C cohort analysis (MWPW-216610):
-// 3-in-1 UC URLs get `scid=<cli>|<pageId>|ctl`.
+// AUP SDK checkout attribution for A/B/C cohort analysis (MWPW-216610):
+// AUP launches send `params.via = <pageId>|<bucket>`; the platform turns it into
+// `scid=<cli>|<via>` for Unified Checkout. Control (non-AUP) checkout is untouched.
 
 export const PAGE_ID_MAX_LENGTH = 12;
 export const PAGE_ID_META = 'mas-page-id';
 export const HOME_PAGE_ID = 'home';
-export const CONTROL_BUCKET = 'ctl';
+// `aup-select=on` keeps the 3-in-1 modal in the AUP iframe (Challenger-1),
+// any other enabling value opens Select (Challenger-2).
+export const AUP_SELECT_3IN1 = 'on';
+export const CHALLENGER_1_BUCKET = 'ch1';
+export const CHALLENGER_2_BUCKET = 'ch2';
 
 // Milo locale prefixes: `fr`, `ca_fr`, `mena_en`, `africa`, `langstore/...`.
 const LOCALE_SEGMENT = /^([a-z]{2}|africa|mena|cis|langstore)(_[a-z]{2,4})?$/;
@@ -54,8 +59,9 @@ function allocate(lengths, budget) {
  */
 export function toPageId(pathname = '') {
     let segments = pathname
+        .toLowerCase()
         .split('/')
-        .map((segment) => segment.replace(/\.[a-z0-9]+$/i, ''))
+        .map((segment) => segment.replace(/\.[a-z0-9]+$/, ''))
         .filter(Boolean);
     while (segments.length > 1 && LOCALE_SEGMENT.test(segments[0])) {
         segments.shift();
@@ -94,8 +100,15 @@ export function getPageId() {
 }
 
 /**
- * @returns {string} `<pageId>|ctl`
+ * @param {string} aupSelect raw `aup-select` value of an AUP-enabled page
+ * @returns {string} `ch1` for `on`, otherwise `ch2`
  */
-export function getControlAttribution() {
-    return `${getPageId()}|${CONTROL_BUCKET}`;
-}
+export const getAupBucket = (aupSelect) =>
+    aupSelect === AUP_SELECT_3IN1 ? CHALLENGER_1_BUCKET : CHALLENGER_2_BUCKET;
+
+/**
+ * @param {string} aupSelect raw `aup-select` value of an AUP-enabled page
+ * @returns {string} `<pageId>|<bucket>`, at most 16 characters
+ */
+export const getCheckoutVia = (aupSelect) =>
+    `${getPageId()}|${getAupBucket(aupSelect)}`;

@@ -67,24 +67,6 @@ export const urlCases = [
             'https://commerce.adobe.com/store/segmentation?cli=doc_cloud&co=US&lang=en&pa=main&q=2&rtc=t&lo=sl&af=uc_new_user_iframe%2Cuc_new_system_close',
     },
     {
-        id: 'scid-3in1',
-        data: {
-            ...checkoutData,
-            workflowStep: 'segmentation',
-            modal: 'crm',
-            is3in1: true,
-            attribution: 'catalog|ctl',
-            productArrangementCode: 'main',
-        },
-        expected:
-            'https://commerce.adobe.com/store/segmentation?cli=creative&co=US&lang=en&pa=main&q=2&rtc=t&lo=sl&af=uc_new_user_iframe%2Cuc_new_system_close&scid=creative%7Ccatalog%7Cctl',
-    },
-    {
-        id: 'scid-not-3in1',
-        data: { ...checkoutData, workflowStep: 'segmentation', attribution: 'catalog|ctl', productArrangementCode: 'main' },
-        expected: 'https://commerce.adobe.com/store/segmentation?cli=testClient&co=US&lang=en&pa=main&q=2',
-    },
-    {
         id: 'team-plans',
         data: {
             ...checkoutData,

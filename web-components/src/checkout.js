@@ -12,7 +12,6 @@ import { Defaults } from './defaults.js';
 import { toWcsOsiAndPromotionCodes, toQuantity } from './utilities.js';
 import { resolveCheckoutData } from '../../checkout/src/checkout.js';
 import { isOpen3in1Modal } from '../../checkout/src/decisions.js';
-import { getControlAttribution } from './checkout-attribution.js';
 
 /**
  * generate Checkout configuration
@@ -119,7 +118,6 @@ export function Checkout({ settings, providers }) {
             is3in1,
             context,
         });
-        if (is3in1) data.attribution = getControlAttribution();
         return buildCheckoutUrl(data);
     }
 

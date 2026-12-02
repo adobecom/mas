@@ -1,6 +1,7 @@
 import { CheckoutLink } from '../src/checkout-link.js';
 import { CheckoutButton } from '../src/checkout-button.js';
 import { launchAupCheckout } from '../src/aup-checkout.js';
+import { getCheckoutVia, getPageId } from '../src/checkout-attribution.js';
 import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
 import { mockLana, unmockLana } from './mocks/lana.js';
@@ -523,6 +524,7 @@ describe('aup-select checkout routing', () => {
                             ot: 'BASE',
                             items: `${element.value[0].offerId}|1`,
                             step: 'email',
+                            via: `${getPageId()}|ch1`,
                         },
                         enableRenderIn: 'iframe',
                     },
@@ -1217,9 +1219,29 @@ describe('aup-select checkout routing', () => {
                 rtc: 't',
                 lo: 'sl',
                 af: 'feature',
+                via: getCheckoutVia('on'),
             },
             enableRenderIn: 'iframe',
         });
+    });
+
+    it('sends the Challenger-2 bucket for other aup-select values', async () => {
+        meta.content = 'enabled';
+        const element = await create(CheckoutLink);
+        click(element);
+        await element.aupCheckoutPromise;
+        expect(launch.firstCall.args[0].params.via).to.equal(
+            `${getPageId()}|ch2`,
+        );
+    });
+
+    it('lets the link override via through extra options', async () => {
+        const element = await create(CheckoutLink, {
+            extraOptions: JSON.stringify({ via: 'cc-plans|ch1' }),
+        });
+        click(element);
+        await element.aupCheckoutPromise;
+        expect(launch.firstCall.args[0].params.via).to.equal('cc-plans|ch1');
     });
 
     it('forwards all cart offers with their quantities and promotion code', async () => {

@@ -94,7 +94,9 @@ On cancellation, M@S uses the SDK's `System/AppClosed` cart report to synchroniz
 
 ## Checkout attribution {#checkout-attribution}
 
-3-in-1 checkout URLs add `scid=<cli>|<pageId>|ctl` (for example `scid=creative|cc-plans|ctl`) for A/B/C cohort analysis of the control experience. Non-3-in-1 URLs get no `scid`.
+AUP SDK launches (`aup-select` enabled) add `params.via = <pageId>|<bucket>` (for example `cc-plans|ch1`) for A/B/C cohort analysis. The platform turns it into `scid=<cli>|<via>` for Unified Checkout. The bucket is `ch1` for `aup-select=on` (3-in-1 in the AUP iframe) and `ch2` for any other enabling value (Select). Checkout URLs built by M@S (control) are unchanged.
+
+A link can set its own value with `data-extra-options='{"via":"cc-plans|ch1"}'`.
 
 The page ID has at most 12 characters from `[a-z0-9-]` and is the same in every locale. Set it explicitly with:
 

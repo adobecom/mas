@@ -15,6 +15,7 @@ studio_pairs=(
     studio/src/swc.js studio/libs/swc.js
     studio/src/rte/prosemirror.js studio/libs/prosemirror.js
     studio/src/spectrum.css.js studio/libs/spectrum.js
+    studio/src/spectrum.css.js studio/libs/spectrum.css
     studio/src/markdown.js studio/libs/markdown.js
     io/studio/src/common/fragment-version.cjs studio/libs/fragment-version.js
     ost/src studio/ost/ost-new.js

@@ -15,6 +15,7 @@ generated:
     - 'studio/libs/swc.js'
     - 'studio/libs/prosemirror.js'
     - 'studio/libs/spectrum.js'
+    - 'studio/libs/spectrum.css'
     - 'studio/libs/markdown.js'
     - 'studio/libs/fragment-version.js'
     - 'studio/ost/ost-new.js'

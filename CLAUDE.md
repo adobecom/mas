@@ -27,14 +27,14 @@ Lint and format only the files you change: `npx eslint <files>` and `npx prettie
 
 `studio/build.mjs` bundles these inputs into checked-in files. After you edit an input, run `npm run build -w studio` and commit the outputs. No CI job rebuilds them, and Studio loads the committed file.
 
-| Input                                       | Output                            |
-| ------------------------------------------- | --------------------------------- |
-| `studio/src/swc.js`                         | `studio/libs/swc.js`              |
-| `studio/src/rte/prosemirror.js`             | `studio/libs/prosemirror.js`      |
-| `studio/src/spectrum.css.js`                | `studio/libs/spectrum.js`         |
-| `studio/src/markdown.js`                    | `studio/libs/markdown.js`         |
-| `io/studio/src/common/fragment-version.cjs` | `studio/libs/fragment-version.js` |
-| `ost/src/**`                                | `studio/ost/ost-new.js`           |
+| Input                                       | Output                                                |
+| ------------------------------------------- | ----------------------------------------------------- |
+| `studio/src/swc.js`                         | `studio/libs/swc.js`                                  |
+| `studio/src/rte/prosemirror.js`             | `studio/libs/prosemirror.js`                          |
+| `studio/src/spectrum.css.js`                | `studio/libs/spectrum.js`, `studio/libs/spectrum.css` |
+| `studio/src/markdown.js`                    | `studio/libs/markdown.js`                             |
+| `io/studio/src/common/fragment-version.cjs` | `studio/libs/fragment-version.js`                     |
+| `ost/src/**`                                | `studio/ost/ost-new.js`                               |
 
 `studio/libs/fragment-client.js` is source, not a build output. Edit it directly.
 

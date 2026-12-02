@@ -118,12 +118,13 @@ async function createOrReuse(repository, item, folders) {
  */
 async function ensureTags(repository, item, result) {
     if (!result.fragment) return result;
-    const current = (result.fragment.tags ?? []).map(normalizeTagId);
-    const tags = item.type === 'baseline' ? await filterExistingTags(repository.aem.tags, buildBaselineTags(item)) : item.tags;
-    const expected = (tags ?? []).map(normalizeTagId);
-    const missing = expected.filter((tag) => !current.includes(tag));
-    if (!missing.length) return result;
     try {
+        const current = (result.fragment.tags ?? []).map(normalizeTagId);
+        const tags =
+            item.type === 'baseline' ? await filterExistingTags(repository.aem.tags, buildBaselineTags(item)) : item.tags;
+        const expected = (tags ?? []).map(normalizeTagId);
+        const missing = expected.filter((tag) => !current.includes(tag));
+        if (!missing.length) return result;
         const saved = await repository.aem.saveValidTags(result.fragment.id, [...current, ...missing]);
         const unsaved = missing.filter((tag) => !saved.includes(tag));
         if (!unsaved.length) return result;

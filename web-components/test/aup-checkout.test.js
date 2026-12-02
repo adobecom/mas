@@ -1,7 +1,7 @@
 import { CheckoutLink } from '../src/checkout-link.js';
 import { CheckoutButton } from '../src/checkout-button.js';
 import { launchAupCheckout } from '../src/aup-checkout.js';
-import { getCheckoutVia, getPageId } from '../src/checkout-attribution.js';
+import { getCheckoutVia, toPageId } from '../src/checkout-attribution.js';
 import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
 import { mockLana, unmockLana } from './mocks/lana.js';
@@ -524,7 +524,7 @@ describe('aup-select checkout routing', () => {
                             ot: 'BASE',
                             items: `${element.value[0].offerId}|1`,
                             step: 'email',
-                            via: `${getPageId()}|ch1`,
+                            via: `${toPageId(window.location.pathname)}|ch1`,
                         },
                         enableRenderIn: 'iframe',
                     },
@@ -1231,7 +1231,7 @@ describe('aup-select checkout routing', () => {
         click(element);
         await element.aupCheckoutPromise;
         expect(launch.firstCall.args[0].params.via).to.equal(
-            `${getPageId()}|ch2`,
+            `${toPageId(window.location.pathname)}|ch2`,
         );
     });
 

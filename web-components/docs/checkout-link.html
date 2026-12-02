@@ -84,10 +84,7 @@ The term placeholder will be deprecated and it is recommended to refer as <stron
 <h2 id="checkout-attribution" tabindex="-1">Checkout attribution <a class="header-anchor" href="#checkout-attribution" href="#checkout-attribution" title="Permalink to this heading">#</a></h2>
 <p>AUP SDK launches (<code>aup-select</code> enabled) add <code>params.via = &lt;pageId&gt;|&lt;bucket&gt;</code> (for example <code>cc-plans|ch1</code>) for A/B/C cohort analysis. The platform turns it into <code>scid=&lt;cli&gt;|&lt;via&gt;</code> for Unified Checkout. The bucket is <code>ch1</code> for <code>aup-select=on</code> (3-in-1 in the AUP iframe) and <code>ch2</code> for any other enabling value (Select). Checkout URLs built by M@S (control) are unchanged.</p>
 <p>A link can set its own value with <code>data-extra-options='{&quot;via&quot;:&quot;cc-plans|ch1&quot;}'</code>. Non-AUP checkout URLs accept an authored <code>scid</code> the same way: <code>data-extra-options='{&quot;scid&quot;:&quot;creative|cc-plans|ctl&quot;}'</code>.</p>
-<p>The page ID has at most 12 characters from <code>[a-z0-9-]</code> and is the same in every locale. Set it explicitly with:</p>
-<pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;mas-page-id&quot;</span> <span class="hljs-attr">content</span>=<span class="hljs-string">&quot;cc-plans&quot;</span> /&gt;</span>
-</code></pre>
-<p>Without the meta tag, M@S derives it from the path. It drops leading locale segments (such as <code>fr</code>, <code>jp</code>, <code>la</code>, <code>ch_de</code>), file extensions and a trailing <code>index</code>. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with <code>-</code>. The site root is <code>home</code>.</p>
+<p>The page ID has at most 12 characters from <code>[a-z0-9-]</code> and is the same in every locale. M@S derives it from the path. It drops leading locale segments (such as <code>fr</code>, <code>jp</code>, <code>la</code>, <code>ch_de</code>), file extensions and a trailing <code>index</code>. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with <code>-</code>. The site root is <code>home</code>.</p>
 <table>
 <thead>
 <tr>
@@ -118,7 +115,7 @@ The term placeholder will be deprecated and it is recommended to refer as <stron
 </tr>
 </tbody>
 </table>
-<p>Two-letter non-locale first segments are treated as locales; use the meta tag on those pages.</p>
+<p>Two-letter non-locale first segments are treated as locales.</p>
 <h2 id="attributes" tabindex="-1">Attributes <a class="header-anchor" href="#attributes" href="#attributes" title="Permalink to this heading">#</a></h2>
 <table>
 <thead>

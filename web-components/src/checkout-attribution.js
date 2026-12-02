@@ -46,14 +46,8 @@ export function toPageId(pathname = '') {
         .join('-');
 }
 
-/** `<meta name="mas-page-id">` when set, otherwise derived from the path. */
-export const getPageId = () =>
-    sanitize(document.querySelector('meta[name="mas-page-id"]')?.content ?? '')
-        .slice(0, MAX_LENGTH)
-        .replace(/-+$/, '') || toPageId(window.location.pathname);
-
 // `aup-select=on` keeps 3-in-1 in the AUP iframe (Challenger-1), other values open Select (Challenger-2).
 export const getAupBucket = (aupSelect) => (aupSelect === 'on' ? 'ch1' : 'ch2');
 
 export const getCheckoutVia = (aupSelect) =>
-    `${getPageId()}|${getAupBucket(aupSelect)}`;
+    `${toPageId(window.location.pathname)}|${getAupBucket(aupSelect)}`;

@@ -98,13 +98,7 @@ AUP SDK launches (`aup-select` enabled) add `params.via = <pageId>|<bucket>` (fo
 
 A link can set its own value with `data-extra-options='{"via":"cc-plans|ch1"}'`. Non-AUP checkout URLs accept an authored `scid` the same way: `data-extra-options='{"scid":"creative|cc-plans|ctl"}'`.
 
-The page ID has at most 12 characters from `[a-z0-9-]` and is the same in every locale. Set it explicitly with:
-
-```html
-<meta name="mas-page-id" content="cc-plans" />
-```
-
-Without the meta tag, M@S derives it from the path. It drops leading locale segments (such as `fr`, `jp`, `la`, `ch_de`), file extensions and a trailing `index`. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with `-`. The site root is `home`.
+The page ID has at most 12 characters from `[a-z0-9-]` and is the same in every locale. M@S derives it from the path. It drops leading locale segments (such as `fr`, `jp`, `la`, `ch_de`), file extensions and a trailing `index`. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with `-`. The site root is `home`.
 
 | Path                                 | Page ID        |
 | ------------------------------------ | -------------- |
@@ -114,7 +108,7 @@ Without the meta tag, M@S derives it from the path. It drops leading locale segm
 | `/creativecloud/business/teams.html` | `crea-bus-tea` |
 | `/`                                  | `home`         |
 
-Two-letter non-locale first segments are treated as locales; use the meta tag on those pages.
+Two-letter non-locale first segments are treated as locales.
 
 ## Attributes {#attributes}
 

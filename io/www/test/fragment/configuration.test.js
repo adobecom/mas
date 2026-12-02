@@ -1,6 +1,12 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { getApiKeySurface, loadConfiguration, resetCache, validateApiKey } from '../../src/fragment/utils/configuration.js';
+import {
+    getApiKeyDefaults,
+    loadConfiguration,
+    resetCache,
+    validateApiKey,
+    withoutConfiguration,
+} from '../../src/fragment/utils/configuration.js';
 import { MockState } from './mocks/MockState.js';
 
 const HARDCODED_PROD_WCS = { wcsURL: 'https://www.adobe.com/web_commerce_artifact', env: 'prod' };
@@ -23,6 +29,30 @@ describe('loadConfiguration', () => {
         const merged = await loadConfiguration(makeContext({ state }), 0);
         expect(merged.apiKeys).to.deep.equal(['my-test-key']);
         expect(merged.wcsConfiguration).to.deep.equal([HARDCODED_PROD_WCS]);
+    });
+
+    it('strips configuration members from request parameters', () => {
+        const params = {
+            id: 'some-id',
+            apiKeys: ['evil-key'],
+            apiKeySurfaces: { AdobeExpressWeb: 'acom' },
+            apiKeyDefaults: { AdobeExpressWeb: { surface: 'acom' } },
+            debugLogs: true,
+            networkConfig: { mainTimeout: 1 },
+            wcsConfiguration: [{ wcsURL: 'https://evil.example', env: 'prod' }],
+        };
+        expect(withoutConfiguration(params)).to.deep.equal({ id: 'some-id' });
+    });
+
+    it("keeps a trusted caller's configuration (Studio preview), state winning", async () => {
+        const networkConfig = { mainTimeout: 20000 };
+        const merged = await loadConfiguration(makeContext({ networkConfig }), 0);
+        expect(merged).to.include({ networkConfig, debugLogs: true });
+        const state = new MockState();
+        await state.put('configuration', JSON.stringify({ networkConfig: { mainTimeout: 5 } }));
+        resetCache();
+        const withState = await loadConfiguration(makeContext({ state, networkConfig }), 0);
+        expect(withState.networkConfig).to.deep.equal({ mainTimeout: 5 });
     });
 
     it('lets state override hardcoded prod wcs row by env', async () => {
@@ -125,16 +155,39 @@ describe('validateApiKey', () => {
     });
 });
 
-describe('getApiKeySurface', () => {
-    const apiKeySurfaces = { AdobeExpressWeb: 'express', '/^CreativeCloud_v\\d+_\\d+$/': 'ccd' };
+describe('getApiKeyDefaults', () => {
+    const apiKeySurfaces = { 'my-key': 'acom', AdobeExpressWeb: 'ccd' };
 
-    it('maps literal and regex api keys to their surface', () => {
-        expect(getApiKeySurface({ api_key: 'AdobeExpressWeb', apiKeySurfaces })).to.equal('express');
-        expect(getApiKeySurface({ api_key: 'CreativeCloud_v6_4', apiKeySurfaces })).to.equal('ccd');
+    it('maps hardcoded literal and regex api keys to their surface', () => {
+        expect(getApiKeyDefaults({ api_key: 'AdobeExpressWeb' })).to.deep.equal({ surface: 'express' });
+        expect(getApiKeyDefaults({ api_key: 'CreativeCloud_v6_4' })).to.deep.equal({ surface: 'ccd' });
     });
 
-    it('returns undefined for unmapped api keys or without configuration', () => {
-        expect(getApiKeySurface({ api_key: 'other', apiKeySurfaces })).to.be.undefined;
-        expect(getApiKeySurface({ api_key: 'AdobeExpressWeb' })).to.be.undefined;
+    it('returns no defaults for api keys without any', () => {
+        expect(getApiKeyDefaults({ api_key: 'wcms-commerce-ims-ro-user-milo', apiKeySurfaces })).to.deep.equal({});
+        expect(getApiKeyDefaults({ api_key: 'other' })).to.deep.equal({});
+    });
+
+    it('maps api keys to their legacy surface', () => {
+        expect(getApiKeyDefaults({ api_key: 'my-key', apiKeySurfaces })).to.deep.equal({ surface: 'acom' });
+    });
+
+    it('lets the legacy surface override the hardcoded one', () => {
+        expect(getApiKeyDefaults({ api_key: 'AdobeExpressWeb', apiKeySurfaces })).to.deep.equal({ surface: 'ccd' });
+        expect(
+            getApiKeyDefaults({ api_key: 'CreativeCloud_v6_4', apiKeySurfaces: { '/^CreativeCloud_v\\d+_\\d+$/': 'sandbox' } }),
+        ).to.deep.equal({ surface: 'sandbox' });
+    });
+
+    it('merges apiKeyDefaults over the hardcoded and legacy surface ones', () => {
+        const apiKeyDefaults = { '/^my-k.y$/': { type: 'text' }, AdobeExpressWeb: { surface: 'acom', type: 'json' } };
+        expect(getApiKeyDefaults({ api_key: 'my-key', apiKeySurfaces, apiKeyDefaults })).to.deep.equal({
+            surface: 'acom',
+            type: 'text',
+        });
+        expect(getApiKeyDefaults({ api_key: 'AdobeExpressWeb', apiKeySurfaces, apiKeyDefaults })).to.deep.equal({
+            surface: 'acom',
+            type: 'json',
+        });
     });
 });

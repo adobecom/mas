@@ -525,7 +525,7 @@ export class MasBaselineCards extends LitElement {
         const items = (count) => `${count} ${count === 1 ? 'item' : 'items'}`;
         if (!updateCount) return `Create ${items(createCount)}`;
         if (!createCount) return `Update ${items(updateCount)}`;
-        return `Create ${items(createCount)}, update ${updateCount}`;
+        return `Create ${items(createCount)}, update ${items(updateCount)}`;
     }
 
     get #hasUncreatedItems() {

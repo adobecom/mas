@@ -828,7 +828,7 @@ describe('mas-baseline-cards', () => {
         await waitForCreatable(el, 3);
 
         expect(statuses(el)).to.deep.equal(['exists', 'enable-baselines', 'pending']);
-        expect(createButton(el).textContent.trim()).to.equal('Create 1 item, update 1');
+        expect(createButton(el).textContent.trim()).to.equal('Create 1 item, update 1 item');
     });
 
     it('checks again which items exist on the next edit when the check failed', async () => {

@@ -67,6 +67,25 @@ describe('formatLiteral error logging', () => {
             ],
         ]);
     });
+
+    it('formats when Intl.NumberFormat.supportedLocalesOf is unavailable', () => {
+        const descriptor = Object.getOwnPropertyDescriptor(Intl.NumberFormat, 'supportedLocalesOf');
+        delete Intl.NumberFormat.supportedLocalesOf;
+        const errors = [];
+        try {
+            const actual = formatLiteral(
+                { label: '{recurrenceTerm, select, MONTH {/Monat} YEAR {/Jahr} other {}}' },
+                'de-DE',
+                'label',
+                { recurrenceTerm: 'MONTH' },
+                { error: (...args) => errors.push(args) },
+            );
+            assert.equal(actual, '/Monat');
+            assert.deepEqual(errors, []);
+        } finally {
+            Object.defineProperty(Intl.NumberFormat, 'supportedLocalesOf', descriptor);
+        }
+    });
 });
 
 describe('template rendering and factories', () => {

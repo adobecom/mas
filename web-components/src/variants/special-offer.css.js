@@ -12,6 +12,10 @@ merch-card[variant='special-offers'] [slot='badge'] {
     line-height: 16px;
 }
 
+merch-badge[background-color="spectrum-green-900-special-offers"] {
+    color: #FFFFFF;
+}
+
 merch-card[variant="special-offers"][annualized] [slot="heading-xs-price"] [is="inline-price"] .price-annual-prefix:before {
     white-space: pre;
     content: "\\A";

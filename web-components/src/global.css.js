@@ -943,8 +943,7 @@ merch-card merch-whats-included[has-bullets] [slot="content"] {
     row-gap: 10px;
 }
 
-merch-badge[background-color="spectrum-red-700-plans"],
-merch-badge[background-color="spectrum-green-900-special-offers"] {
+merch-badge[background-color="spectrum-red-700-plans"] {
   color: #FFFFFF;
 }
 

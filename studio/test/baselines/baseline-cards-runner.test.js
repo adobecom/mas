@@ -258,6 +258,28 @@ describe('baseline-cards-runner', () => {
             expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
         });
 
+        it('fails a reused baseline whose tag lookup fails, blocking its dependents and continuing with the others', async () => {
+            const repository = createRepository([baseline.path]);
+            repository.aem.tags.exists.rejects(new Error('Failed to check tag: 503'));
+            const items = [...ITEMS, { ...card('standalone'), baseline: undefined }];
+            const existing = await findExistingItems(repository.aem.sites.cf.fragments, items);
+
+            const results = await runBaselineCardsPlan(repository, items, { existing });
+
+            expect(results.get(baseline.path)).to.include({
+                status: ITEM_STATUS.FAILED,
+                error: 'Failed to check tag: 503',
+            });
+            expect(finalStatuses(results)).to.deep.equal({
+                baseline: ITEM_STATUS.FAILED,
+                'abm-card': ITEM_STATUS.BLOCKED,
+                'puf-card': ITEM_STATUS.BLOCKED,
+                'abm-collection': ITEM_STATUS.BLOCKED,
+                'puf-collection': ITEM_STATUS.BLOCKED,
+                'standalone-card': ITEM_STATUS.CREATED,
+            });
+        });
+
         it('creates a baseline without its tags missing from AEM, without blocking its cards & collections', async () => {
             const repository = createRepository();
             const absentTag = 'mas:product_arrangement_code/ilst_direct_team';

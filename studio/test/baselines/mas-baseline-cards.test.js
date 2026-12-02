@@ -379,6 +379,11 @@ describe('mas-baseline-cards', () => {
         await waitUntil(() => offerField(el, 'm2m').error, 'offer not checked again in the Draft landscape');
         expect(offerField(el, 'm2m').error).to.equal('The offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.');
         expect(createButton(el).disabled).to.be.true;
+        await waitUntil(() => offerField(el, 'm2m').details.term === 'ANNUAL', 'offer details not resolved in Draft');
+        await offerField(el, 'm2m').updateComplete;
+        const details = offerField(el, 'm2m').shadowRoot.querySelector('.offer-details').textContent;
+        expect(details).to.include('Commitment: YEAR');
+        expect(details).to.include('Term: ANNUAL');
     });
 
     it('removes the products and items of all cards once their links are cleared, with a card whose offer is unresolved', async () => {

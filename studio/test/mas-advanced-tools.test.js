@@ -39,6 +39,17 @@ describe('mas-advanced-tools', () => {
         expect(navigate.called).to.be.false;
     });
 
+    it('opens usage analytics on click and Enter', async () => {
+        const el = await fixture(html`<mas-advanced-tools></mas-advanced-tools>`);
+        const card = [...el.shadowRoot.querySelectorAll('.tool-card')].find(
+            (c) => c.querySelector('.tool-card-title').textContent === 'Usage analytics',
+        );
+        card.click();
+        card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        expect(navigate.alwaysCalledWith('usage-analytics')).to.be.true;
+        expect(navigate.callCount).to.equal(2);
+    });
+
     it('does not navigate when the disabled card receives Enter', async () => {
         const el = await fixture(html`<mas-advanced-tools></mas-advanced-tools>`);
         bulkEditCard(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));

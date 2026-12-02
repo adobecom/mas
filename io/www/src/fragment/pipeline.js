@@ -9,15 +9,17 @@ import {
     storeRequestMetadata,
 } from './utils/cache.js';
 import {
-    getApiKeySurface,
+    getApiKeyDefaults,
     loadConfiguration,
+    withoutConfiguration,
     resetCache as resetConfiguration,
     validateApiKey,
 } from './utils/configuration.js';
-import { logMemoryUsage, resetMemoryLog, setHeapBudget } from './utils/swr-cache.js';
+import { logMemoryUsage, resetHeapEvictionCredit, resetMemoryLog, setHeapBudget } from './utils/swr-cache.js';
 import { log, logError, logDebug } from './utils/log.js';
 import crypto from 'crypto';
 import v8 from 'v8';
+import { constants, PerformanceObserver } from 'node:perf_hooks';
 import zlib from 'zlib';
 import stateLib from '@adobe/aio-lib-state';
 import { getFilesClient, resetFilesClient } from './utils/files-client.js';
@@ -25,7 +27,7 @@ import openwhisk from 'openwhisk';
 
 import { transformer as fetchFragment } from './transformers/fetchFragment.js';
 import { transformer as defaultLanguage } from './transformers/defaultLanguage.js';
-import { transformer as offer } from './transformers/offer.js';
+import { isOfferId, transformer as offer } from './transformers/offer.js';
 import { transformer as corrector } from './transformers/corrector.js';
 import { transformer as replace } from './transformers/replace.js';
 import { transformer as promotions } from './transformers/promotions.js';
@@ -33,6 +35,7 @@ import { transformer as mask } from './transformers/mask.js';
 import { transformer as settings } from './transformers/settings.js';
 import { transformer as customize } from './transformers/customize.js';
 import { transformer as wcs } from './transformers/wcs.js';
+import { transformer as serialize } from './transformers/serialize.js';
 import { isKnownLocale, resolveTerritoryCountries } from './locales.js';
 
 function calculateHash(body) {
@@ -43,6 +46,13 @@ const encode = (body) => (body?.length > 0 ? zlib.brotliCompressSync(body).toStr
 
 // The caches grow until the heap used reaches 75% of the V8 heap limit, the rest being left to the requests in flight.
 setHeapBudget(v8.getHeapStatistics().heap_size_limit * 0.75, () => v8.getHeapStatistics().used_heap_size);
+function handleGarbageCollection(entries) {
+    const major = entries.getEntries().findLast(({ detail }) => detail?.kind === constants.NODE_PERFORMANCE_GC_MAJOR);
+    // Concurrent marking may leave evicted entries alive until the next major GC.
+    // Clearing their credit is conservative and may cause a few extra evictions.
+    if (major) resetHeapEvictionCredit(major.startTime);
+}
+new PerformanceObserver(handleGarbageCollection).observe({ entryTypes: ['gc'] });
 
 // e.g. "42s" or "7m12s"
 const formatAge = (ms) => {
@@ -71,13 +81,32 @@ function successResponse(context, { id, hash, lastModified, body }) {
     };
 }
 
-const PIPELINE = [fetchFragment, defaultLanguage, offer, promotions, mask, customize, settings, replace, wcs, corrector];
+const PIPELINE = [
+    fetchFragment,
+    defaultLanguage,
+    offer,
+    promotions,
+    mask,
+    customize,
+    settings,
+    replace,
+    wcs,
+    corrector,
+    serialize,
+];
+
+// ADR DLV-0002: representations of the text-bearing fields
+const TYPES = ['html', 'json', 'text'];
 
 const RESPONSE_HEADERS = {
     'Access-Control-Expose-Headers': 'X-Request-Id,Etag,Last-Modified,server-timing',
     'Content-Type': 'application/json',
     'Content-Encoding': 'br',
 };
+
+// action inputs that must never be logged
+const SECRET_INPUTS = ['AOS_API_KEY'];
+const withoutSecrets = (key, value) => (SECRET_INPUTS.includes(key) ? undefined : value);
 
 async function main(params, { openwhiskFactory = openwhisk } = {}) {
     // only a non-web invocation (see triggerRefresh) can ask for a refresh, passing the id of the request triggering it
@@ -93,7 +122,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
         'X-Correlation-ID': requestId,
     };
     let context = {
-        ...params,
+        ...withoutConfiguration(params),
         requestId,
         loggedTransformer: 'pipeline',
         DEFAULT_HEADERS,
@@ -104,7 +133,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
     mark(context, 'start');
     let returnValue;
     let cacheControl;
-    log(`starting request pipeline for ${JSON.stringify(context)}`, context);
+    log(`starting request pipeline for ${JSON.stringify(context, withoutSecrets)}`, context);
     if (context.preview) {
         logError('Preview mode is not supported in this pipeline', context);
         return {
@@ -250,7 +279,8 @@ async function refreshInBackground(context, requestKey, refresh) {
 async function mainProcess(context, refresh) {
     // ADR CONT-0001: the `surface` parameter wins over the fragment's surface, which wins over the api key's one.
     // A requested surface conflicting with the api key's (here) or the fragment's (fetchFragment) one is a 404.
-    const apiKeySurface = getApiKeySurface(context);
+    const apiKeyDefaults = getApiKeyDefaults(context);
+    const apiKeySurface = apiKeyDefaults.surface;
     context.requestedSurface = context.surface;
     if (context.surface && apiKeySurface && context.surface !== apiKeySurface) {
         return {
@@ -259,6 +289,12 @@ async function mainProcess(context, refresh) {
         };
     }
     if (!context.id) context.surface ??= apiKeySurface;
+    // ADR DLV-0002: the requested `type` wins over the api key's one; without any, fields are served as authored.
+    // the effective type is validated, the api key's one included; an empty `type` stays invalid, not omitted.
+    context.type ??= apiKeyDefaults.type;
+    if (context.type !== undefined && !TYPES.includes(context.type)) {
+        return { statusCode: 400, body: JSON.stringify({ message: `invalid parameter 'type'` }) };
+    }
     const { id, locale, offer, template, surface } = context;
     // without a fragment id, the offer baseline is resolved from `offer`, `template` & `surface`.
     if (!locale || (!id && !(offer && template && surface))) {
@@ -275,6 +311,8 @@ async function mainProcess(context, refresh) {
     if (invalidParameter) {
         return { statusCode: 400, body: JSON.stringify({ message: `invalid parameter '${invalidParameter[0]}'` }) };
     }
+    // an AOS offer id selects baselines only, an osi also drives prices
+    if (isOfferId(offer)) context.offerId = offer;
     if (!isKnownLocale(context.locale)) {
         return {
             statusCode: 400,
@@ -396,4 +434,4 @@ async function buildResponse(context, requestKey, cachedMetadata, cachedResponse
     return { id: context.body?.id, hash, lastModified, body };
 }
 
-export { main, resetCache, PIPELINE };
+export { main, resetCache, PIPELINE, handleGarbageCollection };

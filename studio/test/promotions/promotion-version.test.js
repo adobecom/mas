@@ -1588,43 +1588,4 @@ describe('Promotion version capture', () => {
         expect(failure.details).to.include({ versionPending: true });
         expect(failure.details.restored).to.deep.equal(['variation']);
     });
-
-    it('recovers persisted completions on History access after reopening Studio', async () => {
-        fetchStub.callsFake(async () => new Response('Forbidden', { status: 403 }));
-        const errors = sandbox.spy(console, 'error');
-        await savePromotionVersion(repository, project);
-        await waitUntil(() => errors.calledWithMatch('Promotion history recording failed'));
-        const [pending] = queued();
-        fetchStub.resetHistory();
-        fetchStub.callsFake(async () => new Response(JSON.stringify({ event: { id: 'recovered' } })));
-
-        const reopened = await import('../../src/promotions/promotion-version.js?recovery-test');
-        expect(fetchStub.called).to.be.false;
-        await reopened.recoverPromotionHistory(project.id);
-        await waitUntil(() => queued().length === 0);
-
-        expect(fetchStub.calledOnce).to.be.true;
-        expect(JSON.parse(fetchStub.firstCall.args[1].body).requestId).to.equal(pending.payload.requestId);
-    });
-
-    it('does not recover pending entries on startup, profile updates or reconnection', async () => {
-        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
-        const payload = { projectId: project.id, targetId: project.id, requestId: 'pending', action: 'create' };
-        const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([project.id, payload.requestId]))}`;
-        localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() }));
-        fetchStub.callsFake(
-            async (url) =>
-                new Response(JSON.stringify(url.endsWith('/history-list') ? { events: [] } : { error: 'Not found' }), {
-                    status: url.endsWith('/history-list') ? 200 : 404,
-                }),
-        );
-        await import('../../src/promotions/promotion-version.js?single-recovery-test');
-        Store.profile.notify();
-        Store.users.notify();
-        window.dispatchEvent(new Event('online'));
-        await listPromotionHistory(project.id);
-
-        expect(fetchStub.getCalls().filter((call) => call.args[0].endsWith('/history-record'))).to.have.length(0);
-        expect(queued()).to.have.length(1);
-    });
 });

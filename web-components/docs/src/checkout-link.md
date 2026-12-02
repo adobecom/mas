@@ -94,9 +94,17 @@ On cancellation, M@S uses the SDK's `System/AppClosed` cart report to synchroniz
 
 ## Checkout attribution {#checkout-attribution}
 
-AUP SDK launches (`aup-select` enabled) add `params.via = <pageId>` (for example `cc-plans`) for A/B/C cohort analysis. The platform turns it into `scid` for Unified Checkout. Checkout URLs built by M@S (control) are unchanged.
+AUP SDK launches (`aup-select` enabled) add `params.via = <pageId>|<bucket>` (for example `cc-plans|ch1`) for A/B/C cohort analysis. The platform turns it into `scid` for Unified Checkout. The bucket is `ch1` for `aup-select=on` (3-in-1 in the AUP iframe) and `ch2` for any other enabling value (Select). Checkout URLs built by M@S (control) are unchanged.
 
-A link can set its own value with `data-extra-options='{"via":"cc-plans"}'`. Non-AUP checkout URLs accept an authored `scid` the same way: `data-extra-options='{"scid":"creative|cc-plans|ctl"}'`.
+A page can set its own value with a checkout provider:
+
+```js
+service.providers.checkout((element, options) => {
+    options.via = 'pricing|ch1';
+});
+```
+
+A single link can set it with `data-extra-options='{"via":"cc-plans|ch1"}'`. Non-AUP checkout URLs accept an authored `scid` the same way: `data-extra-options='{"scid":"creative|cc-plans|ctl"}'`.
 
 The page ID has at most 12 characters from `[a-z0-9-]` and is the same in every locale. M@S derives it from the path. It drops leading locale segments (such as `fr`, `jp`, `la`, `ch_de`), file extensions and a trailing `index`. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with `-`. The site root is `home`.
 

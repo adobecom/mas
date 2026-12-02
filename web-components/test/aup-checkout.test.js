@@ -524,7 +524,7 @@ describe('aup-select checkout routing', () => {
                             ot: 'BASE',
                             items: `${element.value[0].offerId}|1`,
                             step: 'email',
-                            via: toPageId(window.location.pathname),
+                            via: `${toPageId(window.location.pathname)}|ch1`,
                         },
                         enableRenderIn: 'iframe',
                     },
@@ -1219,19 +1219,41 @@ describe('aup-select checkout routing', () => {
                 rtc: 't',
                 lo: 'sl',
                 af: 'feature',
-                via: toPageId(window.location.pathname),
+                via: `${toPageId(window.location.pathname)}|ch1`,
             },
             enableRenderIn: 'iframe',
         });
     });
 
+    it('sends the Challenger-2 bucket for other aup-select values', async () => {
+        meta.content = 'enabled';
+        const element = await create(CheckoutLink);
+        click(element);
+        await element.aupCheckoutPromise;
+        expect(launch.firstCall.args[0].params.via).to.equal(
+            `${toPageId(window.location.pathname)}|ch2`,
+        );
+    });
+
+    it('lets a checkout provider set via', async () => {
+        cleanup.push(
+            service.providers.checkout((element, options) => {
+                options.via = 'pricing|ch1';
+            }),
+        );
+        const element = await create(CheckoutLink);
+        click(element);
+        await element.aupCheckoutPromise;
+        expect(launch.firstCall.args[0].params.via).to.equal('pricing|ch1');
+    });
+
     it('lets the link override via through extra options', async () => {
         const element = await create(CheckoutLink, {
-            extraOptions: JSON.stringify({ via: 'cc-plans' }),
+            extraOptions: JSON.stringify({ via: 'cc-plans|ch1' }),
         });
         click(element);
         await element.aupCheckoutPromise;
-        expect(launch.firstCall.args[0].params.via).to.equal('cc-plans');
+        expect(launch.firstCall.args[0].params.via).to.equal('cc-plans|ch1');
     });
 
     it('forwards all cart offers with their quantities and promotion code', async () => {

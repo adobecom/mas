@@ -6,7 +6,8 @@ import {
 import { applyPageLocaleToCheckoutUrl } from './buildCheckoutUrl.js';
 import { isAupCheckoutSupported, launchAupCheckout } from './aup-checkout.js';
 import { getService } from './utilities.js';
-import { toPageId } from './checkout-attribution.js';
+import { getAupSelectValue } from './settings.js';
+import { getCheckoutVia } from './checkout-attribution.js';
 import { selectOffers } from '../../price/src/offers.js';
 import { isPromotionActive } from '../../price/src/price/utilities.js';
 import { is3in1Modal, isOpen3in1Modal } from '../../checkout/src/decisions.js';
@@ -380,7 +381,9 @@ export function CheckoutMixin(Base) {
                 ...this.options,
                 cs: this.customerSegment,
                 ms: this.marketSegment,
-                via: this.options?.via ?? toPageId(window.location.pathname),
+                via:
+                    this.options?.via ??
+                    getCheckoutVia(getAupSelectValue(getService())),
             };
             const hasUpgradeAction =
                 this.classList.contains(CLASS_NAME_UPGRADE);

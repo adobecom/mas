@@ -22,7 +22,7 @@ const PLAN_COMMITMENT_TERMS = {
     puf: 'YEAR / ANNUAL',
 };
 
-const PLAN_FIELDS = new Set(['prices', 'ctas', 'callout']);
+const PLAN_FIELDS = new Set(['prices', 'ctas']);
 const PLAN_CARD_FIELDS = new Set([...CARD_OWN_FIELDS, ...PLAN_FIELDS, 'cardName']);
 const NOT_COPIED_FIELDS = new Set(['variations', 'originalId']);
 const PLAN_TYPE_TAG_PREFIX = 'mas:plan_type/';
@@ -34,7 +34,6 @@ const FREE_TRIAL_SELECTOR = 'a[data-analytics-id="free-trial"][data-wcs-osi]';
 const NEW_PLAN_CARD_FIELDS = {
     osi: { type: 'text', multiple: false },
     enableBaselines: { type: 'boolean', multiple: false },
-    callout: { type: 'long-text', multiple: false, mimeType: 'text/html' },
 };
 
 /**
@@ -48,7 +47,7 @@ const NEW_PLAN_CARD_FIELDS = {
  * @property {Record<string, PlanOffer | CheckedPlanOffer>} offers - offers by plan type
  */
 
-const fieldValues = (fragment, name) => fragment.fields.find((field) => field.name === name)?.values ?? [];
+export const fieldValues = (fragment, name) => fragment.fields.find((field) => field.name === name)?.values ?? [];
 
 const parseHtml = (html) => {
     const template = document.createElement('template');
@@ -165,7 +164,7 @@ export async function checkPlanOffers(product, { cache, timeoutMs } = {}) {
 }
 
 /**
- * Fields a baseline takes from an ABM card: all but the card own fields and the plan fields (prices, CTAs, callout).
+ * Fields a baseline takes from an ABM card: all but the card own fields and the plan fields (prices & CTAs).
  * @param {object} card - card fragment (AEM format)
  * @returns {object[]} AEM fields
  */
@@ -225,13 +224,13 @@ export const buildCollectionTitle = (cardTitle, label, plan, marketSegment) => {
 /**
  * Fields of a plan card: the card own fields, plan fields & `cardName` of the ABM card, everything else being inherited
  * from the baseline. `osi` is the plan offer, baselines are enabled, `mas:plan_type/<plan>` is the only plan type tag,
- * `callout` shows the disclaimer placeholder, prices & Buy now CTAs get the plan offer, Free trial CTAs the plan trial
- * or are removed without one; other OSIs are kept.
+ * prices & Buy now CTAs get the plan offer, Free trial CTAs the plan trial or are removed without one; other OSIs are
+ * kept.
  * @param {object} card - ABM card fragment (AEM format)
- * @param {{ plan: string, osi: string, trialOsi?: string, disclaimerKey?: string }} planCard
+ * @param {{ plan: string, osi: string, trialOsi?: string }} planCard
  * @returns {object[]} AEM fields
  */
-export function buildPlanCardFields(card, { plan, osi, trialOsi, disclaimerKey }) {
+export function buildPlanCardFields(card, { plan, osi, trialOsi }) {
     const overrides = {
         osi: () => [osi],
         enableBaselines: () => [true],
@@ -244,15 +243,12 @@ export function buildPlanCardFields(card, { plan, osi, trialOsi, disclaimerKey }
                     [FREE_TRIAL_SELECTOR, trialOsi],
                 ]),
             ),
-        callout: () => [disclaimerKey ? `<p>{{${disclaimerKey}}}</p>` : ''],
         cardName: (values) => values.map((name) => name && buildPlanTitle(name, plan)),
     };
     const fields = card.fields
         .filter(({ name }) => PLAN_CARD_FIELDS.has(name) && !NOT_COPIED_FIELDS.has(name))
         .map((field) => (overrides[field.name] ? { ...field, values: overrides[field.name](field.values ?? []) } : field));
-    const missing = Object.entries(NEW_PLAN_CARD_FIELDS).filter(
-        ([name]) => !fields.some((field) => field.name === name) && (name !== 'callout' || disclaimerKey),
-    );
+    const missing = Object.entries(NEW_PLAN_CARD_FIELDS).filter(([name]) => !fields.some((field) => field.name === name));
     return [...fields, ...missing.map(([name, field]) => ({ name, ...field, values: overrides[name]([]) }))];
 }
 
@@ -289,7 +285,7 @@ const createPathAllocator = (takenPaths) => {
     };
 };
 
-const buildPlanCardItem = (card, plan, { osi, trialOsi }, disclaimerKey, allocatePath) => {
+const buildPlanCardItem = (card, plan, { osi, trialOsi }, allocatePath, baseline) => {
     const title = buildPlanTitle(card.title, plan);
     const parentPath = folderOf(card.path);
     return {
@@ -298,7 +294,8 @@ const buildPlanCardItem = (card, plan, { osi, trialOsi }, disclaimerKey, allocat
         ...allocatePath(parentPath, title),
         parentPath,
         title,
-        fields: buildPlanCardFields(card, { plan, osi, trialOsi, disclaimerKey }),
+        baseline,
+        fields: buildPlanCardFields(card, { plan, osi, trialOsi }),
         tags: withPlanTypeTag(card.tags ?? [], plan),
     };
 };
@@ -326,12 +323,13 @@ const buildCollectionItem = ({ card, marketSegment }, plan, label, cards, alloca
  * offer for, inheriting from that baseline; one collection per template, market segment & plan with the cards of that
  * plan, in product order. A plan no product has gets no collection. Everything is created in en_US; cards & collections next to the ABM
  * cards, with a `-1`, `-2`… suffix when their name is the one of an ABM card or of another planned item.
- * @param {{ surface: string, products: Product[], label: string, disclaimerKeys?: Record<string, string> }} plan -
- * `products` hold the result of `checkPlanOffers` as `offers`; `disclaimerKeys` are placeholder keys by plan type
+ * @param {{ surface: string, products: Product[], label: string }} plan - `products` hold the result of
+ * `checkPlanOffers` as `offers`
  * @returns {object[]} items, each with its `type` ('baseline' | 'card' | 'collection'), unique `path`, `title` and
- * AEM `fields`; baselines also carry what `createBaseline` needs, cards their `tags`, collections their `cards` paths
+ * AEM `fields`; baselines also carry what `createBaseline` needs, cards their `tags` & `baseline` path, collections
+ * their `cards` paths
  */
-export function buildBaselineCardsPlan({ surface, products, label, disclaimerKeys = {} }) {
+export function buildBaselineCardsPlan({ surface, products, label }) {
     const baselines = new Map();
     const cards = [];
     const collectionGroups = new Map();
@@ -348,7 +346,7 @@ export function buildBaselineCardsPlan({ surface, products, label, disclaimerKey
             for (const plan of PLAN_TYPES) {
                 const offer = product.offers[plan];
                 if (!offer?.osi || offer.error) continue;
-                const planCard = buildPlanCardItem(card, plan, offer, disclaimerKeys[plan], allocatePath);
+                const planCard = buildPlanCardItem(card, plan, offer, allocatePath, baseline.path);
                 cards.push(planCard);
                 (groupCards[plan] ??= []).push(planCard.path);
             }

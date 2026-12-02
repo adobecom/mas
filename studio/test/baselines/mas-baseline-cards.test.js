@@ -961,6 +961,36 @@ describe('mas-baseline-cards', () => {
         expect(toast.called).to.be.false;
     });
 
+    it('keeps the new run creating when a stopped run finishes after it', async () => {
+        const first = await mount();
+        await pasteLinks(first, CARD_ID);
+        await waitForCreatable(first, 3);
+        const releases = [];
+        const createFragment = repository.createFragment;
+        repository.createFragment = sandbox.stub().callsFake(async (...args) => {
+            await new Promise((resolve) => releases.push(resolve));
+            return createFragment(...args);
+        });
+
+        createButton(first).click();
+        await waitUntil(() => releases.length === 1, 'first run not started');
+        first.remove();
+        const second = await mount();
+        await pasteLinks(second, CARD_ID);
+        await waitForCreatable(second, 3);
+        createButton(second).click();
+        await waitUntil(() => releases.length === 2, 'second run not started');
+        releases[0]();
+        await waitUntil(() => !first.running, 'first run not stopped');
+
+        expect(Store.baselines.creating.get()).to.be.true;
+
+        repository.createFragment.callsFake(createFragment);
+        releases[1]();
+        await waitUntil(() => !second.running, 'second run not finished');
+        expect(Store.baselines.creating.get()).to.be.false;
+    });
+
     it('switches to another surface only once the run is over', async () => {
         const el = await mount();
         await pasteLinks(el, CARD_ID);

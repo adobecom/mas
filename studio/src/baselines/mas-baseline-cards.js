@@ -35,6 +35,8 @@ import {
 } from './baseline-cards-runner.js';
 import '../common/components/mas-offer-field.js';
 
+let latestRun = null;
+
 const FETCH_CONCURRENCY = 4;
 const LOOKUP_DELAY_MS = 300;
 const CHECKING = 'checking';
@@ -564,6 +566,7 @@ export class MasBaselineCards extends LitElement {
         this.#runIdentities = new Map(items.map((item) => [item.path, getItemIdentity(item)]));
         const abortController = new AbortController();
         this.#runAbortController = abortController;
+        latestRun = abortController;
         const start = performance.now();
         try {
             const results = await runBaselineCardsPlan(this.repository, items, {
@@ -590,7 +593,7 @@ export class MasBaselineCards extends LitElement {
         } finally {
             this.#runAbortController = null;
             this.running = false;
-            Store.baselines.creating.set(false);
+            if (latestRun === abortController) Store.baselines.creating.set(false);
             if (hadFocus && this.isConnected) this.#restoreFocus();
         }
     }

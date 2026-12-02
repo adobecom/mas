@@ -1,5 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { USAGE_METRICS } from './usage-analytics.js';
+import { SURFACES } from '../constants.js';
+import Store from '../store.js';
 
 /**
  * Read-only dashboard of feature usage by surface. Every metric loads on its own, so a failing
@@ -76,6 +78,35 @@ class MasUsageAnalytics extends LitElement {
             text-align: center;
         }
 
+        p {
+            margin: 0;
+        }
+
+        .selectors {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .selector {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+        }
+
+        sp-table {
+            min-width: 480px;
+        }
+
+        summary {
+            cursor: pointer;
+            padding: 12px 0;
+        }
+
         sp-progress-circle {
             align-self: center;
         }
@@ -84,23 +115,58 @@ class MasUsageAnalytics extends LitElement {
     static properties = {
         metrics: { attribute: false },
         states: { state: true },
+        metricId: { state: true },
+        surface: { state: true },
+        days: { state: true },
     };
 
     constructor() {
         super();
         this.metrics = USAGE_METRICS;
         this.states = {};
+        this.metricId = 'bulk-publish';
+        const surface = Store.surface()?.split('/')[0];
+        this.surface = Object.values(SURFACES).some(({ name }) => name === surface) ? surface : 'sandbox';
+        this.days = 7;
+        this.shared = new Map();
     }
 
     connectedCallback() {
         super.connectedCallback();
+        this.loadSelection();
+    }
+
+    willUpdate(changed) {
+        if (this.hasUpdated && ['metrics', 'metricId', 'surface', 'days'].some((key) => changed.has(key))) {
+            this.loadSelection();
+        }
+    }
+
+    get activeMetric() {
+        return this.metrics.find(({ id }) => id === this.metricId) ?? this.metrics[0];
+    }
+
+    get stateKey() {
+        return `${this.activeMetric.id}:${this.surface}:${this.activeMetric.id === 'activity' ? this.days : ''}`;
+    }
+
+    loadSelection() {
+        if (this.abortController) {
+            this.abortController.abort();
+            if (this.states[this.loadingKey]?.loading || this.scanSurface !== this.surface) this.shared = new Map();
+        }
+        this.scanSurface = this.surface;
         this.abortController = new AbortController();
+        if (this.states[this.stateKey]?.data) return;
         const context = {
             repository: this.repository ?? document.querySelector('mas-repository'),
             signal: this.abortController.signal,
-            shared: new Map(),
+            shared: this.shared,
+            surface: this.surface,
+            days: this.days,
         };
-        for (const metric of this.metrics) this.loadMetric(metric, context);
+        this.loadingKey = this.stateKey;
+        void this.loadMetric(this.activeMetric, context, this.stateKey);
     }
 
     disconnectedCallback() {
@@ -108,13 +174,14 @@ class MasUsageAnalytics extends LitElement {
         this.abortController.abort();
     }
 
-    async loadMetric(metric, context) {
-        this.setState(metric.id, { loading: true });
+    async loadMetric(metric, context, key) {
+        this.setState(key, { loading: true });
         try {
-            this.setState(metric.id, { data: await metric.load(context) });
+            const data = await metric.load(context);
+            if (!context.signal.aborted) this.setState(key, { data });
         } catch (error) {
             if (context.signal.aborted) return;
-            this.setState(metric.id, { error });
+            this.setState(key, { error });
         }
     }
 
@@ -122,11 +189,14 @@ class MasUsageAnalytics extends LitElement {
         this.states = { ...this.states, [id]: state };
     }
 
-    /** Rows of every column, in surface order, with extra rows (other, multiple, none) when any column has them. */
+    /** Rows of every column, restricted to the selected surface when not viewing all surfaces. */
     getRows(metric, data) {
         const rows = new Map();
         for (const { key } of metric.columns) {
-            for (const row of data[key].rows) if (!rows.has(row.key)) rows.set(row.key, row.label);
+            for (const row of data[key].rows) {
+                if (this.surface !== 'all' && row.key !== this.surface) continue;
+                if (!rows.has(row.key)) rows.set(row.key, row.label);
+            }
         }
         return [...rows].map(([key, label]) => ({
             label,
@@ -134,7 +204,9 @@ class MasUsageAnalytics extends LitElement {
         }));
     }
 
-    renderTotals(metric, data) {
+    get totalsTemplate() {
+        const metric = this.activeMetric;
+        const { data } = this.states[this.stateKey];
         return html`
             <div class="totals">
                 ${metric.columns.map(
@@ -149,59 +221,200 @@ class MasUsageAnalytics extends LitElement {
         `;
     }
 
-    renderTable(metric, data) {
+    surfaceTable(metric, data) {
         return html`
-            <sp-table size="s" quiet aria-label=${`${metric.title} by surface`}>
-                <sp-table-head>
-                    <sp-table-head-cell>Surface</sp-table-head-cell>
-                    ${metric.columns.map(({ label }) => html`<sp-table-head-cell class="center">${label}</sp-table-head-cell>`)}
-                </sp-table-head>
-                <sp-table-body>
-                    ${this.getRows(metric, data).map(
-                        ({ label, counts }) => html`
-                            <sp-table-row>
-                                <sp-table-cell>${label}</sp-table-cell>
-                                ${counts.map((count) => html`<sp-table-cell class="center">${count}</sp-table-cell>`)}
-                            </sp-table-row>
-                        `,
-                    )}
-                </sp-table-body>
-            </sp-table>
+            <div class="table-scroll">
+                <sp-table size="s" quiet aria-label=${`${metric.title} by surface`}>
+                    <sp-table-head>
+                        <sp-table-head-cell>Surface</sp-table-head-cell>
+                        ${metric.columns.map(
+                            ({ label }) => html`<sp-table-head-cell class="center">${label}</sp-table-head-cell>`,
+                        )}
+                    </sp-table-head>
+                    <sp-table-body>
+                        ${this.getRows(metric, data).map(
+                            ({ label, counts }) => html`
+                                <sp-table-row>
+                                    <sp-table-cell>${label}</sp-table-cell>
+                                    ${counts.map((count) => html`<sp-table-cell class="center">${count}</sp-table-cell>`)}
+                                </sp-table-row>
+                            `,
+                        )}
+                    </sp-table-body>
+                </sp-table>
+            </div>
         `;
     }
 
-    renderMetricBody(metric) {
-        const { loading, error, data } = this.states[metric.id] ?? { loading: true };
+    get templateDetailsTemplate() {
+        const templates = this.states[this.stateKey].data.templates;
+        if (!templates) return nothing;
+        if (!templates.length) return html`<p>No cards found for this selection.</p>`;
+        return templates.map(
+            ({ label, cards }) => html`
+                <details>
+                    <summary>${label}: ${cards.total} cards</summary>
+                    ${this.surfaceTable({ title: label, columns: [{ key: 'cards', label: 'Cards' }] }, { cards })}
+                </details>
+            `,
+        );
+    }
+
+    get activityDetailsTemplate() {
+        const { activity } = this.states[this.stateKey].data;
+        if (!activity) return nothing;
+        const tables = [
+            { title: 'Daily activity (UTC)', rows: activity.days.map(({ day, ...counts }) => ({ label: day, ...counts })) },
+            {
+                title: 'Usage by hour (UTC)',
+                rows: activity.hours.map(({ hour, ...counts }) => ({ label: `${hour}:00`, ...counts })),
+            },
+            {
+                title: 'Usage by content type',
+                rows: activity.features.map(({ kind, ...counts }) => ({ label: kind, ...counts })),
+            },
+            { title: 'Most viewed fragments', rows: activity.topViewed.map((item) => ({ ...item, label: item.fragmentId })) },
+            { title: 'Most saved fragments', rows: activity.topEdited.map((item) => ({ ...item, label: item.fragmentId })) },
+        ];
+        return html`
+            <p>
+                ${new Date(activity.since).toLocaleString()} to ${new Date(activity.until).toLocaleString()}.
+                ${activity.firstEventAt
+                    ? `First recorded event in this selection: ${new Date(activity.firstEventAt).toLocaleString()}.`
+                    : 'No recorded activity in this selection.'}
+            </p>
+            ${tables.map(
+                ({ title, rows }) => html`
+                    <details>
+                        <summary>${title}</summary>
+                        ${rows.length
+                            ? html`
+                                  <div class="table-scroll">
+                                      <sp-table size="s" quiet aria-label=${title}>
+                                          <sp-table-head>
+                                              <sp-table-head-cell>${title}</sp-table-head-cell>
+                                              <sp-table-head-cell>Views</sp-table-head-cell>
+                                              <sp-table-head-cell>Saves</sp-table-head-cell>
+                                              <sp-table-head-cell>Publish requests</sp-table-head-cell>
+                                          </sp-table-head>
+                                          <sp-table-body>
+                                              ${rows.map(
+                                                  (row) => html`
+                                                      <sp-table-row>
+                                                          <sp-table-cell>
+                                                              ${row.fragmentId
+                                                                  ? html`<a
+                                                                        href=${`#page=fragment-editor&fragmentId=${row.fragmentId}`}
+                                                                        >${row.label}</a
+                                                                    >`
+                                                                  : row.label}
+                                                          </sp-table-cell>
+                                                          <sp-table-cell>${row.view}</sp-table-cell>
+                                                          <sp-table-cell>${row.edit}</sp-table-cell>
+                                                          <sp-table-cell>${row.publish}</sp-table-cell>
+                                                      </sp-table-row>
+                                                  `,
+                                              )}
+                                          </sp-table-body>
+                                      </sp-table>
+                                  </div>
+                              `
+                            : html`<p>No recorded activity.</p>`}
+                    </details>
+                `,
+            )}
+        `;
+    }
+
+    get metricBodyTemplate() {
+        const metric = this.activeMetric;
+        const { loading, error, data } = this.states[this.stateKey] ?? { loading: true };
         if (loading) {
             return html`<sp-progress-circle indeterminate size="m" label=${`Loading ${metric.title}`}></sp-progress-circle>`;
         }
         if (error) {
             return html`
                 <sp-help-text variant="negative" role="alert">
-                    Could not load ${metric.title.toLowerCase()} counts.
+                    Could not load ${metric.title.toLowerCase()} counts. ${error.message}
                 </sp-help-text>
             `;
         }
-        return html`${this.renderTotals(metric, data)} ${this.renderTable(metric, data)}`;
+        return html`${this.totalsTemplate} ${this.surfaceTable(metric, data)} ${this.templateDetailsTemplate}
+        ${this.activityDetailsTemplate}`;
     }
 
-    renderMetric(metric) {
+    get metricTemplate() {
+        const metric = this.activeMetric;
         return html`
             <section class="metric-card" data-metric=${metric.id}>
                 <h2>${metric.title}</h2>
-                ${this.renderMetricBody(metric)}
+                <p>${metric.description}</p>
+                ${this.metricBodyTemplate}
             </section>
         `;
     }
 
     get headerTemplate() {
-        return html`<h1>Usage analytics</h1>`;
+        return html`
+            <h1>Usage analytics</h1>
+            <p>
+                Only the selected group and surface load. Completed results are cached until you reload this page. Inventory is
+                a current content snapshot, not activity history. Activity covers browser-observed operations after tracking is
+                deployed, retained for 30 days. It does not include historical events, external tools, or server-side
+                bulk-worker operations. No user identity or content is collected.
+            </p>
+            <div class="selectors">
+                <div class="selector">
+                    <sp-field-label for="metric-group">Data group</sp-field-label>
+                    <sp-picker
+                        id="metric-group"
+                        .value=${this.activeMetric.id}
+                        @change=${(event) => {
+                            this.metricId = event.target.value;
+                        }}
+                    >
+                        ${this.metrics.map(({ id, title }) => html`<sp-menu-item value=${id}>${title}</sp-menu-item>`)}
+                    </sp-picker>
+                </div>
+                <div class="selector">
+                    <sp-field-label for="metric-surface">Surface</sp-field-label>
+                    <sp-picker
+                        id="metric-surface"
+                        .value=${this.surface}
+                        @change=${(event) => {
+                            this.surface = event.target.value;
+                        }}
+                    >
+                        <sp-menu-item value="all">All surfaces (larger scan)</sp-menu-item>
+                        ${Object.values(SURFACES).map(
+                            ({ name, label }) => html`<sp-menu-item value=${name}>${label}</sp-menu-item>`,
+                        )}
+                    </sp-picker>
+                </div>
+                ${this.activeMetric.id === 'activity'
+                    ? html`
+                          <div class="selector">
+                              <sp-field-label for="activity-period">Activity period</sp-field-label>
+                              <sp-picker
+                                  id="activity-period"
+                                  .value=${String(this.days)}
+                                  @change=${(event) => {
+                                      this.days = Number(event.target.value);
+                                  }}
+                              >
+                                  <sp-menu-item value="1">Last 24 hours</sp-menu-item>
+                                  <sp-menu-item value="7">Last 7 days</sp-menu-item>
+                                  <sp-menu-item value="30">Last 30 days</sp-menu-item>
+                              </sp-picker>
+                          </div>
+                      `
+                    : nothing}
+            </div>
+        `;
     }
 
     render() {
-        return html`
-            <div class="container">${this.headerTemplate} ${this.metrics.map((metric) => this.renderMetric(metric))}</div>
-        `;
+        return html` <div class="container">${this.headerTemplate} ${this.metricTemplate}</div> `;
     }
 }
 

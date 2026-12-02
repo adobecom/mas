@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import router from '../src/router.js';
 import '../src/mas-advanced-tools.js';
+import '../src/swc.js';
 
 describe('mas-advanced-tools', () => {
     let navigate;
@@ -48,6 +49,20 @@ describe('mas-advanced-tools', () => {
         card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
         expect(navigate.alwaysCalledWith('usage-analytics')).to.be.true;
         expect(navigate.callCount).to.equal(2);
+    });
+
+    it('renders the analytics bar chart rather than the fallback circle in Spectrum Two', async () => {
+        const theme = await fixture(
+            html`<sp-theme system="spectrum-two" color="light" scale="medium">
+                <mas-advanced-tools></mas-advanced-tools>
+            </sp-theme>`,
+        );
+        const icon = theme.querySelector('mas-advanced-tools').shadowRoot.querySelector('sp-icon-chart-bar-vert');
+        await icon.updateComplete;
+        expect(icon.spectrumVersion).to.equal(2);
+        const svg = icon.shadowRoot.querySelector('svg');
+        expect(svg).to.exist;
+        expect(svg.querySelector('path').getAttribute('d')).to.not.include('m10,18.75');
     });
 
     it('does not navigate when the disabled card receives Enter', async () => {

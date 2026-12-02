@@ -1,6 +1,7 @@
 import Store from '../store.js';
 import { BULK_PUBLISH_STATUS } from '../constants.js';
 import { showToast } from '../utils.js';
+import { recordUsageEvent } from '../analytics/usage-events.js';
 
 function patchProjectStore(project, fields) {
     const snapshot = structuredClone(project.get());
@@ -104,6 +105,7 @@ export async function startPublishing({
         if (!waitForCompletion && acceptance?.accepted !== true) {
             throw new Error('Bulk Publish acceptance could not be confirmed. Check the project before publishing again.');
         }
+        void recordUsageEvent('publish', project.value);
         monitor = monitorPublishing({ project, repository, pollIntervalMs, maxPolls, sleepFn });
         if (waitForCompletion) return await monitor;
         monitor.then(

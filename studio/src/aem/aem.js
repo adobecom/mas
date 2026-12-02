@@ -2,6 +2,7 @@ import { UserFriendlyError } from '../utils.js';
 import { COLLECTION_MODEL_PATH } from '../constants.js';
 import { storedValues } from './fragment.js';
 import { isExplicitEmptyField } from '../../../io/www/src/fragment/utils/explicit-empty.js';
+import { recordUsageEvent } from '../analytics/usage-events.js';
 
 const NETWORK_ERROR_MESSAGE = 'Network error';
 const MAX_POLL_ATTEMPTS = 10;
@@ -303,7 +304,9 @@ class AEM {
 
         await this.saveTags(fragment);
 
-        return this.pollUpdatedFragment(fragment);
+        const updated = await this.pollUpdatedFragment(fragment);
+        void recordUsageEvent('edit', updated);
+        return updated;
     }
 
     async saveTags(fragment) {
@@ -524,6 +527,7 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to replicate fragment: ${response.status} ${response.statusText}`);
         }
+        void recordUsageEvent('publish', fragment);
     }
 
     /**
@@ -550,7 +554,11 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to publish fragment: ${response.status} ${response.statusText}`);
         }
-        return await response.json();
+        const result = await response.json();
+        if (result.items?.some(({ path, status }) => path === fragment.path && status === 'SUCCESS_TRIGGERED')) {
+            void recordUsageEvent('publish', fragment);
+        }
+        return result;
     }
 
     /**
@@ -629,7 +637,14 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to publish fragments: ${response.status} ${response.statusText}`);
         }
-        return await response.json();
+        const result = await response.json();
+        const accepted = new Set(
+            (result.items ?? []).filter(({ status }) => status === 'SUCCESS_TRIGGERED').map(({ path }) => path),
+        );
+        for (const fragment of fragments) {
+            if (accepted.has(fragment.path)) void recordUsageEvent('publish', fragment);
+        }
+        return result;
     }
 
     /**

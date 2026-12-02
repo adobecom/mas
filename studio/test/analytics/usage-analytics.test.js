@@ -10,6 +10,7 @@ import {
     summarizePlaceholders,
     summarizePromotions,
     summarizeSurfaceFragments,
+    summarizeTemplates,
 } from '../../src/analytics/usage-analytics.js';
 import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, SURFACES } from '../../src/constants.js';
 
@@ -34,13 +35,12 @@ function createRepository(itemsByPath = {}) {
 }
 
 describe('usage analytics', () => {
-    it('surface totals sum to the overall total for every metric', () => {
+    it('surface totals sum to the overall total for non-overlapping inventory metrics', () => {
         const metrics = [
             summarizeBulkPublishProjects([
                 { path: '/content/dam/mas/acom/bulk-publish-projects/a' },
                 { path: '/content/dam/mas/unknown/bulk-publish-projects/b' },
             ]),
-            summarizePromotions([promotion('acom'), promotion('acom', 'ccd'), promotion(), promotion('nope')]),
             summarizePlaceholders([{ path: '/content/dam/mas/ccd/en_US/dictionary/k' }]),
             ...Object.values(
                 summarizeSurfaceFragments([
@@ -62,7 +62,10 @@ describe('usage analytics', () => {
             '/content/dam/mas/ccd/bulk-publish-projects': ccd,
             '/content/dam/mas/acom/bulk-publish-projects': acom,
         });
-        const { projects } = await USAGE_METRICS[0].load({ repository, signal: undefined, shared: new Map() });
+        const { projects } = await USAGE_METRICS.find(({ id }) => id === 'bulk-publish').load({
+            repository,
+            shared: new Map(),
+        });
         expect(projects.total).to.equal(20);
         expect(count(projects, 'ccd')).to.equal(12);
         expect(count(projects, 'acom')).to.equal(8);
@@ -73,10 +76,22 @@ describe('usage analytics', () => {
     it('counts promotion projects overall and by surface', () => {
         const metric = summarizePromotions([promotion('acom'), promotion('ccd'), promotion('acom', 'ccd'), promotion()]);
         expect(metric.total).to.equal(4);
-        expect(count(metric, 'acom')).to.equal(1);
-        expect(count(metric, 'ccd')).to.equal(1);
-        expect(count(metric, 'multiple')).to.equal(1);
+        expect(count(metric, 'acom')).to.equal(2);
+        expect(count(metric, 'ccd')).to.equal(2);
         expect(count(metric, 'none')).to.equal(1);
+        expect(sumRows(metric)).to.equal(5);
+    });
+
+    it('deduplicates promotion targets and preserves unknown surface membership', () => {
+        const metric = summarizePromotions([
+            promotion('ACOM, acom', 'ccd'),
+            promotion('unknown', 'another'),
+            promotion('acom', 'nope'),
+        ]);
+        expect(metric.total).to.equal(3);
+        expect(count(metric, 'acom')).to.equal(2);
+        expect(count(metric, 'ccd')).to.equal(1);
+        expect(count(metric, 'other')).to.equal(2);
     });
 
     it('counts grouped variations and promo variations separately, overall and by surface', () => {
@@ -102,7 +117,79 @@ describe('usage analytics', () => {
         expect(templateBaselines.total).to.equal(2);
         expect(count(templateBaselines, 'acom')).to.equal(1);
         expect(count(templateBaselines, 'express')).to.equal(0);
-        expect(cards.total).to.equal(0);
+        expect(cards.total).to.equal(3);
+    });
+
+    it('includes variations and baselines in totals without including them in default counts', () => {
+        const items = ['ordinary', 'pzn/grouped', 'promotions/sale/promo', 'baselines/plans/abc/baseline'].flatMap((suffix) => [
+            card(`/content/dam/mas/acom/en_US/${suffix}`),
+            { path: `/content/dam/mas/ccd/en_US/${suffix}`, model: { path: COLLECTION_MODEL_PATH } },
+        ]);
+        const { cards, collections, defaultCards, defaultCollections } = summarizeSurfaceFragments(items);
+        expect(cards.total).to.equal(4);
+        expect(collections.total).to.equal(4);
+        expect(defaultCards.total).to.equal(1);
+        expect(defaultCollections.total).to.equal(1);
+    });
+
+    it('counts template assignments rather than treating baseline definitions as adoption', () => {
+        const templateCard = (path, variant) => ({
+            ...card(path),
+            fields: [{ name: 'variant', values: [variant] }],
+        });
+        const templates = summarizeTemplates([
+            templateCard('/content/dam/mas/acom/en_US/a', 'plans'),
+            templateCard('/content/dam/mas/acom/en_US/pzn/b', 'plans'),
+            templateCard('/content/dam/mas/ccd/en_US/c', 'plans'),
+            templateCard('/content/dam/mas/ccd/en_US/baselines/mini/abc/baseline', 'mini'),
+            card('/content/dam/mas/acom/en_US/no-variant'),
+            { path: '/content/dam/mas/acom/en_US/collection', model: { path: COLLECTION_MODEL_PATH } },
+        ]);
+        expect(templates.map(({ label, cards }) => [label, cards.total])).to.deep.equal([
+            ['plans', 3],
+            ['mini', 1],
+            ['Unspecified / inherited', 1],
+        ]);
+        expect(count(templates[0].cards, 'acom')).to.equal(2);
+        expect(count(templates[0].cards, 'ccd')).to.equal(1);
+    });
+
+    it('only scans the selected surface and reuses the scan across related groups', async () => {
+        const repository = createRepository({
+            '/content/dam/mas/acom': [card('/content/dam/mas/acom/en_US/a')],
+        });
+        const context = { repository, shared: new Map(), surface: 'acom' };
+        const variations = USAGE_METRICS.find(({ id }) => id === 'variations');
+        const templates = USAGE_METRICS.find(({ id }) => id === 'templates');
+        await variations.load(context);
+        const { cards } = await templates.load(context);
+        expect(cards.total).to.equal(1);
+        expect(repository.aem.sites.cf.fragments.search.callCount).to.equal(1);
+        expect(repository.aem.sites.cf.fragments.search.firstCall.args[0].path).to.equal('/content/dam/mas/acom');
+    });
+
+    it('filters multi-surface promotions without losing their membership in the selected surface', async () => {
+        const repository = createRepository({
+            '/content/dam/mas/promotions': [promotion('acom', 'ccd'), promotion('ccd'), promotion('acom')],
+        });
+        const { promotions } = await USAGE_METRICS.find(({ id }) => id === 'promotions').load({ repository, surface: 'acom' });
+        expect(promotions.total).to.equal(2);
+        expect(promotions.rows.map(({ key, count }) => [key, count])).to.deep.equal([['acom', 2]]);
+    });
+
+    it('collects every page and forwards the cancellation signal', async () => {
+        const signal = new AbortController().signal;
+        const search = sinon.spy(async function* () {
+            yield [{ id: 'one' }];
+            yield [{ id: 'two' }];
+        });
+        const items = await countSearch(
+            { sites: { cf: { fragments: { search } } } },
+            { path: '/content/dam/mas/acom' },
+            signal,
+        );
+        expect(items.map(({ id }) => id)).to.deep.equal(['one', 'two']);
+        expect(search.firstCall.args[2].signal).to.equal(signal);
     });
 
     it('counts cards, collections and placeholders separately by surface', () => {
@@ -132,6 +219,7 @@ describe('usage analytics', () => {
         );
         const repository = createRepository();
         for (const metric of USAGE_METRICS) {
+            if (metric.id === 'activity') continue;
             await metric.load({ repository, signal: undefined, shared: new Map() });
         }
         await countSearch(repository.aem, { path: '/content/dam/mas/acom' });

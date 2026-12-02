@@ -116,7 +116,7 @@ class MasAdvancedTools extends LitElement {
         .tool-card-icon sp-icon-settings,
         .tool-card-icon sp-icon-copy,
         .tool-card-icon sp-icon-shopping-cart,
-        .tool-card-icon sp-icon-graph-bar-vertical {
+        .tool-card-icon sp-icon-chart-bar-vert {
             width: 100%;
             height: 100%;
         }
@@ -324,7 +324,7 @@ class MasAdvancedTools extends LitElement {
                 @keydown=${this.handleKeyActivate(this.openUsageAnalytics)}
             >
                 <span class="tool-card-icon" aria-hidden="true">
-                    <sp-icon-graph-bar-vertical size="xxl"></sp-icon-graph-bar-vertical>
+                    <sp-icon-chart-bar-vert size="xxl"></sp-icon-chart-bar-vert>
                 </span>
                 <div class="tool-card-text">
                     <span class="tool-card-title">Usage analytics</span>

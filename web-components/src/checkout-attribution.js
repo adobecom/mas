@@ -1,5 +1,5 @@
 // AUP SDK checkout attribution for A/B/C cohort analysis (MWPW-216610):
-// launches send `params.via = <pageId>|<bucket>`, which the platform turns into `scid`.
+// launches send `params.via = <pageId>`, which the platform turns into `scid`.
 
 const MAX_LENGTH = 12;
 // Milo locale prefixes: `fr`, `ca_fr`, `mena_en`, `africa`, `langstore/...`.
@@ -45,9 +45,3 @@ export function toPageId(pathname = '') {
         .filter(Boolean)
         .join('-');
 }
-
-// `aup-select=on` keeps 3-in-1 in the AUP iframe (Challenger-1), other values open Select (Challenger-2).
-export const getAupBucket = (aupSelect) => (aupSelect === 'on' ? 'ch1' : 'ch2');
-
-export const getCheckoutVia = (aupSelect) =>
-    `${toPageId(window.location.pathname)}|${getAupBucket(aupSelect)}`;

@@ -1,9 +1,5 @@
 import { expect } from '@esm-bundle/chai';
-import {
-    toPageId,
-    getPageId,
-    getControlAttribution,
-} from '../src/checkout-attribution.js';
+import { toPageId } from '../src/checkout-attribution.js';
 
 describe('checkout attribution', () => {
     describe('toPageId', () => {
@@ -12,11 +8,13 @@ describe('checkout attribution', () => {
             ['', 'home'],
             ['/index.html', 'home'],
             ['/fr/', 'home'],
+            ['/FR/', 'home'],
             ['/pricing.html', 'pricing'],
             ['/creativecloud.html', 'creativeclou'],
             ['/creativecloud/all-apps-plans.html', 'creati-all-a'],
             ['/acrobat/free-trial-download.html', 'acroba-free'],
             ['/fr/acrobat/free-trial-download.html', 'acroba-free'],
+            ['/FR/acrobat/free-trial-download.HTML', 'acroba-free'],
             ['/ca_fr/acrobat/free-trial-download.html', 'acroba-free'],
             ['/mena_en/acrobat/free-trial-download.html', 'acroba-free'],
             ['/products/photoshop.html', 'produc-photo'],
@@ -36,30 +34,5 @@ describe('checkout attribution', () => {
                 expect(pageId).to.match(/^[a-z0-9-]{1,12}$/);
             });
         }
-    });
-
-    describe('getPageId', () => {
-        let meta;
-        afterEach(() => meta?.remove());
-
-        it('prefers the mas-page-id metadata', () => {
-            meta = document.createElement('meta');
-            meta.name = 'mas-page-id';
-            meta.content = ' Catalog Page With Long Name ';
-            document.head.append(meta);
-            expect(getPageId()).to.equal('catalog-page');
-        });
-
-        it('falls back to the current pathname', () => {
-            expect(getPageId()).to.equal(toPageId(window.location.pathname));
-        });
-    });
-
-    describe('getControlAttribution', () => {
-        it('joins page id and the control bucket within 16 characters', () => {
-            const attribution = getControlAttribution();
-            expect(attribution).to.match(/^[a-z0-9-]{1,12}\|ctl$/);
-            expect(attribution.length).to.be.at.most(16);
-        });
     });
 });

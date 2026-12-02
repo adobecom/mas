@@ -27,7 +27,7 @@ import openwhisk from 'openwhisk';
 
 import { transformer as fetchFragment } from './transformers/fetchFragment.js';
 import { transformer as defaultLanguage } from './transformers/defaultLanguage.js';
-import { transformer as offer } from './transformers/offer.js';
+import { isOfferId, transformer as offer } from './transformers/offer.js';
 import { transformer as corrector } from './transformers/corrector.js';
 import { transformer as replace } from './transformers/replace.js';
 import { transformer as promotions } from './transformers/promotions.js';
@@ -104,6 +104,10 @@ const RESPONSE_HEADERS = {
     'Content-Encoding': 'br',
 };
 
+// action inputs that must never be logged
+const SECRET_INPUTS = ['AOS_API_KEY'];
+const withoutSecrets = (key, value) => (SECRET_INPUTS.includes(key) ? undefined : value);
+
 async function main(params, { openwhiskFactory = openwhisk } = {}) {
     // only a non-web invocation (see triggerRefresh) can ask for a refresh, passing the id of the request triggering it
     const refresh = !params.__ow_method && Boolean(params.refresh);
@@ -129,7 +133,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
     mark(context, 'start');
     let returnValue;
     let cacheControl;
-    log(`starting request pipeline for ${JSON.stringify(context)}`, context);
+    log(`starting request pipeline for ${JSON.stringify(context, withoutSecrets)}`, context);
     if (context.preview) {
         logError('Preview mode is not supported in this pipeline', context);
         return {
@@ -307,6 +311,8 @@ async function mainProcess(context, refresh) {
     if (invalidParameter) {
         return { statusCode: 400, body: JSON.stringify({ message: `invalid parameter '${invalidParameter[0]}'` }) };
     }
+    // an AOS offer id selects baselines only, an osi also drives prices
+    if (isOfferId(offer)) context.offerId = offer;
     if (!isKnownLocale(context.locale)) {
         return {
             statusCode: 400,

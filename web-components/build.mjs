@@ -1,7 +1,9 @@
 import { writeFileSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { build } from 'esbuild';
 
 const outfolder = './dist';
+const commerceEntry = resolve('./src/commerce.js');
 
 // Note: minifyIdentifiers can differ between macOS arm64 and Linux x64.
 // Always run this build on Linux (ubuntu-latest) before committing dist files.
@@ -70,7 +72,19 @@ Promise.all([
         entryPoints: ['./src/mas-field.js'],
         outfile: `${outfolder}/mas-field.js`,
     }),
-    buildLitComponent('merch-card'),
+    buildLitComponent('merch-card', [
+        {
+            name: 'external-commerce',
+            setup(build) {
+                build.onResolve({ filter: /commerce\.js$/ }, (args) => {
+                    if (resolve(args.resolveDir, args.path) === commerceEntry) {
+                        return { path: './commerce.js', external: true };
+                    }
+                    return undefined;
+                });
+            },
+        },
+    ]),
     buildLitComponent('merch-card-collection'),
     buildLitComponent('merch-icon'),
     buildLitComponent('merch-quantity-select'),
@@ -80,16 +94,19 @@ Promise.all([
     buildLitComponent('merch-mnemonic-list'),
     buildLitComponent('mas-mnemonic'),
     buildLitComponent('mas-compare-chart'),
-]).catch(() => process.exit(1));
+]).catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+});
 
-async function buildLitComponent(name) {
+async function buildLitComponent(name, plugins = []) {
     const { metafile } = await build({
         ...defaults,
         entryPoints: [`./src/${name}.js`],
         external: ['lit'],
         metafile: false,
         outfile: `${outfolder}/${name}.js`,
-        plugins: [rewriteImportsToLibsFolder()],
+        plugins: [rewriteImportsToLibsFolder(), ...plugins],
     });
     if (metafile) {
         writeFileSync(`${outfolder}/${name}.json`, JSON.stringify(metafile));

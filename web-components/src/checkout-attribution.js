@@ -2,15 +2,22 @@
 // launches send `params.via = <pageId>|<bucket>`, which the platform turns into `scid`.
 
 const MAX_LENGTH = 12;
-// Milo locale prefixes: `fr`, `ca_fr`, `mena_en`, `africa`, `langstore/...`.
-const LOCALE = /^([a-z]{2}|africa|mena|cis|langstore)(_[a-z]{2,4})?$/;
+// Milo locale prefixes: `fr`, `ca_fr`, `mena_en`, `africa`, `sea`, `zh-hant`; `langstore/<locale>` is handled separately.
+const LOCALE =
+    /^([a-z]{2}|sea|apac|eeurope|cin|africa|mena|cis)([-_][a-z]{2,4})?$/;
 
-const sanitize = (value) =>
-    value
+const sanitize = (value) => {
+    try {
+        value = decodeURIComponent(value);
+    } catch {
+        // malformed percent-encoding: keep the raw segment
+    }
+    return value
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, '-')
         .replace(/-{2,}/g, '-')
         .replace(/^-|-$/g, '');
+};
 
 /**
  * Locale-independent page id (max 12 chars, [a-z0-9-]) from a pathname: up to 6
@@ -18,12 +25,12 @@ const sanitize = (value) =>
  * e.g. `/acrobat/free-trial-download.html` -> `acroba-free`.
  */
 export function toPageId(pathname = '') {
-    const segments = pathname
-        .toLowerCase()
-        .split('/')
-        .map((segment) => segment.replace(/\.[a-z0-9]+$/, ''))
-        .filter(Boolean);
-    while (LOCALE.test(segments[0])) segments.shift();
+    const segments = pathname.toLowerCase().split('/').filter(Boolean);
+    if (segments[0] === 'langstore') segments.splice(0, 2);
+    else if (LOCALE.test(segments[0])) segments.shift();
+    if (segments.length) {
+        segments[segments.length - 1] = segments.at(-1).replace(/\.html$/, '');
+    }
     if (segments.at(-1) === 'index') segments.pop();
     const parts = segments
         .map(sanitize)

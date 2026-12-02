@@ -26,7 +26,24 @@ describe('checkout attribution', () => {
             ['/uk/creativecloud/plans.html', 'creati-plans'],
             ['/langstore/fr/creativecloud/plans.html', 'creati-plans'],
             ['/Products/Photo%20Shop.html', 'produc-photo'],
+            ['/photo%20shop.html', 'photo-shop'],
+            ['/photo%zzshop.html', 'photo-zzshop'],
+            ['/a_b:c--d-.html', 'a-b-c-d'],
+            ['/---/!!!.html', 'home'],
+            ['/cc.html', 'cc'],
+            ['/fr/cc.html', 'cc'],
+            ['/fr/cc/plans.html', 'cc-plans'],
+            ['/sea/creativecloud/plans.html', 'creati-plans'],
+            ['/zh-hant/creativecloud/plans.html', 'creati-plans'],
+            ['/langstore/zh-hant/creativecloud/plans.html', 'creati-plans'],
+            ['/langstore/fil/creativecloud/plans.html', 'creati-plans'],
+            ['/fr/index.html', 'home'],
+            ['/products/frame.io/pricing.html', 'prod-fra-pri'],
         ];
+        it('defaults to home without a pathname', () => {
+            expect(toPageId()).to.equal('home');
+        });
+
         for (const [pathname, expected] of cases) {
             it(`${JSON.stringify(pathname)} -> ${expected}`, () => {
                 const pageId = toPageId(pathname);
@@ -49,7 +66,17 @@ describe('checkout attribution', () => {
         });
 
         it('stays within 16 characters', () => {
-            expect(getCheckoutVia('on').length).to.be.at.most(16);
+            const href = window.location.href;
+            window.history.replaceState(
+                {},
+                '',
+                '/creativecloud/business/teams/plans/compare.html',
+            );
+            try {
+                expect(getCheckoutVia('on')).to.have.lengthOf(16);
+            } finally {
+                window.history.replaceState({}, '', href);
+            }
         });
     });
 });

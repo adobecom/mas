@@ -21,8 +21,41 @@ import {
     PLACEHOLDERS_BASELINE_SURFACE,
     getPlaceholdersRegionLocale,
 } from '../../src/fragment/locales.js';
+import { computeRegionLocale } from '../../src/fragment/transformers/defaultLanguage.js';
 
 describe('locales', function () {
+    describe('CCD and Adobe Home English regional variations', function () {
+        for (const surface of ['ccd', 'adobe-home']) {
+            describe(surface, function () {
+                for (const country of ['BG', 'RO', 'SI', 'LV', 'LT', 'SK']) {
+                    const locale = `en_${country}`;
+
+                    it(`registers ${locale} in the en_US regional family`, function () {
+                        expect(getRegionLocales(surface, 'en_US').map(getLocaleCode)).to.include(locale);
+                        expect(getDefaultLocaleCode(surface, locale)).to.equal('en_US');
+                    });
+
+                    it(`selects ${locale} when English content is requested for ${country}`, function () {
+                        expect(computeRegionLocale({ surface, locale: 'en_US', defaultLocale: 'en_US', country })).to.equal(
+                            locale,
+                        );
+                    });
+
+                    it(`preserves ${country} for commerce when English content is requested`, function () {
+                        expect(resolveCommerceCountries(surface, 'en_US', country)).to.deep.equal({
+                            country,
+                            wcsCountry: country,
+                        });
+                    });
+                }
+
+                it('keeps Studio and backend locale mappings aligned', function () {
+                    expect(getDefaultLocales(surface)).to.deep.equal(STUDIO_DEFAULT_LOCALES[surface]);
+                });
+            });
+        }
+    });
+
     describe('Lingo Phase 5 ACOM markets', function () {
         const markets = [
             ['ar', 'SA', ['DZ', 'BH', 'IQ', 'JO', 'LB', 'MA', 'OM']],
@@ -289,9 +322,23 @@ describe('locales', function () {
             const acomDcResult = getDefaultLocales('acom-dc');
             expect(acomDcResult).to.deep.equal(acomResult);
         });
+
+        it('should share the CCD locale list with adobe-home', function () {
+            expect(getDefaultLocales('adobe-home')).to.equal(getDefaultLocales('ccd'));
+            expect(STUDIO_DEFAULT_LOCALES['adobe-home']).to.equal(STUDIO_DEFAULT_LOCALES.ccd);
+            expect(getDefaultLocaleCode('adobe-home', 'hi_IN')).to.equal('hi_IN');
+            expect(getSurfaceLocales('adobe-home').map(getLocaleCode)).to.include('hi_IN');
+        });
     });
 
     describe('getRegionLocales', function () {
+        it('should list en_GB as an en_US region on ccd and adobe-home', function () {
+            for (const surface of ['ccd', 'adobe-home']) {
+                expect(getRegionLocales(surface, 'en_US', false).map(getLocaleCode)).to.include('en_GB');
+                expect(getDefaultLocaleCode(surface, 'en_GB')).to.equal('en_US');
+            }
+        });
+
         it('should return region locales for a default locale on a surface', function () {
             const result = getRegionLocales('acom', 'en_GB', true);
             expect(result).to.be.an('array');
@@ -455,13 +502,13 @@ describe('locales', function () {
             }
         });
 
-        it('should add only HK (not MO) to zh_TW regions on ccd and adobe-home', function () {
+        it('should add HK and MO to zh_TW regions on ccd and adobe-home', function () {
             for (const surface of ['ccd', 'adobe-home']) {
-                expect(getDefaultLocale(surface, 'zh_TW').regions, surface).to.deep.equal(['HK']);
+                expect(getDefaultLocale(surface, 'zh_TW').regions, surface).to.deep.equal(['HK', 'MO']);
                 const regionsOnly = getRegionLocales(surface, 'zh_TW', false).map((l) => getLocaleCode(l));
-                expect(regionsOnly, surface).to.deep.equal(['zh_HK']);
+                expect(regionsOnly, surface).to.deep.equal(['zh_HK', 'zh_MO']);
                 const withDefault = getRegionLocales(surface, 'zh_TW', true).map((l) => getLocaleCode(l));
-                expect(withDefault, surface).to.deep.equal(['zh_HK', 'zh_TW']);
+                expect(withDefault, surface).to.deep.equal(['zh_HK', 'zh_MO', 'zh_TW']);
             }
         });
 
@@ -470,7 +517,7 @@ describe('locales', function () {
                 expect(getDefaultLocaleCode(surface, 'zh_HK'), surface).to.not.equal('zh_CN');
                 expect(getDefaultLocaleCode(surface, 'zh_TW'), surface).to.equal('zh_TW');
                 expect(getDefaultLocaleCode(surface, 'zh_CN'), surface).to.equal('zh_CN');
-                expect(getDefaultLocaleCode(surface, 'zh_MO'), surface).to.equal('zh_CN');
+                expect(getDefaultLocaleCode(surface, 'zh_MO'), surface).to.equal('zh_TW');
             }
         });
 
@@ -621,6 +668,28 @@ describe('locales', function () {
         });
         it('does not throw on undefined locale', () => {
             expect(restrictCountryToLocaleMarket('acom', undefined, 'US')).to.equal('US');
+        });
+        it('keeps PT for express pt_BR and still restricts other countries (MWPW-214992)', () => {
+            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'PT')).to.equal('PT');
+            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'BR')).to.equal('BR');
+            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'US')).to.equal('BR');
+        });
+    });
+
+    describe('Express pt_BR resolves PT visitors to pt_PT (MWPW-214992)', () => {
+        it('keeps PT as the commerce country', () => {
+            expect(resolveCommerceCountries('express', 'pt_BR', 'PT')).to.deep.equal({ country: 'PT', wcsCountry: 'PT' });
+        });
+        it('computes pt_PT as the region locale', () => {
+            expect(
+                computeRegionLocale({ surface: 'express', locale: 'pt_BR', defaultLocale: 'pt_BR', country: 'PT' }),
+            ).to.equal('pt_PT');
+        });
+        it('does not change acom pt_PT resolution or the acom and ccd pt_BR entries', () => {
+            expect(getDefaultLocale('acom', 'pt_PT')).to.deep.equal({ lang: 'pt', country: 'PT' });
+            const find = (surface) => getDefaultLocales(surface).find((l) => l.lang === 'pt' && l.country === 'BR');
+            expect(find('acom')).to.deep.equal({ lang: 'pt', country: 'BR', regions: ['MO'] });
+            expect(find('ccd')).to.deep.equal({ lang: 'pt', country: 'BR' });
         });
     });
 

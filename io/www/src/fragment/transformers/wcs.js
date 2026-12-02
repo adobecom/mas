@@ -1,6 +1,15 @@
-import { fetch, getCountry, getFragmentId, getRegionalLocale, getRequestInfos, matchesGeo } from '../utils/common.js';
+import {
+    fetch,
+    getCountry,
+    getFragmentId,
+    getRegionalLocale,
+    getRequestInfos,
+    markDegraded,
+    matchesGeo,
+} from '../utils/common.js';
+import { getOfferSelection, getOfferSelectionSuffix } from '../utils/offer-selection.js';
 import { odinReferences, odinUrl, REFERENCES } from '../utils/paths.js';
-import { createSwrCache } from '../utils/swr-cache.js';
+import { createSwrCache, NOT_MODIFIED } from '../utils/swr-cache.js';
 import { log, logDebug, logError } from '../utils/log.js';
 
 // Locale-independent: the offer-mapping index lives at `<surface>/offer-mapping/index` with no locale
@@ -9,8 +18,12 @@ const OFFER_MAPPING_ID_PATH = 'offer-mapping/index';
 
 // Offer-mapping entries are shared by every request on a surface regardless of country — geo filtering
 // happens per request in `resolveOfferSubstituteMap` — so one jittered/SWR entry per surface serves
-// the whole fleet and shields Odin from a herd on the shared index (see createSwrCache).
-const offerMappingCache = createSwrCache({ name: 'offer-mapping' });
+// the whole fleet and shields Odin from a herd on the shared index (see createSwrCache). Expired entries are
+// revalidated with their Odin ETag, so an unchanged index is a body-less 304.
+const offerMappingCache = createSwrCache({ name: 'offer-mapping', conditional: true });
+const wcsArtifactCache = createSwrCache({ name: 'wcs-artifacts', previewMemory: true });
+
+export const clearWcsCache = () => wcsArtifactCache.clear(true);
 
 export function clearOfferMappingCache(preview = false) {
     offerMappingCache.clear(preview);
@@ -49,13 +62,16 @@ function collectMappings(fragment, references) {
 async function buildOfferMapping(context) {
     const { surface } = await getRequestInfos(context);
     if (!surface) return [];
-    const mappings = await offerMappingCache.get(context, surface, async () => {
+    const mappings = await offerMappingCache.get(context, surface, async ({ etagFor }) => {
         const { id, status } = await getOfferMappingId(context, surface);
-        if (!id) return status === 404 ? [] : null;
-        const response = await fetch(odinReferences(id, context.preview, REFERENCES.DIRECT), context, 'offer-mapping');
+        if (!id) return status === 404 ? { value: [] } : null;
+        const url = odinReferences(id, context.preview, REFERENCES.DIRECT);
+        const response = await fetch(url, context, 'offer-mapping', { etag: etagFor(url) });
+        if (response.status === 304) return NOT_MODIFIED;
         if (response.status !== 200) return null;
-        return collectMappings(response.body, response.body.references || {});
+        return { value: collectMappings(response.body, response.body.references || {}), etag: response.etag, url };
     });
+    if (!mappings) markDegraded(context, `offer mapping ${surface}`);
     logDebug(() => `using following offer mappings: ${JSON.stringify(mappings)}`, context);
     return mappings ?? [];
 }
@@ -329,6 +345,9 @@ async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
     url.searchParams.set('locale', wcsContext.locale);
     url.searchParams.set('landscape', wcsContext.landscape);
     url.searchParams.set('api_key', wcsContext.context.api_key);
+    if (wcsContext.serveLatest !== undefined) {
+        url.searchParams.set('serveLatest', String(wcsContext.serveLatest));
+    }
     if (wcsContext.language) {
         url.searchParams.set('language', wcsContext.language);
     }
@@ -336,11 +355,16 @@ async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
     if (promotionCode) {
         url.searchParams.set('promotion_code', promotionCode);
     }
-    const response = await fetch(url.toString(), wcsContext.context, `wcs-req-${idx}`);
-    if (response.status === 200) {
-        return response.body;
-    }
-    return null;
+    const load = async () => {
+        const response = await fetch(url.toString(), wcsContext.context, `wcs-req-${idx}`);
+        // an unknown offer (4xx) is an authoring issue, which a rebuild would not fix
+        if (response.status >= 500 || response.status === 429) markDegraded(wcsContext.context, `wcs ${osi}`);
+        return response.status === 200 ? response.body : null;
+    };
+    const { context } = wcsContext;
+    if (!context.preview || Object.keys(context.DEFAULT_HEADERS ?? {}).length) return load();
+    const key = JSON.stringify([url.toString(), context.networkConfig]);
+    return structuredClone(await wcsArtifactCache.get(context, key, load));
 }
 
 // Optional lookups (settings-only OSIs such as an addon) get at most this long. Their failure or
@@ -404,12 +428,25 @@ function createWcsContext(context) {
 }
 
 async function computeWcsCaches(tokens, context, prefetched = {}) {
+    if (context.preview) {
+        const individualTokens = new Map();
+        for (const token of tokens) {
+            for (const osi of token.osi.split(',').map((value) => value.trim())) {
+                const individualToken = { ...token, osi };
+                const key = tokenKey(individualToken);
+                if (!individualTokens.has(key) || !individualToken.optional) individualTokens.set(key, individualToken);
+            }
+        }
+        tokens = [...individualTokens.values()];
+    }
     const wcsContext = createWcsContext(context);
     const caches = {};
     for (const config of context.wcsConfiguration) {
         wcsContext.wcsURL = config.wcsURL;
         wcsContext.landscape = config.landscape || 'PUBLISHED';
-        const known = prefetched[config.env] ?? {};
+        wcsContext.serveLatest = getOfferSelection(context.serveLatest, config.env);
+        const envKey = `${config.env}${getOfferSelectionSuffix(wcsContext.serveLatest)}`;
+        const known = prefetched[envKey] ?? {};
         const missing = tokens.filter((token) => !(wcsCacheKey(token, wcsContext) in known));
         try {
             const fetched = await computeCache(missing, wcsContext);
@@ -420,7 +457,7 @@ async function computeWcsCaches(tokens, context, prefetched = {}) {
                 const offers = known[key] ?? fetched[key];
                 if (offers) cache[key] = offers;
             }
-            caches[config.env] = { ...cache, ...known };
+            caches[envKey] = { ...cache, ...known };
             /* c8 ignore next 3*/
         } catch (error) {
             logError(`Error computing WCS cache for ${config.env}: ${error.message}`, context);

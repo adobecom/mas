@@ -3,22 +3,25 @@ import {
     TRIAL_ANALYTICS_IDS,
     HEADLESS_STYLE_CTA_VARIANTS,
     MERCH_CARD_LOAD_TIMEOUT,
+    TRIAL_TO_BUY_CTA_ANALYTICS_IDS,
 } from './constants.js';
-import { UptLink } from './upt-link.js';
 import {
+    UptLink,
     createTag,
     getService,
     getHeadlessCtaVariant,
     hydrateHeadlessCta,
-} from './utils.js';
-import { COUNTDOWN_COLOR_CLASSES } from './merch-countdown.js';
-import { isCountdownLinkText } from './countdown.js';
-import {
     rewriteImageUrlsForProd,
     sanitizePictureMarkup,
-} from './image-markup.js';
+} from './commerce.js';
+import { COUNTDOWN_COLOR_CLASSES } from './merch-countdown.js';
+import { isCountdownLinkText } from './countdown.js';
 import { getFragmentMapping } from './variants/variants.js';
-import { setForegroundTimeout, clearForegroundTimeout } from './utils.js';
+import {
+    setForegroundTimeout,
+    clearForegroundTimeout,
+    swapAriaLabel,
+} from './utils.js';
 
 const DEFAULT_BADGE_COLOR = '#000000';
 const DEFAULT_BADGE_BACKGROUND_COLOR = '#F8D904';
@@ -28,7 +31,7 @@ const CHECKOUT_STYLE_PATTERN = /(accent|primary|secondary)(-(outline|link))?/;
 export const ANALYTICS_TAG = 'mas:product_code/';
 export const ANALYTICS_LINK_ATTR = 'daa-ll';
 export const ANALYTICS_SECTION_ATTR = 'daa-lh';
-const QUALIFYING_CTA_ANALYTICS_IDS = ['buy-now', 'select'];
+
 const SPECTRUM_BUTTON_SIZES = ['XL', 'L', 'M', 'S'];
 const TEXT_TRUNCATE_SUFFIX = '...';
 
@@ -182,7 +185,9 @@ export function processBadge(fields, merchCard, mapping) {
 
             merchCard.setAttribute(
                 'border-color',
-                fields.badgeBackgroundColor || DEFAULT_BADGE_BACKGROUND_COLOR,
+                fields.borderColor ||
+                    fields.badgeBackgroundColor ||
+                    DEFAULT_BADGE_BACKGROUND_COLOR,
             );
         } else {
             merchCard.setAttribute(
@@ -1005,7 +1010,7 @@ export async function processCTAs(
               )
             : allCtaLinks;
         const qualifyingCtaExists = filteredLinks.some((c) =>
-            QUALIFYING_CTA_ANALYTICS_IDS.includes(c.dataset.analyticsId),
+            TRIAL_TO_BUY_CTA_ANALYTICS_IDS.includes(c.dataset.analyticsId),
         );
         const ctas = filteredLinks.map((cta) =>
             transformLinkToButton(cta, merchCard, aemFragmentMapping, true),
@@ -1067,8 +1072,17 @@ export async function processCTAs(
                                     'data-analytics-id',
                                     'buy-now',
                                 );
-                                if (checkout.hasAttribute('aria-label'))
-                                    checkout.removeAttribute('aria-label');
+                                const ariaLabel = swapAriaLabel(
+                                    checkout.getAttribute('aria-label'),
+                                    checkout.textContent,
+                                    merchCard.priceLiterals.buyNow,
+                                );
+                                if (ariaLabel !== null)
+                                    checkout.setAttribute(
+                                        'aria-label',
+                                        ariaLabel,
+                                    );
+                                else checkout.removeAttribute('aria-label');
                                 if (checkout.hasAttribute('data-modal'))
                                     checkout.setAttribute('data-modal', 'crm');
                                 const daall = checkout.getAttribute('daa-ll');
@@ -1123,7 +1137,7 @@ export async function processCTAs(
                 });
                 const buyNowCta = ctas.find((c) => {
                     const checkout = getCtaSource(c);
-                    return QUALIFYING_CTA_ANALYTICS_IDS.includes(
+                    return TRIAL_TO_BUY_CTA_ANALYTICS_IDS.includes(
                         checkout.dataset.analyticsId,
                     );
                 });

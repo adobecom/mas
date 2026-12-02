@@ -1,7 +1,7 @@
-var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in a?xa(a,t,{enumerable:!0,configurable:!0,writable:!0,value:e}):a[t]=e;var Dn=(a,t,e)=>()=>{if(e)throw e[0];try{return a&&(t=a(a=0)),t}catch(r){throw e=[r],r}};var In=(a,t)=>{for(var e in t)xa(a,e,{get:t[e],enumerable:!0})};var d=(a,t,e)=>$n(a,typeof t!="symbol"?t+"":t,e),br=(a,t,e)=>t.has(a)||ya("Cannot "+e);var h=(a,t,e)=>(br(a,t,"read from private field"),e?e.call(a):t.get(a)),f=(a,t,e)=>t.has(a)?ya("Cannot add the same private member more than once"):t instanceof WeakSet?t.add(a):t.set(a,e),g=(a,t,e,r)=>(br(a,t,"write to private field"),r?r.call(a,e):t.set(a,e),e),S=(a,t,e)=>(br(a,t,"access private method"),e);var Tr={};In(Tr,{default:()=>gt});import{LitElement as jn,html as Pe,css as Gn,nothing as Vn}from"./lit-all.min.js";import{unsafeHTML as ja}from"./lit-all.min.js";import{ifDefined as Wn}from"./lit-all.min.js";function Kn(){return customElements.get("sp-tooltip")!==void 0&&customElements.get("overlay-trigger")!==void 0&&document.querySelector("sp-theme")!==null}var B,gt,Lr=Dn(()=>{B=class B extends jn{constructor(){super(),this.content="",this.placement="top",this.variant="",this.size="xs",this.smartPlacement=!1,this.tooltipVisible=!1,this.lastPointerType=null,this.handleClickOutside=this.handleClickOutside.bind(this),this._tooltipTop=0,this._tooltipLeft=0,this._arrowOffset=0,this._computedPlacement="top"}connectedCallback(){super.connectedCallback(),window.addEventListener("mousedown",this.handleClickOutside),!this.smartPlacement&&this.closest('merch-card[variant="fries"]')&&(this.smartPlacement=!0)}disconnectedCallback(){super.disconnectedCallback(),window.removeEventListener("mousedown",this.handleClickOutside)}handleClickOutside(t){let e=t.composedPath();B.activeTooltip===this&&!e.includes(this)&&this.hideTooltip()}_computeTooltipPosition(){let t=this.shadowRoot?.querySelector(".css-tooltip");if(!t)return;let e=t.getBoundingClientRect(),r=window.innerWidth,i=window.innerHeight,n=14,o=200,c=60,s=this.shadowRoot?.querySelector(".css-tooltip-body"),l=s?s.offsetWidth:o,p=s?s.offsetHeight:c,b=this.effectivePlacement;b==="top"&&e.top-p-n<0?b="bottom":b==="bottom"&&e.bottom+p+n>i?b="top":b==="left"&&e.left-l-n<0?b="right":b==="right"&&e.right+l+n>r&&(b="left");let u=e.left+e.width/2,w=e.top+e.height/2,T=6,L=(Te,ht,Ht)=>Math.max(Te,Math.min(ht,Ht)),R,F,z;b==="top"||b==="bottom"?(R=b==="top"?e.top-p-n:e.bottom+n,F=L(0,r-l,u-l/2),z=L(T,l-T*2,u-F-T)):(F=b==="left"?e.left-l-n:e.right+n,R=L(0,i-p,w-p/2),z=L(T,p-T*2,w-R-T)),this._tooltipTop=R,this._tooltipLeft=F,this._arrowOffset=z,this._computedPlacement=b}showTooltip(){B.activeTooltip&&B.activeTooltip!==this&&(B.activeTooltip.closeOverlay(),B.activeTooltip.tooltipVisible=!1,B.activeTooltip.requestUpdate()),B.activeTooltip=this,this.smartPlacement&&this._computeTooltipPosition(),this.tooltipVisible=!0,this.smartPlacement&&this.updateComplete.then(()=>this._computeTooltipPosition())}hideTooltip(){B.activeTooltip===this&&(B.activeTooltip=null),this.tooltipVisible=!1}handleTap(t){t.preventDefault(),this.tooltipVisible?this.hideTooltip():this.showTooltip()}closeOverlay(){let t=this.shadowRoot?.querySelector("overlay-trigger");t?.open!==void 0&&(t.open=!1)}get effectiveContent(){return this.tooltipText||this.mnemonicText||this.content||this.textContent?.trim()||""}get effectivePlacement(){return this.tooltipPlacement||this.mnemonicPlacement||this.placement||"top"}renderIcon(){return this.src?Pe`<merch-icon
+var Wr=Object.defineProperty;var Kr=a=>{throw TypeError(a)};var Vi=(a,r,e)=>r in a?Wr(a,r,{enumerable:!0,configurable:!0,writable:!0,value:e}):a[r]=e;var Wi=(a,r,e)=>()=>{if(e)throw e[0];try{return a&&(r=a(a=0)),r}catch(t){throw e=[t],t}};var Ki=(a,r)=>{for(var e in r)Wr(a,e,{get:r[e],enumerable:!0})};var d=(a,r,e)=>Vi(a,typeof r!="symbol"?r+"":r,e),nr=(a,r,e)=>r.has(a)||Kr("Cannot "+e);var p=(a,r,e)=>(nr(a,r,"read from private field"),e?e.call(a):r.get(a)),v=(a,r,e)=>r.has(a)?Kr("Cannot add the same private member more than once"):r instanceof WeakSet?r.add(a):r.set(a,e),g=(a,r,e,t)=>(nr(a,r,"write to private field"),t?t.call(a,e):r.set(a,e),e),k=(a,r,e)=>(nr(a,r,"access private method"),e);var hr={};Ki(hr,{default:()=>st});import{LitElement as Ji,html as Ce,css as en,nothing as tn}from"./lit-all.min.js";import{unsafeHTML as ha}from"./lit-all.min.js";import{ifDefined as rn}from"./lit-all.min.js";function an(){return customElements.get("sp-tooltip")!==void 0&&customElements.get("overlay-trigger")!==void 0&&document.querySelector("sp-theme")!==null}var I,st,pr=Wi(()=>{I=class I extends Ji{constructor(){super(),this.content="",this.placement="top",this.variant="",this.size="xs",this.smartPlacement=!1,this.tooltipVisible=!1,this.lastPointerType=null,this.handleClickOutside=this.handleClickOutside.bind(this),this._tooltipTop=0,this._tooltipLeft=0,this._arrowOffset=0,this._computedPlacement="top"}connectedCallback(){super.connectedCallback(),window.addEventListener("mousedown",this.handleClickOutside),!this.smartPlacement&&this.closest('merch-card[variant="fries"]')&&(this.smartPlacement=!0)}disconnectedCallback(){super.disconnectedCallback(),window.removeEventListener("mousedown",this.handleClickOutside)}handleClickOutside(r){let e=r.composedPath();I.activeTooltip===this&&!e.includes(this)&&this.hideTooltip()}_computeTooltipPosition(){let r=this.shadowRoot?.querySelector(".css-tooltip");if(!r)return;let e=r.getBoundingClientRect(),t=window.innerWidth,i=window.innerHeight,n=14,o=200,c=60,s=this.shadowRoot?.querySelector(".css-tooltip-body"),l=s?s.offsetWidth:o,h=s?s.offsetHeight:c,b=this.effectivePlacement;b==="top"&&e.top-h-n<0?b="bottom":b==="bottom"&&e.bottom+h+n>i?b="top":b==="left"&&e.left-l-n<0?b="right":b==="right"&&e.right+l+n>t&&(b="left");let u=e.left+e.width/2,w=e.top+e.height/2,T=6,L=(ye,nt,he)=>Math.max(ye,Math.min(nt,he)),M,D,z;b==="top"||b==="bottom"?(M=b==="top"?e.top-h-n:e.bottom+n,D=L(0,t-l,u-l/2),z=L(T,l-T*2,u-D-T)):(D=b==="left"?e.left-l-n:e.right+n,M=L(0,i-h,w-h/2),z=L(T,h-T*2,w-M-T)),this._tooltipTop=M,this._tooltipLeft=D,this._arrowOffset=z,this._computedPlacement=b}showTooltip(){I.activeTooltip&&I.activeTooltip!==this&&(I.activeTooltip.closeOverlay(),I.activeTooltip.tooltipVisible=!1,I.activeTooltip.requestUpdate()),I.activeTooltip=this,this.smartPlacement&&this._computeTooltipPosition(),this.tooltipVisible=!0,this.smartPlacement&&this.updateComplete.then(()=>this._computeTooltipPosition())}hideTooltip(){I.activeTooltip===this&&(I.activeTooltip=null),this.tooltipVisible=!1}handleTap(r){r.preventDefault(),this.tooltipVisible?this.hideTooltip():this.showTooltip()}closeOverlay(){let r=this.shadowRoot?.querySelector("overlay-trigger");r?.open!==void 0&&(r.open=!1)}get effectiveContent(){return this.tooltipText||this.mnemonicText||this.content||this.textContent?.trim()||""}get effectivePlacement(){return this.tooltipPlacement||this.mnemonicPlacement||this.placement||"top"}renderIcon(){return this.src?Ce`<merch-icon
             src="${this.src}"
             size="${this.size}"
-        ></merch-icon>`:Pe`<slot></slot>`}render(){let t=this.effectiveContent,e=this.effectivePlacement;if(!t)return Pe`<span class="icon-only">${this.renderIcon()}</span>`;if(Kn())return Pe`
+        ></merch-icon>`:Ce`<slot></slot>`}render(){let r=this.effectiveContent,e=this.effectivePlacement;if(!r)return Ce`<span class="icon-only">${this.renderIcon()}</span>`;if(an())return Ce`
                 <overlay-trigger
                     placement="${e}"
                     @sp-opened=${()=>this.showTooltip()}
@@ -12,10 +12,10 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
                         placement="${e}"
                         variant="${this.variant}"
                     >
-                        ${ja(t)}
+                        ${ha(r)}
                     </sp-tooltip>
                 </overlay-trigger>
-            `;let i=t.replace(/<[^>]*>/g,""),n=this.tooltipVisible?"tooltip-visible":"",o={pointerdown:m=>{this.lastPointerType=m.pointerType},pointerenter:m=>m.pointerType!=="touch"&&this.showTooltip(),pointerleave:m=>m.pointerType!=="touch"&&this.hideTooltip(),click:m=>{this.lastPointerType==="touch"&&this.handleTap(m),this.lastPointerType=null}},c=this._computedPlacement,s=c==="top"||c==="bottom",l=this.smartPlacement?`top:${this._tooltipTop}px;left:${this._tooltipLeft}px;`:void 0,p=s?`left:${this._arrowOffset}px`:`top:${this._arrowOffset}px`;return Pe`
+            `;let i=r.replace(/<[^>]*>/g,""),n=this.tooltipVisible?"tooltip-visible":"",o={pointerdown:m=>{this.lastPointerType=m.pointerType},pointerenter:m=>m.pointerType!=="touch"&&this.showTooltip(),pointerleave:m=>m.pointerType!=="touch"&&this.hideTooltip(),click:m=>{this.lastPointerType==="touch"&&this.handleTap(m),this.lastPointerType=null}},c=this._computedPlacement,s=c==="top"||c==="bottom",l=this.smartPlacement?`top:${this._tooltipTop}px;left:${this._tooltipLeft}px;`:void 0,h=s?`left:${this._arrowOffset}px`:`top:${this._arrowOffset}px`;return Ce`
             <span
                 class="css-tooltip ${this.smartPlacement?"smart":e} ${n}"
                 tabindex="0"
@@ -27,17 +27,17 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
                 @click=${o.click}
             >
                 ${this.renderIcon()}
-                <span class="css-tooltip-body" style=${Wn(l)}>
-                    ${ja(t)}
-                    ${this.smartPlacement?Pe`<span
+                <span class="css-tooltip-body" style=${rn(l)}>
+                    ${ha(r)}
+                    ${this.smartPlacement?Ce`<span
                               aria-hidden="true"
                               role="presentation"
                               class="css-tooltip-tip ${c}"
-                              style="${p}"
-                          ></span>`:Vn}
+                              style="${h}"
+                          ></span>`:tn}
                 </span>
             </span>
-        `}};d(B,"activeTooltip",null),d(B,"properties",{content:{type:String},placement:{type:String},variant:{type:String},src:{type:String},size:{type:String},tooltipText:{type:String,attribute:"tooltip-text"},tooltipPlacement:{type:String,attribute:"tooltip-placement"},mnemonicText:{type:String,attribute:"mnemonic-text"},mnemonicPlacement:{type:String,attribute:"mnemonic-placement"},alt:{type:String},smartPlacement:{type:Boolean,attribute:"smart-placement"},tooltipVisible:{type:Boolean,state:!0},_tooltipTop:{type:Number,state:!0},_tooltipLeft:{type:Number,state:!0},_arrowOffset:{type:Number,state:!0},_computedPlacement:{type:String,state:!0}}),d(B,"styles",Gn`
+        `}};d(I,"activeTooltip",null),d(I,"properties",{content:{type:String},placement:{type:String},variant:{type:String},src:{type:String},size:{type:String},tooltipText:{type:String,attribute:"tooltip-text"},tooltipPlacement:{type:String,attribute:"tooltip-placement"},mnemonicText:{type:String,attribute:"mnemonic-text"},mnemonicPlacement:{type:String,attribute:"mnemonic-placement"},alt:{type:String},smartPlacement:{type:Boolean,attribute:"smart-placement"},tooltipVisible:{type:Boolean,state:!0},_tooltipTop:{type:Number,state:!0},_tooltipLeft:{type:Number,state:!0},_arrowOffset:{type:Number,state:!0},_computedPlacement:{type:String,state:!0}}),d(I,"styles",en`
         :host {
             display: contents;
             overflow: visible;
@@ -211,7 +211,7 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
         .icon-only {
             display: inline-block;
         }
-    `);gt=B;customElements.define("mas-mnemonic",gt)});import{LitElement as Os}from"./lit-all.min.js";import{css as Ea,unsafeCSS as ka}from"./lit-all.min.js";var C="(max-width: 767px)",O="(max-width: 1199px)",x="(min-width: 768px)",k="(min-width: 1200px)",$="(min-width: 1600px)",re="(min-width: 1280px)",Le="(min-width: 1440px)",wa={matchMobile:window.matchMedia(C),matchDesktop:window.matchMedia(`${k} and (not ${$})`),matchDesktopOrUp:window.matchMedia(k),matchLargeDesktop:window.matchMedia($),get isMobile(){return this.matchMobile.matches},get isDesktop(){return this.matchDesktop.matches},get isDesktopOrUp(){return this.matchDesktopOrUp.matches}},E=wa;function qt(){return wa.isDesktop}var Sa=Ea`
+    `);st=I;customElements.define("mas-mnemonic",st)});import{LitElement as Cc}from"./lit-all.min.js";import{css as Zr,unsafeCSS as Qr}from"./lit-all.min.js";var S="(max-width: 767px)",R="(max-width: 1199px)",x="(min-width: 768px)",E="(min-width: 1200px)",$="(min-width: 1600px)",re="(min-width: 1280px)",we="(min-width: 1440px)",Yr={matchMobile:window.matchMedia(S),matchDesktop:window.matchMedia(`${E} and (not ${$})`),matchDesktopOrUp:window.matchMedia(E),matchLargeDesktop:window.matchMedia($),get isMobile(){return this.matchMobile.matches},get isDesktop(){return this.matchDesktop.matches},get isDesktopOrUp(){return this.matchDesktopOrUp.matches}},C=Yr;function Rt(){return Yr.isDesktop}var Xr=Zr`
     :host {
         --consonant-merch-card-background-color: #fff;
         --consonant-merch-card-border: 1px solid
@@ -467,9 +467,9 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
     ::slotted([slot='price']) {
         color: var(--consonant-merch-card-price-color);
     }
-`,Ca=()=>[Ea`
+`,Jr=()=>[Zr`
             /* Tablet */
-            @media screen and ${ka(x)} {
+            @media screen and ${Qr(x)} {
                 :host([size='wide']),
                 :host([size='super-wide']) {
                     width: 100%;
@@ -478,22 +478,22 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
             }
 
             /* Laptop */
-            @media screen and ${ka(k)} {
+            @media screen and ${Qr(E)} {
                 :host([size='wide']) {
                     grid-column: span 2;
                 }
             }
-        `];import{LitElement as Yn,html as Ga,css as Qn}from"./lit-all.min.js";var Fn=Object.freeze({SEGMENTATION:"segmentation",BUNDLE:"bundle",COMMITMENT:"commitment",RECOMMENDATION:"recommendation",EMAIL:"email",PAYMENT:"payment",CHANGE_PLAN_TEAM_PLANS:"change-plan/team-upgrade/plans",CHANGE_PLAN_TEAM_PAYMENT:"change-plan/team-upgrade/payment"});var ae=2e4;var y='span[is="inline-price"][data-wcs-osi]',Z='a[is="checkout-link"][data-wcs-osi],button[is="checkout-button"][data-wcs-osi]';var Bn='a[is="upt-link"]',Aa=`${y},${Z},${Bn}`,xr=new Set(["free-trial","start-free-trial","seven-day-trial","fourteen-day-trial","thirty-day-trial"]),Ta=["headless","marquee","banner-blade"];var La="merch-offer-select:ready",za="merch-card:action-menu-toggle";var D="merch-quantity-selector:change",pt="merch-card-quantity:change",yr="merch-modal:addon-and-quantity-update";var ze="merch-card-collection:literals-changed";var Ut="aem:load",jt="aem:error",ge="mas:ready",_a="mas:error";var Pa="placeholder-failed",Ma="placeholder-pending",Ra="placeholder-resolved";var Oa="mas:failed",I="mas:resolved",Na="mas/commerce";var ie="failed",ue="pending",ne="resolved",wr="X-Request-Id";var Ks=Object.freeze({STAGE:"STAGE",PRODUCTION:"PRODUCTION",LOCAL:"LOCAL"});var $a=":start",Da=":duration";var _="legal",Ia="plan-type-text",Fa="mas-ff-defaults";var Hn="mas-commerce-service",kr=/^(accent|primary|secondary)(-(outline|link))?$/;function Ba(a,t){let e;return function(){let r=this,i=arguments;clearTimeout(e),e=setTimeout(()=>a.apply(r,i),t)}}function P(a,t={},e=null,r=null){let i=r?document.createElement(a,{is:r}):document.createElement(a);e instanceof HTMLElement?i.appendChild(e):i.innerHTML=e;for(let[n,o]of Object.entries(t))i.setAttribute(n,o);return i}function Sr(a){let t=[...a.classList].find(r=>kr.test(r));if(t)return t;let e=a.closest("strong, em");return e?.tagName==="STRONG"?"primary":e?.tagName==="EM"?"secondary":"secondary-link"}function Ha(a){let t=Sr(a),e=a.cloneNode(!0);if([...a.classList].some(i=>kr.test(i))){let i=a.parentElement;for(;i?.matches("strong, em");){let n=e.firstElementChild;(n?.tagName!==i.tagName||e.innerHTML.trim()!==n.outerHTML)&&e.replaceChildren(P(i.tagName.toLowerCase(),{},e.innerHTML)),i=i.parentElement}}let r=e;if(a.dataset.wcsOsi){r=customElements.get("checkout-link")?.createCheckoutLink(a.dataset,e.innerHTML),r||(r=document.createElement("a",{is:"checkout-link"}),r.setAttribute("is","checkout-link"),r.innerHTML=`<span style="pointer-events: none;">${e.innerHTML}</span>`);for(let{name:n,value:o}of a.attributes)["is","href"].includes(n)||r.setAttribute(n,o)}for(let i of[...r.classList])kr.test(i)&&r.classList.remove(i);return t.endsWith("-link")||(r.classList.add("button","con-button"),r.classList.add(t==="accent"||t==="primary"?"blue":"outline")),r}function Cr(a){return`startTime:${a.startTime.toFixed(2)}|duration:${a.duration.toFixed(2)}`}function Ar(){return window.matchMedia("(max-width: 1024px)").matches}var Er=new Map,qn=0;function Gt(a,t){let e=++qn,r=t,i=performance.now(),n,o=()=>{_e(e),a()},c=()=>{i=performance.now(),n=setTimeout(o,r)},s=()=>{document.visibilityState==="hidden"?(clearTimeout(n),r-=performance.now()-i):c()};return Er.set(e,()=>{clearTimeout(n),document.removeEventListener("visibilitychange",s)}),document.addEventListener("visibilitychange",s),document.visibilityState!=="hidden"&&c(),e}function _e(a){let t=Er.get(a);t&&(t(),Er.delete(a))}function fe(){return document.getElementsByTagName(Hn)?.[0]}function mt(a){let t=window.getComputedStyle(a);return a.offsetHeight+parseFloat(t.marginTop)+parseFloat(t.marginBottom)}function qa(a){let t=a.nextElementSibling?.nodeName==="BR"?a.nextElementSibling.nextElementSibling:a.nextElementSibling;return a.dataset.template==="strikethrough"&&(a.nextSibling?.nodeName!=="#text"||a.nextSibling.textContent.trim().length<2)&&t?.isInlinePrice&&t?.dataset?.template==="price"}var Un=["www.adobe.com","www.stage.adobe.com"];function Ua(a,t=window.location.hostname){if(!a||!Un.includes(t))return a;try{let e=new URL(a,`https://${t}`);return/\.aem\.(live|page)$/.test(e.hostname)?`${e.pathname}${e.search}${e.hash}`:a}catch{return a}}function Zn(){return customElements.get("sp-tooltip")!==void 0||document.querySelector("sp-theme")!==null}var Me=class extends Yn{constructor(){super(),this.size="m",this.alt="",this.loading="lazy"}connectedCallback(){super.connectedCallback(),setTimeout(()=>this.handleTooltips(),0)}handleTooltips(){if(Zn())return;this.querySelectorAll("sp-tooltip, overlay-trigger").forEach(e=>{let r="",i="top";if(e.tagName==="SP-TOOLTIP")r=e.textContent,i=e.getAttribute("placement")||"top";else if(e.tagName==="OVERLAY-TRIGGER"){let n=e.querySelector("sp-tooltip");n&&(r=n.textContent,i=n.getAttribute("placement")||e.getAttribute("placement")||"top")}if(r){let n=document.createElement("mas-mnemonic");n.setAttribute("content",r),n.setAttribute("placement",i);let o=this.querySelector("img"),c=this.querySelector("a");c&&c.contains(o)?n.appendChild(c):o&&n.appendChild(o),this.innerHTML="",this.appendChild(n),Promise.resolve().then(()=>Lr())}e.remove()})}render(){let{href:t}=this,e=Ua(this.src);return t?Ga`<a href="${t}">
+        `];import{LitElement as nn,html as pa,css as on}from"./lit-all.min.js";var Yi=Object.freeze({SEGMENTATION:"segmentation",BUNDLE:"bundle",COMMITMENT:"commitment",RECOMMENDATION:"recommendation",EMAIL:"email",PAYMENT:"payment",CHANGE_PLAN_TEAM_PLANS:"change-plan/team-upgrade/plans",CHANGE_PLAN_TEAM_PAYMENT:"change-plan/team-upgrade/payment"});var ae=2e4;var y='span[is="inline-price"][data-wcs-osi]',X='a[is="checkout-link"][data-wcs-osi],button[is="checkout-button"][data-wcs-osi]';var Qi='a[is="upt-link"]',ea=`${y},${X},${Qi}`,or=new Set(["free-trial","start-free-trial","seven-day-trial","fourteen-day-trial","thirty-day-trial"]),ta=["headless","marquee","banner-blade"];var ra="merch-offer-select:ready",aa="merch-card:action-menu-toggle";var O="merch-quantity-selector:change",ot="merch-card-quantity:change",cr="merch-modal:addon-and-quantity-update";var ke="merch-card-collection:literals-changed";var Nt="aem:load",$t="aem:error",pe="mas:ready",ia="mas:error";var H="mas:resolved";var Gc=Object.freeze({STAGE:"STAGE",PRODUCTION:"PRODUCTION",LOCAL:"LOCAL"});var na=":start",oa=":duration";var _="legal";var ca="mas-ff-defaults";var sr=["buy-now","select","save-now","get-offer","save-today"];function sa(a,r){let e;return function(){let t=this,i=arguments;clearTimeout(e),e=setTimeout(()=>a.apply(t,i),r)}}function la(a,r,e){let t=r?.trim();if(!a||!t)return null;let i=a.toLowerCase().indexOf(t.toLowerCase());return i===-1?null:a.slice(0,i)+e+a.slice(i+t.length)}function dr(){return window.matchMedia("(max-width: 1024px)").matches}var lr=new Map,Zi=0;function Ot(a,r){let e=++Zi,t=r,i=performance.now(),n,o=()=>{Ee(e),a()},c=()=>{i=performance.now(),n=setTimeout(o,t)},s=()=>{document.visibilityState==="hidden"?(clearTimeout(n),t-=performance.now()-i):c()};return lr.set(e,()=>{clearTimeout(n),document.removeEventListener("visibilitychange",s)}),document.addEventListener("visibilitychange",s),document.visibilityState!=="hidden"&&c(),e}function Ee(a){let r=lr.get(a);r&&(r(),lr.delete(a))}function ct(a){let r=window.getComputedStyle(a);return a.offsetHeight+parseFloat(r.marginTop)+parseFloat(r.marginBottom)}var Xi=["www.adobe.com","www.stage.adobe.com"];function da(a,r=window.location.hostname){if(!a||!Xi.includes(r))return a;try{let e=new URL(a,`https://${r}`);return/\.aem\.(live|page)$/.test(e.hostname)?`${e.pathname}${e.search}${e.hash}`:a}catch{return a}}function cn(){return customElements.get("sp-tooltip")!==void 0||document.querySelector("sp-theme")!==null}var Se=class extends nn{constructor(){super(),this.size="m",this.alt="",this.loading="lazy"}connectedCallback(){super.connectedCallback(),setTimeout(()=>this.handleTooltips(),0)}handleTooltips(){if(cn())return;this.querySelectorAll("sp-tooltip, overlay-trigger").forEach(e=>{let t="",i="top";if(e.tagName==="SP-TOOLTIP")t=e.textContent,i=e.getAttribute("placement")||"top";else if(e.tagName==="OVERLAY-TRIGGER"){let n=e.querySelector("sp-tooltip");n&&(t=n.textContent,i=n.getAttribute("placement")||e.getAttribute("placement")||"top")}if(t){let n=document.createElement("mas-mnemonic");n.setAttribute("content",t),n.setAttribute("placement",i);let o=this.querySelector("img"),c=this.querySelector("a");c&&c.contains(o)?n.appendChild(c):o&&n.appendChild(o),this.innerHTML="",this.appendChild(n),Promise.resolve().then(()=>pr())}e.remove()})}render(){let{href:r}=this,e=da(this.src);return r?pa`<a href="${r}">
                   <img
                       src="${e}"
                       alt="${this.alt}"
                       loading="${this.loading}"
                   />
-              </a>`:Ga` <img
+              </a>`:pa` <img
                   src="${e}"
                   alt="${this.alt}"
                   loading="${this.loading}"
-              />`}};d(Me,"properties",{size:{type:String,attribute:!0},src:{type:String,attribute:!0},alt:{type:String,attribute:!0},href:{type:String,attribute:!0},loading:{type:String,attribute:!0}}),d(Me,"styles",Qn`
+              />`}};d(Se,"properties",{size:{type:String,attribute:!0},src:{type:String,attribute:!0},alt:{type:String,attribute:!0},href:{type:String,attribute:!0},loading:{type:String,attribute:!0}}),d(Se,"styles",on`
         :host {
             --img-width: 32px;
             --img-height: 32px;
@@ -531,10 +531,10 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
             width: var(--mod-img-width, var(--img-width));
             height: var(--mod-img-height, var(--img-height));
         }
-    `);customElements.define("merch-icon",Me);var ut,ve,ft,vt,Re,Vt=class extends HTMLElement{constructor(){super();f(this,ut,"");f(this,ve);f(this,ft,[]);f(this,vt,[]);f(this,Re);g(this,Re,Ba(()=>{this.isConnected&&(this.parentElement.style.background=this.value,h(this,ve)?this.parentElement.style.borderRadius=h(this,ve):h(this,ve)===""&&(this.parentElement.style.borderRadius=""))},1))}static get observedAttributes(){return["colors","positions","angle","border-radius"]}get value(){let e=h(this,ft).map((r,i)=>{let n=h(this,vt)[i]||"";return`${r} ${n}`}).join(", ");return`linear-gradient(${h(this,ut)}, ${e})`}connectedCallback(){h(this,Re).call(this)}attributeChangedCallback(e,r,i){e==="border-radius"&&g(this,ve,i?.trim()),e==="colors"&&i?g(this,ft,i?.split(",").map(n=>n.trim())??[]):e==="positions"&&i?g(this,vt,i?.split(",").map(n=>n.trim())??[]):e==="angle"&&g(this,ut,i?.trim()??""),h(this,Re).call(this)}};ut=new WeakMap,ve=new WeakMap,ft=new WeakMap,vt=new WeakMap,Re=new WeakMap;customElements.define("merch-gradient",Vt);import{LitElement as Xn,html as Va,css as Jn,nothing as Wa}from"./lit-all.min.js";var Oe=class extends Xn{constructor(){super(),this.planType=void 0,this.checked=!1,this.updatePlanType=this.updatePlanType.bind(this),this.handleChange=this.handleChange.bind(this),this.handleCustomClick=this.handleCustomClick.bind(this)}getOsi(t,e){let n=({TRIAL:["TRIAL"],BASE:["BASE","PROMOTION","TRIAL"],PROMOTION:["PROMOTION","BASE","TRIAL"]}[e]||[e]).map(c=>`p[data-plan-type="${t}"] ${y}[data-offer-type="${c}"]`).join(", ");return this.querySelector(n)?.dataset?.wcsOsi}connectedCallback(){super.connectedCallback(),this.addEventListener(I,this.updatePlanType),this.background&&this.style.setProperty("--merch-addon-background",this.background);let t=this.closest("merch-card");t&&customElements.whenDefined("merch-card").then(()=>t.updateComplete).then(()=>{this.requestUpdate()})}disconnectedCallback(){super.disconnectedCallback(),this.removeEventListener(I,this.updatePlanType)}updatePlanType(t){if(t.target.tagName!=="SPAN")return;let e=t.target,r=e?.value?.[0];if(!r)return;e.setAttribute("data-offer-type",r.offerType);let i=e.closest("p");if(i.getAttribute("data-plan-type"))return;let n=this.querySelector(`p[data-plan-type="${r.planType}"]`);n&&n!==i||i.setAttribute("data-plan-type",r.planType)}handleChange(t){this.checked=t.target.checked,this.dispatchEvent(new CustomEvent("change",{detail:{checked:this.checked},bubbles:!0,composed:!0}))}handleCustomClick(){this.shadowRoot.querySelector("input").click()}handleKeyDown(t){t.key===" "&&(t.preventDefault(),this.handleCustomClick())}render(){let t=this.closest("merch-card")?.title,e=t?"custom-checkbox-label addon-product":"custom-checkbox-label";return Va` <input
+    `);customElements.define("merch-icon",Se);var lt,me,dt,ht,Ae,Dt=class extends HTMLElement{constructor(){super();v(this,lt,"");v(this,me);v(this,dt,[]);v(this,ht,[]);v(this,Ae);g(this,Ae,sa(()=>{this.isConnected&&(this.parentElement.style.background=this.value,p(this,me)?this.parentElement.style.borderRadius=p(this,me):p(this,me)===""&&(this.parentElement.style.borderRadius=""))},1))}static get observedAttributes(){return["colors","positions","angle","border-radius"]}get value(){let e=p(this,dt).map((t,i)=>{let n=p(this,ht)[i]||"";return`${t} ${n}`}).join(", ");return`linear-gradient(${p(this,lt)}, ${e})`}connectedCallback(){p(this,Ae).call(this)}attributeChangedCallback(e,t,i){e==="border-radius"&&g(this,me,i?.trim()),e==="colors"&&i?g(this,dt,i?.split(",").map(n=>n.trim())??[]):e==="positions"&&i?g(this,ht,i?.split(",").map(n=>n.trim())??[]):e==="angle"&&g(this,lt,i?.trim()??""),p(this,Ae).call(this)}};lt=new WeakMap,me=new WeakMap,dt=new WeakMap,ht=new WeakMap,Ae=new WeakMap;customElements.define("merch-gradient",Dt);import{LitElement as sn,html as ma,css as ln,nothing as ga}from"./lit-all.min.js";var Te=class extends sn{constructor(){super(),this.planType=void 0,this.checked=!1,this.updatePlanType=this.updatePlanType.bind(this),this.handleChange=this.handleChange.bind(this),this.handleCustomClick=this.handleCustomClick.bind(this)}getOsi(r,e){let n=({TRIAL:["TRIAL"],BASE:["BASE","PROMOTION","TRIAL"],PROMOTION:["PROMOTION","BASE","TRIAL"]}[e]||[e]).map(c=>`p[data-plan-type="${r}"] ${y}[data-offer-type="${c}"]`).join(", ");return this.querySelector(n)?.dataset?.wcsOsi}connectedCallback(){super.connectedCallback(),this.addEventListener(H,this.updatePlanType),this.background&&this.style.setProperty("--merch-addon-background",this.background);let r=this.closest("merch-card");r&&customElements.whenDefined("merch-card").then(()=>r.updateComplete).then(()=>{this.requestUpdate()})}disconnectedCallback(){super.disconnectedCallback(),this.removeEventListener(H,this.updatePlanType)}updatePlanType(r){if(r.target.tagName!=="SPAN")return;let e=r.target,t=e?.value?.[0];if(!t)return;e.setAttribute("data-offer-type",t.offerType);let i=e.closest("p");if(i.getAttribute("data-plan-type"))return;let n=this.querySelector(`p[data-plan-type="${t.planType}"]`);n&&n!==i||i.setAttribute("data-plan-type",t.planType)}handleChange(r){this.checked=r.target.checked,this.dispatchEvent(new CustomEvent("change",{detail:{checked:this.checked},bubbles:!0,composed:!0}))}handleCustomClick(){this.shadowRoot.querySelector("input").click()}handleKeyDown(r){r.key===" "&&(r.preventDefault(),this.handleCustomClick())}render(){let r=this.closest("merch-card")?.title,e=r?"custom-checkbox-label addon-product":"custom-checkbox-label";return ma` <input
                 type="checkbox"
                 id="addon-checkbox"
-                aria-labelledby=${t?e:Wa}
+                aria-labelledby=${r?e:ga}
                 .checked=${this.checked}
                 @change=${this.handleChange}
             />
@@ -551,7 +551,7 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
             <label id="custom-checkbox-label" for="addon-checkbox">
                 <slot></slot>
             </label>
-            ${t?Va`<span id="addon-product" hidden>${t}</span>`:Wa}`}};d(Oe,"properties",{planType:{type:String,attribute:"plan-type",reflect:!0},checked:{type:Boolean,reflect:!0},customCheckbox:{type:Boolean,attribute:"custom-checkbox",reflect:!0},background:{type:String,attribute:"background"}}),d(Oe,"styles",Jn`
+            ${r?ma`<span id="addon-product" hidden>${r}</span>`:ga}`}};d(Te,"properties",{planType:{type:String,attribute:"plan-type",reflect:!0},checked:{type:Boolean,reflect:!0},customCheckbox:{type:Boolean,attribute:"custom-checkbox",reflect:!0},background:{type:String,attribute:"background"}}),d(Te,"styles",ln`
         :host {
             --merch-addon-gap: 9px;
             --merch-addon-align: start;
@@ -620,24 +620,24 @@ var xa=Object.defineProperty;var ya=a=>{throw TypeError(a)};var $n=(a,t,e)=>t in
         :host([plan-type='M2M']) ::slotted(p[data-plan-type='M2M']) {
             display: block;
         }
-    `);customElements.define("merch-addon",Oe);import{html as Wt,nothing as eo}from"./lit-all.min.js";var Ne,bt=class bt{constructor(t){d(this,"card");f(this,Ne);this.card=t,this.insertVariantStyle()}getContainer(){return g(this,Ne,h(this,Ne)??this.card.closest('merch-card-collection, [class*="-merch-cards"]')??this.card.parentElement),h(this,Ne)}insertVariantStyle(){let t=this.constructor.name;if(!bt.styleMap[t]){bt.styleMap[t]=!0;let e=document.createElement("style");e.innerHTML=this.getGlobalCSS(),document.head.appendChild(e)}}updateCardElementMinHeight(t,e){if(!t||this.card.heightSync===!1)return;let r=`--consonant-merch-card-${this.card.variant}-${e}-height`,i=Math.max(0,parseInt(window.getComputedStyle(t).height)||0),n=this.getContainer(),o=parseInt(n.style.getPropertyValue(r))||0;i>o&&n.style.setProperty(r,`${i}px`)}syncRowHeights(t){if(this.card.heightSync===!1)return;let e=this.getContainer();if(!e)return;let r=this.card.variant,i=Array.from(e.querySelectorAll(`merch-card[variant="${r}"]`)).filter(o=>o.variantLayout?.card?.heightSync!==!1);if(i.length===0)return;for(let{name:o}of t){let c=`--consonant-merch-card-${r}-${o}-height`;e.style.getPropertyValue(c)&&e.style.removeProperty(c)}let n=new Map;for(let o of i){let c=o.getBoundingClientRect();if(c.width<=2)continue;let s=Math.round(c.top),l=n.get(s);l||(l=[],n.set(s,l)),l.push(o)}for(let o of n.values())for(let{name:c,getElement:s}of t){let l=`--consonant-merch-card-${r}-${c}-height`,p=o.map(u=>u.style.getPropertyValue(l)),m=0,b=o.map(u=>{u.style.removeProperty(l);let w=s(u);if(!w)return w;let T=Math.max(0,parseInt(window.getComputedStyle(w).height)||0);return T>m&&(m=T),w});o.forEach((u,w)=>{b[w]?.tagName!=="HR"&&(m>0?u.style.setProperty(l,`${m}px`):p[w]&&u.style.setProperty(l,p[w]))})}}get legalDisplayDot(){return!0}get badge(){let t;if(!(!this.card.badgeBackgroundColor||!this.card.badgeColor||!this.card.badgeText))return this.evergreen&&(t=`border: 1px solid ${this.card.badgeBackgroundColor}; border-right: none;`),Wt`
+    `);customElements.define("merch-addon",Te);import{html as It,nothing as dn}from"./lit-all.min.js";var ua={box:"border-box"},Le,G,ze,pt=class pt{constructor(r){d(this,"card");v(this,Le);v(this,G,null);v(this,ze,new WeakMap);this.card=r,this.insertVariantStyle()}getContainer(){return g(this,Le,p(this,Le)??this.card.closest('merch-card-collection, [class*="-merch-cards"]')??this.card.parentElement),p(this,Le)}insertVariantStyle(){let r=this.constructor.name;if(!pt.styleMap[r]){pt.styleMap[r]=!0;let e=document.createElement("style");e.innerHTML=this.getGlobalCSS(),document.head.appendChild(e)}}updateCardElementMinHeight(r,e){if(!r||this.card.heightSync===!1)return;let t=`--consonant-merch-card-${this.card.variant}-${e}-height`,i=Math.max(0,parseInt(window.getComputedStyle(r).height)||0),n=this.getContainer(),o=parseInt(n.style.getPropertyValue(t))||0;i>o&&n.style.setProperty(t,`${i}px`)}syncRowHeights(r){if(this.card.heightSync===!1)return;let e=this.getContainer();if(!e)return;let t=this.card.variant,i=Array.from(e.querySelectorAll(`merch-card[variant="${t}"]`)).filter(o=>o.variantLayout?.card?.heightSync!==!1);if(i.length===0)return;for(let{name:o}of r){let c=`--consonant-merch-card-${t}-${o}-height`;e.style.getPropertyValue(c)&&e.style.removeProperty(c)}let n=new Map;for(let o of i){let c=o.getBoundingClientRect();if(c.width<=2)continue;let s=Math.round(c.top),l=n.get(s);l||(l=[],n.set(s,l)),l.push(o)}for(let o of n.values())for(let{name:c,getElement:s}of r){let l=`--consonant-merch-card-${t}-${c}-height`,h=o.map(u=>u.style.getPropertyValue(l)),m=0,b=o.map(u=>{u.style.removeProperty(l);let w=s(u);if(!w)return w;let T=Math.max(0,parseInt(window.getComputedStyle(w).height)||0);return T>m&&(m=T),w});o.forEach((u,w)=>{b[w]?.tagName!=="HR"&&(m>0?u.style.setProperty(l,`${m}px`):h[w]&&u.style.setProperty(l,h[w]))})}}get legalDisplayDot(){return!0}get badge(){let r;if(!(!this.card.badgeBackgroundColor||!this.card.badgeColor||!this.card.badgeText))return this.evergreen&&(r=`border: 1px solid ${this.card.badgeBackgroundColor}; border-right: none;`),It`
             <div
                 id="badge"
                 class="${this.card.variant}-badge"
                 style="background-color: ${this.card.badgeBackgroundColor};
                 color: ${this.card.badgeColor};
-                ${t}"
+                ${r}"
             >
                 ${this.card.badgeText}
             </div>
-        `}get cardImage(){return Wt` <div class="image">
+        `}get cardImage(){return It` <div class="image">
             <slot name="bg-image"></slot>
             ${this.badge}
-        </div>`}getGlobalCSS(){return""}get theme(){return document.querySelector("sp-theme")}get evergreen(){return this.card.classList.contains("intro-pricing")}get promoBottom(){return this.card.classList.contains("promo-bottom")}get headingSelector(){return'[slot="heading-xs"]'}get secureLabel(){return this.card.secureLabel?Wt`<span class="secure-transaction-label"
+        </div>`}getGlobalCSS(){return""}get theme(){return document.querySelector("sp-theme")}get evergreen(){return this.card.classList.contains("intro-pricing")}get promoBottom(){return this.card.classList.contains("promo-bottom")}get headingSelector(){return'[slot="heading-xs"]'}get secureLabel(){return this.card.secureLabel?It`<span class="secure-transaction-label"
                   >${this.card.secureLabel}</span
-              >`:eo}get secureLabelFooter(){return Wt`<footer>
+              >`:dn}get secureLabelFooter(){return It`<footer>
             ${this.secureLabel}<slot name="footer"></slot>
-        </footer>`}async postCardUpdateHook(){if(this.card.isConnected&&(await this.card.updateComplete,this.card.prices?.length>0)){let t=Promise.allSettled(this.card.prices.map(i=>i.onceSettled?.()||Promise.resolve())),e,r=new Promise(i=>{e=setTimeout(i,ae)});await Promise.race([t,r]),clearTimeout(e)}}connectedCallbackHook(){}disconnectedCallbackHook(){}syncHeights(){}renderLayout(){}get aemFragmentMapping(){return $e(this.card.variant)}};Ne=new WeakMap,d(bt,"styleMap",{});var v=bt;import{html as zr,css as to}from"./lit-all.min.js";var Ka=`
+        </footer>`}async postCardUpdateHook(){if(this.card.isConnected&&(await this.card.updateComplete,this.card.prices?.length>0)){let r=Promise.allSettled(this.card.prices.map(i=>i.onceSettled?.()||Promise.resolve())),e,t=new Promise(i=>{e=setTimeout(i,ae)});await Promise.race([r,t]),clearTimeout(e)}}observeReflow(...r){typeof ResizeObserver>"u"||(g(this,ze,new WeakMap),g(this,G,new ResizeObserver(e=>{if(this.card.variantLayout===this){for(let{target:t,borderBoxSize:i}of e){let[{inlineSize:n,blockSize:o}]=i;p(this,ze).set(t,{width:n,height:o})}this.resyncOnReflow()}})),r.filter(Boolean).forEach(e=>p(this,G).observe(e,ua)))}requestReflowCheck(){!p(this,G)||this.card.variantLayout!==this||(p(this,G).unobserve(this.card),p(this,G).observe(this.card,ua))}disconnectReflow(){p(this,G)?.disconnect(),g(this,G,null)}boxOf(r){return p(this,ze).get(r)??r.getBoundingClientRect()}heightOf(r){return r?Math.round(this.boxOf(r).height):0}connectedCallbackHook(){}disconnectedCallbackHook(){}syncHeights(){}renderLayout(){}get aemFragmentMapping(){return _e(this.card.variant)}};Le=new WeakMap,G=new WeakMap,ze=new WeakMap,d(pt,"styleMap",{});var f=pt;import{html as mr,css as hn}from"./lit-all.min.js";var fa=`
 :root {
     --consonant-merch-card-catalog-width: 302px;
     --consonant-merch-card-catalog-icon-size: 40px;
@@ -704,7 +704,7 @@ merch-card-collection-header.catalog {
     --merch-card-collection-header-search-max-width: 244px;
 }
 
-@media screen and ${C} {
+@media screen and ${S} {
     merch-card-collection-header.catalog {
         --merch-card-collection-header-columns: min-content auto;
     }
@@ -716,7 +716,7 @@ merch-card-collection-header.catalog {
     }
 }
 
-@media screen and ${k} {
+@media screen and ${E} {
     :root {
         --consonant-merch-card-catalog-width: 300px;
     }
@@ -791,12 +791,12 @@ merch-card[variant="catalog"] .payment-details {
 merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
   font-size: 15px;
   font-weight: 700;
-}`;var Ya={cardName:{attribute:"name"},badge:!0,ctas:{slot:"footer",size:"m"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},prices:{tag:"h3",slot:"heading-xs"},shortDescription:{tag:"div",slot:"action-menu-content",attributes:{tabindex:"0"}},size:["wide","super-wide"],title:{tag:"h3",slot:"heading-xs"}},De=class extends v{constructor(e){super(e);d(this,"dispatchActionMenuToggle",()=>{this.card.dispatchEvent(new CustomEvent(za,{bubbles:!0,composed:!0,detail:{card:this.card.name,type:"action-menu"}}))});d(this,"toggleActionMenu",e=>{!this.actionMenuContentSlot||!e||e.type!=="click"&&e.code!=="Space"&&e.code!=="Enter"||(e.preventDefault(),e.stopPropagation(),this.setMenuVisibility(!this.isMenuOpen()))});d(this,"toggleActionMenuFromCard",e=>{let r=e?.type==="mouseleave"?!0:void 0;this.card.blur(),this.setIconVisibility(!1),this.actionMenuContentSlot&&e?.type==="mouseleave"&&this.setMenuVisibility(!1)});d(this,"showActionMenuOnHover",()=>{this.actionMenu&&this.setIconVisibility(!0)});d(this,"hideActionMenu",()=>{this.setMenuVisibility(!1),this.setIconVisibility(!1)});d(this,"hideActionMenuOnBlur",e=>{e.relatedTarget===this.actionMenu||this.actionMenu?.contains(e.relatedTarget)||this.slottedContent?.contains(e.relatedTarget)||(this.isMenuOpen()&&this.setMenuVisibility(!1),this.card.contains(e.relatedTarget)||this.setIconVisibility(!1))});d(this,"handleCardFocusOut",e=>{e.relatedTarget===this.actionMenu||this.actionMenu?.contains(e.relatedTarget)||e.relatedTarget===this.card||(this.slottedContent&&(e.target===this.slottedContent||this.slottedContent.contains(e.target))&&(this.slottedContent.contains(e.relatedTarget)||this.setMenuVisibility(!1)),!this.card.contains(e.relatedTarget)&&!this.isMenuOpen()&&this.setIconVisibility(!1))});d(this,"handleKeyDown",e=>{(e.key==="Escape"||e.key==="Esc")&&(e.preventDefault(),this.hideActionMenu(),this.actionMenu?.focus())})}get actionMenu(){return this.card.shadowRoot.querySelector(".action-menu")}get actionMenuContentSlot(){return this.card.shadowRoot.querySelector('slot[name="action-menu-content"]')}get slottedContent(){return this.card.querySelector('[slot="action-menu-content"]')}setIconVisibility(e){if(this.slottedContent){if(Ar()&&this.card.actionMenu)return;this.actionMenu?.classList.toggle("invisible",!e),this.actionMenu?.classList.toggle("always-visible",e)}}setMenuVisibility(e){this.actionMenuContentSlot?.classList.toggle("hidden",!e),this.setAriaExpanded(this.actionMenu,e.toString()),e&&(this.dispatchActionMenuToggle(),setTimeout(()=>{let r=this.slottedContent?.querySelector("a");r&&r.focus()},0))}isMenuOpen(){return!this.actionMenuContentSlot?.classList.contains("hidden")}renderLayout(){return zr` <div class="body">
+}`;var va={cardName:{attribute:"name"},badge:!0,ctas:{slot:"footer",size:"m"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},prices:{tag:"h3",slot:"heading-xs"},shortDescription:{tag:"div",slot:"action-menu-content",attributes:{tabindex:"0"}},size:["wide","super-wide"],title:{tag:"h3",slot:"heading-xs"}},Pe=class extends f{constructor(e){super(e);d(this,"dispatchActionMenuToggle",()=>{this.card.dispatchEvent(new CustomEvent(aa,{bubbles:!0,composed:!0,detail:{card:this.card.name,type:"action-menu"}}))});d(this,"toggleActionMenu",e=>{!this.actionMenuContentSlot||!e||e.type!=="click"&&e.code!=="Space"&&e.code!=="Enter"||(e.preventDefault(),e.stopPropagation(),this.setMenuVisibility(!this.isMenuOpen()))});d(this,"toggleActionMenuFromCard",e=>{let t=e?.type==="mouseleave"?!0:void 0;this.card.blur(),this.setIconVisibility(!1),this.actionMenuContentSlot&&e?.type==="mouseleave"&&this.setMenuVisibility(!1)});d(this,"showActionMenuOnHover",()=>{this.actionMenu&&this.setIconVisibility(!0)});d(this,"hideActionMenu",()=>{this.setMenuVisibility(!1),this.setIconVisibility(!1)});d(this,"hideActionMenuOnBlur",e=>{e.relatedTarget===this.actionMenu||this.actionMenu?.contains(e.relatedTarget)||this.slottedContent?.contains(e.relatedTarget)||(this.isMenuOpen()&&this.setMenuVisibility(!1),this.card.contains(e.relatedTarget)||this.setIconVisibility(!1))});d(this,"handleCardFocusOut",e=>{e.relatedTarget===this.actionMenu||this.actionMenu?.contains(e.relatedTarget)||e.relatedTarget===this.card||(this.slottedContent&&(e.target===this.slottedContent||this.slottedContent.contains(e.target))&&(this.slottedContent.contains(e.relatedTarget)||this.setMenuVisibility(!1)),!this.card.contains(e.relatedTarget)&&!this.isMenuOpen()&&this.setIconVisibility(!1))});d(this,"handleKeyDown",e=>{(e.key==="Escape"||e.key==="Esc")&&(e.preventDefault(),this.hideActionMenu(),this.actionMenu?.focus())})}get actionMenu(){return this.card.shadowRoot.querySelector(".action-menu")}get actionMenuContentSlot(){return this.card.shadowRoot.querySelector('slot[name="action-menu-content"]')}get slottedContent(){return this.card.querySelector('[slot="action-menu-content"]')}setIconVisibility(e){if(this.slottedContent){if(dr()&&this.card.actionMenu)return;this.actionMenu?.classList.toggle("invisible",!e),this.actionMenu?.classList.toggle("always-visible",e)}}setMenuVisibility(e){this.actionMenuContentSlot?.classList.toggle("hidden",!e),this.setAriaExpanded(this.actionMenu,e.toString()),e&&(this.dispatchActionMenuToggle(),setTimeout(()=>{let t=this.slottedContent?.querySelector("a");t&&t.focus()},0))}isMenuOpen(){return!this.actionMenuContentSlot?.classList.contains("hidden")}renderLayout(){return mr` <div class="body">
                 <div class="top-section">
                     <slot name="icons"></slot> ${this.badge}
                     <div
                         class="action-menu
-                ${this.slottedContent?Ar()&&this.card.actionMenu?"always-visible":"invisible":"hidden"}"
+                ${this.slottedContent?dr()&&this.card.actionMenu?"always-visible":"invisible":"hidden"}"
                         @click="${this.toggleActionMenu}"
                         @keypress="${this.toggleActionMenu}"
                         @focus="${this.showActionMenuOnHover}"
@@ -818,14 +818,14 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
                 <slot name="heading-xs"></slot>
                 <slot name="heading-m"></slot>
                 <slot name="body-xxs"></slot>
-                ${this.promoBottom?"":zr`<slot name="promo-text"></slot
+                ${this.promoBottom?"":mr`<slot name="promo-text"></slot
                           ><slot name="callout-content"></slot>`}
                 <slot name="body-xs"></slot>
-                ${this.promoBottom?zr`<slot name="promo-text"></slot
+                ${this.promoBottom?mr`<slot name="promo-text"></slot
                           ><slot name="callout-content"></slot>`:""}
             </div>
             ${this.secureLabelFooter}
-            <slot></slot>`}getGlobalCSS(){return Ka}setAriaExpanded(e,r){e.setAttribute("aria-expanded",r)}connectedCallbackHook(){this.card.addEventListener("mouseenter",this.showActionMenuOnHover),this.card.addEventListener("mouseleave",this.toggleActionMenuFromCard),this.card.addEventListener("focusin",this.showActionMenuOnHover),this.card.addEventListener("focusout",this.handleCardFocusOut),this.card.addEventListener("keydown",this.handleKeyDown)}disconnectedCallbackHook(){this.card.removeEventListener("mouseenter",this.showActionMenuOnHover),this.card.removeEventListener("mouseleave",this.toggleActionMenuFromCard),this.card.removeEventListener("focusin",this.showActionMenuOnHover),this.card.removeEventListener("focusout",this.handleCardFocusOut),this.card.removeEventListener("keydown",this.handleKeyDown)}};d(De,"variantStyle",to`
+            <slot></slot>`}getGlobalCSS(){return fa}setAriaExpanded(e,t){e.setAttribute("aria-expanded",t)}connectedCallbackHook(){this.card.addEventListener("mouseenter",this.showActionMenuOnHover),this.card.addEventListener("mouseleave",this.toggleActionMenuFromCard),this.card.addEventListener("focusin",this.showActionMenuOnHover),this.card.addEventListener("focusout",this.handleCardFocusOut),this.card.addEventListener("keydown",this.handleKeyDown)}disconnectedCallbackHook(){this.card.removeEventListener("mouseenter",this.showActionMenuOnHover),this.card.removeEventListener("mouseleave",this.toggleActionMenuFromCard),this.card.removeEventListener("focusin",this.showActionMenuOnHover),this.card.removeEventListener("focusout",this.handleCardFocusOut),this.card.removeEventListener("keydown",this.handleKeyDown)}};d(Pe,"variantStyle",hn`
         :host([variant='catalog']) {
             min-height: 330px;
             width: var(--consonant-merch-card-catalog-width);
@@ -848,7 +848,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
             right: initial;
             left: 16px;
         }
-    `);import{html as xt,css as ro}from"./lit-all.min.js";var Qa=`
+    `);import{html as mt,css as pn}from"./lit-all.min.js";var ba=`
 :root {
   --consonant-merch-card-image-width: 300px;
   --merch-card-collection-card-width: var(--consonant-merch-card-image-width);
@@ -898,7 +898,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
   }
 }
 
-@media screen and ${k} {
+@media screen and ${E} {
   :root {
     --consonant-merch-card-image-width: 378px;
   }
@@ -913,7 +913,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
       grid-template-columns: repeat(auto-fit, var(--consonant-merch-card-image-width));
   }
 }
-`;var Za={cardName:{attribute:"name"},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},badgeIcon:!0,borderColor:{attribute:"border-color"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],ctas:{slot:"footer",size:"m"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},prices:{tag:"h3",slot:"heading-xs"},promoText:{tag:"p",slot:"promo-text"},size:["wide","super-wide"],title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"body-xxs"},backgroundImage:{tag:"div",slot:"bg-image"}},be=class extends v{constructor(t){super(t)}getGlobalCSS(){return Qa}renderLayout(){return xt`<div class="image">
+`;var xa={cardName:{attribute:"name"},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},badgeIcon:!0,borderColor:{attribute:"border-color"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],ctas:{slot:"footer",size:"m"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},prices:{tag:"h3",slot:"heading-xs"},promoText:{tag:"p",slot:"promo-text"},size:["wide","super-wide"],title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"body-xxs"},backgroundImage:{tag:"div",slot:"bg-image"}},ge=class extends f{constructor(r){super(r)}getGlobalCSS(){return ba}renderLayout(){return mt`<div class="image">
                 <slot name="bg-image"></slot>
                 <slot name="badge"></slot>
             </div>
@@ -921,21 +921,21 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
                 <slot name="icons"></slot>
                 <slot name="heading-xs"></slot>
                 <slot name="body-xxs"></slot>
-                ${this.promoBottom?xt`<slot name="body-xs"></slot
-                          ><slot name="promo-text"></slot>`:xt`<slot name="promo-text"></slot
+                ${this.promoBottom?mt`<slot name="body-xs"></slot
+                          ><slot name="promo-text"></slot>`:mt`<slot name="promo-text"></slot
                           ><slot name="body-xs"></slot>`}
             </div>
-            ${this.evergreen?xt`
+            ${this.evergreen?mt`
                       <div
                           class="detail-bg-container"
                           style="background: ${this.card.detailBg}"
                       >
                           <slot name="detail-bg"></slot>
                       </div>
-                  `:xt`
+                  `:mt`
                       <hr />
                       ${this.secureLabelFooter}
-                  `}`}};d(be,"variantStyle",ro`
+                  `}`}};d(ge,"variantStyle",pn`
         :host([variant='image']) {
             min-height: 330px;
             width: var(--consonant-merch-card-image-width);
@@ -957,7 +957,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
             left: 0px;
             right: initial;
         }
-    `);import{html as Ja}from"./lit-all.min.js";var Xa=`
+    `);import{html as wa}from"./lit-all.min.js";var ya=`
 :root {
   --consonant-merch-card-inline-heading-width: 300px;
 }
@@ -993,7 +993,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
   }
 }
 
-@media screen and ${k} {
+@media screen and ${E} {
   :root {
     --consonant-merch-card-inline-heading-width: 378px;
   }
@@ -1012,7 +1012,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
       grid-template-columns: repeat(4, var(--consonant-merch-card-inline-heading-width));
   }
 }
-`;var Kt=class extends v{constructor(t){super(t)}getGlobalCSS(){return Xa}renderLayout(){return Ja` ${this.badge}
+`;var Ft=class extends f{constructor(r){super(r)}getGlobalCSS(){return ya}renderLayout(){return wa` ${this.badge}
             <div class="body">
                 <div class="top-section">
                     <slot name="icons"></slot>
@@ -1020,7 +1020,7 @@ merch-card[variant="catalog"] [slot="footer"] .spectrum-Link--primary {
                 </div>
                 <slot name="body-xs"></slot>
             </div>
-            ${this.card.customHr?"":Ja`<hr />`} ${this.secureLabelFooter}`}};import{html as oe,css as ao,unsafeCSS as ti}from"./lit-all.min.js";var ei=`
+            ${this.card.customHr?"":wa`<hr />`} ${this.secureLabelFooter}`}};import{html as ie,css as mn,unsafeCSS as Ea}from"./lit-all.min.js";import{createTag as Ca}from"./commerce.js";var ka=`
   :root {
     --consonant-merch-card-mini-compare-chart-icon-size: 32px;
     --consonant-merch-card-mini-compare-border-color: #E9E9E9;
@@ -1586,7 +1586,7 @@ merch-card[variant="mini-compare-chart"].bullet-list [slot="price-commitment"] {
 }
 
 /* mini compare mobile */
-@media screen and ${C} {
+@media screen and ${S} {
   :root {
     --consonant-merch-card-mini-compare-chart-width: 302px;
     --consonant-merch-card-mini-compare-chart-wide-width: 302px;
@@ -1643,7 +1643,7 @@ merch-card[variant="mini-compare-chart"].bullet-list [slot="price-commitment"] {
   }
 }
 
-@media screen and ${O} {
+@media screen and ${R} {
   merch-card[variant="mini-compare-chart"] [slot="heading-m"] {
     font-size: var(--consonant-merch-card-body-s-font-size);
     line-height: var(--consonant-merch-card-body-s-line-height);
@@ -1742,7 +1742,7 @@ merch-card[variant="mini-compare-chart"].bullet-list [slot="price-commitment"] {
 }
 
 /* desktop */
-@media screen and ${k} {
+@media screen and ${E} {
   :root {
     --consonant-merch-card-mini-compare-chart-width: 378px;
     --consonant-merch-card-mini-compare-chart-wide-width: 484px;
@@ -1849,14 +1849,14 @@ merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(7) {
 merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(8) {
   min-height: var(--consonant-merch-card-footer-row-8-min-height);
 }
-`;var io=32,_r={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m-price"},promoText:{tag:"div",slot:"promo-text"},shortDescription:{tag:"div",slot:"body-xxs"},description:{tag:"div",slot:"body-m"},mnemonics:{size:"l"},quantitySelect:{tag:"div",slot:"quantity-select"},callout:{tag:"div",slot:"callout-content"},addon:!0,secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],whatsIncludedDividerColor:{attribute:"whats-included-divider-color"},allowedWhatsIncludedDividerColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],whatsIncluded:{tag:"div",slot:"footer-rows"},ctas:{slot:"footer",size:"l"},style:"consonant"};function ri(a,t,e,r){a.settings?.displayAnnual&&t?.options[r]?e.dataset[r]="false":t?.options[r]&&(t.dataset[r]="false")}var Ie=class extends v{constructor(e){super(e);d(this,"getRowMinHeightPropertyName",e=>`--consonant-merch-card-footer-row-${e}-min-height`);d(this,"getMiniCompareFooter",()=>{let e=this.card.secureLabel?oe`<slot name="secure-transaction-label">
+`;var gn=32,gr={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m-price"},promoText:{tag:"div",slot:"promo-text"},shortDescription:{tag:"div",slot:"body-xxs"},description:{tag:"div",slot:"body-m"},mnemonics:{size:"l"},quantitySelect:{tag:"div",slot:"quantity-select"},callout:{tag:"div",slot:"callout-content"},addon:!0,secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],whatsIncludedDividerColor:{attribute:"whats-included-divider-color"},allowedWhatsIncludedDividerColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],whatsIncluded:{tag:"div",slot:"footer-rows"},ctas:{slot:"footer",size:"l"},style:"consonant"};function Sa(a,r,e,t){a.settings?.displayAnnual&&r?.options[t]?e.dataset[t]="false":r?.options[t]&&(r.dataset[t]="false")}var Me=class extends f{constructor(e){super(e);d(this,"getRowMinHeightPropertyName",e=>`--consonant-merch-card-footer-row-${e}-min-height`);d(this,"getMiniCompareFooter",()=>{let e=this.card.secureLabel?ie`<slot name="secure-transaction-label">
                   <span class="secure-transaction-label"
                       >${this.card.secureLabel}</span
                   ></slot
-              >`:oe`<slot name="secure-transaction-label"></slot>`;return this.isNewVariant?oe`<footer>
+              >`:ie`<slot name="secure-transaction-label"></slot>`;return this.isNewVariant?ie`<footer>
                 ${e}
                 <p class="action-area"><slot name="footer"></slot></p>
-            </footer>`:oe`<footer>${e}<slot name="footer"></slot></footer>`});this.updatePriceQuantity=this.updatePriceQuantity.bind(this)}connectedCallbackHook(){if(this.card.addEventListener(D,this.updatePriceQuantity),this.legalAdjusted&&!this.legalObserver){let e=this.card.querySelector('[is="inline-price"][data-template="legal"]');e?(this.legalResolvedHandler=()=>this.adjustShortDescription(),e.addEventListener(I,this.legalResolvedHandler),this.legalElement=e,this.legalObserver=new MutationObserver(()=>this.adjustShortDescription()),this.legalObserver.observe(e,{childList:!0,subtree:!0}),this.adjustShortDescription()):this.legalAdjusted=!1}this.visibilityObserver=new IntersectionObserver(([e])=>{e.boundingClientRect.height!==0&&e.isIntersecting&&(E.isMobile||requestAnimationFrame(()=>{let r=this.getContainer();if(!r)return;r.querySelectorAll('merch-card[variant="mini-compare-chart"]').forEach(n=>n.variantLayout?.syncHeights?.())}),this.visibilityObserver.disconnect())}),this.visibilityObserver.observe(this.card)}disconnectedCallbackHook(){if(this.card.removeEventListener(D,this.updatePriceQuantity),this.visibilityObserver?.disconnect(),this.legalObserver?.disconnect(),this.legalObserver=null,this.legalElement&&this.legalResolvedHandler&&(this.legalElement.removeEventListener(I,this.legalResolvedHandler),this.legalResolvedHandler=null,this.legalElement=null),this.calloutListenersAdded){document.removeEventListener("touchstart",this.handleCalloutTouch),document.removeEventListener("mouseover",this.handleCalloutMouse);let e=this.card.querySelector('[slot="callout-content"] .icon-button');e?.removeEventListener("focusin",this.handleCalloutFocusin),e?.removeEventListener("focusout",this.handleCalloutFocusout),e?.removeEventListener("keydown",this.handleCalloutKeydown),this.calloutListenersAdded=!1}}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}priceOptionsProvider(e,r){let i=_r.prices.slot;if(e.closest(`[slot="${i}"]`)&&this.isNewVariant){if(e.dataset.template===_){r.displayPlanType=this.card?.settings?.displayPlanType??!1;return}(e.dataset.template==="strikethrough"||e.dataset.template==="price"&&!e.closest?.("merch-card")?.settings?.displayAnnual)&&(r.displayPerUnit=!1)}}getGlobalCSS(){return ei}adjustMiniCompareBodySlots(){if(this.card.getBoundingClientRect().width<=2)return;this.updateCardElementMinHeight(this.card.shadowRoot.querySelector(".top-section"),"top-section");let e=["heading-m","heading-xs","subtitle","body-m","heading-m-price","body-xxs","price-commitment","quantity-select","offers","promo-text","callout-content","addon"];this.card.classList.contains("bullet-list")&&e.push("footer-rows"),e.forEach(i=>this.updateCardElementMinHeight(this.card.shadowRoot.querySelector(`slot[name="${i}"]`),i)),this.updateCardElementMinHeight(this.card.shadowRoot.querySelector("footer"),"footer"),this.card.shadowRoot.querySelector(".mini-compare-chart-badge")?.textContent!==""&&this.getContainer().style.setProperty("--consonant-merch-card-mini-compare-chart-top-section-mobile-height","32px")}adjustMiniCompareFooterRows(){if(this.card.getBoundingClientRect().width===0)return;let e;if(this.isNewVariant){let r=this.card.querySelector("merch-whats-included");if(!r)return;e=[...r.querySelectorAll('[slot="content"] merch-mnemonic-list')]}else{let r=this.card.querySelector('[slot="footer-rows"] ul');if(!r||!r.children)return;e=[...r.children]}e.length&&e.forEach((r,i)=>{let n=Math.max(io,parseFloat(window.getComputedStyle(r).height)||0),o=parseFloat(this.getContainer().style.getPropertyValue(this.getRowMinHeightPropertyName(i+1)))||0;n>o&&this.getContainer().style.setProperty(this.getRowMinHeightPropertyName(i+1),`${n}px`)})}removeEmptyRows(){this.isNewVariant?this.card.querySelectorAll('merch-whats-included [slot="content"] merch-mnemonic-list').forEach(r=>{if(r.hasAttribute("data-placeholder"))return;let i=r.querySelector('[slot="icon"]'),n=!!i?.querySelector(".sp-icon")||!!i?.querySelector('merch-icon[src]:not([src=""]), img[src]:not([src=""])'),c=r.querySelector('[slot="description"]')?.textContent?.replace(/\u00a0/g," ")?.trim()??"";!n&&!c&&r.remove()}):this.card.querySelectorAll(".footer-row-cell").forEach(r=>{if(r.hasAttribute("data-placeholder"))return;let i=r.querySelector(".footer-row-cell-description");i&&!i.textContent.trim()&&r.remove()})}padFooterRows(){let e=this.getContainer();if(!e)return;let r=e.querySelectorAll('merch-card[variant="mini-compare-chart"]');if(this.isNewVariant){let i=0;if(r.forEach(l=>{let p=l.querySelector("merch-whats-included");if(!p)return;let m=p.querySelectorAll('[slot="content"] merch-mnemonic-list:not([data-placeholder])');i=Math.max(i,m.length)}),i===0)return;let n=this.card.querySelector("merch-whats-included");if(!n)return;let o=n.querySelector('[slot="content"]');if(!o)return;o.querySelectorAll("merch-mnemonic-list[data-placeholder]").forEach(l=>l.remove());let c=o.querySelectorAll("merch-mnemonic-list").length,s=i-c;for(let l=0;l<s;l++){let p=document.createElement("merch-mnemonic-list");p.setAttribute("data-placeholder","");let m=document.createElement("div");m.setAttribute("slot","icon");let b=document.createElement("div");b.setAttribute("slot","description"),p.append(m,b),o.appendChild(p)}}else{let i=0;if(r.forEach(s=>{let l=s.querySelector('[slot="footer-rows"] ul');if(!l)return;let p=l.querySelectorAll("li.footer-row-cell:not([data-placeholder])");i=Math.max(i,p.length)}),i===0)return;let n=this.card.querySelector('[slot="footer-rows"] ul');if(!n)return;n.querySelectorAll("li.footer-row-cell[data-placeholder]").forEach(s=>s.remove());let o=n.querySelectorAll("li.footer-row-cell").length,c=i-o;for(let s=0;s<c;s++){let l=document.createElement("li");l.className="footer-row-cell",l.setAttribute("data-placeholder",""),n.appendChild(l)}}}get mainPrice(){return this.card.querySelector(`[slot="heading-m-price"] ${y}[data-template="price"]`)}get headingMPriceSlot(){return this.card.shadowRoot?.querySelector('slot[name="heading-m-price"]')?.assignedElements()[0]}get isNewVariant(){return!!this.card.querySelector("merch-whats-included")}toggleAddon(e){let r=this.mainPrice,i=this.headingMPriceSlot;if(!r&&i){let n=e?.getAttribute("plan-type"),o=null;if(e&&n&&(o=e.querySelector(`p[data-plan-type="${n}"]`)?.querySelector('span[is="inline-price"]')),this.card.querySelectorAll('p[slot="heading-m-price"]').forEach(c=>c.remove()),e.checked){if(o){let c=P("p",{class:"addon-heading-m-price-addon",slot:"heading-m-price"},o.innerHTML);this.card.appendChild(c)}}else{let c=P("p",{class:"card-heading",id:"free",slot:"heading-m-price"},"Free");this.card.appendChild(c)}}}showTooltip(e){e.classList.remove("hide-tooltip"),e.setAttribute("aria-expanded","true")}hideTooltip(e){e.classList.add("hide-tooltip"),e.setAttribute("aria-expanded","false")}adjustCallout(){let e=this.card.querySelector('[slot="callout-content"] .icon-button');if(!e||this.calloutListenersAdded)return;let r=e.title||e.dataset.tooltip;if(!r)return;e.title&&(e.dataset.tooltip=e.title,e.removeAttribute("title"));let i=e.parentElement;if(i&&i.tagName==="P"){let n=document.createElement("div"),o=document.createElement("div");o.className="callout-row";let c=document.createElement("div");for(c.className="callout-text";i.firstChild&&i.firstChild!==e;)c.appendChild(i.firstChild);o.appendChild(c),o.appendChild(e),n.appendChild(o),i.replaceWith(n)}e.setAttribute("role","button"),e.setAttribute("tabindex","0"),e.setAttribute("aria-label",r),e.setAttribute("aria-expanded","false"),this.hideTooltip(e),this.handleCalloutTouch=n=>{n.target!==e?this.hideTooltip(e):e.classList.contains("hide-tooltip")?this.showTooltip(e):this.hideTooltip(e)},this.handleCalloutMouse=n=>{n.target!==e?this.hideTooltip(e):this.showTooltip(e)},this.handleCalloutFocusin=()=>{this.showTooltip(e)},this.handleCalloutFocusout=()=>{this.hideTooltip(e)},this.handleCalloutKeydown=n=>{n.key==="Escape"&&(this.hideTooltip(e),e.blur())},document.addEventListener("touchstart",this.handleCalloutTouch),document.addEventListener("mouseover",this.handleCalloutMouse),e.addEventListener("focusin",this.handleCalloutFocusin),e.addEventListener("focusout",this.handleCalloutFocusout),e.addEventListener("keydown",this.handleCalloutKeydown),this.calloutListenersAdded=!0}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;let r=this.mainPrice,i=this.card.planType;if(r&&(await r.onceSettled?.(),i=r.value?.[0]?.planType),!i)return;e.planType=i,this.card.querySelector("merch-addon[plan-type]")?.updateComplete.then(()=>{this.updateCardElementMinHeight(this.card.shadowRoot.querySelector('slot[name="addon"]'),"addon")})}async adjustLegal(){if(this.legalAdjusted||this.legalAdjusting)return;this.legalAdjusting=!0;let e;try{await this.card.updateComplete,await customElements.whenDefined("inline-price");let r=this.mainPrice;if(!r||(await r.onceSettled(),!r?.options))return;e=r.cloneNode(!0),r.options.displayPlanType&&(r.dataset.displayPlanType="false"),ri(this.card,r,e,"displayTax"),ri(this.card,r,e,"displayPerUnit"),e.setAttribute("data-template","legal"),this.legalResolvedHandler||(this.legalResolvedHandler=()=>this.adjustShortDescription(),e.addEventListener(I,this.legalResolvedHandler),this.legalElement=e),r.parentNode.insertBefore(e,r.nextSibling),this.legalAdjusted=!0,await e.onceSettled(),this.legalObserver=new MutationObserver(()=>this.adjustShortDescription()),this.legalObserver.observe(e,{childList:!0,subtree:!0})}catch{e?.parentNode&&(e.parentNode.removeChild(e),this.legalAdjusted=!1,this.legalResolvedHandler=null,this.legalElement=null)}finally{this.legalAdjusting=!1}}getOrCreateFallbackPlanType(){let e=this.headingMPriceSlot;if(!e)return null;let r=e.querySelector(".price-legal[data-fallback]");if(!r){r=document.createElement("span"),r.className="price price-legal",r.dataset.fallback="true";let i=document.createElement("span");i.className="price-plan-type disabled",r.appendChild(i),e.appendChild(r)}return r.querySelector(".price-plan-type")}adjustShortDescription(){let r=this.card.querySelector('[is="inline-price"][data-template="legal"]')?.querySelector(".price-plan-type"),i=this.headingMPriceSlot?.querySelector(".price-legal[data-fallback]"),n=i?.querySelector(".price-plan-type");if(r&&n){let l=n.querySelector("em");l&&!r.querySelector("em")&&r.appendChild(l),i.remove()}let o=this.card.querySelector('[slot="body-xxs"]');if(o){let l=o.textContent?.trim(),p=!!o.querySelector(".icon-button");(l||p)&&(this.shortDescriptionHTML=o.innerHTML,o.remove())}if(!this.shortDescriptionHTML)return;let c=r??this.getOrCreateFallbackPlanType();if(!c||c.querySelector("em"))return;let s=document.createElement("em");s.innerHTML=` ${this.shortDescriptionHTML}`,c.appendChild(s)}renderLayout(){return this.isNewVariant?oe` <div class="top-section${this.badge?" badge":""}">
+            </footer>`:ie`<footer>${e}<slot name="footer"></slot></footer>`});this.updatePriceQuantity=this.updatePriceQuantity.bind(this)}connectedCallbackHook(){if(this.card.addEventListener(O,this.updatePriceQuantity),this.legalAdjusted&&!this.legalObserver){let e=this.card.querySelector('[is="inline-price"][data-template="legal"]');e?(this.legalResolvedHandler=()=>this.adjustShortDescription(),e.addEventListener(H,this.legalResolvedHandler),this.legalElement=e,this.legalObserver=new MutationObserver(()=>this.adjustShortDescription()),this.legalObserver.observe(e,{childList:!0,subtree:!0}),this.adjustShortDescription()):this.legalAdjusted=!1}this.visibilityObserver=new IntersectionObserver(([e])=>{e.boundingClientRect.height!==0&&e.isIntersecting&&(C.isMobile||requestAnimationFrame(()=>{let t=this.getContainer();if(!t)return;t.querySelectorAll('merch-card[variant="mini-compare-chart"]').forEach(n=>n.variantLayout?.syncHeights?.())}),this.visibilityObserver.disconnect())}),this.visibilityObserver.observe(this.card)}disconnectedCallbackHook(){if(this.card.removeEventListener(O,this.updatePriceQuantity),this.visibilityObserver?.disconnect(),this.legalObserver?.disconnect(),this.legalObserver=null,this.legalElement&&this.legalResolvedHandler&&(this.legalElement.removeEventListener(H,this.legalResolvedHandler),this.legalResolvedHandler=null,this.legalElement=null),this.calloutListenersAdded){document.removeEventListener("touchstart",this.handleCalloutTouch),document.removeEventListener("mouseover",this.handleCalloutMouse);let e=this.card.querySelector('[slot="callout-content"] .icon-button');e?.removeEventListener("focusin",this.handleCalloutFocusin),e?.removeEventListener("focusout",this.handleCalloutFocusout),e?.removeEventListener("keydown",this.handleCalloutKeydown),this.calloutListenersAdded=!1}}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}priceOptionsProvider(e,t){let i=gr.prices.slot;if(e.closest(`[slot="${i}"]`)&&this.isNewVariant){if(e.dataset.template===_){t.displayPlanType=this.card?.settings?.displayPlanType??!1;return}(e.dataset.template==="strikethrough"||e.dataset.template==="price"&&!e.closest?.("merch-card")?.settings?.displayAnnual)&&(t.displayPerUnit=!1)}}getGlobalCSS(){return ka}adjustMiniCompareBodySlots(){if(this.card.getBoundingClientRect().width<=2)return;this.updateCardElementMinHeight(this.card.shadowRoot.querySelector(".top-section"),"top-section");let e=["heading-m","heading-xs","subtitle","body-m","heading-m-price","body-xxs","price-commitment","quantity-select","offers","promo-text","callout-content","addon"];this.card.classList.contains("bullet-list")&&e.push("footer-rows"),e.forEach(i=>this.updateCardElementMinHeight(this.card.shadowRoot.querySelector(`slot[name="${i}"]`),i)),this.updateCardElementMinHeight(this.card.shadowRoot.querySelector("footer"),"footer"),this.card.shadowRoot.querySelector(".mini-compare-chart-badge")?.textContent!==""&&this.getContainer().style.setProperty("--consonant-merch-card-mini-compare-chart-top-section-mobile-height","32px")}adjustMiniCompareFooterRows(){if(this.card.getBoundingClientRect().width===0)return;let e;if(this.isNewVariant){let t=this.card.querySelector("merch-whats-included");if(!t)return;e=[...t.querySelectorAll('[slot="content"] merch-mnemonic-list')]}else{let t=this.card.querySelector('[slot="footer-rows"] ul');if(!t||!t.children)return;e=[...t.children]}e.length&&e.forEach((t,i)=>{let n=Math.max(gn,parseFloat(window.getComputedStyle(t).height)||0),o=parseFloat(this.getContainer().style.getPropertyValue(this.getRowMinHeightPropertyName(i+1)))||0;n>o&&this.getContainer().style.setProperty(this.getRowMinHeightPropertyName(i+1),`${n}px`)})}removeEmptyRows(){this.isNewVariant?this.card.querySelectorAll('merch-whats-included [slot="content"] merch-mnemonic-list').forEach(t=>{if(t.hasAttribute("data-placeholder"))return;let i=t.querySelector('[slot="icon"]'),n=!!i?.querySelector(".sp-icon")||!!i?.querySelector('merch-icon[src]:not([src=""]), img[src]:not([src=""])'),c=t.querySelector('[slot="description"]')?.textContent?.replace(/\u00a0/g," ")?.trim()??"";!n&&!c&&t.remove()}):this.card.querySelectorAll(".footer-row-cell").forEach(t=>{if(t.hasAttribute("data-placeholder"))return;let i=t.querySelector(".footer-row-cell-description");i&&!i.textContent.trim()&&t.remove()})}padFooterRows(){let e=this.getContainer();if(!e)return;let t=e.querySelectorAll('merch-card[variant="mini-compare-chart"]');if(this.isNewVariant){let i=0;if(t.forEach(l=>{let h=l.querySelector("merch-whats-included");if(!h)return;let m=h.querySelectorAll('[slot="content"] merch-mnemonic-list:not([data-placeholder])');i=Math.max(i,m.length)}),i===0)return;let n=this.card.querySelector("merch-whats-included");if(!n)return;let o=n.querySelector('[slot="content"]');if(!o)return;o.querySelectorAll("merch-mnemonic-list[data-placeholder]").forEach(l=>l.remove());let c=o.querySelectorAll("merch-mnemonic-list").length,s=i-c;for(let l=0;l<s;l++){let h=document.createElement("merch-mnemonic-list");h.setAttribute("data-placeholder","");let m=document.createElement("div");m.setAttribute("slot","icon");let b=document.createElement("div");b.setAttribute("slot","description"),h.append(m,b),o.appendChild(h)}}else{let i=0;if(t.forEach(s=>{let l=s.querySelector('[slot="footer-rows"] ul');if(!l)return;let h=l.querySelectorAll("li.footer-row-cell:not([data-placeholder])");i=Math.max(i,h.length)}),i===0)return;let n=this.card.querySelector('[slot="footer-rows"] ul');if(!n)return;n.querySelectorAll("li.footer-row-cell[data-placeholder]").forEach(s=>s.remove());let o=n.querySelectorAll("li.footer-row-cell").length,c=i-o;for(let s=0;s<c;s++){let l=document.createElement("li");l.className="footer-row-cell",l.setAttribute("data-placeholder",""),n.appendChild(l)}}}get mainPrice(){return this.card.querySelector(`[slot="heading-m-price"] ${y}[data-template="price"]`)}get headingMPriceSlot(){return this.card.shadowRoot?.querySelector('slot[name="heading-m-price"]')?.assignedElements()[0]}get isNewVariant(){return!!this.card.querySelector("merch-whats-included")}toggleAddon(e){let t=this.mainPrice,i=this.headingMPriceSlot;if(!t&&i){let n=e?.getAttribute("plan-type"),o=null;if(e&&n&&(o=e.querySelector(`p[data-plan-type="${n}"]`)?.querySelector('span[is="inline-price"]')),this.card.querySelectorAll('p[slot="heading-m-price"]').forEach(c=>c.remove()),e.checked){if(o){let c=Ca("p",{class:"addon-heading-m-price-addon",slot:"heading-m-price"},o.innerHTML);this.card.appendChild(c)}}else{let c=Ca("p",{class:"card-heading",id:"free",slot:"heading-m-price"},"Free");this.card.appendChild(c)}}}showTooltip(e){e.classList.remove("hide-tooltip"),e.setAttribute("aria-expanded","true")}hideTooltip(e){e.classList.add("hide-tooltip"),e.setAttribute("aria-expanded","false")}adjustCallout(){let e=this.card.querySelector('[slot="callout-content"] .icon-button');if(!e||this.calloutListenersAdded)return;let t=e.title||e.dataset.tooltip;if(!t)return;e.title&&(e.dataset.tooltip=e.title,e.removeAttribute("title"));let i=e.parentElement;if(i&&i.tagName==="P"){let n=document.createElement("div"),o=document.createElement("div");o.className="callout-row";let c=document.createElement("div");for(c.className="callout-text";i.firstChild&&i.firstChild!==e;)c.appendChild(i.firstChild);o.appendChild(c),o.appendChild(e),n.appendChild(o),i.replaceWith(n)}e.setAttribute("role","button"),e.setAttribute("tabindex","0"),e.setAttribute("aria-label",t),e.setAttribute("aria-expanded","false"),this.hideTooltip(e),this.handleCalloutTouch=n=>{n.target!==e?this.hideTooltip(e):e.classList.contains("hide-tooltip")?this.showTooltip(e):this.hideTooltip(e)},this.handleCalloutMouse=n=>{n.target!==e?this.hideTooltip(e):this.showTooltip(e)},this.handleCalloutFocusin=()=>{this.showTooltip(e)},this.handleCalloutFocusout=()=>{this.hideTooltip(e)},this.handleCalloutKeydown=n=>{n.key==="Escape"&&(this.hideTooltip(e),e.blur())},document.addEventListener("touchstart",this.handleCalloutTouch),document.addEventListener("mouseover",this.handleCalloutMouse),e.addEventListener("focusin",this.handleCalloutFocusin),e.addEventListener("focusout",this.handleCalloutFocusout),e.addEventListener("keydown",this.handleCalloutKeydown),this.calloutListenersAdded=!0}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;let t=this.mainPrice,i=this.card.planType;if(t&&(await t.onceSettled?.(),i=t.value?.[0]?.planType),!i)return;e.planType=i,this.card.querySelector("merch-addon[plan-type]")?.updateComplete.then(()=>{this.updateCardElementMinHeight(this.card.shadowRoot.querySelector('slot[name="addon"]'),"addon")})}async adjustLegal(){if(this.legalAdjusted||this.legalAdjusting)return;this.legalAdjusting=!0;let e;try{await this.card.updateComplete,await customElements.whenDefined("inline-price");let t=this.mainPrice;if(!t||(await t.onceSettled(),!t?.options))return;e=t.cloneNode(!0),t.options.displayPlanType&&(t.dataset.displayPlanType="false"),Sa(this.card,t,e,"displayTax"),Sa(this.card,t,e,"displayPerUnit"),e.setAttribute("data-template","legal"),this.legalResolvedHandler||(this.legalResolvedHandler=()=>this.adjustShortDescription(),e.addEventListener(H,this.legalResolvedHandler),this.legalElement=e),t.parentNode.insertBefore(e,t.nextSibling),this.legalAdjusted=!0,await e.onceSettled(),this.legalObserver=new MutationObserver(()=>this.adjustShortDescription()),this.legalObserver.observe(e,{childList:!0,subtree:!0})}catch{e?.parentNode&&(e.parentNode.removeChild(e),this.legalAdjusted=!1,this.legalResolvedHandler=null,this.legalElement=null)}finally{this.legalAdjusting=!1}}getOrCreateFallbackPlanType(){let e=this.headingMPriceSlot;if(!e)return null;let t=e.querySelector(".price-legal[data-fallback]");if(!t){t=document.createElement("span"),t.className="price price-legal",t.dataset.fallback="true";let i=document.createElement("span");i.className="price-plan-type disabled",t.appendChild(i),e.appendChild(t)}return t.querySelector(".price-plan-type")}adjustShortDescription(){let t=this.card.querySelector('[is="inline-price"][data-template="legal"]')?.querySelector(".price-plan-type"),i=this.headingMPriceSlot?.querySelector(".price-legal[data-fallback]"),n=i?.querySelector(".price-plan-type");if(t&&n){let l=n.querySelector("em");l&&!t.querySelector("em")&&t.appendChild(l),i.remove()}let o=this.card.querySelector('[slot="body-xxs"]');if(o){let l=o.textContent?.trim(),h=!!o.querySelector(".icon-button");(l||h)&&(this.shortDescriptionHTML=o.innerHTML,o.remove())}if(!this.shortDescriptionHTML)return;let c=t??this.getOrCreateFallbackPlanType();if(!c||c.querySelector("em"))return;let s=document.createElement("em");s.innerHTML=` ${this.shortDescriptionHTML}`,c.appendChild(s)}renderLayout(){return this.isNewVariant?ie` <div class="top-section${this.badge?" badge":""}">
                 <slot name="icons"></slot> ${this.badge}
                 <slot name="badge"></slot>
             </div>
@@ -1873,16 +1873,16 @@ merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(8) {
             <slot name="callout-content"></slot>
             <slot name="addon"></slot>
             ${this.getMiniCompareFooter()}
-            <slot name="footer-rows"><slot name="body-s"></slot></slot>`:oe` <div class="top-section${this.badge?" badge":""}">
+            <slot name="footer-rows"><slot name="body-s"></slot></slot>`:ie` <div class="top-section${this.badge?" badge":""}">
                     <slot name="icons"></slot> ${this.badge}
                 </div>
                 <slot name="heading-m"></slot>
-                ${this.card.classList.contains("bullet-list")?oe`<slot name="heading-m-price"></slot>
+                ${this.card.classList.contains("bullet-list")?ie`<slot name="heading-m-price"></slot>
                           <slot name="price-commitment"></slot>
                           <slot name="body-xxs"></slot>
                           <slot name="promo-text"></slot>
                           <slot name="body-m"></slot>
-                          <slot name="offers"></slot>`:oe`<slot name="body-m"></slot>
+                          <slot name="offers"></slot>`:ie`<slot name="body-m"></slot>
                           <slot name="heading-m-price"></slot>
                           <slot name="body-xxs"></slot>
                           <slot name="price-commitment"></slot>
@@ -1891,7 +1891,7 @@ merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(8) {
                 <slot name="callout-content"></slot>
                 <slot name="addon"></slot>
                 ${this.getMiniCompareFooter()}
-                <slot name="footer-rows"><slot name="body-s"></slot></slot>`}syncHeights(){this.card.getBoundingClientRect().width<=2||(this.adjustMiniCompareBodySlots(),this.adjustMiniCompareFooterRows())}async postCardUpdateHook(){if(await super.postCardUpdateHook(),this.isNewVariant&&(this.legalAdjusted||await this.adjustLegal(),this.adjustShortDescription(),this.adjustCallout()),await this.adjustAddon(),this.isNewVariant&&this.removeEmptyRows(),E.isMobile)this.isNewVariant||this.removeEmptyRows();else{this.padFooterRows();let e=this.getContainer();if(!e)return;let r=e.style.getPropertyValue("--consonant-merch-card-footer-row-1-min-height");requestAnimationFrame(r?()=>{this.syncHeights()}:()=>{e.querySelectorAll('merch-card[variant="mini-compare-chart"]').forEach(n=>n.variantLayout?.syncHeights?.())})}}};d(Ie,"variantStyle",ao`
+                <slot name="footer-rows"><slot name="body-s"></slot></slot>`}syncHeights(){this.card.getBoundingClientRect().width<=2||(this.adjustMiniCompareBodySlots(),this.adjustMiniCompareFooterRows())}async postCardUpdateHook(){if(await super.postCardUpdateHook(),this.isNewVariant&&(this.legalAdjusted||await this.adjustLegal(),this.adjustShortDescription(),this.adjustCallout()),await this.adjustAddon(),this.isNewVariant&&this.removeEmptyRows(),C.isMobile)this.isNewVariant||this.removeEmptyRows();else{this.padFooterRows();let e=this.getContainer();if(!e)return;let t=e.style.getPropertyValue("--consonant-merch-card-footer-row-1-min-height");requestAnimationFrame(t?()=>{this.syncHeights()}:()=>{e.querySelectorAll('merch-card[variant="mini-compare-chart"]').forEach(n=>n.variantLayout?.syncHeights?.())})}}};d(Me,"variantStyle",mn`
         :host([variant='mini-compare-chart']) {
             max-width: var(
                 --consonant-merch-card-mini-compare-chart-wide-width,
@@ -1982,7 +1982,7 @@ merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(8) {
             color: #505050;
         }
 
-        @media screen and ${ti(O)} {
+        @media screen and ${Ea(R)} {
             [class*'-merch-cards']
                 :host([variant='mini-compare-chart'])
                 footer {
@@ -1992,7 +1992,7 @@ merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(8) {
             }
         }
 
-        @media screen and ${ti(k)} {
+        @media screen and ${Ea(E)} {
             :host([variant='mini-compare-chart']) footer {
                 padding: var(--consonant-merch-spacing-xs)
                     var(--consonant-merch-spacing-s)
@@ -2184,7 +2184,7 @@ merch-card[variant="mini-compare-chart"] merch-mnemonic-list:nth-child(8) {
             background-color: #eb1000;
             color: #ffffff;
         }
-    `);import{html as Yt,css as no,unsafeCSS as Pr,nothing as oo}from"./lit-all.min.js";var ai=`
+    `);import{html as Bt,css as un,unsafeCSS as ur,nothing as fn}from"./lit-all.min.js";import{createTag as Ta}from"./commerce.js";var Aa=`
   :root {
     --list-checked-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='20' height='20'%3E%3Cpath fill='%23222222' d='M15.656,3.8625l-.7275-.5665a.5.5,0,0,0-.7.0875L7.411,12.1415,4.0875,8.8355a.5.5,0,0,0-.707,0L2.718,9.5a.5.5,0,0,0,0,.707l4.463,4.45a.5.5,0,0,0,.75-.0465L15.7435,4.564A.5.5,0,0,0,15.656,3.8625Z'%3E%3C/path%3E%3C/svg%3E");
     --merch-card-collection-card-width: var(--consonant-merch-card-mini-compare-chart-mweb-width);
@@ -2715,7 +2715,7 @@ merch-card[variant="mini-compare-chart-mweb"] .price-plan-type{
 }
 
 /* mini compare mobile */
-@media screen and ${C} {
+@media screen and ${S} {
   :root {
     --consonant-merch-card-mini-compare-chart-mweb-width: 302px;
     --consonant-merch-card-mini-compare-chart-mweb-wide-width: 302px;
@@ -2772,7 +2772,7 @@ merch-card[variant="mini-compare-chart-mweb"] .price-plan-type{
   }
 }
 
-@media screen and ${O} {
+@media screen and ${R} {
   merch-card[variant="mini-compare-chart-mweb"] [slot="heading-xs"] {
     font-size: var(--consonant-merch-card-body-s-font-size);
     line-height: var(--consonant-merch-card-body-s-line-height);
@@ -2851,7 +2851,7 @@ merch-card[variant="mini-compare-chart-mweb"] .price-plan-type{
 }
 
 /* desktop */
-@media screen and ${k} {
+@media screen and ${E} {
   :root {
     --consonant-merch-card-mini-compare-chart-mweb-width: 378px;
     --consonant-merch-card-mini-compare-chart-mweb-wide-width: 484px;
@@ -2926,7 +2926,7 @@ merch-card .footer-row-cell:nth-child(7) {
 merch-card .footer-row-cell:nth-child(8) {
   min-height: var(--consonant-merch-card-footer-row-8-min-height);
 }
-`;var co=32,so=0,lo=()=>`mweb-list-${so+=1}`,ho=["heading-xs","subtitle","heading-m-price","callout-content","quantity-select","promo-text","body-m","body-xs"],po=8,Or={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m-price"},callout:{tag:"div",slot:"callout-content",editorLabel:"Legal Disclaimer"},promoText:{tag:"div",slot:"promo-text"},quantitySelect:{tag:"div",slot:"quantity-select"},shortDescription:{tag:"div",slot:"body-m"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],ctas:{slot:"footer",size:"l"},style:"consonant"},G,xe,Be,He,qe,ce,Mr,Rr,Fe=class extends v{constructor(e){super(e);f(this,ce);f(this,G);f(this,xe);f(this,Be);f(this,He,0);f(this,qe);d(this,"getRowMinHeightPropertyName",e=>`--consonant-merch-card-footer-row-${e}-min-height`);d(this,"getMiniCompareFooter",()=>Yt` <footer>
+`;var vn=32,bn=0,xn=()=>`mweb-list-${bn+=1}`,yn=["heading-xs","subtitle","heading-m-price","callout-content","quantity-select","promo-text","body-m","body-xs"],wn=8,br={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m-price"},callout:{tag:"div",slot:"callout-content",editorLabel:"Legal Disclaimer"},promoText:{tag:"div",slot:"promo-text"},quantitySelect:{tag:"div",slot:"quantity-select"},shortDescription:{tag:"div",slot:"body-m"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],ctas:{slot:"footer",size:"l"},style:"consonant"},V,ue,Ne,$e,Oe,ne,fr,vr,Re=class extends f{constructor(e){super(e);v(this,ne);v(this,V);v(this,ue);v(this,Ne);v(this,$e,0);v(this,Oe);d(this,"getRowMinHeightPropertyName",e=>`--consonant-merch-card-footer-row-${e}-min-height`);d(this,"getMiniCompareFooter",()=>Bt` <footer>
             <slot name="secure-transaction-label">
                 <span class="secure-transaction-label-text"
                     >${this.secureLabel}</span
@@ -2935,10 +2935,10 @@ merch-card .footer-row-cell:nth-child(8) {
             <p class="action-area">
                 <slot name="footer"></slot>
             </p>
-        </footer>`);d(this,"getMiniCompareFooterRows",()=>Yt` <div class="footer-rows-container">
+        </footer>`);d(this,"getMiniCompareFooterRows",()=>Bt` <div class="footer-rows-container">
             <slot name="body-xs"></slot>
             <slot name="footer-rows"></slot>
-        </div>`);this.updatePriceQuantity=this.updatePriceQuantity.bind(this)}connectedCallbackHook(){this.card.addEventListener(D,this.updatePriceQuantity),g(this,He,this.card.getBoundingClientRect().width),g(this,xe,new ResizeObserver(()=>{let e=this.card.getBoundingClientRect().width;e!==h(this,He)&&(g(this,He,e),clearTimeout(h(this,Be)),g(this,Be,setTimeout(()=>this.reconcileBreakpoint(),150)))})),h(this,xe).observe(this.card)}disconnectedCallbackHook(){this.card.removeEventListener(D,this.updatePriceQuantity),clearTimeout(h(this,Be)),h(this,xe)?.disconnect(),g(this,xe,null),h(this,G)?.disconnect(),g(this,G,null)}reconcileBreakpoint(){E.isMobile?(this.resetSyncedHeights(),this.removeEmptyRows()):S(this,ce,Rr).call(this)}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}syncHeights(){if(E.isMobile)return;if(this.card.getBoundingClientRect().width<=2){h(this,G)||(g(this,G,new ResizeObserver(()=>{this.card.getBoundingClientRect().width>2&&(h(this,G)?.disconnect(),g(this,G,null),this.syncHeights())})),h(this,G).observe(this.card));return}let e=["heading-xs","subtitle","heading-m-price","callout-content","quantity-select","promo-text","body-m","body-xs"];this.syncRowHeights(e.map(r=>({name:r,getElement:i=>r==="callout-content"?i.shadowRoot.querySelector(".legal-disclaimer"):i.querySelector(`[slot="${r}"]`)}))),this.adjustMiniCompareFooterRows()}priceOptionsProvider(e,r){let i=Or.prices.slot;if(!(!e.closest(`[slot="${i}"]`)&&e.slot!=="price-legal")){if(e.dataset.template===_){r.displayPerUnit=!1,r.displayTax=!1,r.displayPlanType=this.hasLegalDisclaimer?!1:this.card?.settings?.displayPlanType??!1;return}e.dataset.template==="strikethrough"&&(r.displayPerUnit=!1)}}getGlobalCSS(){return ai}adjustMiniCompareFooterRows(){if(this.card.getBoundingClientRect().width===0)return;let e=this.card.querySelector('[slot="footer-rows"] ul');!e||!e.children||[...e.children].forEach((r,i)=>{let n=Math.max(co,parseFloat(window.getComputedStyle(r).height)||0),o=parseFloat(this.getContainer().style.getPropertyValue(this.getRowMinHeightPropertyName(i+1)))||0;n>o&&this.getContainer().style.setProperty(this.getRowMinHeightPropertyName(i+1),`${n}px`)})}removeEmptyRows(){this.card.querySelectorAll(".footer-row-cell").forEach(r=>{let i=r.querySelector(".footer-row-cell-description");i&&!i.textContent.trim()&&r.remove()})}setupToggle(){let e=this.card.querySelector('[slot="body-xs"]'),r=e?.querySelector("p"),i=e?.querySelector("ul");if(!r||!i||e.querySelector(".footer-rows-title"))return;let n=r.textContent.trim(),o=this.card.querySelector("h3")?.id,c=o?`${o}-list`:lo();i.id=c,i.classList.add("checkmark-copy-container");let s=P("h4",{class:"footer-rows-title"},n),l=P("button",{class:"toggle-icon","aria-label":n,"aria-expanded":"false","aria-controls":c});g(this,qe,{toggleBtn:l,listEl:i}),s.append(l),s.addEventListener("click",()=>{E.isMobile&&this.setListOpen(!this.isListOpen)}),r.replaceWith(s)}get isListOpen(){return h(this,qe)?.listEl.classList.contains("open")??!1}setListOpen(e){let{toggleBtn:r,listEl:i}=h(this,qe);i.classList.toggle("open",e),r.classList.toggle("expanded",e),r.setAttribute("aria-expanded",String(e))}get legalDisplayDot(){return!1}get mainPrice(){return this.card.querySelector(`[slot="heading-m-price"] ${y}[data-template="price"]`)}get hasLegalDisclaimer(){return!!this.card.querySelector('[slot="callout-content"]')?.textContent.trim()}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.mainPrice;if(!e)return;let r=e.cloneNode(!0);if(await e.onceSettled(),!e?.options)return;e.options.displayPlanType&&(e.dataset.displayPlanType="false"),r.dataset.displayTax="false",r.dataset.displayPerUnit="false",r.setAttribute("data-template","legal"),r.slot="price-legal",this.card.append(r),await r.onceSettled()}catch{}}get icons(){return!this.card.querySelector('[slot="icons"]')&&!this.card.getAttribute("id")?oo:Yt`<slot name="icons"></slot>`}renderLayout(){return Yt`
+        </div>`);this.updatePriceQuantity=this.updatePriceQuantity.bind(this)}connectedCallbackHook(){this.card.addEventListener(O,this.updatePriceQuantity),g(this,$e,this.card.getBoundingClientRect().width),g(this,ue,new ResizeObserver(()=>{let e=this.card.getBoundingClientRect().width;e!==p(this,$e)&&(g(this,$e,e),clearTimeout(p(this,Ne)),g(this,Ne,setTimeout(()=>this.reconcileBreakpoint(),150)))})),p(this,ue).observe(this.card)}disconnectedCallbackHook(){this.card.removeEventListener(O,this.updatePriceQuantity),clearTimeout(p(this,Ne)),p(this,ue)?.disconnect(),g(this,ue,null),p(this,V)?.disconnect(),g(this,V,null)}reconcileBreakpoint(){C.isMobile?(this.resetSyncedHeights(),this.removeEmptyRows()):k(this,ne,vr).call(this)}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}syncHeights(){if(C.isMobile)return;if(this.card.getBoundingClientRect().width<=2){p(this,V)||(g(this,V,new ResizeObserver(()=>{this.card.getBoundingClientRect().width>2&&(p(this,V)?.disconnect(),g(this,V,null),this.syncHeights())})),p(this,V).observe(this.card));return}let e=["heading-xs","subtitle","heading-m-price","callout-content","quantity-select","promo-text","body-m","body-xs"];this.syncRowHeights(e.map(t=>({name:t,getElement:i=>t==="callout-content"?i.shadowRoot.querySelector(".legal-disclaimer"):i.querySelector(`[slot="${t}"]`)}))),this.adjustMiniCompareFooterRows()}priceOptionsProvider(e,t){let i=br.prices.slot;if(!(!e.closest(`[slot="${i}"]`)&&e.slot!=="price-legal")){if(e.dataset.template===_){t.displayPerUnit=!1,t.displayTax=!1,t.displayPlanType=this.hasLegalDisclaimer?!1:this.card?.settings?.displayPlanType??!1;return}e.dataset.template==="strikethrough"&&(t.displayPerUnit=!1)}}getGlobalCSS(){return Aa}adjustMiniCompareFooterRows(){if(this.card.getBoundingClientRect().width===0)return;let e=this.card.querySelector('[slot="footer-rows"] ul');!e||!e.children||[...e.children].forEach((t,i)=>{let n=Math.max(vn,parseFloat(window.getComputedStyle(t).height)||0),o=parseFloat(this.getContainer().style.getPropertyValue(this.getRowMinHeightPropertyName(i+1)))||0;n>o&&this.getContainer().style.setProperty(this.getRowMinHeightPropertyName(i+1),`${n}px`)})}removeEmptyRows(){this.card.querySelectorAll(".footer-row-cell").forEach(t=>{let i=t.querySelector(".footer-row-cell-description");i&&!i.textContent.trim()&&t.remove()})}setupToggle(){let e=this.card.querySelector('[slot="body-xs"]'),t=e?.querySelector("p"),i=e?.querySelector("ul");if(!t||!i||e.querySelector(".footer-rows-title"))return;let n=t.textContent.trim(),o=this.card.querySelector("h3")?.id,c=o?`${o}-list`:xn();i.id=c,i.classList.add("checkmark-copy-container");let s=Ta("h4",{class:"footer-rows-title"},n),l=Ta("button",{class:"toggle-icon","aria-label":n,"aria-expanded":"false","aria-controls":c});g(this,Oe,{toggleBtn:l,listEl:i}),s.append(l),s.addEventListener("click",()=>{C.isMobile&&this.setListOpen(!this.isListOpen)}),t.replaceWith(s)}get isListOpen(){return p(this,Oe)?.listEl.classList.contains("open")??!1}setListOpen(e){let{toggleBtn:t,listEl:i}=p(this,Oe);i.classList.toggle("open",e),t.classList.toggle("expanded",e),t.setAttribute("aria-expanded",String(e))}get legalDisplayDot(){return!1}get mainPrice(){return this.card.querySelector(`[slot="heading-m-price"] ${y}[data-template="price"]`)}get hasLegalDisclaimer(){return!!this.card.querySelector('[slot="callout-content"]')?.textContent.trim()}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.mainPrice;if(!e)return;let t=e.cloneNode(!0);if(await e.onceSettled(),!e?.options)return;e.options.displayPlanType&&(e.dataset.displayPlanType="false"),t.dataset.displayTax="false",t.dataset.displayPerUnit="false",t.setAttribute("data-template","legal"),t.slot="price-legal",this.card.append(t),await t.onceSettled()}catch{}}get icons(){return!this.card.querySelector('[slot="icons"]')&&!this.card.getAttribute("id")?fn:Bt`<slot name="icons"></slot>`}renderLayout(){return Bt`
             ${this.badge}
             <div class="body">
                 <div class="body-main">
@@ -2964,7 +2964,7 @@ merch-card .footer-row-cell:nth-child(8) {
                 ${this.getMiniCompareFooter()}
             </div>
             ${this.getMiniCompareFooterRows()}
-        `}async postCardUpdateHook(){this.legalAdjusted||await this.adjustLegal(),this.setupToggle(),E.isMobile&&this.removeEmptyRows(),await super.postCardUpdateHook(),E.isMobile||await S(this,ce,Rr).call(this)}resetSyncedHeights(){let e=this.getContainer();if(!e)return;let r=this.card.variant,i=S(this,ce,Mr).call(this,e);for(let n of ho){let o=`--consonant-merch-card-${r}-${n}-height`;e.style.removeProperty(o),i.forEach(c=>c.style.removeProperty(o))}for(let n=1;n<=po;n+=1)e.style.removeProperty(this.getRowMinHeightPropertyName(n))}};G=new WeakMap,xe=new WeakMap,Be=new WeakMap,He=new WeakMap,qe=new WeakMap,ce=new WeakSet,Mr=function(e){return e.querySelectorAll(`merch-card[variant="${this.card.variant}"]`)},Rr=async function(){let e=this.getContainer();if(!e)return;let r=Array.from(S(this,ce,Mr).call(this,e));this.card===r[0]&&(await Promise.all(r.map(i=>i.updateComplete)),await new Promise(i=>setTimeout(i,100)),requestAnimationFrame(()=>{this.resetSyncedHeights(),this.syncHeights()}))},d(Fe,"variantStyle",no`
+        `}async postCardUpdateHook(){this.legalAdjusted||await this.adjustLegal(),this.setupToggle(),C.isMobile&&this.removeEmptyRows(),await super.postCardUpdateHook(),C.isMobile||await k(this,ne,vr).call(this)}resetSyncedHeights(){let e=this.getContainer();if(!e)return;let t=this.card.variant,i=k(this,ne,fr).call(this,e);for(let n of yn){let o=`--consonant-merch-card-${t}-${n}-height`;e.style.removeProperty(o),i.forEach(c=>c.style.removeProperty(o))}for(let n=1;n<=wn;n+=1)e.style.removeProperty(this.getRowMinHeightPropertyName(n))}};V=new WeakMap,ue=new WeakMap,Ne=new WeakMap,$e=new WeakMap,Oe=new WeakMap,ne=new WeakSet,fr=function(e){return e.querySelectorAll(`merch-card[variant="${this.card.variant}"]`)},vr=async function(){let e=this.getContainer();if(!e)return;let t=Array.from(k(this,ne,fr).call(this,e));this.card===t[0]&&(await Promise.all(t.map(i=>i.updateComplete)),await new Promise(i=>setTimeout(i,100)),requestAnimationFrame(()=>{this.resetSyncedHeights(),this.syncHeights()}))},d(Re,"variantStyle",un`
         :host([variant='mini-compare-chart-mweb'])
             slot[name='callout-content'][hidden] {
             display: none;
@@ -3048,7 +3048,7 @@ merch-card .footer-row-cell:nth-child(8) {
             padding-inline-start: var(--consonant-merch-spacing-xs);
         }
 
-        @media screen and ${Pr(O)} {
+        @media screen and ${ur(R)} {
             [class*'-merch-cards']
                 :host([variant='mini-compare-chart-mweb'])
                 footer {
@@ -3058,13 +3058,13 @@ merch-card .footer-row-cell:nth-child(8) {
             }
         }
 
-        @media screen and ${Pr(k)} {
+        @media screen and ${ur(E)} {
             :host([variant='mini-compare-chart-mweb']) footer {
                 padding: 0;
             }
         }
 
-        @media screen and ${Pr(x)} {
+        @media screen and ${ur(x)} {
             :host([variant='mini-compare-chart-mweb']) .legal-disclaimer {
                 min-height: var(
                     --consonant-merch-card-mini-compare-chart-mweb-callout-content-height,
@@ -3298,7 +3298,7 @@ merch-card .footer-row-cell:nth-child(8) {
             gap: var(--consonant-merch-spacing-xxs);
             margin: unset;
         }
-    `);import{html as yt,css as mo,nothing as Qt}from"./lit-all.min.js";var ii=`
+    `);import{html as gt,css as kn,nothing as Ht}from"./lit-all.min.js";var La=`
 :root {
     --consonant-merch-card-plans-width: 302px;
     --consonant-merch-card-plans-students-width: 302px;
@@ -3707,7 +3707,7 @@ merch-card-collection:has([slot="subtitle"]) merch-card {
 }
 
 /* Mobile */
-@media screen and ${C} {
+@media screen and ${S} {
     merch-whats-included merch-mnemonic-list,
     merch-whats-included [slot="heading"] {
         width: 100%;
@@ -3738,7 +3738,7 @@ merch-card-collection:has([slot="subtitle"]) merch-card {
     }
 }
 
-@media screen and ${O} {
+@media screen and ${R} {
     .plans-team .columns .row-1 {
         grid-template-columns: min-content;
     }
@@ -3756,7 +3756,7 @@ merch-card-collection:has([slot="subtitle"]) merch-card {
 }
 
 /* desktop */
-@media screen and ${k} {
+@media screen and ${E} {
     :root {
         --consonant-merch-card-plans-width: 276px;
         --consonant-merch-card-plans-students-width: 484px;
@@ -3813,11 +3813,11 @@ merch-card-collection:has([slot="subtitle"]) merch-card {
         --merch-sidenav-collection-gap: 54px;
     }
 }
-`;var Zt={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},addon:!0,secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],whatsIncluded:{tag:"div",slot:"whats-included"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},ni={...(function(){let{whatsIncluded:a,size:t,...e}=Zt;return e})(),title:{tag:"h3",slot:"heading-s"},secureLabel:!1},oi={...(function(){let{subtitle:a,whatsIncluded:t,size:e,quantitySelect:r,...i}=Zt;return i})()},V,W,H=class extends v{constructor(e){super(e);f(this,V);f(this,W);this.adaptForMedia=this.adaptForMedia.bind(this)}priceOptionsProvider(e,r){e.dataset.template===_&&(r.displayPlanType=this.card?.settings?.displayPlanType??!1)}getGlobalCSS(){return ii}adjustSlotPlacement(e,r,i){let n=this.card.shadowRoot,o=n.querySelector("footer"),c=this.card.getAttribute("size");if(!c)return;let s=n.querySelector(`footer slot[name="${e}"]`),l=n.querySelector(`.body slot[name="${e}"]`),p=n.querySelector(".body");if(c.includes("wide")||(o?.classList.remove("wide-footer"),s&&s.remove()),!!r.includes(c)){if(o?.classList.toggle("wide-footer",E.isDesktopOrUp),!i&&s){if(l)s.remove();else{let m=p.querySelector(`[data-placeholder-for="${e}"]`);m?m.replaceWith(s):p.appendChild(s)}return}if(i&&l){let m=document.createElement("div");if(m.setAttribute("data-placeholder-for",e),m.classList.add("slot-placeholder"),!s){let b=l.cloneNode(!0);o.prepend(b)}l.replaceWith(m)}}}adaptForMedia(){if(!this.card.closest("merch-card-collection,overlay-trigger,.two-merch-cards,.three-merch-cards,.four-merch-cards, .columns")){this.card.removeAttribute("size");return}this.adjustSlotPlacement("addon",["super-wide"],E.isDesktopOrUp),this.adjustSlotPlacement("callout-content",["super-wide"],E.isDesktopOrUp)}adjustCallout(){let e=this.card.querySelector('[slot="callout-content"] .icon-button');e&&e.title&&(e.dataset.tooltip=e.title,e.removeAttribute("title"),e.classList.add("hide-tooltip"),document.addEventListener("touchstart",r=>{r.preventDefault(),r.target!==e?e.classList.add("hide-tooltip"):r.target.classList.toggle("hide-tooltip")}),document.addEventListener("mouseover",r=>{r.preventDefault(),r.target!==e?e.classList.add("hide-tooltip"):r.target.classList.remove("hide-tooltip")}))}syncHeights(){if(this.card.getBoundingClientRect().width<=2){h(this,V)||(g(this,V,new ResizeObserver(()=>{this.card.getBoundingClientRect().width>2&&(h(this,V)?.disconnect(),g(this,V,null),this.syncHeights())})),h(this,V).observe(this.card));return}let e=["heading-xs","subtitle","heading-m","promo-text","body-xs"];this.syncRowHeights(e.map(r=>({name:r,getElement:i=>i.querySelector(`[slot="${r}"]`)})))}async adjustEduLists(){if(this.card.variant!=="plans-education"||this.card.querySelector(".spacer"))return;let r=this.card.querySelector('[slot="body-xs"]');if(!r)return;let i=r.querySelector("ul");if(!i)return;let n=i.previousElementSibling,o=document.createElement("div");o.classList.add("spacer"),r.insertBefore(o,n);let c=new IntersectionObserver(([s])=>{if(s.boundingClientRect.height===0)return;let l=0,p=this.card.querySelector('[slot="heading-s"]');p&&(l+=mt(p));let m=this.card.querySelector('[slot="subtitle"]');m&&(l+=mt(m));let b=this.card.querySelector('[slot="heading-m"]');b&&(l+=8+mt(b));for(let w of r.childNodes){if(w.classList.contains("spacer"))break;l+=mt(w)}let u=this.card.parentElement.style.getPropertyValue("--merch-card-plans-edu-list-max-offset");l>(parseFloat(u)||0)&&this.card.parentElement.style.setProperty("--merch-card-plans-edu-list-max-offset",`${l}px`),this.card.style.setProperty("--merch-card-plans-edu-list-offset",`${l}px`),c.disconnect()});c.observe(this.card)}async postCardUpdateHook(){this.adaptForMedia(),this.adjustAddon(),this.adjustCallout(),this.legalAdjusted||(await this.adjustLegal(),await this.adjustEduLists()),await super.postCardUpdateHook(),window.matchMedia("(min-width: 768px)").matches&&this.card===this.card.parentElement.firstElementChild&&requestAnimationFrame(()=>{this.syncHeights()})}get headingM(){return this.card.querySelector('[slot="heading-m"]')}get mainPrice(){return this.headingM?.querySelector(`${y}[data-template="price"]`)}get divider(){return this.card.variant==="plans-education"?yt`<div class="divider"></div>`:Qt}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=[],r=this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`);r&&e.push(r);let i=e.map(async n=>{let o=n.cloneNode(!0);await n.onceSettled(),n?.options&&(n.options.displayPerUnit&&(n.dataset.displayPerUnit="false"),n.options.displayTax&&(n.dataset.displayTax="false"),n.options.displayPlanType&&(n.dataset.displayPlanType="false"),o.setAttribute("data-template","legal"),n.parentNode.insertBefore(o,n.nextSibling),await o.onceSettled())});await Promise.all(i)}catch{}}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;e.setAttribute("custom-checkbox","");let r=this.mainPrice;if(!r)return;await r.onceSettled?.();let i=r.value?.[0]?.planType;i&&(e.planType=i)}get stockCheckbox(){return this.card.checkboxLabel?yt`<label id="stock-checkbox">
+`;var qt={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},addon:!0,secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],whatsIncluded:{tag:"div",slot:"whats-included"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},za={...(function(){let{whatsIncluded:a,size:r,...e}=qt;return e})(),title:{tag:"h3",slot:"heading-s"},secureLabel:!1},_a={...(function(){let{subtitle:a,whatsIncluded:r,size:e,quantitySelect:t,...i}=qt;return i})()},W,K,F=class extends f{constructor(e){super(e);v(this,W);v(this,K);this.adaptForMedia=this.adaptForMedia.bind(this)}priceOptionsProvider(e,t){e.dataset.template===_&&(t.displayPlanType=this.card?.settings?.displayPlanType??!1)}getGlobalCSS(){return La}adjustSlotPlacement(e,t,i){let n=this.card.shadowRoot,o=n.querySelector("footer"),c=this.card.getAttribute("size");if(!c)return;let s=n.querySelector(`footer slot[name="${e}"]`),l=n.querySelector(`.body slot[name="${e}"]`),h=n.querySelector(".body");if(c.includes("wide")||(o?.classList.remove("wide-footer"),s&&s.remove()),!!t.includes(c)){if(o?.classList.toggle("wide-footer",C.isDesktopOrUp),!i&&s){if(l)s.remove();else{let m=h.querySelector(`[data-placeholder-for="${e}"]`);m?m.replaceWith(s):h.appendChild(s)}return}if(i&&l){let m=document.createElement("div");if(m.setAttribute("data-placeholder-for",e),m.classList.add("slot-placeholder"),!s){let b=l.cloneNode(!0);o.prepend(b)}l.replaceWith(m)}}}adaptForMedia(){if(!this.card.closest("merch-card-collection,overlay-trigger,.two-merch-cards,.three-merch-cards,.four-merch-cards, .columns")){this.card.removeAttribute("size");return}this.adjustSlotPlacement("addon",["super-wide"],C.isDesktopOrUp),this.adjustSlotPlacement("callout-content",["super-wide"],C.isDesktopOrUp)}adjustCallout(){let e=this.card.querySelector('[slot="callout-content"] .icon-button');e&&e.title&&(e.dataset.tooltip=e.title,e.removeAttribute("title"),e.classList.add("hide-tooltip"),document.addEventListener("touchstart",t=>{t.preventDefault(),t.target!==e?e.classList.add("hide-tooltip"):t.target.classList.toggle("hide-tooltip")}),document.addEventListener("mouseover",t=>{t.preventDefault(),t.target!==e?e.classList.add("hide-tooltip"):t.target.classList.remove("hide-tooltip")}))}syncHeights(){if(this.card.getBoundingClientRect().width<=2){p(this,W)||(g(this,W,new ResizeObserver(()=>{this.card.getBoundingClientRect().width>2&&(p(this,W)?.disconnect(),g(this,W,null),this.syncHeights())})),p(this,W).observe(this.card));return}let e=["heading-xs","subtitle","heading-m","promo-text","body-xs"];this.syncRowHeights(e.map(t=>({name:t,getElement:i=>i.querySelector(`[slot="${t}"]`)})))}async adjustEduLists(){if(this.card.variant!=="plans-education"||this.card.querySelector(".spacer"))return;let t=this.card.querySelector('[slot="body-xs"]');if(!t)return;let i=t.querySelector("ul");if(!i)return;let n=i.previousElementSibling,o=document.createElement("div");o.classList.add("spacer"),t.insertBefore(o,n);let c=new IntersectionObserver(([s])=>{if(s.boundingClientRect.height===0)return;let l=0,h=this.card.querySelector('[slot="heading-s"]');h&&(l+=ct(h));let m=this.card.querySelector('[slot="subtitle"]');m&&(l+=ct(m));let b=this.card.querySelector('[slot="heading-m"]');b&&(l+=8+ct(b));for(let w of t.childNodes){if(w.classList.contains("spacer"))break;l+=ct(w)}let u=this.card.parentElement.style.getPropertyValue("--merch-card-plans-edu-list-max-offset");l>(parseFloat(u)||0)&&this.card.parentElement.style.setProperty("--merch-card-plans-edu-list-max-offset",`${l}px`),this.card.style.setProperty("--merch-card-plans-edu-list-offset",`${l}px`),c.disconnect()});c.observe(this.card)}async postCardUpdateHook(){this.adaptForMedia(),this.adjustAddon(),this.adjustCallout(),this.legalAdjusted||(await this.adjustLegal(),await this.adjustEduLists()),await super.postCardUpdateHook(),window.matchMedia("(min-width: 768px)").matches&&this.card===this.card.parentElement.firstElementChild&&requestAnimationFrame(()=>{this.syncHeights()})}get headingM(){return this.card.querySelector('[slot="heading-m"]')}get mainPrice(){return this.headingM?.querySelector(`${y}[data-template="price"]`)}get divider(){return this.card.variant==="plans-education"?gt`<div class="divider"></div>`:Ht}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=[],t=this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`);t&&e.push(t);let i=e.map(async n=>{let o=n.cloneNode(!0);await n.onceSettled(),n?.options&&(n.options.displayPerUnit&&(n.dataset.displayPerUnit="false"),n.options.displayTax&&(n.dataset.displayTax="false"),n.options.displayPlanType&&(n.dataset.displayPlanType="false"),o.setAttribute("data-template","legal"),n.parentNode.insertBefore(o,n.nextSibling),await o.onceSettled())});await Promise.all(i)}catch{}}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;e.setAttribute("custom-checkbox","");let t=this.mainPrice;if(!t)return;await t.onceSettled?.();let i=t.value?.[0]?.planType;i&&(e.planType=i)}get stockCheckbox(){return this.card.checkboxLabel?gt`<label id="stock-checkbox">
                 <input type="checkbox" @change=${this.card.toggleStockOffer}></input>
                 <span></span>
                 ${this.card.checkboxLabel}
-            </label>`:Qt}get icons(){return!this.card.querySelector('[slot="icons"]')&&!this.card.getAttribute("id")?Qt:yt`<slot name="icons"></slot>`}resizeHandler(){h(this,W)&&cancelAnimationFrame(h(this,W)),g(this,W,requestAnimationFrame(()=>{g(this,W,null),window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()}))}connectedCallbackHook(){E.matchMobile.addEventListener("change",this.adaptForMedia),E.matchDesktopOrUp.addEventListener("change",this.adaptForMedia)}disconnectedCallbackHook(){E.matchMobile.removeEventListener("change",this.adaptForMedia),E.matchDesktopOrUp.removeEventListener("change",this.adaptForMedia),h(this,V)?.disconnect(),g(this,V,null),h(this,W)&&(cancelAnimationFrame(h(this,W)),g(this,W,null))}renderLayout(){return yt` ${this.badge}
+            </label>`:Ht}get icons(){return!this.card.querySelector('[slot="icons"]')&&!this.card.getAttribute("id")?Ht:gt`<slot name="icons"></slot>`}resizeHandler(){p(this,K)&&cancelAnimationFrame(p(this,K)),g(this,K,requestAnimationFrame(()=>{g(this,K,null),window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()}))}connectedCallbackHook(){C.matchMobile.addEventListener("change",this.adaptForMedia),C.matchDesktopOrUp.addEventListener("change",this.adaptForMedia)}disconnectedCallbackHook(){C.matchMobile.removeEventListener("change",this.adaptForMedia),C.matchDesktopOrUp.removeEventListener("change",this.adaptForMedia),p(this,W)?.disconnect(),g(this,W,null),p(this,K)&&(cancelAnimationFrame(p(this,K)),g(this,K,null))}renderLayout(){return gt` ${this.badge}
             <div class="body">
                 ${this.icons}
                 <slot name="heading-xs"></slot>
@@ -3838,7 +3838,7 @@ merch-card-collection:has([slot="subtitle"]) merch-card {
                 <slot name="badge"></slot>
             </div>
             ${this.secureLabelFooter}
-            <slot></slot>`}};V=new WeakMap,W=new WeakMap,d(H,"variantStyle",mo`
+            <slot></slot>`}};W=new WeakMap,K=new WeakMap,d(F,"variantStyle",kn`
         :host([variant^='plans']) {
             min-height: 273px;
             --merch-card-plans-min-width: 244px;
@@ -3949,7 +3949,7 @@ merch-card-collection:has([slot="subtitle"]) merch-card {
             line-height: 21px;
             padding: 2px 10px 3px;
         }
-    `),d(H,"collectionOptions",{customHeaderArea:e=>e.sidenav?yt`<slot name="resultsText"></slot>`:Qt,headerVisibility:{search:!1,sort:!1,result:["mobile","tablet"],custom:["desktop"]},onSidenavAttached:e=>{let r=()=>{let i=e.querySelectorAll("merch-card");for(let o of i)o.hasAttribute("data-size")&&(o.setAttribute("size",o.getAttribute("data-size")),o.removeAttribute("data-size"));if(!E.isDesktop)return;let n=0;for(let o of i){if(o.style.display==="none")continue;let c=o.getAttribute("size"),s=c==="wide"?2:c==="super-wide"?3:1;s===2&&n%3===2&&(o.setAttribute("data-size",c),o.removeAttribute("size"),s=1),n+=s}};E.matchDesktop.addEventListener("change",r),e.addEventListener(ze,r),e.onUnmount.push(()=>{E.matchDesktop.removeEventListener("change",r),e.removeEventListener(ze,r)})}});import{html as X,css as go,unsafeCSS as si,nothing as Xt}from"./lit-all.min.js";var ci=`
+    `),d(F,"collectionOptions",{customHeaderArea:e=>e.sidenav?gt`<slot name="resultsText"></slot>`:Ht,headerVisibility:{search:!1,sort:!1,result:["mobile","tablet"],custom:["desktop"]},onSidenavAttached:e=>{let t=()=>{let i=e.querySelectorAll("merch-card");for(let o of i)o.hasAttribute("data-size")&&(o.setAttribute("size",o.getAttribute("data-size")),o.removeAttribute("data-size"));if(!C.isDesktop)return;let n=0;for(let o of i){if(o.style.display==="none")continue;let c=o.getAttribute("size"),s=c==="wide"?2:c==="super-wide"?3:1;s===2&&n%3===2&&(o.setAttribute("data-size",c),o.removeAttribute("size"),s=1),n+=s}};C.matchDesktop.addEventListener("change",t),e.addEventListener(ke,t),e.onUnmount.push(()=>{C.matchDesktop.removeEventListener("change",t),e.removeEventListener(ke,t)})}});import{html as J,css as En,unsafeCSS as Ma,nothing as Ut}from"./lit-all.min.js";var Pa=`
 :root {
     --consonant-merch-card-plans-v2-font-family-regular: 'Adobe Clean', 'adobe-clean', sans-serif;
     --consonant-merch-card-plans-v2-font-family: 'Adobe Clean Display', 'adobe-clean-display', 'Adobe Clean', 'adobe-clean', sans-serif;
@@ -4146,7 +4146,7 @@ merch-card[variant="plans-v2"] [slot="heading-xs"] {
 }
 
 /* Mobile-specific heading-xs styles */
-@media ${C} {
+@media ${S} {
     merch-card[variant="plans-v2"] [slot="heading-xs"] {
         font-size: 28px;
         font-weight: 800;
@@ -4185,7 +4185,7 @@ merch-card[variant="plans-v2"] [slot="heading-m"] span.price, merch-card[variant
 }
 
 /* Mobile-specific wide card subtitle styles */
-@media ${C} {
+@media ${S} {
     merch-card[variant="plans-v2"][size="wide"] [slot="subtitle"] {
         font-size: 28px;
         font-weight: 900;
@@ -4395,7 +4395,7 @@ merch-card[variant="plans-v2"] .help-text {
     margin-top: var(--consonant-merch-spacing-xxs);
 }
 
-@media screen and ${C}, ${O} {
+@media screen and ${S}, ${R} {
     :root {
         --consonant-merch-card-plans-v2-width: 100%;
     }
@@ -4406,7 +4406,7 @@ merch-card[variant="plans-v2"] .help-text {
     }
 }
 
-@media screen and ${x}, ${k}, ${$} {
+@media screen and ${x}, ${E}, ${$} {
     :root {
         --consonant-merch-card-plans-v2-width: 276px;
     }
@@ -4520,7 +4520,7 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
 }
 
 /* Mobile */
-@media screen and ${C} {
+@media screen and ${S} {
     merch-whats-included merch-mnemonic-list,
     merch-whats-included [slot="heading"] {
         width: 100%;
@@ -4556,7 +4556,7 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
 }
 
 /* Desktop */
-@media screen and ${k} {
+@media screen and ${E} {
     :root {
         --consonant-merch-card-plans-v2-width: 276px;
     }
@@ -4582,12 +4582,12 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
   }
 
 }
-`;var Nr={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m"},shortDescription:{tag:"p",slot:"short-description"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},addon:!0,secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-red-700-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],whatsIncluded:{tag:"div",slot:"whats-included"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},se=class extends v{constructor(t){super(t),this.adaptForMedia=this.adaptForMedia.bind(this),this.toggleShortDescription=this.toggleShortDescription.bind(this),this.shortDescriptionExpanded=!1,this.syncScheduled=!1}priceOptionsProvider(t,e){let r=Nr.prices.slot;if(t.closest(`[slot="${r}"]`)){if(t.dataset.template===_){e.displayPlanType=this.card?.settings?.displayPlanType??!1;return}(t.dataset.template==="strikethrough"||t.dataset.template==="price")&&(e.displayPerUnit=!1)}}getGlobalCSS(){return ci}adjustSlotPlacement(t,e,r){let{shadowRoot:i}=this.card,n=i.querySelector("footer"),o=i.querySelector(".body"),c=this.card.getAttribute("size");if(!c)return;let s=i.querySelector(`footer slot[name="${t}"]`),l=i.querySelector(`.body slot[name="${t}"]`);if(c.includes("wide")||(n?.classList.remove("wide-footer"),s?.remove()),!!e.includes(c)){if(n?.classList.toggle("wide-footer",E.isDesktopOrUp),!r&&s){if(l)s.remove();else{let p=o.querySelector(`[data-placeholder-for="${t}"]`);p?p.replaceWith(s):o.appendChild(s)}return}if(r&&l){let p=document.createElement("div");p.setAttribute("data-placeholder-for",t),p.classList.add("slot-placeholder"),s||n.prepend(l.cloneNode(!0)),l.replaceWith(p)}}}adaptForMedia(){if(!this.card.closest("merch-card-collection,overlay-trigger,.two-merch-cards,.three-merch-cards,.four-merch-cards,.columns"))return this.card.hasAttribute("size"),void 0;this.adjustSlotPlacement("heading-m",["wide"],!0),this.adjustSlotPlacement("addon",["super-wide"],E.isDesktopOrUp),this.adjustSlotPlacement("callout-content",["super-wide"],E.isDesktopOrUp)}adjustCallout(){let t=this.card.querySelector('[slot="callout-content"] .icon-button');if(!t?.title)return;t.dataset.tooltip=t.title,t.removeAttribute("title"),t.classList.add("hide-tooltip");let e=r=>{r===t?t.classList.toggle("hide-tooltip"):t.classList.add("hide-tooltip")};document.addEventListener("touchstart",r=>{r.preventDefault(),e(r.target)}),document.addEventListener("mouseover",r=>{r.preventDefault(),r.target!==t?t.classList.add("hide-tooltip"):t.classList.remove("hide-tooltip")})}async postCardUpdateHook(){this.card.isConnected&&(this.adaptForMedia(),this.adjustAddon(),this.adjustCallout(),this.updateShortDescriptionVisibility(),this.hasShortDescription?this.card.setAttribute("has-short-description",""):this.card.removeAttribute("has-short-description"),this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook(),window.matchMedia("(min-width: 768px)").matches&&requestAnimationFrame(()=>{this.syncHeights()}))}get mainPrice(){return this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`)}syncHeights(){this.card.getBoundingClientRect().width<=2||this.syncRowHeights([{name:"body",getElement:t=>t.shadowRoot?.querySelector(".body")},{name:"footer",getElement:t=>t.shadowRoot?.querySelector("footer")},{name:"short-description",getElement:t=>t.querySelector('[slot="short-description"]')}])}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let t=this.mainPrice;if(!t)return;let e=t.cloneNode(!0);if(await t.onceSettled(),!t?.options)return;t.options.displayPerUnit&&(t.dataset.displayPerUnit="false"),t.options.displayPlanType&&(t.dataset.displayPlanType="false"),this.card.settings?.displayAnnual&&t.options.displayTax?e.dataset.displayTax="false":t.options.displayTax&&(t.dataset.displayTax="false"),e.setAttribute("data-template","legal"),t.parentNode.insertBefore(e,t.nextSibling),await e.onceSettled()}catch{}}async adjustAddon(){await this.card.updateComplete;let t=this.card.addon;if(!t)return;t.setAttribute("custom-checkbox","");let e=this.mainPrice;if(!e)return;await e.onceSettled?.();let r=e.value?.[0]?.planType;r&&(t.planType=r)}get stockCheckbox(){return this.card.checkboxLabel?X`<label id="stock-checkbox">
+`;var xr={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"subtitle"},prices:{tag:"p",slot:"heading-m"},shortDescription:{tag:"p",slot:"short-description"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"l"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},addon:!0,secureLabel:!0,planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-red-700-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],allowedBorderColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],borderColor:{attribute:"border-color"},size:["wide","super-wide"],whatsIncluded:{tag:"div",slot:"whats-included"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},oe=class extends f{constructor(r){super(r),this.adaptForMedia=this.adaptForMedia.bind(this),this.toggleShortDescription=this.toggleShortDescription.bind(this),this.shortDescriptionExpanded=!1,this.syncScheduled=!1}priceOptionsProvider(r,e){let t=xr.prices.slot;if(r.closest(`[slot="${t}"]`)){if(r.dataset.template===_){e.displayPlanType=this.card?.settings?.displayPlanType??!1;return}(r.dataset.template==="strikethrough"||r.dataset.template==="price")&&(e.displayPerUnit=!1)}}getGlobalCSS(){return Pa}adjustSlotPlacement(r,e,t){let{shadowRoot:i}=this.card,n=i.querySelector("footer"),o=i.querySelector(".body"),c=this.card.getAttribute("size");if(!c)return;let s=i.querySelector(`footer slot[name="${r}"]`),l=i.querySelector(`.body slot[name="${r}"]`);if(c.includes("wide")||(n?.classList.remove("wide-footer"),s?.remove()),!!e.includes(c)){if(n?.classList.toggle("wide-footer",C.isDesktopOrUp),!t&&s){if(l)s.remove();else{let h=o.querySelector(`[data-placeholder-for="${r}"]`);h?h.replaceWith(s):o.appendChild(s)}return}if(t&&l){let h=document.createElement("div");h.setAttribute("data-placeholder-for",r),h.classList.add("slot-placeholder"),s||n.prepend(l.cloneNode(!0)),l.replaceWith(h)}}}adaptForMedia(){if(!this.card.closest("merch-card-collection,overlay-trigger,.two-merch-cards,.three-merch-cards,.four-merch-cards,.columns"))return this.card.hasAttribute("size"),void 0;this.adjustSlotPlacement("heading-m",["wide"],!0),this.adjustSlotPlacement("addon",["super-wide"],C.isDesktopOrUp),this.adjustSlotPlacement("callout-content",["super-wide"],C.isDesktopOrUp)}adjustCallout(){let r=this.card.querySelector('[slot="callout-content"] .icon-button');if(!r?.title)return;r.dataset.tooltip=r.title,r.removeAttribute("title"),r.classList.add("hide-tooltip");let e=t=>{t===r?r.classList.toggle("hide-tooltip"):r.classList.add("hide-tooltip")};document.addEventListener("touchstart",t=>{t.preventDefault(),e(t.target)}),document.addEventListener("mouseover",t=>{t.preventDefault(),t.target!==r?r.classList.add("hide-tooltip"):r.classList.remove("hide-tooltip")})}async postCardUpdateHook(){this.card.isConnected&&(this.adaptForMedia(),this.adjustAddon(),this.adjustCallout(),this.updateShortDescriptionVisibility(),this.hasShortDescription?this.card.setAttribute("has-short-description",""):this.card.removeAttribute("has-short-description"),this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook(),window.matchMedia("(min-width: 768px)").matches&&requestAnimationFrame(()=>{this.syncHeights()}))}get mainPrice(){return this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`)}syncHeights(){this.card.getBoundingClientRect().width<=2||this.syncRowHeights([{name:"body",getElement:r=>r.shadowRoot?.querySelector(".body")},{name:"footer",getElement:r=>r.shadowRoot?.querySelector("footer")},{name:"short-description",getElement:r=>r.querySelector('[slot="short-description"]')}])}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let r=this.mainPrice;if(!r)return;let e=r.cloneNode(!0);if(await r.onceSettled(),!r?.options)return;r.options.displayPerUnit&&(r.dataset.displayPerUnit="false"),r.options.displayPlanType&&(r.dataset.displayPlanType="false"),this.card.settings?.displayAnnual&&r.options.displayTax?e.dataset.displayTax="false":r.options.displayTax&&(r.dataset.displayTax="false"),e.setAttribute("data-template","legal"),r.parentNode.insertBefore(e,r.nextSibling),await e.onceSettled()}catch{}}async adjustAddon(){await this.card.updateComplete;let r=this.card.addon;if(!r)return;r.setAttribute("custom-checkbox","");let e=this.mainPrice;if(!e)return;await e.onceSettled?.();let t=e.value?.[0]?.planType;t&&(r.planType=t)}get stockCheckbox(){return this.card.checkboxLabel?J`<label id="stock-checkbox">
                 <input type="checkbox" @change=${this.card.toggleStockOffer}></input>
                 <span></span>
                 ${this.card.checkboxLabel}
-            </label>`:Xt}get hasShortDescription(){return!!this.card.querySelector('[slot="short-description"]')}get shortDescriptionLabel(){let t=this.card.querySelector('[slot="short-description"]'),e=t.querySelector("strong, b");if(e?.textContent?.trim())return e.textContent.trim();let r=t.querySelector("h1, h2, h3, h4, h5, h6, p");return r?.textContent?.trim()?r.textContent.trim():t.textContent?.trim().split(`
-`)[0].trim()}updateShortDescriptionVisibility(){let t=this.card.querySelector('[slot="short-description"]');if(!t)return;let e=t.querySelector("strong, b, p");e&&(E.isMobile?e.style.display="none":e.style.display="")}toggleShortDescription(){this.shortDescriptionExpanded=!this.shortDescriptionExpanded,this.card.requestUpdate()}get shortDescriptionToggle(){return this.hasShortDescription?E.isMobile?X`
+            </label>`:Ut}get hasShortDescription(){return!!this.card.querySelector('[slot="short-description"]')}get shortDescriptionLabel(){let r=this.card.querySelector('[slot="short-description"]'),e=r.querySelector("strong, b");if(e?.textContent?.trim())return e.textContent.trim();let t=r.querySelector("h1, h2, h3, h4, h5, h6, p");return t?.textContent?.trim()?t.textContent.trim():r.textContent?.trim().split(`
+`)[0].trim()}updateShortDescriptionVisibility(){let r=this.card.querySelector('[slot="short-description"]');if(!r)return;let e=r.querySelector("strong, b, p");e&&(C.isMobile?e.style.display="none":e.style.display="")}toggleShortDescription(){this.shortDescriptionExpanded=!this.shortDescriptionExpanded,this.card.requestUpdate()}get shortDescriptionToggle(){return this.hasShortDescription?C.isMobile?J`
             <div class="short-description-divider"></div>
             <div
                 class="short-description-toggle ${this.shortDescriptionExpanded?"expanded":""}"
@@ -4603,16 +4603,16 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
             >
                 <slot name="short-description"></slot>
             </div>
-        `:X`
+        `:J`
                 <div class="short-description-content desktop">
                     <slot name="short-description"></slot>
                 </div>
-            `:Xt}get icons(){return this.card.querySelector('[slot="icons"]')||this.card.getAttribute("id")?X`<slot name="icons"></slot>`:Xt}get secureLabelFooter(){return X`<footer>
+            `:Ut}get icons(){return this.card.querySelector('[slot="icons"]')||this.card.getAttribute("id")?J`<slot name="icons"></slot>`:Ut}get secureLabelFooter(){return J`<footer>
             ${this.secureLabel}<slot name="quantity-select"></slot
             ><slot name="footer"></slot>
-        </footer>`}connectedCallbackHook(){this.handleMediaChange=()=>{this.adaptForMedia(),this.updateShortDescriptionVisibility(),this.card.requestUpdate(),window.matchMedia("(min-width: 768px)").matches&&requestAnimationFrame(()=>{this.syncHeights()})},E.matchMobile.addEventListener("change",this.handleMediaChange),E.matchDesktopOrUp.addEventListener("change",this.handleMediaChange),this.handleResize=()=>{this._resizeFrame&&cancelAnimationFrame(this._resizeFrame),this._resizeFrame=requestAnimationFrame(()=>{this._resizeFrame=null,window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()})},window.addEventListener("resize",this.handleResize),this.visibilityObserver=new IntersectionObserver(([t])=>{t.boundingClientRect.height!==0&&t.isIntersecting&&(window.matchMedia("(min-width: 768px)").matches&&requestAnimationFrame(()=>{this.syncHeights()}),this.visibilityObserver.disconnect())}),this.visibilityObserver.observe(this.card)}disconnectedCallbackHook(){E.matchMobile.removeEventListener("change",this.handleMediaChange),E.matchDesktopOrUp.removeEventListener("change",this.handleMediaChange),this.handleResize&&(window.removeEventListener("resize",this.handleResize),this.handleResize=null),this._resizeFrame&&(cancelAnimationFrame(this._resizeFrame),this._resizeFrame=null),this.visibilityObserver?.disconnect()}renderLayout(){let e=this.card.getAttribute("size")==="wide";return X` ${this.badge}
+        </footer>`}connectedCallbackHook(){this.handleMediaChange=()=>{this.adaptForMedia(),this.updateShortDescriptionVisibility(),this.card.requestUpdate(),window.matchMedia("(min-width: 768px)").matches&&requestAnimationFrame(()=>{this.syncHeights()})},C.matchMobile.addEventListener("change",this.handleMediaChange),C.matchDesktopOrUp.addEventListener("change",this.handleMediaChange),this.handleResize=()=>{this._resizeFrame&&cancelAnimationFrame(this._resizeFrame),this._resizeFrame=requestAnimationFrame(()=>{this._resizeFrame=null,window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()})},window.addEventListener("resize",this.handleResize),this.visibilityObserver=new IntersectionObserver(([r])=>{r.boundingClientRect.height!==0&&r.isIntersecting&&(window.matchMedia("(min-width: 768px)").matches&&requestAnimationFrame(()=>{this.syncHeights()}),this.visibilityObserver.disconnect())}),this.visibilityObserver.observe(this.card)}disconnectedCallbackHook(){C.matchMobile.removeEventListener("change",this.handleMediaChange),C.matchDesktopOrUp.removeEventListener("change",this.handleMediaChange),this.handleResize&&(window.removeEventListener("resize",this.handleResize),this.handleResize=null),this._resizeFrame&&(cancelAnimationFrame(this._resizeFrame),this._resizeFrame=null),this.visibilityObserver?.disconnect()}renderLayout(){let e=this.card.getAttribute("size")==="wide";return J` ${this.badge}
             <div class="body">
-                ${e?X`
+                ${e?J`
                           <div class="heading-wrapper wide">
                               ${this.icons}
                               <slot name="heading-xs"></slot>
@@ -4624,7 +4624,7 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
                           <slot name="badge"></slot>
                           <div class="price-divider"></div>
                           <slot name="heading-m"></slot>
-                      `:X`
+                      `:J`
                           <div class="heading-wrapper">
                               ${this.icons}
                               <div class="heading-xs-wrapper">
@@ -4640,7 +4640,7 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
                       `}
             </div>
             ${this.secureLabelFooter} ${this.shortDescriptionToggle}
-            <slot></slot>`}};d(se,"variantStyle",go`
+            <slot></slot>`}};d(oe,"variantStyle",En`
         :host([variant='plans-v2']) {
             display: flex;
             flex-direction: column;
@@ -5129,7 +5129,7 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
             margin-right: 0;
         }
 
-        @media ${si(C)}, ${si(O)} {
+        @media ${Ma(S)}, ${Ma(R)} {
             :host([variant='plans-v2']) {
                 --merch-card-plans-v2-padding: 26px 16px;
             }
@@ -5196,8 +5196,8 @@ merch-card[variant="plans-v2"][size="wide"] footer [slot="heading-m"] {
             .toggle-label {
             color: #292929;
         }
-    `),d(se,"collectionOptions",{customHeaderArea:t=>t.sidenav?X`<slot name="resultsText"></slot>`:Xt,headerVisibility:{search:!1,sort:!1,result:["mobile","tablet"],custom:["desktop"]},onSidenavAttached:t=>{let e=()=>{let r=t.querySelectorAll("merch-card");if(r.forEach(n=>{n.hasAttribute("data-size")&&(n.setAttribute("size",n.getAttribute("data-size")),n.removeAttribute("data-size"))}),!E.isDesktop)return;let i=0;r.forEach(n=>{if(n.style.display==="none")return;let o=n.getAttribute("size"),c=o==="wide"?2:o==="super-wide"?3:1;c===2&&i%3===2&&(n.setAttribute("data-size",o),n.removeAttribute("size"),c=1),i+=c})};E.matchDesktop.addEventListener("change",e),t.addEventListener(ze,e),t.onUnmount.push(()=>{E.matchDesktop.removeEventListener("change",e),t.removeEventListener(ze,e)})}});import{html as K,css as vo,nothing as ye,unsafeCSS as kt}from"./lit-all.min.js";var uo=':not(merch-card-collection):has(merch-card[variant="pro"]):not(:has(merch-card:not([variant="pro"]), merch-card[size="edu"], merch-card-collection))',j=(a,t="")=>a.map(e=>`.${e}${uo}${t}`).join(`,
-`),wt=["one-merch-card","two-merch-cards","three-merch-cards","four-merch-cards"],fo=wt.slice(1),$r=wt.slice(2),li=`
+    `),d(oe,"collectionOptions",{customHeaderArea:r=>r.sidenav?J`<slot name="resultsText"></slot>`:Ut,headerVisibility:{search:!1,sort:!1,result:["mobile","tablet"],custom:["desktop"]},onSidenavAttached:r=>{let e=()=>{let t=r.querySelectorAll("merch-card");if(t.forEach(n=>{n.hasAttribute("data-size")&&(n.setAttribute("size",n.getAttribute("data-size")),n.removeAttribute("data-size"))}),!C.isDesktop)return;let i=0;t.forEach(n=>{if(n.style.display==="none")return;let o=n.getAttribute("size"),c=o==="wide"?2:o==="super-wide"?3:1;c===2&&i%3===2&&(n.setAttribute("data-size",o),n.removeAttribute("size"),c=1),i+=c})};C.matchDesktop.addEventListener("change",e),r.addEventListener(ke,e),r.onUnmount.push(()=>{C.matchDesktop.removeEventListener("change",e),r.removeEventListener(ke,e)})}});import{html as Y,css as An,nothing as fe,unsafeCSS as ft}from"./lit-all.min.js";var Cn=':not(merch-card-collection):has(merch-card[variant="pro"]):not(:has(merch-card:not([variant="pro"]), merch-card[size="edu"], merch-card-collection))',U=(a,r="")=>a.map(e=>`.${e}${Cn}${r}`).join(`,
+`),ut=["one-merch-card","two-merch-cards","three-merch-cards","four-merch-cards"],Sn=ut.slice(1),yr=ut.slice(2),Ra=`
 :root {
     --consonant-merch-card-pro-font-family-regular: 'Adobe Clean', adobe-clean, sans-serif;
     --consonant-merch-card-pro-font-family-display: 'Adobe Clean Display', 'adobe-clean-display', sans-serif;
@@ -5908,19 +5908,19 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     }
 }
 
-@media screen and ${Le} {
+@media screen and ${we} {
     merch-card-collection.plans:has(> merch-card[variant="pro"]):has(> merch-card:nth-of-type(3)) {
         max-width: 1920px;
     }
 }
 
-@media screen and ${x} and (max-width: 1280px), screen and ${Le} {
+@media screen and ${x} and (max-width: 1280px), screen and ${we} {
     merch-card-collection.plans:has(> merch-card[variant="pro"]):has(> merch-card:nth-of-type(3)) > merch-card[variant="pro"]:not([size="edu"]) {
         max-width: none;
     }
 }
 
-@media screen and ${C} {
+@media screen and ${S} {
     /* Mobile (320\u2013767px): the default track caps cards at 394px, leaving side
        margins wider than the 24px gutter. Collapse to a single 1fr track and
        drop the card cap so cards fill the available width. */
@@ -5955,11 +5955,11 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
    pro cards placed straight in a Milo .one/.two/.three/.four-merch-cards
    section instead of a merch-card-collection (MWPW-203250). The section's
    .content wrapper turns transparent so the grid applies to the cards. */
-${j(wt," > .content")} {
+${U(ut," > .content")} {
     display: contents;
 }
 
-${j(wt)} {
+${U(ut)} {
     gap: 8px;
     grid-template-columns: minmax(0, var(--consonant-merch-card-pro-max-width));
     align-items: stretch;
@@ -5967,56 +5967,56 @@ ${j(wt)} {
 }
 
 @media screen and ${x} {
-    ${j(fo)} {
+    ${U(Sn)} {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         max-width: 720px;
     }
 
-    ${j($r,' merch-card[variant="pro"]:not([size="edu"])')} {
+    ${U(yr,' merch-card[variant="pro"]:not([size="edu"])')} {
         max-width: none;
     }
 }
 
 @media screen and ${re} {
-    ${j(["two-merch-cards"])} {
+    ${U(["two-merch-cards"])} {
         gap: 12px;
         max-width: calc(2 * var(--consonant-merch-card-pro-2up-max-width) + 12px);
     }
-    ${j(["two-merch-cards"],' merch-card[variant="pro"]')} {
+    ${U(["two-merch-cards"],' merch-card[variant="pro"]')} {
         max-width: var(--consonant-merch-card-pro-2up-max-width);
     }
-    ${j(["three-merch-cards"])} {
+    ${U(["three-merch-cards"])} {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         max-width: 1192px;
     }
-    ${j(["four-merch-cards"])} {
+    ${U(["four-merch-cards"])} {
         grid-template-columns: repeat(4, minmax(0, 1fr));
         max-width: 1600px;
     }
 }
 
 @media screen and ${x} and (max-width: 1280px) {
-    ${j($r)} {
+    ${U(yr)} {
         max-width: 1280px;
     }
 }
 
-@media screen and ${Le} {
-    ${j($r)} {
+@media screen and ${we} {
+    ${U(yr)} {
         max-width: 1920px;
     }
 }
 
-@media screen and ${C} {
-    ${j(wt)} {
+@media screen and ${S} {
+    ${U(ut)} {
         grid-template-columns: minmax(0, 1fr);
     }
 }
-`;var[zd,_d,di,hi,pi,mi]=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter","Tab"];var er="pro",Dr=`--consonant-merch-card-${er}-top-card-height`,Jt=[{prop:`--consonant-merch-card-${er}-mnemonic-height`,selector:".mnemonic"},{prop:`--consonant-merch-card-${er}-name-description-height`,selector:".name-description"}],gi=`--consonant-merch-card-${er}-strike-reserve`,Ir='[slot="heading-m"] :is(.price-strikethrough, .price-promo-strikethrough, [data-template="strikethrough"])',bo="(min-width: 768px)",xo=["see-whats-included","{{see-whats-included}}"],yo=a=>new Set([...a.querySelectorAll('[slot="footer"] a, [slot="footer"] button')].filter(t=>t.getClientRects().length).map(t=>Math.round(t.getBoundingClientRect().top))).size>1,ui={cardName:{attribute:"name"},subtitle:{tag:"p",slot:"subtitle"},title:{tag:"h3",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"s"},size:["wide","edu"],prices:{tag:"p",slot:"heading-m"},promoText:{tag:"p",slot:"promo-text"},perUnitLabel:{tag:"span",slot:"per-unit-label"},callout:{tag:"div",slot:"callout-content",editorLabel:"License callout"},quantitySelect:{tag:"div",slot:"quantity-select"},shortDescription:{tag:"div",slot:"legal-text"},secureLabel:!0,planType:!0,addon:!0,ctas:{slot:"footer",size:"m"},whatsIncluded:{tag:"div",slot:"whats-included"},eduDisclaimer:{tag:"div",slot:"edu-disclaimer"},backgroundColor:{attribute:"background-color",editorLabel:"Theme",specialValues:{Light:"light",Dark:"dark"}},borderColor:{attribute:"border-color",specialValues:{Black:"black"},hideTransparent:!0,disableWhenBackgroundColor:"dark"},allowedBorderColors:[],style:"consonant"},J,we,At,Tt,N,fi,Et,vi,St,Fr,tr,rr=class rr extends v{constructor(e){super(e);f(this,N);d(this,"expanded",!1);d(this,"licenseOpen",!1);d(this,"licenseQty",null);d(this,"licenseHighlightedIndex",0);f(this,J,null);f(this,we,null);f(this,At,()=>this.resyncOnReflow());d(this,"lastSyncKey",null);f(this,Tt,({detail:e})=>{let r=e?.quantity==null?null:String(e.quantity);r==null||r===this.licenseQty||this.licenseOptions?.includes(r)&&(this.licenseQty=r,this.card.requestUpdate())});d(this,"toggleExpanded",e=>{e.preventDefault();let r=!this.expanded;for(let i of S(this,N,fi).call(this)){let n=i.variantLayout;n instanceof rr&&(n.expanded=r,i._proExpanded=r,i.requestUpdate())}});d(this,"toggleLicensePopover",e=>{e.preventDefault(),e.stopPropagation(),this.licenseOpen?S(this,N,Fr).call(this):S(this,N,St).call(this),this.card.requestUpdate()});f(this,tr,e=>{let r=this.licenseOptions;if(!r?.length)return;let i=r.length-1;switch(e.key){case hi:e.preventDefault(),this.licenseOpen?this.licenseHighlightedIndex=(this.licenseHighlightedIndex+1)%r.length:S(this,N,St).call(this);break;case di:e.preventDefault(),this.licenseOpen?this.licenseHighlightedIndex=(this.licenseHighlightedIndex-1+r.length)%r.length:S(this,N,St).call(this);break;case"Home":if(!this.licenseOpen)return;e.preventDefault(),this.licenseHighlightedIndex=0;break;case"End":if(!this.licenseOpen)return;e.preventDefault(),this.licenseHighlightedIndex=i;break;case pi:case" ":if(e.preventDefault(),this.licenseOpen){this.selectLicenseQty(r[this.licenseHighlightedIndex]);return}S(this,N,St).call(this);break;case"Escape":if(!this.licenseOpen)return;e.preventDefault(),S(this,N,Fr).call(this);break;case mi:this.licenseOpen&&this.selectLicenseQty(r[this.licenseHighlightedIndex]);return;default:return}this.card.requestUpdate()});d(this,"selectLicenseQty",e=>{this.licenseQty=e,this.licenseOpen=!1,S(this,N,Et).call(this);let r=this.quantitySelectEl;r&&(r.selectedValue=Number(e),r.dispatchEvent(new CustomEvent(D,{detail:{option:Number(e)},bubbles:!0}))),this.card.requestUpdate()});this.updatePriceQuantity=this.updatePriceQuantity.bind(this),this.expanded=e._proExpanded??!1}getGlobalCSS(){return li}priceOptionsProvider(e,r){e.dataset.template===_&&(r.displayPlanType=this.card?.settings?.displayPlanType??!1)}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.mainPrice;if(!e)return;let r=e.cloneNode(!0);if(await e.onceSettled(),!e?.options)return;e.options.displayTax&&(e.dataset.displayTax="false"),e.options.displayPlanType&&(e.dataset.displayPlanType="false"),r.setAttribute("data-template","legal"),r.dataset.displayPerUnit="false",e.parentNode.insertBefore(r,e.nextSibling),await r.onceSettled(),this.legalResolvedHandler||(this.legalResolvedHandler=()=>this.adjustShortDescription(),r.addEventListener(I,this.legalResolvedHandler)),this.adjustShortDescription()}catch{}}adjustShortDescription(){let e=this.card.querySelector('[slot="legal-text"]');if(!e?.textContent?.trim())return;let i=this.card.querySelector('[slot="heading-m"] [data-template="legal"]'),n=i?.querySelector(".price-plan-type");if(!n)return;n.innerHTML=e.innerHTML;let o=i.querySelector(".price-tax-inclusivity:not(.disabled)");o?.textContent&&!/\s$/.test(o.textContent)&&(o.textContent+=". ")}get hasWhatsIncluded(){return!!this.card.querySelector('[slot="whats-included"]')}get hasEduDisclaimer(){return!this.card?.settings?.hideEduDisclaimer}get whatsIncludedToggleLabel(){let e=this.card.querySelector('[slot="whats-included"] .whats-included-label')?.textContent.trim(),r=this.card.placeholders?.whatsIncludedToggleLabel;return e||!xo.includes(r)&&r||""}get hasCallout(){return!!this.card.querySelector('[slot="callout-content"]')}get hasQuantitySelect(){let e=this.quantitySelectEl;return e?!!e.getAttribute("title")||parseInt(e.getAttribute("min"),10)>0||parseInt(e.getAttribute("step"),10)>0:!1}get hasAddOn(){return!!this.card.querySelector('[slot="addon"]')}get addonBackground(){return this.card.querySelector('[slot="addon"]')?.getAttribute("background")??null}get mainPrice(){return this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`)}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;e.setAttribute("custom-checkbox","");let r=this.mainPrice;if(!r)return;await r.onceSettled?.();let i=r.value?.[0]?.planType;i&&(e.planType=i)}async postCardUpdateHook(){this.adjustEduWhatsIncluded(),await this.adjustAddon(),this.legalAdjusted||await this.adjustLegal(),this.adjustShortDescription(),await super.postCardUpdateHook(),window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()}adjustEduWhatsIncluded(){if(this.card.size!=="edu")return;let e=this.card.querySelector('[slot="whats-included"]');if(!e||e.querySelector(".whats-included-title"))return;let r=e.querySelector(".whats-included-label");if(!r)return;let i=document.createElement("p");i.className="whats-included-title",i.innerHTML=r.innerHTML,r.replaceWith(i);let{whatsIncludedLabel:n,eduDisclaimer:o}=this.card.placeholders??{},c=document.createElement(n?.trim()?"h4":"p");if(c.className="whats-included-label",c.textContent=n??"",i.after(c),e.querySelectorAll(":scope .section h4").forEach(s=>{let l=document.createElement("p");l.innerHTML=s.innerHTML,s.replaceWith(l)}),o){let s=document.createElement("div");s.className="whats-included-disclaimer",s.innerHTML=o,e.append(s)}}async waitForContentFonts(){let e=[this.card.querySelector('[slot="heading-xs"]'),this.card.querySelector('[slot="body-xs"]')].filter(Boolean);document.fonts?.load&&await Promise.all(e.map(r=>{let i=window.getComputedStyle(r),n=`${i.fontWeight} ${i.fontSize} ${i.fontFamily}`;return document.fonts.load(n,r.textContent).catch(()=>null)})),await document.fonts?.ready}async syncHeights(){if(this.card.heightSync===!1){this.clearSyncedHeights(this.card);return}await this.waitForContentFonts(),await new Promise(s=>requestAnimationFrame(s)),await new Promise(s=>requestAnimationFrame(s));let e=this.getContainer();if(!e||this.card.getBoundingClientRect().width<=2)return;let r=this.card.variant,i=Dr,n=[...e.querySelectorAll(`merch-card[variant="${r}"]`)].filter(s=>s.getBoundingClientRect().width>2&&s.variantLayout?.card?.heightSync!==!1);if(!window.matchMedia(bo).matches){n.forEach(s=>this.clearSyncedHeights(s));return}let o=new Map;for(let s of n){let l=o.get(s.offsetTop)??[];l.push(s),o.set(s.offsetTop,l)}let c=(s,l)=>s.reduce((p,m)=>{let b=l(m);return b?Math.max(p,parseInt(getComputedStyle(b).height)||0):p},0);for(let s of o.values()){if(s.forEach(u=>this.clearSyncedHeights(u)),s.length<2)continue;let l=s.some(yo);s.forEach(u=>u.toggleAttribute("stacked",l));let p=s.map(u=>u.querySelector(Ir)&&parseInt(getComputedStyle(u.querySelector(Ir)).height)||0),m=Math.max(0,...p);m>0&&s.forEach((u,w)=>{let T=m-p[w];T>0&&u.style.setProperty(gi,`${T}px`)});for(let u of Jt){let w=c(s,T=>T.shadowRoot?.querySelector(u.selector));w>0&&s.forEach(T=>T.style.setProperty(u.prop,`${w}px`))}let b=c(s,u=>u.shadowRoot?.querySelector(".top-card"));b>0&&s.forEach(u=>u.style.setProperty(i,`${b}px`))}}clearSyncedHeights(e){e.removeAttribute("stacked"),e.style.removeProperty(Dr),e.style.removeProperty(gi),Jt.forEach(r=>e.style.removeProperty(r.prop))}resyncOnReflow(){let e=this.card.getBoundingClientRect().width;if(e<=2)return;let r=(n,o=this.card)=>Math.round(o?.querySelector(n)?.getBoundingClientRect().height||0),i=[Math.round(e),r('[slot="body-xs"]'),r(Ir),r('[slot="heading-m"] span[is="inline-price"]'),r('[slot="heading-m"] :is(.price-legal, [data-template="legal"])'),r(".license-zone",this.card.shadowRoot),r(".add-on",this.card.shadowRoot)].join(":");i!==this.lastSyncKey&&(this.lastSyncKey=i,this.syncHeights())}connectedCallbackHook(){if(!this.card||(this.card.addEventListener(pt,h(this,Tt)),this.card.addEventListener(D,this.updatePriceQuantity),this.card.addEventListener(I,h(this,At)),typeof ResizeObserver>"u"))return;g(this,we,new ResizeObserver(()=>this.resyncOnReflow())),h(this,we).observe(this.card);let e=this.card.querySelector('[slot="body-xs"]');e&&h(this,we).observe(e)}disconnectedCallbackHook(){this.card?.removeEventListener(D,this.updatePriceQuantity),this.card?.removeEventListener(I,h(this,At)),S(this,N,Et).call(this),h(this,we)?.disconnect(),this.card?.removeEventListener(pt,h(this,Tt))}get quantitySelectEl(){return this.card.querySelector("merch-quantity-select")}get licenseOptions(){let e=this.quantitySelectEl;if(!e)return null;let r=parseInt(e.getAttribute("min"),10),i=parseInt(e.getAttribute("max"),10),n=parseInt(e.getAttribute("step"),10)||1;if(Number.isNaN(r)||Number.isNaN(i)||i<r||n<1)return null;let o=[];for(let c=r;c<=i;c+=n)o.push(String(c));return o}licenseLabel(e){let r=this.quantitySelectEl?.getAttribute("title")||this.card.placeholders?.licenseLabel||"",[i,n]=r.split("|").map(o=>o.trim());return Number(e)===1?i:n||i}get hasLicenseSelector(){return(this.licenseOptions?.length??0)>0}get currentLicenseValue(){let e=this.licenseOptions;if(!e?.length)return null;if(this.licenseQty!=null)return this.licenseQty;let r=this.quantitySelectEl?.getAttribute("default-value");return r!=null&&e.includes(r)?r:e[0]}renderLicenseSelector(){if(!this.hasLicenseSelector)return K`<slot name="quantity-select"></slot>`;let e=this.licenseOptions,r=this.currentLicenseValue,i=!!this.licenseOpen,n=this.licenseLabel(Number(r)),o=this.card.title,c=o?"license-select-product license-select-label":"license-select-label";return K`
+`;var[Al,Tl,Na,$a,Oa,Da]=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter","Tab"];import{createMasElement as Tn,Log as Ln}from"./commerce.js";var Gt="pro",zn=Ln.module("merch-card/pro"),wr=`--consonant-merch-card-${Gt}-top-card-height`,jt=[{prop:`--consonant-merch-card-${Gt}-mnemonic-height`,selector:".mnemonic"},{prop:`--consonant-merch-card-${Gt}-name-description-height`,selector:".name-description"}],Ia=`--consonant-merch-card-${Gt}-strike-reserve`,kr='[slot="heading-m"] :is(.price-strikethrough, .price-promo-strikethrough, [data-template="strikethrough"])',_n="(min-width: 768px)",Pn=["see-whats-included","{{see-whats-included}}"],Mn=a=>new Set([...a.querySelectorAll('[slot="footer"] a, [slot="footer"] button')].filter(r=>r.getClientRects().length).map(r=>Math.round(r.getBoundingClientRect().top))).size>1,Fa={cardName:{attribute:"name"},subtitle:{tag:"p",slot:"subtitle"},title:{tag:"h3",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},mnemonics:{size:"s"},size:["wide","edu"],prices:{tag:"p",slot:"heading-m"},promoText:{tag:"p",slot:"promo-text"},perUnitLabel:{tag:"span",slot:"per-unit-label"},callout:{tag:"div",slot:"callout-content",editorLabel:"License callout"},quantitySelect:{tag:"div",slot:"quantity-select"},shortDescription:{tag:"div",slot:"legal-text"},secureLabel:!0,planType:!0,addon:!0,ctas:{slot:"footer",size:"m"},whatsIncluded:{tag:"div",slot:"whats-included"},eduDisclaimer:{tag:"div",slot:"edu-disclaimer"},backgroundColor:{attribute:"background-color",editorLabel:"Theme",specialValues:{Light:"light",Dark:"dark"}},borderColor:{attribute:"border-color",specialValues:{Black:"black"},hideTransparent:!0,disableWhenBackgroundColor:"dark"},allowedBorderColors:[],style:"consonant"},ee,yt,wt,N,Ba,vt,Ha,bt,Er,Vt,Wt=class Wt extends f{constructor(e){super(e);v(this,N);d(this,"expanded",!1);d(this,"licenseOpen",!1);d(this,"licenseQty",null);d(this,"licenseHighlightedIndex",0);v(this,ee,null);v(this,yt,()=>{this.adjustLegal(),this.requestReflowCheck()});d(this,"lastSyncKey",null);v(this,wt,({detail:e})=>{let t=e?.quantity==null?null:String(e.quantity);t==null||t===this.licenseQty||this.licenseOptions?.includes(t)&&(this.licenseQty=t,this.card.requestUpdate())});d(this,"toggleExpanded",e=>{e.preventDefault();let t=!this.expanded;for(let i of k(this,N,Ba).call(this)){let n=i.variantLayout;n instanceof Wt&&(n.expanded=t,i._proExpanded=t,i.requestUpdate())}});d(this,"toggleLicensePopover",e=>{e.preventDefault(),e.stopPropagation(),this.licenseOpen?k(this,N,Er).call(this):k(this,N,bt).call(this),this.card.requestUpdate()});v(this,Vt,e=>{let t=this.licenseOptions;if(!t?.length)return;let i=t.length-1;switch(e.key){case $a:e.preventDefault(),this.licenseOpen?this.licenseHighlightedIndex=(this.licenseHighlightedIndex+1)%t.length:k(this,N,bt).call(this);break;case Na:e.preventDefault(),this.licenseOpen?this.licenseHighlightedIndex=(this.licenseHighlightedIndex-1+t.length)%t.length:k(this,N,bt).call(this);break;case"Home":if(!this.licenseOpen)return;e.preventDefault(),this.licenseHighlightedIndex=0;break;case"End":if(!this.licenseOpen)return;e.preventDefault(),this.licenseHighlightedIndex=i;break;case Oa:case" ":if(e.preventDefault(),this.licenseOpen){this.selectLicenseQty(t[this.licenseHighlightedIndex]);return}k(this,N,bt).call(this);break;case"Escape":if(!this.licenseOpen)return;e.preventDefault(),k(this,N,Er).call(this);break;case Da:this.licenseOpen&&this.selectLicenseQty(t[this.licenseHighlightedIndex]);return;default:return}this.card.requestUpdate()});d(this,"selectLicenseQty",e=>{this.licenseQty=e,this.licenseOpen=!1,k(this,N,vt).call(this);let t=this.quantitySelectEl;t&&(t.selectedValue=Number(e),t.dispatchEvent(new CustomEvent(O,{detail:{option:Number(e)},bubbles:!0}))),this.card.requestUpdate()});this.updatePriceQuantity=this.updatePriceQuantity.bind(this),this.expanded=e._proExpanded??!1}getGlobalCSS(){return Ra}priceOptionsProvider(e,t){if(e.dataset.template!==_)return;let i=this.customPlanTypeLabel;if(i&&e.closest('[slot="heading-m"]')){t.displayPlanType=!0,t.customPlanTypeLabel=i;return}t.displayPlanType=this.card?.settings?.displayPlanType??!1}get customPlanTypeLabel(){let e=this.card?.querySelector('[slot="legal-text"]');return e?.textContent?.trim()?e.innerHTML.trim():""}async adjustLegal(){if(!this.legalAdjusted)try{await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.mainPrice;if(!e||(await e.onceSettled(),!e.options||this.legalAdjusted||this.card.variantLayout!==this||this.mainPrice!==e))return;let t=Tn(customElements.get("inline-price"));for(let{name:i,value:n}of e.attributes)t.setAttribute(i,n);t.innerHTML=e.innerHTML,e.options.displayTax&&(e.dataset.displayTax="false"),e.options.displayPlanType&&(e.dataset.displayPlanType="false"),t.setAttribute("data-template","legal"),t.dataset.displayPerUnit="false",this.customPlanTypeLabel&&delete t.dataset.displayPlanType,e.parentNode.insertBefore(t,e.nextSibling),this.legalAdjusted=!0,await t.onceSettled()}catch(e){zn.error(`Failed to initialize legal price: ${e.message}`,{cardId:this.card.id})}}get hasWhatsIncluded(){return!!this.card.querySelector('[slot="whats-included"]')}get hasEduDisclaimer(){return!this.card?.settings?.hideEduDisclaimer}get whatsIncludedToggleLabel(){let e=this.card.querySelector('[slot="whats-included"] .whats-included-label')?.textContent.trim(),t=this.card.placeholders?.whatsIncludedToggleLabel;return e||!Pn.includes(t)&&t||""}get hasCallout(){return!!this.card.querySelector('[slot="callout-content"]')}get hasQuantitySelect(){let e=this.quantitySelectEl;return e?!!e.getAttribute("title")||parseInt(e.getAttribute("min"),10)>0||parseInt(e.getAttribute("step"),10)>0:!1}get hasAddOn(){return!!this.card.querySelector('[slot="addon"]')}get addonBackground(){return this.card.querySelector('[slot="addon"]')?.getAttribute("background")??null}get mainPrice(){return this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`)}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;e.setAttribute("custom-checkbox","");let t=this.mainPrice;if(!t)return;await t.onceSettled?.();let i=t.value?.[0]?.planType;i&&(e.planType=i)}async postCardUpdateHook(){this.adjustEduWhatsIncluded(),await this.adjustAddon(),this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook(),window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()}adjustEduWhatsIncluded(){if(this.card.size!=="edu")return;let e=this.card.querySelector('[slot="whats-included"]');if(!e||e.querySelector(".whats-included-title"))return;let t=e.querySelector(".whats-included-label");if(!t)return;let i=document.createElement("p");i.className="whats-included-title",i.innerHTML=t.innerHTML,t.replaceWith(i);let{whatsIncludedLabel:n,eduDisclaimer:o}=this.card.placeholders??{},c=document.createElement(n?.trim()?"h4":"p");if(c.className="whats-included-label",c.textContent=n??"",i.after(c),e.querySelectorAll(":scope .section h4").forEach(s=>{let l=document.createElement("p");l.innerHTML=s.innerHTML,s.replaceWith(l)}),o){let s=document.createElement("div");s.className="whats-included-disclaimer",s.innerHTML=o,e.append(s)}}async waitForContentFonts(){let e=[this.card.querySelector('[slot="heading-xs"]'),this.card.querySelector('[slot="body-xs"]')].filter(Boolean);document.fonts?.load&&await Promise.all(e.map(t=>{let i=window.getComputedStyle(t),n=`${i.fontWeight} ${i.fontSize} ${i.fontFamily}`;return document.fonts.load(n,t.textContent).catch(()=>null)})),await document.fonts?.ready}async syncHeights(){if(this.card.heightSync===!1){this.clearSyncedHeights(this.card);return}await this.waitForContentFonts(),await new Promise(s=>requestAnimationFrame(s)),await new Promise(s=>requestAnimationFrame(s));let e=this.getContainer();if(!e||this.card.getBoundingClientRect().width<=2)return;let t=this.card.variant,i=wr,n=[...e.querySelectorAll(`merch-card[variant="${t}"]`)].filter(s=>s.getBoundingClientRect().width>2&&s.variantLayout?.card?.heightSync!==!1);if(!window.matchMedia(_n).matches){n.forEach(s=>this.clearSyncedHeights(s));return}let o=new Map;for(let s of n){let l=o.get(s.offsetTop)??[];l.push(s),o.set(s.offsetTop,l)}let c=(s,l)=>s.reduce((h,m)=>{let b=l(m);return b?Math.max(h,parseInt(getComputedStyle(b).height)||0):h},0);for(let s of o.values()){if(s.forEach(u=>this.clearSyncedHeights(u)),s.length<2)continue;let l=s.some(Mn);s.forEach(u=>u.toggleAttribute("stacked",l));let h=s.map(u=>u.querySelector(kr)&&parseInt(getComputedStyle(u.querySelector(kr)).height)||0),m=Math.max(0,...h);m>0&&s.forEach((u,w)=>{let T=m-h[w];T>0&&u.style.setProperty(Ia,`${T}px`)});for(let u of jt){let w=c(s,T=>T.shadowRoot?.querySelector(u.selector));w>0&&s.forEach(T=>T.style.setProperty(u.prop,`${w}px`))}let b=c(s,u=>u.shadowRoot?.querySelector(".top-card"));b>0&&s.forEach(u=>u.style.setProperty(i,`${b}px`))}}clearSyncedHeights(e){e.removeAttribute("stacked"),e.style.removeProperty(wr),e.style.removeProperty(Ia),jt.forEach(t=>e.style.removeProperty(t.prop))}resyncOnReflow(){let e=this.boxOf(this.card).width;if(e<=2)return;let t=(n,o=this.card)=>this.heightOf(o?.querySelector(n)),i=[Math.round(e),t('[slot="body-xs"]'),t(kr),t('[slot="heading-m"] span[is="inline-price"]'),t('[slot="heading-m"] :is(.price-legal, [data-template="legal"])'),t(".license-zone",this.card.shadowRoot),t(".add-on",this.card.shadowRoot)].join(":");i!==this.lastSyncKey&&(this.lastSyncKey=i,this.syncHeights())}connectedCallbackHook(){this.card&&(this.card.addEventListener(ot,p(this,wt)),this.card.addEventListener(O,this.updatePriceQuantity),this.card.addEventListener(H,p(this,yt)),this.observeReflow(this.card,this.card.querySelector('[slot="body-xs"]')))}disconnectedCallbackHook(){this.card?.removeEventListener(O,this.updatePriceQuantity),this.card?.removeEventListener(H,p(this,yt)),k(this,N,vt).call(this),this.disconnectReflow(),this.card?.removeEventListener(ot,p(this,wt))}get quantitySelectEl(){return this.card.querySelector("merch-quantity-select")}get licenseOptions(){let e=this.quantitySelectEl;if(!e)return null;let t=parseInt(e.getAttribute("min"),10),i=parseInt(e.getAttribute("max"),10),n=parseInt(e.getAttribute("step"),10)||1;if(Number.isNaN(t)||Number.isNaN(i)||i<t||n<1)return null;let o=[];for(let c=t;c<=i;c+=n)o.push(String(c));return o}licenseLabel(e){let t=this.quantitySelectEl?.getAttribute("title")||this.card.placeholders?.licenseLabel||"",[i,n]=t.split("|").map(o=>o.trim());return Number(e)===1?i:n||i}get hasLicenseSelector(){return(this.licenseOptions?.length??0)>0}get currentLicenseValue(){let e=this.licenseOptions;if(!e?.length)return null;if(this.licenseQty!=null)return this.licenseQty;let t=this.quantitySelectEl?.getAttribute("default-value");return t!=null&&e.includes(t)?t:e[0]}renderLicenseSelector(){if(!this.hasLicenseSelector)return Y`<slot name="quantity-select"></slot>`;let e=this.licenseOptions,t=this.currentLicenseValue,i=!!this.licenseOpen,n=this.licenseLabel(Number(t)),o=this.card.title,c=o?"license-select-product license-select-label":"license-select-label";return Y`
             <div class="license-select" ?data-open=${i}>
-                ${o?K`<span id="license-select-product" hidden
+                ${o?Y`<span id="license-select-product" hidden
                           >${o}</span
-                      >`:ye}
+                      >`:fe}
                 <div
                     class="license-select-trigger"
                     role="combobox"
@@ -6024,12 +6024,12 @@ ${j(wt)} {
                     aria-expanded=${i?"true":"false"}
                     aria-controls="license-popover"
                     aria-labelledby=${c}
-                    aria-activedescendant=${i?`license-option-${this.licenseHighlightedIndex}`:ye}
+                    aria-activedescendant=${i?`license-option-${this.licenseHighlightedIndex}`:fe}
                     @click=${this.toggleLicensePopover}
-                    @keydown=${h(this,tr)}
+                    @keydown=${p(this,Vt)}
                 >
                     <span class="license-select-trigger-text">
-                        <span class="license-select-value">${r}</span>
+                        <span class="license-select-value">${t}</span>
                         <span
                             class="license-select-label"
                             id="license-select-label"
@@ -6056,7 +6056,7 @@ ${j(wt)} {
                         @click=${this.toggleLicensePopover}
                     >
                         <span class="license-select-trigger-text">
-                            <span class="license-select-value">${r}</span>
+                            <span class="license-select-value">${t}</span>
                             <span class="license-select-label">${n}</span>
                         </span>
                         <span
@@ -6065,12 +6065,12 @@ ${j(wt)} {
                             style="transform: rotate(180deg);"
                         ></span>
                     </li>
-                    ${e.map((s,l)=>K`
+                    ${e.map((s,l)=>Y`
                             <li
-                                class="license-select-option ${l===this.licenseHighlightedIndex?"highlighted":""}${s===r?" selected":""}"
+                                class="license-select-option ${l===this.licenseHighlightedIndex?"highlighted":""}${s===t?" selected":""}"
                                 id="license-option-${l}"
                                 role="option"
-                                aria-selected=${s===r?"true":"false"}
+                                aria-selected=${s===t?"true":"false"}
                                 @click=${()=>this.selectLicenseQty(s)}
                                 @mouseenter=${()=>{this.licenseHighlightedIndex=l,this.card.requestUpdate()}}
                             >
@@ -6079,7 +6079,7 @@ ${j(wt)} {
                         `)}
                 </ul>
             </div>
-        `}renderLayout(){let e=!!this.expanded;return K`
+        `}renderLayout(){let e=!!this.expanded;return Y`
             <div class="top-card">
                 <div class="mnemonic">
                     <slot name="icons"></slot>
@@ -6096,24 +6096,24 @@ ${j(wt)} {
                     </div>
                     <slot name="promo-text"></slot>
                 </div>
-                ${this.hasLicenseSelector||this.hasCallout||this.hasQuantitySelect?K`<div class="license-zone">
+                ${this.hasLicenseSelector||this.hasCallout||this.hasQuantitySelect?Y`<div class="license-zone">
                           ${this.renderLicenseSelector()}
-                          ${this.hasCallout?K`<div class="callout">
+                          ${this.hasCallout?Y`<div class="callout">
                                     <slot name="callout-content"></slot>
-                                </div>`:ye}
-                      </div>`:ye}
-                ${this.hasAddOn?K`<div
+                                </div>`:fe}
+                      </div>`:fe}
+                ${this.hasAddOn?Y`<div
                           class="add-on"
                           ?data-addon-grey=${this.addonBackground==="grey"}
                       >
                           <slot name="addon"></slot>
-                      </div>`:ye}
+                      </div>`:fe}
                 <footer>
                     <slot name="footer"></slot>
                 </footer>
                 ${this.secureLabel}
             </div>
-            ${this.hasWhatsIncluded?K`
+            ${this.hasWhatsIncluded?Y`
                       <button
                           class="whats-included-toggle"
                           type="button"
@@ -6136,12 +6136,12 @@ ${j(wt)} {
                       >
                           <slot name="whats-included"></slot>
                       </div>
-                  `:ye}
-            ${this.hasEduDisclaimer?K`<div class="edu-disclaimer">
+                  `:fe}
+            ${this.hasEduDisclaimer?Y`<div class="edu-disclaimer">
                       <slot name="edu-disclaimer"></slot>
-                  </div>`:ye}
+                  </div>`:fe}
             <slot></slot>
-        `}};J=new WeakMap,we=new WeakMap,At=new WeakMap,Tt=new WeakMap,N=new WeakSet,fi=function(){let e=this.card.offsetTop,r=Array.from(this.getContainer()?.querySelectorAll(`merch-card[variant="${this.card.variant}"]`)??[]).filter(i=>i.getBoundingClientRect().width>2&&i.offsetTop===e);return r.length?r:[this.card]},Et=function(){h(this,J)&&(document.removeEventListener("mousedown",h(this,J)),g(this,J,null))},vi=function(){let e=this.licenseOptions?.indexOf(this.currentLicenseValue);return e>0?e:0},St=function(){this.licenseOpen=!0,this.licenseHighlightedIndex=S(this,N,vi).call(this),h(this,J)||(g(this,J,e=>{e.composedPath().includes(this.card)||(this.licenseOpen=!1,this.card.requestUpdate(),S(this,N,Et).call(this))}),document.addEventListener("mousedown",h(this,J)))},Fr=function(){this.licenseOpen=!1,S(this,N,Et).call(this)},tr=new WeakMap,d(rr,"variantStyle",vo`
+        `}};ee=new WeakMap,yt=new WeakMap,wt=new WeakMap,N=new WeakSet,Ba=function(){let e=this.card.offsetTop,t=Array.from(this.getContainer()?.querySelectorAll(`merch-card[variant="${this.card.variant}"]`)??[]).filter(i=>i.getBoundingClientRect().width>2&&i.offsetTop===e);return t.length?t:[this.card]},vt=function(){p(this,ee)&&(document.removeEventListener("mousedown",p(this,ee)),g(this,ee,null))},Ha=function(){let e=this.licenseOptions?.indexOf(this.currentLicenseValue);return e>0?e:0},bt=function(){this.licenseOpen=!0,this.licenseHighlightedIndex=k(this,N,Ha).call(this),p(this,ee)||(g(this,ee,e=>{e.composedPath().includes(this.card)||(this.licenseOpen=!1,this.card.requestUpdate(),k(this,N,vt).call(this))}),document.addEventListener("mousedown",p(this,ee)))},Er=function(){this.licenseOpen=!1,k(this,N,vt).call(this)},Vt=new WeakMap,d(Wt,"variantStyle",An`
         :host([variant='pro']) {
             display: flex;
             flex-direction: column;
@@ -6214,14 +6214,14 @@ ${j(wt)} {
                publishes the row's max .top-card height here as min-height so
                shorter cards match; content-box, so the height maps straight. */
             flex: 0 0 auto;
-            min-height: var(${kt(Dr)}, auto);
+            min-height: var(${ft(wr)}, auto);
         }
 
         :host([variant='pro']) .mnemonic {
             display: flex;
             align-items: center;
             gap: 12px;
-            min-height: var(${kt(Jt[0].prop)}, auto);
+            min-height: var(${ft(jt[0].prop)}, auto);
         }
 
         :host([variant='pro']) ::slotted([slot='icons']) {
@@ -6247,7 +6247,7 @@ ${j(wt)} {
             /* Hold the row's tallest description so the price starts at the same
                height everywhere. The slack goes to the footer margin, not here. */
             flex: 0 0 auto;
-            min-height: var(${kt(Jt[1].prop)}, auto);
+            min-height: var(${ft(jt[1].prop)}, auto);
         }
 
         :host([variant='pro']) ::slotted([slot='heading-xs']) {
@@ -6666,7 +6666,7 @@ ${j(wt)} {
         }
 
         /* C2 desktop breakpoint: toggle disappears, features-zone is always visible inline */
-        @media screen and ${kt(re)} {
+        @media screen and ${ft(re)} {
             :host([variant='pro']) .whats-included-toggle {
                 display: none;
             }
@@ -6689,7 +6689,7 @@ ${j(wt)} {
             margin: unset;
         }
 
-        @media screen and ${kt(x)} {
+        @media screen and ${ft(x)} {
             :host([variant='pro'][size='edu']) {
                 flex-direction: row;
                 gap: 8px;
@@ -6719,7 +6719,7 @@ ${j(wt)} {
                 flex: 0 0 auto;
             }
         }
-    `);var Ct=rr;import{html as Br,css as wo}from"./lit-all.min.js";var bi=`
+    `);var xt=Wt;import{createTag as Ua}from"./commerce.js";import{html as Cr,css as Nn}from"./lit-all.min.js";var Rn=["m10,18.75c-4.8252,0-8.75-3.9248-8.75-8.75S5.1748,1.25,10,1.25s8.75,3.9248,8.75,8.75-3.9248,8.75-8.75,8.75Zm0-16c-3.99805,0-7.25,3.25195-7.25,7.25s3.25195,7.25,7.25,7.25,7.25-3.25195,7.25-7.25-3.25195-7.25-7.25-7.25Z","m10.00064,5.26036c.23065-.00813.45538.07387.62661.22862.33033.36505.33033.92102,0,1.28607-.16935.15851-.39483.24308-.62664.23504-.23635.00948-.46589-.08035-.63302-.24775-.16207-.1679-.24916-.39432-.24137-.62755-.01238-.23497.06959-.46515.2277-.6394.17358-.16474.40786-.24988.64671-.23503Z","m10,15.0625c-.41406,0-.75-.33594-.75-.75v-4.83496c0-.41406.33594-.75.75-.75s.75.33594.75.75v4.83496c0,.41406-.33594.75-.75.75Z"],te=(a,r)=>{let e=r?` fill="${r}"`:"",t=Rn.map(i=>`<path${e} d="${i}"/>`).join("");return`url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" height="${a}" width="${a}">${t}</svg>')`};var qa=`
 :root {
   --consonant-merch-card-product-width: 300px;
 }
@@ -6860,7 +6860,7 @@ merch-card-collection.product merch-card {
 }
 
 /* desktop */
-@media screen and ${k} {
+@media screen and ${E} {
   :root {
     --consonant-merch-card-product-width: 378px;
   }
@@ -6903,7 +6903,7 @@ merch-card[variant="product"] .merch-short-description .icon-button {
     align-items: center;
     justify-content: center;
     vertical-align: middle;
-    background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" height="14" width="14"><path d="M7 .778A6.222 6.222 0 1 0 13.222 7 6.222 6.222 0 0 0 7 .778zM6.883 2.45a1.057 1.057 0 0 1 1.113.998q.003.05.001.1a1.036 1.036 0 0 1-1.114 1.114A1.052 1.052 0 0 1 5.77 3.547 1.057 1.057 0 0 1 6.784 2.45q.05-.002.1.001zm1.673 8.05a.389.389 0 0 1-.39.389H5.834a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h.388V7h-.389a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h1.555a.389.389 0 0 1 .389.39v3.5h.389a.389.389 0 0 1 .389.388z"/></svg>');
+    background-image: ${te(14)};
     background-size: 18px;
     background-repeat: no-repeat;
     background-position: center;
@@ -6949,7 +6949,7 @@ merch-card[variant="product"] .merch-short-description .icon-button.tooltip-visi
     display: block;
 }
 
-@media screen and ${O} {
+@media screen and ${R} {
     merch-card[variant="product"] .merch-short-description {
         display: inline-block;
     }
@@ -6978,15 +6978,15 @@ merch-card[variant="product"] .merch-short-description .icon-button.tooltip-visi
     }
 }
 
-`;var xi={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},prices:{tag:"p",slot:"heading-xs"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},shortDescription:{tag:"div",slot:"short-description"},mnemonics:{size:"l"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},secureLabel:!0,planType:!0,addon:!0,addonBackground:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"color-yellow-300-variation"},allowedBadgeColors:["color-yellow-300-variation","color-gray-300-variation","color-gray-700-variation","color-green-900-variation","gradient-purple-blue"],allowedBorderColors:["color-yellow-300-variation","color-gray-300-variation","color-green-900-variation","gradient-purple-blue"],borderColor:{attribute:"border-color"},whatsIncluded:{tag:"div",slot:"whats-included"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},Y,Ue=class extends v{constructor(e){super(e);f(this,Y);this.postCardUpdateHook=this.postCardUpdateHook.bind(this),this.updatePriceQuantity=this.updatePriceQuantity.bind(this)}getGlobalCSS(){return bi}priceOptionsProvider(e,r){e.dataset.template===_&&(r.displayPlanType=this.card?.settings?.displayPlanType??!1,(e.dataset.template==="strikethrough"||e.dataset.template==="price")&&(r.displayPerUnit=!1))}adjustProductBodySlots(){if(this.card.getBoundingClientRect().width===0)return;["heading-xs","body-xxs","body-xs","promo-text","callout-content","addon","body-lower"].forEach(r=>this.updateCardElementMinHeight(this.card.shadowRoot.querySelector(`slot[name="${r}"]`),r))}renderLayout(){return Br` ${this.badge}
+`;var ja={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},prices:{tag:"p",slot:"heading-xs"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},shortDescription:{tag:"div",slot:"short-description"},mnemonics:{size:"l"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},secureLabel:!0,planType:!0,addon:!0,addonBackground:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"color-yellow-300-variation"},allowedBadgeColors:["color-yellow-300-variation","color-gray-300-variation","color-gray-700-variation","color-green-900-variation","gradient-purple-blue"],allowedBorderColors:["color-yellow-300-variation","color-gray-300-variation","color-green-900-variation","gradient-purple-blue"],borderColor:{attribute:"border-color"},whatsIncluded:{tag:"div",slot:"whats-included"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},Q,De=class extends f{constructor(e){super(e);v(this,Q);this.postCardUpdateHook=this.postCardUpdateHook.bind(this),this.updatePriceQuantity=this.updatePriceQuantity.bind(this)}getGlobalCSS(){return qa}priceOptionsProvider(e,t){e.dataset.template===_&&(t.displayPlanType=this.card?.settings?.displayPlanType??!1,(e.dataset.template==="strikethrough"||e.dataset.template==="price")&&(t.displayPerUnit=!1))}adjustProductBodySlots(){if(this.card.getBoundingClientRect().width===0)return;["heading-xs","body-xxs","body-xs","promo-text","callout-content","addon","body-lower"].forEach(t=>this.updateCardElementMinHeight(this.card.shadowRoot.querySelector(`slot[name="${t}"]`),t))}renderLayout(){return Cr` ${this.badge}
             <div class="body" aria-live="polite">
                 <slot name="icons"></slot>
                 <slot name="heading-xs"></slot>
-                ${this.promoBottom?"":Br`<slot name="promo-text"></slot>`}
+                ${this.promoBottom?"":Cr`<slot name="promo-text"></slot>`}
                 <slot name="body-xs"></slot>
                 <slot name="short-description"></slot>
                 <slot name="addon"></slot>
-                ${this.promoBottom?Br`<slot name="promo-text"></slot>`:""}
+                ${this.promoBottom?Cr`<slot name="promo-text"></slot>`:""}
                 <slot name="whats-included"></slot>
                 <slot name="callout-content"></slot>
                 <slot name="quantity-select"></slot>
@@ -6994,7 +6994,7 @@ merch-card[variant="product"] .merch-short-description .icon-button.tooltip-visi
                 <slot name="badge"></slot>
             </div>
             <hr />
-            ${this.secureLabelFooter}`}connectedCallbackHook(){this.handleResize=()=>{h(this,Y)&&cancelAnimationFrame(h(this,Y)),g(this,Y,requestAnimationFrame(()=>{g(this,Y,null),this.postCardUpdateHook()}))},this.adjustShortDescriptionBound=this.adjustShortDescription.bind(this),window.addEventListener("resize",this.handleResize),this.card.addEventListener(D,this.updatePriceQuantity),this.card.addEventListener(ge,this.adjustShortDescriptionBound)}disconnectedCallbackHook(){this.handleResize&&(window.removeEventListener("resize",this.handleResize),this.handleResize=null),h(this,Y)&&(cancelAnimationFrame(h(this,Y)),g(this,Y,null)),this.card.removeEventListener(D,this.updatePriceQuantity),this.card.removeEventListener(ge,this.adjustShortDescriptionBound)}adjustShortDescription(){let e=this.card.querySelector('[slot="short-description"]');if(!e?.textContent?.trim())return;let r=this.card.querySelector('span[data-template="legal"]');if(!r)return;this.card.querySelector(".merch-short-description")?.remove();let i=document.createElement("span");i.className="merch-short-description",i.innerHTML=e.innerHTML,i.querySelectorAll("p").forEach(n=>n.replaceWith(...n.childNodes)),i.querySelectorAll(".icon-button").forEach(n=>{n.dataset.eventsWired||(n.dataset.eventsWired="1",["mouseenter","focus"].forEach(o=>n.addEventListener(o,()=>n.classList.add("tooltip-visible"))),["mouseleave","blur"].forEach(o=>n.addEventListener(o,()=>n.classList.remove("tooltip-visible"))),n.addEventListener("keydown",o=>{o.key==="Escape"&&n.classList.remove("tooltip-visible")}))}),r.after(i),e.hidden=!0}async postCardUpdateHook(){this.card.isConnected&&(this.adjustAddon(),E.isMobile||this.adjustProductBodySlots(),this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook())}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.mainPrice;if(!e)return;let r=e.cloneNode(!0);if(await e.onceSettled(),!e?.options)return;e.options.displayTax&&(e.dataset.displayTax="false"),e.options.displayPlanType&&(e.dataset.displayPlanType="false"),r.setAttribute("data-template","legal"),r.dataset.displayPerUnit="false",e.dataset.template==="optical"&&(r.dataset.displayPlanType="false"),e.closest('[slot="heading-xs"]').appendChild(r),await r.onceSettled()}catch{}}get headingXSSlot(){return this.card.shadowRoot.querySelector('slot[name="heading-xs"]').assignedElements()[0]}get mainPrice(){let e=`[slot="heading-xs"] ${y}`;return this.card.querySelector(`${e}[data-template="price"], ${e}[data-template="optical"]`)}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}toggleAddon(e){let r=this.mainPrice,i=this.headingXSSlot;if(!r&&i){let n=e?.getAttribute("plan-type"),o=null;if(e&&n&&(o=e.querySelector(`p[data-plan-type="${n}"]`)?.querySelector('span[is="inline-price"]')),this.card.querySelectorAll('p[slot="heading-xs"]').forEach(c=>c.remove()),e.checked){if(o){let c=P("p",{class:"addon-heading-xs-price-addon",slot:"heading-xs"},o.innerHTML);this.card.appendChild(c)}}else{let c=P("p",{class:"card-heading",id:"free",slot:"heading-xs"},"Free");this.card.appendChild(c)}}}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;let r=this.mainPrice,i=this.card.planType;r&&(await r.onceSettled?.(),i=r.value?.[0]?.planType),i&&(e.planType=i)}};Y=new WeakMap,d(Ue,"variantStyle",wo`
+            ${this.secureLabelFooter}`}connectedCallbackHook(){this.handleResize=()=>{p(this,Q)&&cancelAnimationFrame(p(this,Q)),g(this,Q,requestAnimationFrame(()=>{g(this,Q,null),this.postCardUpdateHook()}))},this.adjustShortDescriptionBound=this.adjustShortDescription.bind(this),window.addEventListener("resize",this.handleResize),this.card.addEventListener(O,this.updatePriceQuantity),this.card.addEventListener(pe,this.adjustShortDescriptionBound)}disconnectedCallbackHook(){this.handleResize&&(window.removeEventListener("resize",this.handleResize),this.handleResize=null),p(this,Q)&&(cancelAnimationFrame(p(this,Q)),g(this,Q,null)),this.card.removeEventListener(O,this.updatePriceQuantity),this.card.removeEventListener(pe,this.adjustShortDescriptionBound)}adjustShortDescription(){let e=this.card.querySelector('[slot="short-description"]');if(!e?.textContent?.trim())return;let t=this.card.querySelector('span[data-template="legal"]');if(!t)return;this.card.querySelector(".merch-short-description")?.remove();let i=document.createElement("span");i.className="merch-short-description",i.innerHTML=e.innerHTML,i.querySelectorAll("p").forEach(n=>n.replaceWith(...n.childNodes)),i.querySelectorAll(".icon-button").forEach(n=>{n.dataset.eventsWired||(n.dataset.eventsWired="1",["mouseenter","focus"].forEach(o=>n.addEventListener(o,()=>n.classList.add("tooltip-visible"))),["mouseleave","blur"].forEach(o=>n.addEventListener(o,()=>n.classList.remove("tooltip-visible"))),n.addEventListener("keydown",o=>{o.key==="Escape"&&n.classList.remove("tooltip-visible")}))}),t.after(i),e.hidden=!0}async postCardUpdateHook(){this.card.isConnected&&(this.adjustAddon(),C.isMobile||this.adjustProductBodySlots(),this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook())}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.mainPrice;if(!e)return;let t=e.cloneNode(!0);if(await e.onceSettled(),!e?.options)return;e.options.displayTax&&(e.dataset.displayTax="false"),e.options.displayPlanType&&(e.dataset.displayPlanType="false"),t.setAttribute("data-template","legal"),t.dataset.displayPerUnit="false",e.dataset.template==="optical"&&(t.dataset.displayPlanType="false"),e.closest('[slot="heading-xs"]').appendChild(t),await t.onceSettled()}catch{}}get headingXSSlot(){return this.card.shadowRoot.querySelector('slot[name="heading-xs"]').assignedElements()[0]}get mainPrice(){let e=`[slot="heading-xs"] ${y}`;return this.card.querySelector(`${e}[data-template="price"], ${e}[data-template="optical"]`)}updatePriceQuantity({detail:e}){!this.mainPrice||!e?.option||(this.mainPrice.dataset.quantity=e.option)}toggleAddon(e){let t=this.mainPrice,i=this.headingXSSlot;if(!t&&i){let n=e?.getAttribute("plan-type"),o=null;if(e&&n&&(o=e.querySelector(`p[data-plan-type="${n}"]`)?.querySelector('span[is="inline-price"]')),this.card.querySelectorAll('p[slot="heading-xs"]').forEach(c=>c.remove()),e.checked){if(o){let c=Ua("p",{class:"addon-heading-xs-price-addon",slot:"heading-xs"},o.innerHTML);this.card.appendChild(c)}}else{let c=Ua("p",{class:"card-heading",id:"free",slot:"heading-xs"},"Free");this.card.appendChild(c)}}}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;let t=this.mainPrice,i=this.card.planType;t&&(await t.onceSettled?.(),i=t.value?.[0]?.planType),i&&(e.planType=i)}};Q=new WeakMap,d(De,"variantStyle",Nn`
         :host([variant='product']) {
             background:
                 linear-gradient(white, white) padding-box,
@@ -7046,7 +7046,7 @@ merch-card[variant="product"] .merch-short-description .icon-button.tooltip-visi
             color: rgb(80, 80, 80);
             line-height: var(--consonant-merch-card-detail-xs-line-height);
         }
-    `);import{html as ko,css as Eo}from"./lit-all.min.js";var yi=`
+    `);import{html as $n,css as On}from"./lit-all.min.js";var Ga=`
 merch-card[variant="brand-concierge-product"] {
     width: 100%;
     min-width: 248px;
@@ -7128,7 +7128,7 @@ merch-card[variant="brand-concierge-product"] [slot="heading-xs"] .price-plan-ty
     display: block;
     margin-inline-start: 0;
 }
-`;var wi={cardName:{attribute:"name"},mnemonics:{size:"l"},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","gradient-purple-blue"],title:{tag:"h3",slot:"heading-s"},prices:{tag:"p",slot:"heading-xs"},planType:!0,promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"m"},style:"consonant"},je=class extends v{getGlobalCSS(){return yi}priceOptionsProvider(t,e){t.dataset.template===_&&(e.displayPlanType=this.card?.settings?.displayPlanType??!1)}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let t=this.card.querySelector(`[slot="heading-xs"] ${y}[data-template="price"]`);if(!t)return;let e=t.cloneNode(!0);if(await t.onceSettled(),!t.options)return;t.options.displayPerUnit&&(t.dataset.displayPerUnit="false"),t.options.displayTax&&(t.dataset.displayTax="false"),t.options.displayPlanType&&(t.dataset.displayPlanType="false"),e.setAttribute("data-template","legal"),t.parentNode.insertBefore(e,t.nextSibling),await e.onceSettled()}catch{}}async postCardUpdateHook(){this.card.isConnected&&(this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook())}renderLayout(){return ko` ${this.badge}
+`;var Va={cardName:{attribute:"name"},mnemonics:{size:"l"},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","gradient-purple-blue"],title:{tag:"h3",slot:"heading-s"},prices:{tag:"p",slot:"heading-xs"},planType:!0,promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"m"},style:"consonant"},Ie=class extends f{getGlobalCSS(){return Ga}get headingSelector(){return'[slot="heading-s"]'}priceOptionsProvider(r,e){r.dataset.template===_&&(e.displayPlanType=this.card?.settings?.displayPlanType??!1)}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let r=this.card.querySelector(`[slot="heading-xs"] ${y}[data-template="price"]`);if(!r)return;let e=r.cloneNode(!0);if(await r.onceSettled(),!r.options)return;r.options.displayPerUnit&&(r.dataset.displayPerUnit="false"),r.options.displayTax&&(r.dataset.displayTax="false"),r.options.displayPlanType&&(r.dataset.displayPlanType="false"),e.setAttribute("data-template","legal"),r.parentNode.insertBefore(e,r.nextSibling),await e.onceSettled()}catch{}}async postCardUpdateHook(){this.card.isConnected&&(this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook())}renderLayout(){return $n` ${this.badge}
             <div class="body">
                 <slot name="icons"></slot>
                 <slot name="badge"></slot>
@@ -7138,7 +7138,7 @@ merch-card[variant="brand-concierge-product"] [slot="heading-xs"] .price-plan-ty
                 <slot name="body-xs"></slot>
             </div>
             <footer><slot name="footer"></slot></footer>
-            <slot></slot>`}};d(je,"variantStyle",Eo`
+            <slot></slot>`}};d(Ie,"variantStyle",On`
         :host([variant='brand-concierge-product']) {
             font-weight: 400;
             background:
@@ -7156,7 +7156,7 @@ merch-card[variant="brand-concierge-product"] [slot="heading-xs"] .price-plan-ty
             padding: 0px 16px 16px;
             gap: 8px;
         }
-    `);import{html as Hr,css as So}from"./lit-all.min.js";var ki=`
+    `);import{html as Sr,css as Dn}from"./lit-all.min.js";var Wa=`
 :root {
   --consonant-merch-card-segment-width: 378px;
 }
@@ -7213,7 +7213,7 @@ merch-card[variant="segment"] {
 }
 
 /* Mobile */
-@media screen and ${C} {
+@media screen and ${S} {
   :root {
     --consonant-merch-card-segment-width: 276px;
   }
@@ -7235,7 +7235,7 @@ merch-card[variant="segment"] {
 }
 
 /* desktop */
-@media screen and ${k} {
+@media screen and ${E} {
   :root {
     --consonant-merch-card-segment-width: 276px;
   }
@@ -7296,21 +7296,21 @@ merch-card-collection.segment merch-card {
     width: auto;
     height: 100%;
 }
-`;var Ei={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},prices:{tag:"p",slot:"heading-xs"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},callout:{tag:"div",slot:"callout-content"},planType:!0,secureLabel:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"color-red-700-variation"},allowedBadgeColors:["color-yellow-300-variation","color-gray-300-variation","color-gray-700-variation","color-green-900-variation","color-red-700-variation","gradient-purple-blue"],allowedBorderColors:["color-yellow-300-variation","color-gray-300-variation","color-green-900-variation","color-red-700-variation","gradient-purple-blue"],borderColor:{attribute:"border-color"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},Ge=class extends v{constructor(t){super(t)}priceOptionsProvider(t,e){t.dataset.template===_&&(e.displayPlanType=this.card?.settings?.displayPlanType??!1,(t.dataset.template==="strikethrough"||t.dataset.template==="price")&&(e.displayPerUnit=!1))}getGlobalCSS(){return ki}get badgeElement(){return this.card.querySelector('[slot="badge"]')}get mainPrice(){return this.card.querySelector(`[slot="heading-xs"] ${y}[data-template="price"]`)}async postCardUpdateHook(){this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook()}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let t=this.mainPrice;if(!t)return;let e=t.cloneNode(!0);if(await t.onceSettled(),!t?.options)return;t.options.displayTax&&(t.dataset.displayTax="false"),t.options.displayPlanType&&(t.dataset.displayPlanType="false"),e.setAttribute("data-template","legal"),e.dataset.displayPerUnit="false",t.parentNode.insertBefore(e,t.nextSibling),await e.onceSettled()}catch{}}renderLayout(){return Hr`
+`;var Ka={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},prices:{tag:"p",slot:"heading-xs"},promoText:{tag:"p",slot:"promo-text"},description:{tag:"div",slot:"body-xs"},callout:{tag:"div",slot:"callout-content"},planType:!0,secureLabel:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"color-red-700-variation"},allowedBadgeColors:["color-yellow-300-variation","color-gray-300-variation","color-gray-700-variation","color-green-900-variation","color-red-700-variation","gradient-purple-blue"],allowedBorderColors:["color-yellow-300-variation","color-gray-300-variation","color-green-900-variation","color-red-700-variation","gradient-purple-blue"],borderColor:{attribute:"border-color"},ctas:{slot:"footer",size:"m"},style:"consonant",perUnitLabel:{tag:"span",slot:"per-unit-label"}},Fe=class extends f{constructor(r){super(r)}priceOptionsProvider(r,e){r.dataset.template===_&&(e.displayPlanType=this.card?.settings?.displayPlanType??!1,(r.dataset.template==="strikethrough"||r.dataset.template==="price")&&(e.displayPerUnit=!1))}getGlobalCSS(){return Wa}get badgeElement(){return this.card.querySelector('[slot="badge"]')}get mainPrice(){return this.card.querySelector(`[slot="heading-xs"] ${y}[data-template="price"]`)}async postCardUpdateHook(){this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook()}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let r=this.mainPrice;if(!r)return;let e=r.cloneNode(!0);if(await r.onceSettled(),!r?.options)return;r.options.displayTax&&(r.dataset.displayTax="false"),r.options.displayPlanType&&(r.dataset.displayPlanType="false"),e.setAttribute("data-template","legal"),e.dataset.displayPerUnit="false",r.parentNode.insertBefore(e,r.nextSibling),await e.onceSettled()}catch{}}renderLayout(){return Sr`
             ${this.badge}
             <div class="body">
                 <slot name="heading-xs"></slot>
                 <slot name="body-xxs"></slot>
-                ${this.promoBottom?"":Hr`<slot name="promo-text"></slot
+                ${this.promoBottom?"":Sr`<slot name="promo-text"></slot
                           ><slot name="callout-content"></slot>`}
                 <slot name="body-xs"></slot>
-                ${this.promoBottom?Hr`<slot name="promo-text"></slot
+                ${this.promoBottom?Sr`<slot name="promo-text"></slot
                           ><slot name="callout-content"></slot>`:""}
                 <slot name="badge"></slot>
             </div>
             <hr />
             ${this.secureLabelFooter}
-        `}};d(Ge,"variantStyle",So`
+        `}};d(Fe,"variantStyle",Dn`
         :host([variant='segment']) {
             min-height: 214px;
             background:
@@ -7321,7 +7321,7 @@ merch-card-collection.segment merch-card {
         :host([variant='segment']) ::slotted(h3[slot='heading-xs']) {
             max-width: var(--consonant-merch-card-heading-xs-max-width, 100%);
         }
-    `);import{html as Co,css as Ao}from"./lit-all.min.js";var Si=`
+    `);import{html as In,css as Fn}from"./lit-all.min.js";var Ya=`
 
     merch-card[variant='media'] {
         border: 0;
@@ -7434,7 +7434,7 @@ merch-card-collection.segment merch-card {
         width: 700px;
     }
 
-`;var Ci={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"body-xxs"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"m"},backgroundImage:{tag:"div",slot:"bg-image"},style:"consonant"},Ve=class extends v{constructor(t){super(t)}getGlobalCSS(){return Si}removeFocusFromModalClose(){let t=this.card.closest(".dialog-modal");t&&t.querySelector(".dialog-close")?.blur()}async postCardUpdateHook(){this.removeFocusFromModalClose(),await super.postCardUpdateHook()}renderLayout(){return Co`
+`;var Qa={cardName:{attribute:"name"},title:{tag:"h3",slot:"heading-xs"},subtitle:{tag:"p",slot:"body-xxs"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"m"},backgroundImage:{tag:"div",slot:"bg-image"},style:"consonant"},Be=class extends f{constructor(r){super(r)}getGlobalCSS(){return Ya}removeFocusFromModalClose(){let r=this.card.closest(".dialog-modal");r&&r.querySelector(".dialog-close")?.blur()}async postCardUpdateHook(){this.removeFocusFromModalClose(),await super.postCardUpdateHook()}renderLayout(){return In`
             <div class="media-row">
                 <div class="text">
                     <slot name="body-xxs"></slot>
@@ -7446,7 +7446,7 @@ merch-card-collection.segment merch-card {
                     <slot name="bg-image"></slot>
                 </div>
             </div>
-        `}};d(Ve,"variantStyle",Ao`
+        `}};d(Be,"variantStyle",Fn`
         :host([variant='media']) .media-row {
             display: flex;
             gap: 24px;
@@ -7475,7 +7475,7 @@ merch-card-collection.segment merch-card {
                 gap: 40px;
             }
         }
-    `);import{html as qr,css as To}from"./lit-all.min.js";var Ai=`
+    `);import{html as Ar,css as Bn}from"./lit-all.min.js";var Za=`
 :root {
   --consonant-merch-card-special-offers-width: 302px;
 	--merch-card-collection-card-width: var(--consonant-merch-card-special-offers-width);
@@ -7529,7 +7529,7 @@ merch-card[variant="special-offers"] .price-plan-type {
   display: contents;
 }
 
-@media screen and ${C} {
+@media screen and ${S} {
   :root {
     --consonant-merch-card-special-offers-width: 302px;
   }
@@ -7551,7 +7551,7 @@ merch-card[variant="special-offers"] .price-plan-type {
 }
 
 /* desktop */
-@media screen and ${k} {
+@media screen and ${E} {
   .three-merch-cards.special-offers,
   .four-merch-cards.special-offers,
   .three-merch-cards:has(merch-card[variant="special-offers"]),
@@ -7566,7 +7566,7 @@ merch-card[variant="special-offers"] .price-plan-type {
     grid-template-columns: repeat(4, minmax(302px, var(--consonant-merch-card-special-offers-width)));
   }
 }
-`;var Ti={cardName:{attribute:"name"},backgroundImage:{tag:"div",slot:"bg-image"},subtitle:{tag:"p",slot:"detail-m"},title:{tag:"h3",slot:"heading-xs"},prices:{tag:"p",slot:"heading-xs-price"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"l"},planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-special-offers"},allowedBadgeColors:["spectrum-yellow-300-special-offers","spectrum-gray-300-special-offers","spectrum-green-900-special-offers"],allowedBorderColors:["spectrum-yellow-300-special-offers","spectrum-gray-300-special-offers","spectrum-green-900-special-offers"],borderColor:{attribute:"border-color"}},We=class extends v{constructor(e){super(e);d(this,"legal")}get headingSelector(){return'[slot="detail-m"]'}getGlobalCSS(){return Ai}priceOptionsProvider(e,r){r.displayPlanType=this.card?.settings?.displayPlanType??!1}async postCardUpdateHook(){await super.postCardUpdateHook(),this.adjustLegal()}adjustLegal(){if(this.legal!==void 0)return;let e=this.card.querySelector(`${y}[data-template="price"]`);if(!e)return;let r=e.cloneNode(!0);this.legal=r,e.dataset.displayPlanType="false",r.dataset.template="legal",r.dataset.displayPerUnit="false",r.setAttribute("slot","legal"),this.card.appendChild(r)}renderLayout(){return qr`${this.cardImage}
+`;var Xa={cardName:{attribute:"name"},backgroundImage:{tag:"div",slot:"bg-image"},subtitle:{tag:"p",slot:"detail-m"},title:{tag:"h3",slot:"heading-xs"},prices:{tag:"p",slot:"heading-xs-price"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"l"},planType:!0,badgeIcon:!0,badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-special-offers"},allowedBadgeColors:["spectrum-yellow-300-special-offers","spectrum-gray-300-special-offers","spectrum-green-900-special-offers"],allowedBorderColors:["spectrum-yellow-300-special-offers","spectrum-gray-300-special-offers","spectrum-green-900-special-offers"],borderColor:{attribute:"border-color"}},He=class extends f{constructor(e){super(e);d(this,"legal")}get headingSelector(){return'[slot="detail-m"]'}getGlobalCSS(){return Za}priceOptionsProvider(e,t){t.displayPlanType=this.card?.settings?.displayPlanType??!1}async postCardUpdateHook(){await super.postCardUpdateHook(),this.adjustLegal()}adjustLegal(){if(this.legal!==void 0)return;let e=this.card.querySelector(`${y}[data-template="price"]`);if(!e)return;let t=e.cloneNode(!0);this.legal=t,e.dataset.displayPlanType="false",t.dataset.template="legal",t.dataset.displayPerUnit="false",t.setAttribute("slot","legal"),this.card.appendChild(t)}renderLayout(){return Ar`${this.cardImage}
             <div class="body">
                 <slot name="detail-m"></slot>
                 <slot name="heading-xs"></slot>
@@ -7575,18 +7575,18 @@ merch-card[variant="special-offers"] .price-plan-type {
                 <slot name="body-xs"></slot>
                 <slot name="badge"></slot>
             </div>
-            ${this.evergreen?qr`
+            ${this.evergreen?Ar`
                       <div
                           class="detail-bg-container"
                           style="background: ${this.card.detailBg}"
                       >
                           <slot name="detail-bg"></slot>
                       </div>
-                  `:qr`
+                  `:Ar`
                       <hr />
                       ${this.secureLabelFooter}
                   `}
-            <slot></slot>`}};d(We,"variantStyle",To`
+            <slot></slot>`}};d(He,"variantStyle",Bn`
         :host([variant='special-offers']) {
             min-height: 439px;
             background:
@@ -7620,7 +7620,7 @@ merch-card[variant="special-offers"] .price-plan-type {
         ) {
             border-color: var(--spectrum-green-900-special-offers);
         }
-    `);import{html as zi,css as Lo}from"./lit-all.min.js";var Li=`
+    `);import{html as ei,css as Hn}from"./lit-all.min.js";var Ja=`
 :root {
     --merch-card-simplified-pricing-express-width: 311px;
 }
@@ -7664,7 +7664,7 @@ merch-card[variant="simplified-pricing-express"] [slot="body-xs"] p:nth-child(2)
 }
 
 /* Desktop - 3 columns */
-@media screen and ${k} {
+@media screen and ${E} {
     merch-card-collection.simplified-pricing-express {
         grid-template-columns: repeat(3, 1fr);
         max-width: calc(3 * var(--merch-card-simplified-pricing-express-width) + 32px);
@@ -7911,7 +7911,7 @@ merch-card[variant="simplified-pricing-express"] mas-mnemonic {
 }
 
 /* Fix leftmost tooltip cutoff on mobile */
-@media screen and ${C} {
+@media screen and ${S} {
   merch-card[variant="simplified-pricing-express"] [slot="body-xs"] p:first-child mas-mnemonic:first-child {
     --tooltip-left-offset: 0;
   }
@@ -7920,7 +7920,7 @@ merch-card[variant="simplified-pricing-express"] mas-mnemonic {
 /* Tooltip containers - overflow handled by Shadow DOM */
 
 /* Mobile styles */
-@media screen and ${C} {
+@media screen and ${S} {
   .collection-container.simplified-pricing-express {
     grid-template-columns: 1fr;
     width: 100%;
@@ -7962,7 +7962,7 @@ merch-card[variant="simplified-pricing-express"] mas-mnemonic {
 }
 
 /* Collapse/expand styles for mobile only */
-@media screen and ${C} {
+@media screen and ${S} {
   /* Base transition for smooth animation */
   merch-card[variant="simplified-pricing-express"] {
     transition: max-height 0.5s ease-out;
@@ -8016,7 +8016,7 @@ merch-card[variant="simplified-pricing-express"] mas-mnemonic {
 }
 
 /* Tablet styles - responsive full width with padding */
-@media screen and ${x} and ${O} {
+@media screen and ${x} and ${R} {
   .collection-container.simplified-pricing-express {
     display: block;
     width: 100%;
@@ -8054,7 +8054,7 @@ merch-card[variant="simplified-pricing-express"] [slot="cta"] a.spectrum-Button.
 }
 
 /* Small font size button styles for desktop when button text is too long */
-@media screen and ${k} {
+@media screen and ${E} {
   merch-card[variant="simplified-pricing-express"] [slot="cta"] sp-button.small-font-size-button,
   merch-card[variant="simplified-pricing-express"] [slot="cta"] button.small-font-size-button,
   merch-card[variant="simplified-pricing-express"] [slot="cta"] a.con-button.small-font-size-button,
@@ -8063,20 +8063,20 @@ merch-card[variant="simplified-pricing-express"] [slot="cta"] a.spectrum-Button.
       font-size: var(--merch-card-simplified-pricing-express-body-xs-font-size, 14px);
   }
 }
-`;var Ur={title:{tag:"h3",slot:"heading-xs",maxCount:250,withSuffix:!0},badge:{tag:"div",slot:"badge",default:"spectrum-blue-400"},allowedBadgeColors:["spectrum-blue-400","spectrum-gray-300","spectrum-yellow-300","gradient-purple-blue","gradient-firefly-spectrum"],description:{tag:"div",slot:"body-xs",maxCount:2e3,withSuffix:!1},prices:{tag:"div",slot:"price"},callout:{tag:"div",slot:"callout-content",editorLabel:"Price description"},ctas:{slot:"cta",size:"XL"},borderColor:{attribute:"border-color",specialValues:{gray:"var(--spectrum-gray-300)",blue:"var(--spectrum-blue-400)","gradient-purple-blue":"linear-gradient(96deg, #B539C8 0%, #7155FA 66%, #3B63FB 100%)","gradient-firefly-spectrum":"linear-gradient(96deg, #D73220 0%, #D92361 33%, #7155FA 100%)"}},disabledAttributes:["badgeColor","badgeBorderColor","trialBadgeColor","trialBadgeBorderColor"],supportsDefaultChild:!0},Ke=class extends v{getGlobalCSS(){return Li}get aemFragmentMapping(){return Ur}get headingSelector(){return'[slot="heading-xs"]'}get badge(){let t=this.card.querySelector('[slot="badge"]');return zi`<div
+`;var Tr={title:{tag:"h3",slot:"heading-xs",maxCount:250,withSuffix:!0},badge:{tag:"div",slot:"badge",default:"spectrum-blue-400"},allowedBadgeColors:["spectrum-blue-400","spectrum-gray-300","spectrum-yellow-300","gradient-purple-blue","gradient-firefly-spectrum"],description:{tag:"div",slot:"body-xs",maxCount:2e3,withSuffix:!1},prices:{tag:"div",slot:"price"},callout:{tag:"div",slot:"callout-content",editorLabel:"Price description"},ctas:{slot:"cta",size:"XL"},borderColor:{attribute:"border-color",specialValues:{gray:"var(--spectrum-gray-300)",blue:"var(--spectrum-blue-400)","gradient-purple-blue":"linear-gradient(96deg, #B539C8 0%, #7155FA 66%, #3B63FB 100%)","gradient-firefly-spectrum":"linear-gradient(96deg, #D73220 0%, #D92361 33%, #7155FA 100%)"}},disabledAttributes:["badgeColor","badgeBorderColor","trialBadgeColor","trialBadgeBorderColor"],supportsDefaultChild:!0},qe=class extends f{getGlobalCSS(){return Ja}get aemFragmentMapping(){return Tr}get headingSelector(){return'[slot="heading-xs"]'}get badge(){let r=this.card.querySelector('[slot="badge"]');return ei`<div
             class="badge-wrapper"
-            style="${t?"":"visibility: hidden"}"
+            style="${r?"":"visibility: hidden"}"
         >
             <slot name="badge"></slot>
-        </div>`}syncHeights(){if(this.card.getBoundingClientRect().width===0)return;let t=this.card.shadowRoot;if(!t)return;["header","price-container","cta"].forEach(i=>this.updateCardElementMinHeight(t.querySelector(`.${i}`),i));let e=this.card.querySelector('[slot="body-xs"]');e&&this.updateCardElementMinHeight(e,"description");let r=this.card.querySelector('[slot="body-xs"] p:has(mas-mnemonic)');r&&this.updateCardElementMinHeight(r,"icons")}async postCardUpdateHook(){if(!this.card.isConnected)return;await super.postCardUpdateHook();let t=this.getContainer();if(!t)return;let e=t.querySelectorAll(`merch-card[variant="${this.card.variant}"]`),r=34;e.forEach(i=>{i.classList.remove("small-font-size-button"),i.querySelectorAll('[slot="cta"] sp-button, [slot="cta"] button, [slot="cta"] a.con-button, [slot="cta"] a.spectrum-Button, a[slot="cta"]').forEach(o=>{let c=o.textContent.trim().length>r;o.classList.toggle("small-font-size-button",c)})}),E.isDesktopOrUp&&e.forEach(i=>i.variantLayout?.syncHeights?.())}connectedCallbackHook(){!this.card||this.card.failed||(this.setupAccordion(),this.card?.hasAttribute("data-default-card")&&!qt()&&this.card.setAttribute("data-expanded","true"),this.observeVisibility())}resyncSiblings(){let t=this.getContainer();t&&t.querySelectorAll(`merch-card[variant="${this.card.variant}"]`).forEach(e=>e.variantLayout?.syncHeights?.())}observeVisibility(){typeof ResizeObserver>"u"||(this.lastSyncedWidth=0,this.sizeObserver=new ResizeObserver(()=>{let t=this.card.getBoundingClientRect().width;t<=2||t===this.lastSyncedWidth||(this.lastSyncedWidth=t,this.resyncSiblings())}),this.sizeObserver.observe(this.card))}setupAccordion(){let t=this.card;if(!t)return;let e=()=>{if(qt())t.removeAttribute("data-expanded");else{let i=t.hasAttribute("data-default-card");t.setAttribute("data-expanded",i?"true":"false")}};e();let r=window.matchMedia(C);this.mediaQueryListener=()=>{e()},r.addEventListener("change",this.mediaQueryListener)}disconnectedCallbackHook(){this.mediaQueryListener&&window.matchMedia(C).removeEventListener("change",this.mediaQueryListener),this.sizeObserver?.disconnect(),this.sizeObserver=null}handleChevronClick(t){t.preventDefault(),t.stopPropagation(),this.toggleExpanded()}handleCardClick(t){t.target.closest('.chevron-button, mas-mnemonic, button, a, [role="button"]')||(t.preventDefault(),this.toggleExpanded())}toggleExpanded(){let t=this.card;if(!t||qt())return;let i=t.getAttribute("data-expanded")==="true"?"false":"true";t.setAttribute("data-expanded",i)}renderLayout(){return zi`
+        </div>`}syncHeights(){if(this.card.getBoundingClientRect().width===0)return;let r=this.card.shadowRoot;if(!r)return;["header","price-container","cta"].forEach(i=>this.updateCardElementMinHeight(r.querySelector(`.${i}`),i));let e=this.card.querySelector('[slot="body-xs"]');e&&this.updateCardElementMinHeight(e,"description");let t=this.card.querySelector('[slot="body-xs"] p:has(mas-mnemonic)');t&&this.updateCardElementMinHeight(t,"icons")}async postCardUpdateHook(){if(!this.card.isConnected)return;await super.postCardUpdateHook();let r=this.getContainer();if(!r)return;let e=r.querySelectorAll(`merch-card[variant="${this.card.variant}"]`),t=34;e.forEach(i=>{i.classList.remove("small-font-size-button"),i.querySelectorAll('[slot="cta"] sp-button, [slot="cta"] button, [slot="cta"] a.con-button, [slot="cta"] a.spectrum-Button, a[slot="cta"]').forEach(o=>{let c=o.textContent.trim().length>t;o.classList.toggle("small-font-size-button",c)})}),C.isDesktopOrUp&&e.forEach(i=>i.variantLayout?.syncHeights?.())}connectedCallbackHook(){!this.card||this.card.failed||(this.setupAccordion(),this.card?.hasAttribute("data-default-card")&&!Rt()&&this.card.setAttribute("data-expanded","true"),this.observeVisibility())}resyncSiblings(){let r=this.getContainer();r&&r.querySelectorAll(`merch-card[variant="${this.card.variant}"]`).forEach(e=>e.variantLayout?.syncHeights?.())}observeVisibility(){typeof ResizeObserver>"u"||(this.lastSyncedWidth=0,this.sizeObserver=new ResizeObserver(()=>{let r=this.card.getBoundingClientRect().width;r<=2||r===this.lastSyncedWidth||(this.lastSyncedWidth=r,this.resyncSiblings())}),this.sizeObserver.observe(this.card))}setupAccordion(){let r=this.card;if(!r)return;let e=()=>{if(Rt())r.removeAttribute("data-expanded");else{let i=r.hasAttribute("data-default-card");r.setAttribute("data-expanded",i?"true":"false")}};e();let t=window.matchMedia(S);this.mediaQueryListener=()=>{e()},t.addEventListener("change",this.mediaQueryListener)}disconnectedCallbackHook(){this.mediaQueryListener&&window.matchMedia(S).removeEventListener("change",this.mediaQueryListener),this.sizeObserver?.disconnect(),this.sizeObserver=null}handleChevronClick(r){r.preventDefault(),r.stopPropagation(),this.toggleExpanded()}handleCardClick(r){r.target.closest('.chevron-button, mas-mnemonic, button, a, [role="button"]')||(r.preventDefault(),this.toggleExpanded())}toggleExpanded(){let r=this.card;if(!r||Rt())return;let i=r.getAttribute("data-expanded")==="true"?"false":"true";r.setAttribute("data-expanded",i)}renderLayout(){return ei`
             ${this.badge}
-            <div class="card-content" @click=${t=>this.handleCardClick(t)}>
+            <div class="card-content" @click=${r=>this.handleCardClick(r)}>
                 <div class="header">
                     <slot name="heading-xs"></slot>
                     <slot name="trial-badge"></slot>
                     <button
                         class="chevron-button"
-                        @click=${t=>this.handleChevronClick(t)}
+                        @click=${r=>this.handleChevronClick(r)}
                     >
                         <svg
                             class="chevron-icon"
@@ -8105,7 +8105,7 @@ merch-card[variant="simplified-pricing-express"] [slot="cta"] a.spectrum-Button.
                 </div>
             </div>
             <slot></slot>
-        `}};d(Ke,"variantStyle",Lo`
+        `}};d(qe,"variantStyle",Hn`
         :host([variant='simplified-pricing-express']) {
             --merch-card-simplified-pricing-express-width: 365px;
             --merch-card-simplified-pricing-express-padding: 24px;
@@ -8515,7 +8515,7 @@ merch-card[variant="simplified-pricing-express"] [slot="cta"] a.spectrum-Button.
                 max-height: 1000px;
             }
         }
-    `);import{html as Pi,css as zo}from"./lit-all.min.js";var _i=`
+    `);import{html as ri,css as qn}from"./lit-all.min.js";var ti=`
 :root {
     --merch-card-full-pricing-express-width: 378px;
     --merch-card-full-pricing-express-mobile-width: 365px;
@@ -8576,7 +8576,7 @@ merch-card-collection.full-pricing-express {
 }
 
 /* Desktop small - 2 columns */
-@media screen and ${k} and (max-width: 1399px) {
+@media screen and ${E} and (max-width: 1399px) {
     merch-card-collection.full-pricing-express {
         grid-template-columns: repeat(2, 1fr);
         max-width: calc(2 * var(--merch-card-full-pricing-express-width) + 16px);
@@ -8975,7 +8975,7 @@ merch-card[variant="full-pricing-express"] [slot="cta"] a.spectrum-Button.spectr
 }
 
 /* Small font size button styles for desktop when button text is too long */
-@media screen and ${k} {
+@media screen and ${E} {
     merch-card[variant="full-pricing-express"] [slot="cta"] sp-button.small-font-size-button,
     merch-card[variant="full-pricing-express"] [slot="cta"] button.small-font-size-button,
     merch-card[variant="full-pricing-express"] [slot="cta"] a.con-button.small-font-size-button,
@@ -9154,12 +9154,12 @@ merch-card[variant="full-pricing-express"] mas-mnemonic {
         min-height: var(--consonant-merch-card-full-pricing-express-description-row-11-height);
     }
 }
-`;var jr={title:{tag:"h3",slot:"heading-xs",maxCount:250,withSuffix:!0},badge:{tag:"div",slot:"badge",default:"spectrum-blue-400"},allowedBadgeColors:["spectrum-blue-400","spectrum-gray-300","spectrum-yellow-300","gradient-purple-blue","gradient-firefly-spectrum"],description:{tag:"div",slot:"body-s",maxCount:2e3,withSuffix:!1},shortDescription:{tag:"div",slot:"short-description",maxCount:3e3,withSuffix:!1},callout:{tag:"div",slot:"callout-content",editorLabel:"Price description"},prices:{tag:"div",slot:"price"},trialBadge:{tag:"div",slot:"trial-badge"},ctas:{slot:"cta",size:"XL"},mnemonics:{size:"xs"},borderColor:{attribute:"border-color",specialValues:{gray:"var(--spectrum-gray-300)",blue:"var(--spectrum-blue-400)","gradient-purple-blue":"linear-gradient(96deg, #B539C8 0%, #7155FA 66%, #3B63FB 100%)","gradient-firefly-spectrum":"linear-gradient(96deg, #D73220 0%, #D92361 33%, #7155FA 100%)"}},showAllSpectrumColors:!0,multiWhatsIncluded:"true",disabledAttributes:[]},Lt=class Lt extends v{getGlobalCSS(){return _i}get aemFragmentMapping(){return jr}get headingSelector(){return'[slot="heading-xs"]'}get badge(){let t=this.card.querySelector('[slot="badge"]');return Pi`<div
+`;var Lr={title:{tag:"h3",slot:"heading-xs",maxCount:250,withSuffix:!0},badge:{tag:"div",slot:"badge",default:"spectrum-blue-400"},allowedBadgeColors:["spectrum-blue-400","spectrum-gray-300","spectrum-yellow-300","gradient-purple-blue","gradient-firefly-spectrum"],description:{tag:"div",slot:"body-s",maxCount:2e3,withSuffix:!1},shortDescription:{tag:"div",slot:"short-description",maxCount:3e3,withSuffix:!1},callout:{tag:"div",slot:"callout-content",editorLabel:"Price description"},prices:{tag:"div",slot:"price"},trialBadge:{tag:"div",slot:"trial-badge"},ctas:{slot:"cta",size:"XL"},mnemonics:{size:"xs"},borderColor:{attribute:"border-color",specialValues:{gray:"var(--spectrum-gray-300)",blue:"var(--spectrum-blue-400)","gradient-purple-blue":"linear-gradient(96deg, #B539C8 0%, #7155FA 66%, #3B63FB 100%)","gradient-firefly-spectrum":"linear-gradient(96deg, #D73220 0%, #D92361 33%, #7155FA 100%)"}},showAllSpectrumColors:!0,multiWhatsIncluded:"true",disabledAttributes:[]},kt=class kt extends f{getGlobalCSS(){return ti}get aemFragmentMapping(){return Lr}get headingSelector(){return'[slot="heading-xs"]'}get badge(){let r=this.card.querySelector('[slot="badge"]');return ri`<div
             class="badge-wrapper"
-            style="${t?"":"visibility: hidden"}"
+            style="${r?"":"visibility: hidden"}"
         >
             <slot name="badge"></slot>
-        </div>`}async waitForTitleFont(){let t=this.card.querySelector(this.headingSelector);if(t&&document.fonts?.load){let e=window.getComputedStyle(t),r=`${e.fontWeight} ${e.fontSize} ${e.fontFamily}`;await document.fonts.load(r,t.textContent).catch(()=>null)}await document.fonts.ready}async syncHeights(){if(await this.waitForTitleFont(),await new Promise(c=>requestAnimationFrame(c)),await new Promise(c=>requestAnimationFrame(c)),this.card.getBoundingClientRect().width<=2)return;let t=Lt.SYNCED_SECTIONS.map(c=>({name:c,getElement:s=>s.shadowRoot?.querySelector(`.${c}`)})),e=this.getContainer(),r=e?e.querySelectorAll(`merch-card[variant="${this.card.variant}"]`):[this.card],i='[slot="body-s"] > *',n=Math.max(0,...Array.from(r,c=>c.querySelectorAll(i).length)),o=Array.from({length:n},(c,s)=>({name:`description-row-${s}`,getElement:l=>l.querySelectorAll(i)[s]}));this.syncRowHeights([...t,...o])}async postCardUpdateHook(){if(!this.card.isConnected)return;await super.postCardUpdateHook();let t=this.getContainer();if(t){let e=t.querySelectorAll(`merch-card[variant="${this.card.variant}"]`),r=49;e.forEach(i=>{i.classList.remove("small-font-size-button"),i.querySelectorAll('[slot="cta"] sp-button, [slot="cta"] button, [slot="cta"] a.con-button, [slot="cta"] a.spectrum-Button, a[slot="cta"]').forEach(o=>{let c=o.textContent.trim().length>r;o.classList.toggle("small-font-size-button",c)})})}window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()}resyncOnReflow(){let t=this.card.getBoundingClientRect().width;if(t<=2)return;let e=this.card.querySelector(this.headingSelector),r=e?Math.round(e.getBoundingClientRect().height):0,i=`${Math.round(t)}:${r}`;i!==this.lastSyncedKey&&(this.lastSyncedKey=i,this.syncHeights())}connectedCallbackHook(){if(!this.card||typeof ResizeObserver>"u")return;this.lastSyncedKey="",this.sizeObserver=new ResizeObserver(()=>this.resyncOnReflow()),this.sizeObserver.observe(this.card);let t=this.card.querySelector(this.headingSelector);t&&this.sizeObserver.observe(t)}disconnectedCallbackHook(){this.sizeObserver?.disconnect(),this.sizeObserver=null}renderLayout(){return Pi`
+        </div>`}async waitForTitleFont(){let r=this.card.querySelector(this.headingSelector);if(r&&document.fonts?.load){let e=window.getComputedStyle(r),t=`${e.fontWeight} ${e.fontSize} ${e.fontFamily}`;await document.fonts.load(t,r.textContent).catch(()=>null)}await document.fonts.ready}async syncHeights(){if(await this.waitForTitleFont(),await new Promise(c=>requestAnimationFrame(c)),await new Promise(c=>requestAnimationFrame(c)),this.card.getBoundingClientRect().width<=2)return;let r=kt.SYNCED_SECTIONS.map(c=>({name:c,getElement:s=>s.shadowRoot?.querySelector(`.${c}`)})),e=this.getContainer(),t=e?e.querySelectorAll(`merch-card[variant="${this.card.variant}"]`):[this.card],i='[slot="body-s"] > *',n=Math.max(0,...Array.from(t,c=>c.querySelectorAll(i).length)),o=Array.from({length:n},(c,s)=>({name:`description-row-${s}`,getElement:l=>l.querySelectorAll(i)[s]}));this.syncRowHeights([...r,...o])}async postCardUpdateHook(){if(!this.card.isConnected)return;await super.postCardUpdateHook();let r=this.getContainer();if(r){let e=r.querySelectorAll(`merch-card[variant="${this.card.variant}"]`),t=49;e.forEach(i=>{i.classList.remove("small-font-size-button"),i.querySelectorAll('[slot="cta"] sp-button, [slot="cta"] button, [slot="cta"] a.con-button, [slot="cta"] a.spectrum-Button, a[slot="cta"]').forEach(o=>{let c=o.textContent.trim().length>t;o.classList.toggle("small-font-size-button",c)})})}window.matchMedia("(min-width: 768px)").matches&&this.syncHeights()}resyncOnReflow(){let r=this.card.getBoundingClientRect().width;if(r<=2)return;let e=this.card.querySelector(this.headingSelector),t=e?Math.round(e.getBoundingClientRect().height):0,i=`${Math.round(r)}:${t}`;i!==this.lastSyncedKey&&(this.lastSyncedKey=i,this.syncHeights())}connectedCallbackHook(){if(!this.card||typeof ResizeObserver>"u")return;this.lastSyncedKey="",this.sizeObserver=new ResizeObserver(()=>this.resyncOnReflow()),this.sizeObserver.observe(this.card);let r=this.card.querySelector(this.headingSelector);r&&this.sizeObserver.observe(r)}disconnectedCallbackHook(){this.sizeObserver?.disconnect(),this.sizeObserver=null}renderLayout(){return ri`
             ${this.badge}
             <div class="card-content">
                 <div class="header">
@@ -9184,7 +9184,7 @@ merch-card[variant="full-pricing-express"] mas-mnemonic {
                 </div>
             </div>
             <slot></slot>
-        `}};d(Lt,"SYNCED_SECTIONS",["header","short-description","price-container","cta"]),d(Lt,"variantStyle",zo`
+        `}};d(kt,"SYNCED_SECTIONS",["header","short-description","price-container","cta"]),d(kt,"variantStyle",qn`
         :host([variant='full-pricing-express']) {
             /* CSS Variables */
             --merch-card-full-pricing-express-width: 437px;
@@ -9498,9 +9498,9 @@ merch-card[variant="full-pricing-express"] mas-mnemonic {
                 );
             }
         }
-    `);var zt=Lt;import{html as _t,nothing as Ri}from"./lit-all.min.js";import{css as _o,unsafeCSS as Po}from"./lit-all.min.js";var Mi=["headless","marquee","faq","banner-blade"],Ye=(a,t="")=>Mi.map(e=>`merch-card[variant='${e}'] [slot='${a}']${t}`).join(`,
-`),Gr=a=>Mi.map(t=>`merch-card[variant='${t}'] ${a}`).join(`,
-`),le=`
+    `);var Et=kt;import{html as Ct,nothing as ii}from"./lit-all.min.js";import{css as Un,unsafeCSS as jn}from"./lit-all.min.js";var ai=["headless","marquee","faq","banner-blade"],Ue=(a,r="")=>ai.map(e=>`merch-card[variant='${e}'] [slot='${a}']${r}`).join(`,
+`),zr=a=>ai.map(r=>`merch-card[variant='${r}'] ${a}`).join(`,
+`),ce=`
 /* Headless variant: minimal container for label/value rows */
 .headless {
     display: flex;
@@ -9512,21 +9512,21 @@ merch-card[variant="full-pricing-express"] mas-mnemonic {
    callout background box) from global.css.js so every row renders as plain text,
    matching the untouched body-xs/short-description rows. Applies to every variant
    in HEADLESS_FAMILY_VARIANTS above. */
-${Ye("heading-xs")},
-${Ye("promo-text")} {
+${Ue("heading-xs")},
+${Ue("promo-text")} {
     color: var(--consonant-merch-card-body-xs-color);
     font-weight: 400;
     font-size: var(--consonant-merch-card-body-xs-font-size);
     line-height: var(--consonant-merch-card-body-xs-line-height);
 }
-${Ye("callout-content")} {
+${Ue("callout-content")} {
     display: block;
     margin: 0;
     gap: 0;
 }
-${Ye("callout-content"," > p")},
-${Ye("callout-content"," > div")},
-${Ye("callout-content"," > div > div")} {
+${Ue("callout-content"," > p")},
+${Ue("callout-content"," > div")},
+${Ue("callout-content"," > div > div")} {
     background: transparent;
     padding: 0;
     border-radius: 0;
@@ -9534,11 +9534,11 @@ ${Ye("callout-content"," > div > div")} {
 }
 /* Subtle gray annotation next to each headless CTA showing its authored variant
    (Primary/Secondary/Link), set alongside the button in hydrate.js's transformLinkToButton(). */
-${Gr(".headless-cta-item")} {
+${zr(".headless-cta-item")} {
     display: inline-flex;
     align-items: center;
 }
-${Gr(".headless-cta-variant-label")} {
+${zr(".headless-cta-variant-label")} {
     font-size: 0.75em;
     color: var(--spectrum-gray-600);
     background: var(--spectrum-gray-100);
@@ -9547,51 +9547,51 @@ ${Gr(".headless-cta-variant-label")} {
     line-height: 1.4;
     margin-left: var(--consonant-merch-spacing-xxs, 4px);
 }
-${Gr(".headless-cta-item:not(:last-child)::after")} {
+${zr(".headless-cta-item:not(:last-child)::after")} {
     content: ', ';
 }
-`;function de(a){let t=Po(a);return _o`
-        :host([variant='${t}']) {
+`;function se(a){let r=jn(a);return Un`
+        :host([variant='${r}']) {
             border: none;
             background: transparent;
             box-shadow: none;
         }
-        :host([variant='${t}']) .headless {
+        :host([variant='${r}']) .headless {
             display: flex;
             flex-direction: column;
             padding: var(--consonant-merch-spacing-xs, 8px);
         }
-        :host([variant='${t}']) .headless-row {
+        :host([variant='${r}']) .headless-row {
             display: flex;
             gap: var(--consonant-merch-spacing-xs, 8px);
             padding: var(--consonant-merch-spacing-xxs, 4px) 0;
         }
-        :host([variant='${t}']) .headless-label {
+        :host([variant='${r}']) .headless-label {
             flex-shrink: 0;
             font-weight: 600;
             min-width: 8em;
         }
-        :host([variant='${t}']) .headless-value {
+        :host([variant='${r}']) .headless-value {
             flex: 1;
         }
-        :host([variant='${t}']) .headless-value::slotted(*) {
+        :host([variant='${r}']) .headless-value::slotted(*) {
             display: inline;
         }
-        :host([variant='${t}'])
+        :host([variant='${r}'])
             .headless-value[data-slot='footer']::slotted(div) {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             gap: var(--consonant-merch-spacing-xs, 8px);
         }
-        :host([variant='${t}']) .headless-section {
+        :host([variant='${r}']) .headless-section {
             font-size: 0.75em;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             color: var(--spectrum-gray-600);
             padding-top: 4px;
         }
-        :host([variant='${t}']) .headless-backgrounds-toggle {
+        :host([variant='${r}']) .headless-backgrounds-toggle {
             margin-left: var(--consonant-merch-spacing-xs, 8px);
             font-size: 0.75em;
             color: var(--spectrum-blue-700);
@@ -9601,19 +9601,19 @@ ${Gr(".headless-cta-item:not(:last-child)::after")} {
             cursor: pointer;
             text-decoration: underline;
         }
-        :host([variant='${t}']) .headless-backgrounds-detail {
+        :host([variant='${r}']) .headless-backgrounds-detail {
             flex-direction: column;
             padding-left: var(--consonant-merch-spacing-l, 24px);
         }
-        :host([variant='${t}']) .headless-backgrounds-detail.hidden {
+        :host([variant='${r}']) .headless-backgrounds-detail.hidden {
             display: none;
         }
-        :host([variant='${t}']) .headless-backgrounds-detail-row {
+        :host([variant='${r}']) .headless-backgrounds-detail-row {
             display: flex;
             gap: var(--consonant-merch-spacing-xs, 8px);
             padding: var(--consonant-merch-spacing-xxs, 4px) 0;
         }
-        :host([variant='${t}'])
+        :host([variant='${r}'])
             .headless-backgrounds-detail-row
             .headless-value
             img {
@@ -9621,26 +9621,26 @@ ${Gr(".headless-cta-item:not(:last-child)::after")} {
             max-height: var(--consonant-merch-card-bg-img-height);
             object-fit: contain;
         }
-    `}var Oi={cardName:{attribute:"name"},title:{tag:"p",slot:"heading-xs"},cardTitle:{tag:"p",slot:"heading-xs"},subtitle:{tag:"p",slot:"body-xxs"},description:{tag:"div",slot:"body-xs"},promoText:{tag:"p",slot:"promo-text"},shortDescription:{tag:"p",slot:"short-description"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},whatsIncluded:{tag:"div",slot:"whats-included"},addonConfirmation:{tag:"div",slot:"addon-confirmation"},badge:{tag:"div",slot:"badge"},trialBadge:{tag:"div",slot:"trial-badge"},prices:{tag:"p",slot:"prices"},backgroundImage:{tag:"div",slot:"bg-image"},ctas:{slot:"footer",size:"m"},addon:!0,secureLabel:!0,borderColor:{attribute:"border-color"},backgroundColor:{attribute:"background-color"},size:[],mnemonics:{size:"m"},customFields:{tag:"div",slot:"custom-fields"}},Mo=[{slot:"bg-image",label:"Background Image"},{slot:"badge",label:"Badge"},{slot:"icons",label:"Mnemonic icon"},{slot:"heading-xs",label:"Title"},{slot:"body-xxs",label:"Subtitle"},{slot:"body-xs",label:"Product description"},{slot:"promo-text",label:"Promo Text"},{slot:"callout-content",label:"Callout text"},{slot:"short-description",label:"Short Description"},{slot:"trial-badge",label:"Trial Badge"},{slot:"prices",label:"Product price"},{slot:"quantity-select",label:"Quantity select"},{slot:"addon",label:"Addon"},{slot:"whats-included",label:"What's included"},{slot:"addon-confirmation",label:"Addon confirmation"},{slot:"footer",label:"CTAs"}],Qe=class extends v{constructor(t){super(t)}getGlobalCSS(){return le}renderLayout(){let t=[...this.card.querySelectorAll('[slot^="custom-field-"]')];return _t`
+    `}var ni={cardName:{attribute:"name"},title:{tag:"p",slot:"heading-xs"},cardTitle:{tag:"p",slot:"heading-xs"},subtitle:{tag:"p",slot:"body-xxs"},description:{tag:"div",slot:"body-xs"},promoText:{tag:"p",slot:"promo-text"},shortDescription:{tag:"p",slot:"short-description"},callout:{tag:"div",slot:"callout-content"},quantitySelect:{tag:"div",slot:"quantity-select"},whatsIncluded:{tag:"div",slot:"whats-included"},addonConfirmation:{tag:"div",slot:"addon-confirmation"},badge:{tag:"div",slot:"badge"},trialBadge:{tag:"div",slot:"trial-badge"},prices:{tag:"p",slot:"prices"},backgroundImage:{tag:"div",slot:"bg-image"},ctas:{slot:"footer",size:"m"},addon:!0,secureLabel:!0,borderColor:{attribute:"border-color"},backgroundColor:{attribute:"background-color"},size:[],mnemonics:{size:"m"},customFields:{tag:"div",slot:"custom-fields"}},Gn=[{slot:"bg-image",label:"Background Image"},{slot:"badge",label:"Badge"},{slot:"icons",label:"Mnemonic icon"},{slot:"heading-xs",label:"Title"},{slot:"body-xxs",label:"Subtitle"},{slot:"body-xs",label:"Product description"},{slot:"promo-text",label:"Promo Text"},{slot:"callout-content",label:"Callout text"},{slot:"short-description",label:"Short Description"},{slot:"trial-badge",label:"Trial Badge"},{slot:"prices",label:"Product price"},{slot:"quantity-select",label:"Quantity select"},{slot:"addon",label:"Addon"},{slot:"whats-included",label:"What's included"},{slot:"addon-confirmation",label:"Addon confirmation"},{slot:"footer",label:"CTAs"}],je=class extends f{constructor(r){super(r)}getGlobalCSS(){return ce}renderLayout(){let r=[...this.card.querySelectorAll('[slot^="custom-field-"]')];return Ct`
             <div class="headless">
-                ${Mo.map(({slot:e,label:r})=>_t`
+                ${Gn.map(({slot:e,label:t})=>Ct`
                         <div class="headless-row">
-                            <span class="headless-label">${r}</span>
+                            <span class="headless-label">${t}</span>
                             <span class="headless-value" data-slot="${e}">
                                 <slot name="${e}"></slot>
                             </span>
                         </div>
                     `)}
-                ${t.length?_t`
+                ${r.length?Ct`
                           <div class="headless-row">
                               <span class="headless-label headless-section">
                                   Custom fields
                               </span>
                           </div>
-                          ${t.map((e,r)=>_t`
+                          ${r.map((e,t)=>Ct`
                                   <div class="headless-row">
                                       <span class="headless-label">
-                                          ${e.dataset.label||`Custom field ${r+1}`}
+                                          ${e.dataset.label||`Custom field ${t+1}`}
                                       </span>
                                       <span class="headless-value">
                                           <slot
@@ -9649,17 +9649,17 @@ ${Gr(".headless-cta-item:not(:last-child)::after")} {
                                       </span>
                                   </div>
                               `)}
-                      `:Ri}
-                ${this.card.secureLabel?_t`
+                      `:ii}
+                ${this.card.secureLabel?Ct`
                           <div class="headless-row">
                               <span class="headless-label">Secure label</span>
                               <span class="headless-value">
                                   ${this.secureLabel}
                               </span>
                           </div>
-                      `:Ri}
+                      `:ii}
             </div>
-        `}};d(Qe,"variantStyle",de("headless"));import{css as Ro,html as Oo}from"./lit-all.min.js";var Ni=`
+        `}};d(je,"variantStyle",se("headless"));import{css as Vn,html as Wn}from"./lit-all.min.js";var oi=`
 merch-card[variant="mini"] {
   color: var(--spectrum-body-color);
   width: 400px;
@@ -9692,7 +9692,7 @@ merch-card[variant="mini"] span.promo-duration-text,
 merch-card[variant="mini"] span.renewal-text {
     display: block;
 }
-`;var $i={title:{tag:"p",slot:"title"},prices:{tag:"p",slot:"prices"},description:{tag:"p",slot:"description"},planType:!0,ctas:{slot:"ctas",size:"S"}},Ze=class extends v{constructor(){super(...arguments);d(this,"legal")}async postCardUpdateHook(){await super.postCardUpdateHook(),this.adjustLegal()}getGlobalCSS(){return Ni}get headingSelector(){return'[slot="title"]'}priceOptionsProvider(e,r){r.literals={...r.literals,strikethroughAriaLabel:"",alternativePriceAriaLabel:""},r.space=!0,r.displayAnnual=this.card.settings?.displayAnnual??!1}adjustLegal(){if(this.legal!==void 0)return;let e=this.card.querySelector(`${y}[data-template="price"]`);if(!e)return;let r=e.cloneNode(!0);this.legal=r,e.dataset.displayTax="false",e.dataset.displayPerUnit="false",r.dataset.template="legal",r.dataset.displayPlanType=this.card?.settings?.displayPlanType??!0,r.setAttribute("slot","legal"),this.card.appendChild(r)}renderLayout(){return Oo`
+`;var ci={title:{tag:"p",slot:"title"},prices:{tag:"p",slot:"prices"},description:{tag:"p",slot:"description"},planType:!0,ctas:{slot:"ctas",size:"S"}},Ge=class extends f{constructor(){super(...arguments);d(this,"legal")}async postCardUpdateHook(){await super.postCardUpdateHook(),this.adjustLegal()}getGlobalCSS(){return oi}get headingSelector(){return'[slot="title"]'}priceOptionsProvider(e,t){t.literals={...t.literals,strikethroughAriaLabel:"",alternativePriceAriaLabel:""},t.space=!0,t.displayAnnual=this.card.settings?.displayAnnual??!1}adjustLegal(){if(this.legal!==void 0)return;let e=this.card.querySelector(`${y}[data-template="price"]`);if(!e)return;let t=e.cloneNode(!0);this.legal=t,e.dataset.displayTax="false",e.dataset.displayPerUnit="false",t.dataset.template="legal",t.dataset.displayPlanType=this.card?.settings?.displayPlanType??!0,t.setAttribute("slot","legal"),this.card.appendChild(t)}renderLayout(){return Wn`
             ${this.badge}
             <div class="body">
                 <slot name="title"></slot>
@@ -9701,14 +9701,14 @@ merch-card[variant="mini"] span.renewal-text {
                 <slot name="description"></slot>
                 <slot name="ctas"></slot>
             </div>
-        `}};d(Ze,"variantStyle",Ro`
+        `}};d(Ge,"variantStyle",Vn`
         :host([variant='mini']) {
             min-width: 209px;
             min-height: 103px;
             background-color: var(--spectrum-background-base-color);
             border: 1px solid var(--consonant-merch-card-border-color, #dadada);
         }
-    `);import{html as No,css as $o}from"./lit-all.min.js";var Di=`
+    `);import{html as Kn,css as Yn}from"./lit-all.min.js";var si=`
     merch-card[variant='compare-chart-column'] {
         --compare-chart-cell-border-color: var(--spectrum-gray-300, #d3d3d3) !important;
         --compare-chart-cell-bg: #fff !important;
@@ -9755,7 +9755,7 @@ merch-card[variant="mini"] span.renewal-text {
         min-height: auto !important;
         padding-block: 0 !important;
     }
-`;var Vr={mnemonics:{size:"l"},title:{tag:"h3",slot:"header",maxCount:100},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],prices:{tag:"p",slot:"price"},description:{tag:"div",slot:"detail",maxCount:1e3},callout:{tag:"div",slot:"callout-content"},ctas:{slot:"cta",size:"M"},features:{tag:"div",slot:"features",unwrap:!0}},Do=[{key:"header",selector:".seg-header"},{key:"price",selector:".seg-price"},{key:"detail",selector:".seg-detail"},{key:"cta",selector:".seg-cta"}],ar,Ii,Xe=class extends v{constructor(e){super(e);f(this,ar);this.postCardUpdateHook=this.postCardUpdateHook.bind(this)}getGlobalCSS(){return Di}get aemFragmentMapping(){return Vr}getContainer(){return this.card.closest("mas-compare-chart")??this.card.parentElement}connectedCallbackHook(){window.addEventListener("resize",this.postCardUpdateHook)}disconnectedCallbackHook(){window.removeEventListener("resize",this.postCardUpdateHook)}async postCardUpdateHook(){this.card.isConnected&&(await this.card.updateComplete,S(this,ar,Ii).call(this))}renderLayout(){return No`
+`;var _r={mnemonics:{size:"l"},title:{tag:"h3",slot:"header",maxCount:100},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300-plans"},allowedBadgeColors:["spectrum-yellow-300-plans","spectrum-gray-300-plans","spectrum-gray-700-plans","spectrum-green-900-plans","spectrum-red-700-plans","gradient-purple-blue"],prices:{tag:"p",slot:"price"},description:{tag:"div",slot:"detail",maxCount:1e3},callout:{tag:"div",slot:"callout-content"},ctas:{slot:"cta",size:"M"},features:{tag:"div",slot:"features",unwrap:!0}},Qn=[{key:"header",selector:".seg-header"},{key:"price",selector:".seg-price"},{key:"detail",selector:".seg-detail"},{key:"cta",selector:".seg-cta"}],Kt,li,Ve=class extends f{constructor(e){super(e);v(this,Kt);this.postCardUpdateHook=this.postCardUpdateHook.bind(this)}getGlobalCSS(){return si}get aemFragmentMapping(){return _r}getContainer(){return this.card.closest("mas-compare-chart")??this.card.parentElement}connectedCallbackHook(){window.addEventListener("resize",this.postCardUpdateHook)}disconnectedCallbackHook(){window.removeEventListener("resize",this.postCardUpdateHook)}async postCardUpdateHook(){this.card.isConnected&&(await this.card.updateComplete,k(this,Kt,li).call(this))}renderLayout(){return Kn`
             <div class="card">
                 <div class="seg seg-header">
                     <slot name="icons"></slot>
@@ -9774,7 +9774,7 @@ merch-card[variant="mini"] span.renewal-text {
                 <slot name="cta"></slot>
             </div>
             <slot></slot>
-        `}};ar=new WeakSet,Ii=function(){if(this.card.getBoundingClientRect().width===0)return;let e=this.card.shadowRoot;Do.forEach(({key:r,selector:i})=>this.updateCardElementMinHeight(e.querySelector(i),r))},d(Xe,"variantStyle",$o`
+        `}};Kt=new WeakSet,li=function(){if(this.card.getBoundingClientRect().width===0)return;let e=this.card.shadowRoot;Qn.forEach(({key:t,selector:i})=>this.updateCardElementMinHeight(e.querySelector(i),t))},d(Ve,"variantStyle",Yn`
         :host([variant='compare-chart-column']) {
             --compare-chart-card-padding: 12px;
             --compare-chart-seg-radius: 4px;
@@ -9895,7 +9895,7 @@ merch-card[variant="mini"] span.renewal-text {
         :host([variant='compare-chart-column']) .seg-cta {
             min-height: var(--consonant-merch-card-compare-chart-cta-height);
         }
-    `);import{html as Io,css as Fo}from"./lit-all.min.js";var Fi=`
+    `);import{html as Zn,css as Xn}from"./lit-all.min.js";var di=`
     merch-card[variant='fries'] {
         background-color: var(
             --merch-card-custom-background-color,
@@ -10073,7 +10073,7 @@ merch-card[variant="mini"] span.renewal-text {
     .spectrum--darkest merch-card[variant="fries"] [slot="body-s"] {
         color: rgb(142, 142, 147);
     }
-`;var Wr={mnemonics:{size:"s"},title:{tag:"h3",slot:"heading-xxs",maxCount:250,withSuffix:!0},description:{tag:"div",slot:"body-s",maxCount:2e3,withSuffix:!1},whatsIncluded:{tag:"div",slot:"whats-included"},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300"},trialBadge:{tag:"div",slot:"trial-badge",default:"spectrum-green-800"},prices:{tag:"p",slot:"price"},ctas:{slot:"cta",size:"M"},addonConfirmation:{tag:"div",slot:"addon-confirmation"},borderColor:{attribute:"border-color",specialValues:{gray:"--spectrum-gray-300","gradient-purple-blue":"var(--gradient-purple-blue)","gradient-firefly-spectrum":"var(--gradient-firefly-spectrum)"}}},Je=class extends v{getGlobalCSS(){return Fi}get aemFragmentMapping(){return Wr}renderLayout(){return Io`
+`;var Pr={mnemonics:{size:"s"},title:{tag:"h3",slot:"heading-xxs",maxCount:250,withSuffix:!0},description:{tag:"div",slot:"body-s",maxCount:2e3,withSuffix:!1},whatsIncluded:{tag:"div",slot:"whats-included"},badge:{tag:"div",slot:"badge",default:"spectrum-yellow-300"},trialBadge:{tag:"div",slot:"trial-badge",default:"spectrum-green-800"},prices:{tag:"p",slot:"price"},ctas:{slot:"cta",size:"M"},addonConfirmation:{tag:"div",slot:"addon-confirmation"},borderColor:{attribute:"border-color",specialValues:{gray:"--spectrum-gray-300","gradient-purple-blue":"var(--gradient-purple-blue)","gradient-firefly-spectrum":"var(--gradient-firefly-spectrum)"}}},We=class extends f{getGlobalCSS(){return di}get aemFragmentMapping(){return Pr}renderLayout(){return Zn`
             <div class="content">
                 <div class="header">
                     <slot name="icons"></slot>
@@ -10092,7 +10092,7 @@ merch-card[variant="mini"] span.renewal-text {
                 </div>
             </div>
             <slot></slot>
-        `}};d(Je,"variantStyle",Fo`
+        `}};d(We,"variantStyle",Xn`
         :host([variant='fries']) {
             --merch-card-fries-max-width: 620px;
             --merch-card-fries-padding: 24px;
@@ -10185,7 +10185,7 @@ merch-card[variant="mini"] span.renewal-text {
                 --gradient-firefly-spectrum
             );
         }
-    `);import{html as Zr,nothing as sr}from"./lit-all.min.js";import{html as Qr}from"./lit-all.min.js";function Bo(a,t){if(typeof a!="string"||!a)return null;let e;try{e=new URL(a,t)}catch{return null}return e.hostname.endsWith(".aem.page")?`${t}${e.pathname}${e.search}`:null}function Ho(a){return a?.hostname==="www.adobe.com"||a?.hostname==="adobe.com"}function Kr(a,t=globalThis.location){if(typeof a!="string"||!a||!Ho(t))return a;let e=document.createElement("template");return e.innerHTML=`<picture>${a}</picture>`,e.content.querySelectorAll("source[srcset], img[src]").forEach(r=>{let i=r.tagName==="IMG"?"src":"srcset",n=Bo(r.getAttribute(i),t.origin);n&&r.setAttribute(i,n)}),e.content.querySelector("picture").innerHTML}var qo=new Set(["SOURCE","IMG"]),Uo=new Set(["src","srcset","media","type","alt","role","loading","data-mobile-set","width","height"]);function Yr(a){if(typeof a!="string"||!a)return"";let t=document.createElement("template"),e=/^\s*<picture[\s>]/i.test(a);t.innerHTML=e?a:`<picture>${a}</picture>`;let r=t.content.querySelector("picture");return r?(r.querySelectorAll("*").forEach(i=>{if(!qo.has(i.tagName)){i.remove();return}[...i.attributes].forEach(n=>{Uo.has(n.name.toLowerCase())||i.removeAttribute(n.name)})}),r.innerHTML):""}var jo="(min-width: 1200px)",Go="(min-width: 600px)";function Bi(a,t){if(!a)return"";let e=new DOMParser().parseFromString(`<picture>${a}</picture>`,"text/html");if(t==="desktop")return e.querySelector(`source[media="${jo}"]`)?.getAttribute("srcset")??"";if(t==="tablet")return e.querySelector(`source[media="${Go}"]`)?.getAttribute("srcset")??"";if(t==="mobile"){let r=e.querySelector("img");return r?.hasAttribute("data-mobile-set")?r.getAttribute("src")??"":""}return""}var Hi=["tablet","mobile"];function qi(a,t){let r=a.querySelector('[slot="backgrounds"]')?.innerHTML??"";Hi.forEach(i=>{let n=t.querySelector(`[data-backgrounds-breakpoint="${i}"]`);if(!n)return;n.replaceChildren();let o=Bi(r,i);if(!o){n.textContent="\u2014";return}let c=document.createElement("img");c.loading="lazy",c.alt="",c.src=o,n.append(c)})}function ir(a){return function(e){let r=a(),i=r.shadowRoot?.querySelector(".headless-backgrounds-detail");if(!i)return;let n=i.classList.contains("hidden");n&&qi(r,i),i.classList.toggle("hidden",!n),e.target.textContent=n?"Show default only":"See all backgrounds"}}function nr(a){return function(){let e=a(),r=e.shadowRoot?.querySelector(".headless-backgrounds-detail");!r||r.classList.contains("hidden")||qi(e,r)}}function or(a){return Qr`
+    `);import{html as Rr,nothing as Jt}from"./lit-all.min.js";import{html as Mr}from"./lit-all.min.js";import{extractBackgroundUrl as Jn}from"./commerce.js";var hi=["tablet","mobile"];function pi(a,r){let t=a.querySelector('[slot="backgrounds"]')?.innerHTML??"";hi.forEach(i=>{let n=r.querySelector(`[data-backgrounds-breakpoint="${i}"]`);if(!n)return;n.replaceChildren();let o=Jn(t,i);if(!o){n.textContent="\u2014";return}let c=document.createElement("img");c.loading="lazy",c.alt="",c.src=o,n.append(c)})}function Yt(a){return function(e){let t=a(),i=t.shadowRoot?.querySelector(".headless-backgrounds-detail");if(!i)return;let n=i.classList.contains("hidden");n&&pi(t,i),i.classList.toggle("hidden",!n),e.target.textContent=n?"Show default only":"See all backgrounds"}}function Qt(a){return function(){let e=a(),t=e.shadowRoot?.querySelector(".headless-backgrounds-detail");!t||t.classList.contains("hidden")||pi(e,t)}}function Zt(a){return Mr`
         <button
             type="button"
             class="headless-backgrounds-toggle"
@@ -10193,12 +10193,12 @@ merch-card[variant="mini"] span.renewal-text {
         >
             See all backgrounds
         </button>
-    `}function Vo(a){return`Background ${a[0].toUpperCase()}${a.slice(1)}`}function cr(){return Qr`
+    `}function eo(a){return`Background ${a[0].toUpperCase()}${a.slice(1)}`}function Xt(){return Mr`
         <div class="headless-row headless-backgrounds-detail hidden">
-            ${Hi.map(a=>Qr`
+            ${hi.map(a=>Mr`
                     <div class="headless-backgrounds-detail-row">
                         <span class="headless-label"
-                            >${Vo(a)}</span
+                            >${eo(a)}</span
                         >
                         <span
                             class="headless-value"
@@ -10207,58 +10207,58 @@ merch-card[variant="mini"] span.renewal-text {
                     </div>
                 `)}
         </div>
-    `}var Ui={cardName:{attribute:"name"},image:{tag:"picture",slot:"image"},backgrounds:{tag:"picture",slot:"backgrounds"},title:{tag:"p",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},shortDescription:{tag:"p",slot:"short-description"},callout:{tag:"div",slot:"callout-content"},prices:{tag:"p",slot:"prices"},ctas:{slot:"footer",size:"m"}},Wo=[{slot:"image",label:"Image"},{slot:"backgrounds",label:"Background"},{slot:"heading-xs",label:"Title"},{slot:"body-xs",label:"Product description"},{slot:"short-description",label:"Short Description"},{slot:"callout-content",label:"Callout text"},{slot:"prices",label:"Product price"},{slot:"footer",label:"CTAs"}],et=class extends v{constructor(e){super(e);d(this,"toggleBackgroundsDetail",ir(()=>this.card));d(this,"refreshBackgroundsDetail",nr(()=>this.card))}getGlobalCSS(){return le}renderLayout(){return Zr`
+    `}var mi={cardName:{attribute:"name"},image:{tag:"picture",slot:"image"},backgrounds:{tag:"picture",slot:"backgrounds"},title:{tag:"p",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},shortDescription:{tag:"p",slot:"short-description"},callout:{tag:"div",slot:"callout-content"},prices:{tag:"p",slot:"prices"},ctas:{slot:"footer",size:"m"}},to=[{slot:"image",label:"Image"},{slot:"backgrounds",label:"Background"},{slot:"heading-xs",label:"Title"},{slot:"body-xs",label:"Product description"},{slot:"short-description",label:"Short Description"},{slot:"callout-content",label:"Callout text"},{slot:"prices",label:"Product price"},{slot:"footer",label:"CTAs"}],Ke=class extends f{constructor(e){super(e);d(this,"toggleBackgroundsDetail",Yt(()=>this.card));d(this,"refreshBackgroundsDetail",Qt(()=>this.card))}getGlobalCSS(){return ce}renderLayout(){return Rr`
             <div class="headless">
-                ${Wo.map(({slot:e,label:r})=>Zr`
+                ${to.map(({slot:e,label:t})=>Rr`
                         <div class="headless-row">
-                            <span class="headless-label">${r}</span>
+                            <span class="headless-label">${t}</span>
                             <span class="headless-value" data-slot="${e}">
                                 <slot
                                     name="${e}"
-                                    @slotchange=${e==="backgrounds"?this.refreshBackgroundsDetail:sr}
+                                    @slotchange=${e==="backgrounds"?this.refreshBackgroundsDetail:Jt}
                                 ></slot>
-                                ${e==="backgrounds"?or(this.toggleBackgroundsDetail):sr}
+                                ${e==="backgrounds"?Zt(this.toggleBackgroundsDetail):Jt}
                             </span>
                         </div>
-                        ${e==="backgrounds"?cr():sr}
+                        ${e==="backgrounds"?Xt():Jt}
                     `)}
-                ${this.card.secureLabel?Zr`
+                ${this.card.secureLabel?Rr`
                           <div class="headless-row">
                               <span class="headless-label">Secure label</span>
                               <span class="headless-value">
                                   ${this.secureLabel}
                               </span>
                           </div>
-                      `:sr}
+                      `:Jt}
             </div>
-        `}};d(et,"variantStyle",de("marquee"));import{html as ji}from"./lit-all.min.js";var Gi={cardName:{attribute:"name"},prices:{tag:"p",slot:"prices"},description:{tag:"div",slot:"body-xs",editorLabel:"FAQ answer 1"},shortDescription:{tag:"p",slot:"short-description",editorLabel:"FAQ answer 2"},callout:{tag:"div",slot:"callout-content",editorLabel:"FAQ answer 3"}},Ko=[{slot:"prices",label:"Product price"},{slot:"body-xs",label:"FAQ answer 1"},{slot:"short-description",label:"FAQ answer 2"},{slot:"callout-content",label:"FAQ answer 3"}],tt=class extends v{constructor(t){super(t)}getGlobalCSS(){return le}renderLayout(){return ji`
+        `}};d(Ke,"variantStyle",se("marquee"));import{html as gi}from"./lit-all.min.js";var ui={cardName:{attribute:"name"},prices:{tag:"p",slot:"prices"},description:{tag:"div",slot:"body-xs",editorLabel:"FAQ answer 1"},shortDescription:{tag:"p",slot:"short-description",editorLabel:"FAQ answer 2"},callout:{tag:"div",slot:"callout-content",editorLabel:"FAQ answer 3"}},ro=[{slot:"prices",label:"Product price"},{slot:"body-xs",label:"FAQ answer 1"},{slot:"short-description",label:"FAQ answer 2"},{slot:"callout-content",label:"FAQ answer 3"}],Ye=class extends f{constructor(r){super(r)}getGlobalCSS(){return ce}renderLayout(){return gi`
             <div class="headless">
-                ${Ko.map(({slot:t,label:e})=>ji`
+                ${ro.map(({slot:r,label:e})=>gi`
                         <div class="headless-row">
                             <span class="headless-label">${e}</span>
                             <span class="headless-value">
-                                <slot name="${t}"></slot>
+                                <slot name="${r}"></slot>
                             </span>
                         </div>
                     `)}
             </div>
-        `}};d(tt,"variantStyle",de("faq"));import{html as Vi,nothing as Xr}from"./lit-all.min.js";var Wi={cardName:{attribute:"name"},image:{tag:"picture",slot:"image"},backgrounds:{tag:"picture",slot:"backgrounds"},title:{tag:"p",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"m"}},Yo=[{slot:"image",label:"Image"},{slot:"backgrounds",label:"Background"},{slot:"heading-xs",label:"Title"},{slot:"body-xs",label:"Description"},{slot:"footer",label:"CTAs"}],rt=class extends v{constructor(e){super(e);d(this,"toggleBackgroundsDetail",ir(()=>this.card));d(this,"refreshBackgroundsDetail",nr(()=>this.card))}getGlobalCSS(){return le}renderLayout(){return Vi`
+        `}};d(Ye,"variantStyle",se("faq"));import{html as fi,nothing as Nr}from"./lit-all.min.js";var vi={cardName:{attribute:"name"},image:{tag:"picture",slot:"image"},backgrounds:{tag:"picture",slot:"backgrounds"},title:{tag:"p",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},ctas:{slot:"footer",size:"m"}},ao=[{slot:"image",label:"Image"},{slot:"backgrounds",label:"Background"},{slot:"heading-xs",label:"Title"},{slot:"body-xs",label:"Description"},{slot:"footer",label:"CTAs"}],Qe=class extends f{constructor(e){super(e);d(this,"toggleBackgroundsDetail",Yt(()=>this.card));d(this,"refreshBackgroundsDetail",Qt(()=>this.card))}getGlobalCSS(){return ce}renderLayout(){return fi`
             <div class="headless">
-                ${Yo.map(({slot:e,label:r})=>Vi`
+                ${ao.map(({slot:e,label:t})=>fi`
                         <div class="headless-row">
-                            <span class="headless-label">${r}</span>
+                            <span class="headless-label">${t}</span>
                             <span class="headless-value" data-slot="${e}">
                                 <slot
                                     name="${e}"
-                                    @slotchange=${e==="backgrounds"?this.refreshBackgroundsDetail:Xr}
+                                    @slotchange=${e==="backgrounds"?this.refreshBackgroundsDetail:Nr}
                                 ></slot>
-                                ${e==="backgrounds"?or(this.toggleBackgroundsDetail):Xr}
+                                ${e==="backgrounds"?Zt(this.toggleBackgroundsDetail):Nr}
                             </span>
                         </div>
-                        ${e==="backgrounds"?cr():Xr}
+                        ${e==="backgrounds"?Xt():Nr}
                     `)}
             </div>
-        `}};d(rt,"variantStyle",de("banner-blade"));import{html as Qo,css as Zo}from"./lit-all.min.js";var Ki=`
+        `}};d(Qe,"variantStyle",se("banner-blade"));import{html as io,css as no}from"./lit-all.min.js";var bi=`
 .collection-container:has(merch-card[variant='product-pricing']) {
     display: block;
 }
@@ -10292,7 +10292,7 @@ merch-card-collection.product-pricing {
     }
 }
 
-@media screen and ${Le} {
+@media screen and ${we} {
     merch-card-collection.product-pricing,
     .four-merch-cards:has(merch-card[variant='product-pricing']) {
         grid-template-columns: repeat(4, minmax(261px, 474px));
@@ -10320,17 +10320,22 @@ merch-card[variant="product-pricing"] merch-badge {
     --merch-badge-color: #fff !important;
     --merch-badge-padding: 0 !important;
     inset-inline-start: 0;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700;
-    line-height: 18px;
+    line-height: 20px;
+}
+
+merch-card[variant="product-pricing"] merch-icon[slot="icons"] {
+    --mod-img-width: 32px;
+    --mod-img-height: 32px;
 }
 
 merch-card[variant="product-pricing"] [slot="heading-s"] {
     margin: 0;
-    font-size: 18px;
+    font-size: 24px;
     font-weight: 900;
-    line-height: 18px;
-    letter-spacing: -0.2px;
+    line-height: 24px;
+    letter-spacing: -0.48px;
     color: #000;
 }
 
@@ -10350,9 +10355,11 @@ merch-card[variant="product-pricing"] [slot="body-xs"] a {
 
 merch-card[variant="product-pricing"] [slot="heading-xs"] {
     margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 20px;
+    font-family: "Adobe Clean Display Black", adobe-clean-display, "Arial Bold Adjusted", sans-serif;
+    font-size: 18px;
+    font-weight: 900;
+    line-height: 18px;
+    letter-spacing: -0.2px;
     color: #000;
     text-align: left;
 }
@@ -10369,9 +10376,11 @@ merch-card[variant="product-pricing"] [slot="heading-xs"] .price-alternative {
 }
 
 merch-card[variant="product-pricing"] [slot="heading-xs"] .price-strikethrough {
+    font-family: "Adobe Clean", adobe-clean, sans-serif;
     font-size: 14px;
     font-weight: 700;
     line-height: 18px;
+    letter-spacing: 0;
     text-decoration: line-through;
     color: #5c5c5c;
 }
@@ -10451,7 +10460,49 @@ merch-card[variant="product-pricing"] [slot="footer"] a.outline {
 merch-card[variant="product-pricing"][stacked] [slot="footer"] a {
     flex-basis: 100%;
 }
-`;var Yi=x,Jr=[{name:"heading-s",getElement:a=>a.querySelector('[slot="heading-s"]')},{name:"body-xs",getElement:a=>a.querySelector('[slot="body-xs"]')},{name:"price",getElement:a=>a.querySelector('[slot="heading-xs"]')},{name:"fine",getElement:a=>a.shadowRoot?.querySelector(".fine")},{name:"footer",getElement:a=>a.shadowRoot?.querySelector("footer")}],Xo=a=>{a.removeAttribute("stacked"),Jr.forEach(({name:t})=>a.style.removeProperty(`--consonant-merch-card-product-pricing-${t}-height`))},Jo=a=>{let[t,e]=[...a.querySelectorAll('[slot="footer"] a')].filter(r=>r.getClientRects().length);return!!(e&&e.getBoundingClientRect().top>=t.getBoundingClientRect().bottom)},ec=a=>Math.round(a.getBoundingClientRect().top),Qi={cardName:{attribute:"name"},mnemonics:{size:"s"},badge:{tag:"div",slot:"badge"},title:{tag:"h2",slot:"heading-s"},prices:{tag:"p",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},shortDescription:{tag:"div",slot:"short-description"},ctas:{slot:"footer",size:"m"},planType:!0,style:"consonant"},ee,Pt,at=class extends v{constructor(){super(...arguments);f(this,ee,null);f(this,Pt,()=>this.resyncOnReflow());d(this,"lastSyncKey",null)}getGlobalCSS(){return Ki}get headingSelector(){return'[slot="heading-s"]'}priceOptionsProvider(e,r){e.dataset.template===_&&(r.displayPlanType=this.card?.settings?.displayPlanType??!0)}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.card.querySelector(`[slot="heading-xs"] ${y}:not([data-template="legal"])`);if(!e)return;let r=e.cloneNode(!0);if(await e.onceSettled(),!e.options)return;r.dataset.displayPerUnit="false",e.options.displayTax&&(e.dataset.displayTax="false"),e.options.displayPlanType&&(e.dataset.displayPlanType="false"),r.setAttribute("data-template","legal"),this.legalHost().appendChild(r),await r.onceSettled()}catch{}}legalHost(){let e=this.card.querySelector('p[slot="legal"]');return e||(e=document.createElement("p"),e.setAttribute("slot","legal"),this.card.appendChild(e)),e}async postCardUpdateHook(){this.card.isConnected&&(this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook(),this.flagPriceRow(),window.matchMedia(Yi).matches&&requestAnimationFrame(()=>this.syncHeights()))}syncHeights(){if(this.card.heightSync===!1||this.card.getBoundingClientRect().width<=2)return;let e=[...this.getContainer()?.querySelectorAll('merch-card[variant="product-pricing"]')??[]];if(e.forEach(Xo),!window.matchMedia(Yi).matches)return;this.syncRowHeights(Jr);let r=e.map(ec),i=new Set(r.filter((n,o)=>Jo(e[o])));e.forEach((n,o)=>n.toggleAttribute("stacked",i.has(r[o])))}flagPriceRow(){this.card.toggleAttribute("no-price",!this.card.querySelector('[slot="heading-xs"]'))}resyncOnReflow(){let e=this.card.getBoundingClientRect().width;if(e<=2)return;let r=[Math.round(e),...Jr.map(({getElement:i})=>Math.round(i(this.card)?.getBoundingClientRect().height||0))].join(":");r!==this.lastSyncKey&&(this.lastSyncKey=r,this.syncHeights())}connectedCallbackHook(){if(this.card.addEventListener(I,h(this,Pt)),typeof ResizeObserver>"u")return;g(this,ee,new ResizeObserver(()=>this.resyncOnReflow())),h(this,ee).observe(this.card);let e=this.card.querySelector('[slot="body-xs"]');e&&h(this,ee).observe(e);let r=this.card.querySelector('[slot="short-description"]');r&&h(this,ee).observe(r)}disconnectedCallbackHook(){this.card.removeEventListener(I,h(this,Pt)),h(this,ee)?.disconnect(),g(this,ee,null)}renderLayout(){return Qo` <div class="header">
+
+merch-card[variant="product-pricing"] merch-addon[slot="addon"] {
+    display: grid;
+    grid-template-columns: var(--merch-addon-checkbox-size) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    --merch-addon-gap: 8px;
+    --merch-addon-align: center;
+    padding: 16px 12px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    background: #fff;
+    box-sizing: border-box;
+    margin-top: 16px;
+    --merch-addon-checkbox-size: 20px;
+    --merch-addon-checkbox-border: none;
+    --merch-addon-checkbox-radius: 0;
+    --merch-addon-checkbox-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M15.25 18H4.75C3.2334 18 2 16.7666 2 15.25V4.75C2 3.2334 3.2334 2 4.75 2H15.25C16.7666 2 18 3.2334 18 4.75V15.25C18 16.7666 16.7666 18 15.25 18ZM4.75 3.5C4.06055 3.5 3.5 4.06055 3.5 4.75V15.25C3.5 15.9395 4.06055 16.5 4.75 16.5H15.25C15.9395 16.5 16.5 15.9395 16.5 15.25V4.75C16.5 4.06055 15.9395 3.5 15.25 3.5H4.75Z' fill='%23000000'/%3E%3C/svg%3E") center / contain no-repeat;
+    /* Checked: shared light check over a dark rounded square, like the Student/Pro grey checkbox.
+       The last layer has no repeat keyword because merch-addon appends one. */
+    --merch-addon-checkbox-checked-bg: var(--checkmark-icon) center / 12px 12px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M15.25 18H4.75C3.2334 18 2 16.7666 2 15.25V4.75C2 3.2334 3.2334 2 4.75 2H15.25C16.7666 2 18 3.2334 18 4.75V15.25C18 16.7666 16.7666 18 15.25 18Z' fill='%23000000'/%3E%3C/svg%3E") center / contain;
+    --merch-addon-checkbox-checked-bg-color: transparent;
+    --merch-addon-checkbox-checked-color: transparent;
+    letter-spacing: 0;
+    --merch-addon-label-size: 14px;
+    --merch-addon-label-line-height: 18px;
+    --merch-addon-label-weight: 700;
+    --merch-addon-label-color: #000;
+}
+
+/* merch-addon stops styling its label once the paragraph picks up a
+   data-plan-type, so do it here. No display \u2014 that is what switches plan types. */
+merch-card[variant="product-pricing"] merch-addon[slot="addon"] p {
+    margin: 0;
+    color: #000;
+    font-family: 'Adobe Clean', adobe-clean, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 18px;
+    letter-spacing: 0;
+    cursor: pointer;
+}
+`;var xi=x,$r=[{name:"heading-s",getElement:a=>a.querySelector('[slot="heading-s"]')},{name:"body-xs",getElement:a=>a.querySelector('[slot="body-xs"]')},{name:"price",getElement:a=>a.querySelector('[slot="heading-xs"]')},{name:"fine",getElement:a=>a.shadowRoot?.querySelector(".fine")},{name:"addon",getElement:a=>a.querySelector('[slot="addon"]')},{name:"footer",getElement:a=>a.shadowRoot?.querySelector("footer")}],oo=a=>{a.removeAttribute("stacked"),$r.forEach(({name:r})=>a.style.removeProperty(`--consonant-merch-card-product-pricing-${r}-height`))},co=a=>{let[r,e]=[...a.querySelectorAll('[slot="footer"] a')].filter(t=>t.getClientRects().length);return!!(e&&e.getBoundingClientRect().top>=r.getBoundingClientRect().bottom)},so=a=>Math.round(a.getBoundingClientRect().top),yi={cardName:{attribute:"name"},mnemonics:{size:"s"},badge:{tag:"div",slot:"badge"},title:{tag:"h2",slot:"heading-s"},prices:{tag:"p",slot:"heading-xs"},description:{tag:"div",slot:"body-xs"},shortDescription:{tag:"div",slot:"short-description"},ctas:{slot:"footer",size:"m"},planType:!0,addon:!0,style:"consonant"},St,Ze=class extends f{constructor(){super(...arguments);v(this,St,()=>this.requestReflowCheck());d(this,"lastSyncKey",null)}getGlobalCSS(){return bi}get headingSelector(){return'[slot="heading-s"]'}priceOptionsProvider(e,t){e.dataset.template===_&&(t.displayPlanType=this.card?.settings?.displayPlanType??!0)}async adjustLegal(){if(!this.legalAdjusted)try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let e=this.card.querySelector(`[slot="heading-xs"] ${y}:not([data-template="legal"])`);if(!e)return;let t=e.cloneNode(!0);if(await e.onceSettled(),!e.options)return;t.dataset.displayPerUnit="false",e.options.displayTax&&(e.dataset.displayTax="false"),e.options.displayPlanType&&(e.dataset.displayPlanType="false"),t.setAttribute("data-template","legal"),this.legalHost().appendChild(t),await t.onceSettled()}catch{}}legalHost(){let e=this.card.querySelector('p[slot="legal"]');return e||(e=document.createElement("p"),e.setAttribute("slot","legal"),this.card.appendChild(e)),e}async adjustAddon(){await this.card.updateComplete;let e=this.card.addon;if(!e)return;e.setAttribute("custom-checkbox","");let t=this.card.querySelector(`[slot="heading-xs"] ${y}[data-template="price"]`);if(!t)return;await t.onceSettled?.();let i=t.value?.[0]?.planType;i&&(e.planType=i)}async postCardUpdateHook(){this.card.isConnected&&(await this.adjustAddon(),this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook(),this.flagPriceRow(),window.matchMedia(xi).matches&&requestAnimationFrame(()=>this.syncHeights()))}syncHeights(){if(this.card.heightSync===!1||this.card.getBoundingClientRect().width<=2)return;let e=[...this.getContainer()?.querySelectorAll('merch-card[variant="product-pricing"]')??[]];if(e.forEach(oo),!window.matchMedia(xi).matches)return;this.syncRowHeights($r);let t=e.map(so),i=new Set(t.filter((n,o)=>co(e[o])));e.forEach((n,o)=>n.toggleAttribute("stacked",i.has(t[o])))}flagPriceRow(){this.card.toggleAttribute("no-price",!this.card.querySelector('[slot="heading-xs"]'))}resyncOnReflow(){let e=this.boxOf(this.card).width;if(e<=2)return;let t=[Math.round(e),...$r.map(({getElement:i})=>this.heightOf(i(this.card)))].join(":");t!==this.lastSyncKey&&(this.lastSyncKey=t,this.syncHeights())}connectedCallbackHook(){this.card.addEventListener(H,p(this,St)),this.observeReflow(this.card,this.card.querySelector('[slot="body-xs"]'),this.card.querySelector('[slot="short-description"]'))}disconnectedCallbackHook(){this.card.removeEventListener(H,p(this,St)),this.disconnectReflow()}renderLayout(){return io` <div class="header">
                 <slot name="icons"></slot>
                 <slot name="badge"></slot>
             </div>
@@ -10468,11 +10519,12 @@ merch-card[variant="product-pricing"][stacked] [slot="footer"] a {
                             <slot name="legal"></slot>
                             <slot name="short-description"></slot>
                         </div>
+                        <slot name="addon"></slot>
                     </div>
                     <footer><slot name="footer"></slot></footer>
                 </div>
             </div>
-            <slot></slot>`}};ee=new WeakMap,Pt=new WeakMap,d(at,"variantStyle",Zo`
+            <slot></slot>`}};St=new WeakMap,d(Ze,"variantStyle",no`
         :host([variant='product-pricing']) {
             font-weight: 400;
             display: flex;
@@ -10494,7 +10546,7 @@ merch-card[variant="product-pricing"][stacked] [slot="footer"] a {
         :host([variant='product-pricing']) .header {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 16px;
             padding: 24px 24px 32px;
         }
 
@@ -10571,6 +10623,17 @@ merch-card[variant="product-pricing"][stacked] [slot="footer"] a {
             gap: 24px;
         }
 
+        /* Cards without an add-on reserve its row (box + 16px margin) so prices
+           and buttons line up with their neighbors, as in Figma. Unset var =
+           invalid calc = no reserve, so a row with no add-on is unchanged. */
+        :host([variant='product-pricing']) slot[name='addon'] {
+            display: flex;
+            flex-direction: column;
+            min-height: calc(
+                var(--consonant-merch-card-product-pricing-addon-height) + 16px
+            );
+        }
+
         /* Legal + short-description share this row; a card shows one. */
         :host([variant='product-pricing']) .fine {
             display: flex;
@@ -10594,7 +10657,7 @@ merch-card[variant="product-pricing"][stacked] [slot="footer"] a {
                 --consonant-merch-card-product-pricing-footer-height
             );
         }
-    `);import{html as tc,css as rc}from"./lit-all.min.js";var Zi=`
+    `);import{html as lo,css as ho}from"./lit-all.min.js";var wi=`
 :root {
   --consonant-merch-card-productc2-width: 370px;
   --s2a-font-letter-spacing-4xl: -.48px;
@@ -10672,14 +10735,14 @@ merch-card[variant="product-c2"] [slot="footer"] a {
 }
 
 merch-card[variant="product-c2"] [slot="short-description"] .icon-button {
-    background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" height="18" width="18"><path d="M10.075,6A1.075,1.075,0,1,1,9,4.925H9A1.075,1.075,0,0,1,10.075,6Zm.09173,6H10V8.2A.20005.20005,0,0,0,9.8,8H7.83324S7.25,8.01612,7.25,8.5c0,.48365.58325.5.58325.5H8v3H7.83325s-.58325.01612-.58325.5c0,.48365.58325.5.58325.5h2.3335s.58325-.01635.58325-.5C10.75,12.01612,10.16673,12,10.16673,12ZM9,.5A8.5,8.5,0,1,0,17.5,9,8.5,8.5,0,0,0,9,.5ZM9,15.6748A6.67481,6.67481,0,1,1,15.67484,9,6.67481,6.67481,0,0,1,9,15.6748Z"/></svg>');
+    background-image: ${te(18)};
 }
 
 merch-card[variant='product-c2'] [slot='badge'] merch-badge {
     --merch-badge-border-radius: 4px !important;
 }
 
-@media screen and ${C} {
+@media screen and ${S} {
     merch-card[variant="product-c2"] {
         background-color: var(--color-white);
         padding: 0;
@@ -10735,7 +10798,7 @@ merch-card[variant="product-c2"] [slot="body-xs"] {
     }    
 
     merch-card[variant="product-c2"][background-color="black"] [slot="short-description"] .icon-button {
-      background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" height="18" width="18"><path fill="%23aaaaaa" d="M10.075,6A1.075,1.075,0,1,1,9,4.925H9A1.075,1.075,0,0,1,10.075,6Zm.09173,6H10V8.2A.20005.20005,0,0,0,9.8,8H7.83324S7.25,8.01612,7.25,8.5c0,.48365.58325.5.58325.5H8v3H7.83325s-.58325.01612-.58325.5c0,.48365.58325.5.58325.5h2.3335s.58325-.01635.58325-.5C10.75,12.01612,10.16673,12,10.16673,12ZM9,.5A8.5,8.5,0,1,0,17.5,9,8.5,8.5,0,0,0,9,.5ZM9,15.6748A6.67481,6.67481,0,1,1,15.67484,9,6.67481,6.67481,0,0,1,9,15.6748Z"/></svg>');
+      background-image: ${te(18,"%23aaaaaa")};
     }
 
     merch-card[variant="product-c2"][background-color="gray"] {
@@ -10767,7 +10830,7 @@ merch-card[variant="product-c2"] [slot="body-xs"] {
     }
 }
 
-`;var Xi={cardName:{attribute:"name"},subtitle:{tag:"p",slot:"subtitle"},description:{tag:"div",slot:"body-xs"},prices:{tag:"p",slot:"heading-m"},shortDescription:{tag:"div",slot:"short-description"},ctas:{slot:"footer",size:"m"},planType:!0,backgroundColor:{attribute:"background-color"},allowedColors:{gray:"--spectrum-gray-100",black:"--spectrum-black"},badge:{tag:"div",slot:"badge",default:"color-yellow-300-variation"},allowedBadgeColors:["color-white","color-yellow-300-variation","color-gray-300-variation","color-gray-700-variation","color-green-900-variation","color-red-700-variation"],style:"consonant"},it=class extends v{getGlobalCSS(){return Zi}get mainPrice(){return this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`)}async postCardUpdateHook(){this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook()}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let t=this.mainPrice;if(!t)return;let e=t.cloneNode(!0);if(await t.onceSettled(),!t?.options)return;t.options.displayPlanType&&(t.dataset.displayPlanType="false"),e.setAttribute("data-template","legal"),e.dataset.displayPerUnit="false",t.parentNode.insertBefore(e,t.nextSibling),await e.onceSettled()}catch{}}priceOptionsProvider(t,e){t.dataset.template===_&&(e.displayPlanType=this.card?.settings?.displayPlanType??!0)}renderLayout(){return tc`
+`;var ki={cardName:{attribute:"name"},subtitle:{tag:"p",slot:"subtitle"},description:{tag:"div",slot:"body-xs"},prices:{tag:"p",slot:"heading-m"},shortDescription:{tag:"div",slot:"short-description"},ctas:{slot:"footer",size:"m"},planType:!0,backgroundColor:{attribute:"background-color"},allowedColors:{gray:"--spectrum-gray-100",black:"--spectrum-black"},badge:{tag:"div",slot:"badge",default:"color-yellow-300-variation"},allowedBadgeColors:["color-white","color-yellow-300-variation","color-gray-300-variation","color-gray-700-variation","color-green-900-variation","color-red-700-variation"],style:"consonant"},Xe=class extends f{getGlobalCSS(){return wi}get mainPrice(){return this.card.querySelector(`[slot="heading-m"] ${y}[data-template="price"]`)}async postCardUpdateHook(){this.legalAdjusted||await this.adjustLegal(),await super.postCardUpdateHook()}async adjustLegal(){if(!(this.legalAdjusted||!this.card.id))try{this.legalAdjusted=!0,await this.card.updateComplete,await customElements.whenDefined("inline-price");let r=this.mainPrice;if(!r)return;let e=r.cloneNode(!0);if(await r.onceSettled(),!r?.options)return;r.options.displayPlanType&&(r.dataset.displayPlanType="false"),e.setAttribute("data-template","legal"),e.dataset.displayPerUnit="false",r.parentNode.insertBefore(e,r.nextSibling),await e.onceSettled()}catch{}}priceOptionsProvider(r,e){r.dataset.template===_&&(e.displayPlanType=this.card?.settings?.displayPlanType??!0)}renderLayout(){return lo`
             ${this.badge}
             <div class="body">
                 <div class="heading">
@@ -10780,7 +10843,7 @@ merch-card[variant="product-c2"] [slot="body-xs"] {
             </div>
             <footer><slot name="footer"></slot></footer>
             <slot></slot>
-        `}};d(it,"variantStyle",rc`
+        `}};d(Xe,"variantStyle",ho`
         :host([variant='product-c2']) {
             display: flex;
             flex-direction: column;
@@ -10820,7 +10883,7 @@ merch-card[variant="product-c2"] [slot="body-xs"] {
             margin-left: var(--consonant-merch-spacing-xxs);
             box-sizing: border-box;
         }
-    `);var lr=new Map,Ji=new WeakMap,en=new Map,A=(a,t,e=null,r=null,i)=>{lr.set(a,{class:t,fragmentMapping:e,style:r,collectionOptions:i})};A("catalog",De,Ya,De.variantStyle);A("image",be);A("inline-heading",Kt);A("mini-compare-chart",Ie,_r,Ie.variantStyle);A("mini-compare-chart-mweb",Fe,Or,Fe.variantStyle);A("plans",H,Zt,H.variantStyle,H.collectionOptions);A("plans-students",H,oi,H.variantStyle,H.collectionOptions);A("plans-education",H,ni,H.variantStyle,H.collectionOptions);A("plans-v2",se,Nr,se.variantStyle,se.collectionOptions);A("pro",Ct,ui,Ct.variantStyle);A("product",Ue,xi,Ue.variantStyle);A("brand-concierge-product",je,wi,je.variantStyle);A("segment",Ge,Ei,Ge.variantStyle);A("media",Ve,Ci,Ve.variantStyle);A("headless",Qe,Oi,Qe.variantStyle);A("special-offers",We,Ti,We.variantStyle);A("simplified-pricing-express",Ke,Ur,Ke.variantStyle);A("full-pricing-express",zt,jr,zt.variantStyle);A("mini",Ze,$i,Ze.variantStyle);A("image",be,Za,be.variantStyle);A("compare-chart-column",Xe,Vr,Xe.variantStyle);A("fries",Je,Wr,Je.variantStyle);A("marquee",et,Ui,et.variantStyle);A("faq",tt,Gi,tt.variantStyle);A("banner-blade",rt,Wi,rt.variantStyle);A("product-pricing",at,Qi,at.variantStyle);A("product-c2",it,Xi,it.variantStyle);var ac=(a,t,e)=>{try{let r=en.get(a.variant);if(r||(r=new CSSStyleSheet,r.replaceSync(t.cssText),en.set(a.variant,r)),e?.styleSheet&&e.styleSheet!==r){let i=a.shadowRoot.adoptedStyleSheets.indexOf(e.styleSheet);i!==-1&&a.shadowRoot.adoptedStyleSheets.splice(i,1)}return a.shadowRoot.adoptedStyleSheets.includes(r)||a.shadowRoot.adoptedStyleSheets.push(r),{styleSheet:r}}catch{let i=document.createElement("style");i.textContent=t.cssText,i.setAttribute("data-variant-style",a.variant);let n=e?.styleElement||a.shadowRoot.querySelector("[data-variant-style]");return n&&n.remove(),a.shadowRoot.appendChild(i),{styleElement:i}}},ea=a=>{let t=lr.get(a.variant);if(!t)return;let{class:e,style:r}=t,i=Ji.get(a);if(i?.appliedVariant===a.variant)return new e(a);let n=r?ac(a,r,i):{};return Ji.set(a,{appliedVariant:a.variant,...n}),new e(a)};function $e(a){return lr.get(a)?.fragmentMapping}function tn(a){return lr.get(a)?.collectionOptions}var rn=document.createElement("style");rn.innerHTML=`
+    `);var er=new Map,Ei=new WeakMap,Ci=new Map,A=(a,r,e=null,t=null,i)=>{er.set(a,{class:r,fragmentMapping:e,style:t,collectionOptions:i})};A("catalog",Pe,va,Pe.variantStyle);A("image",ge);A("inline-heading",Ft);A("mini-compare-chart",Me,gr,Me.variantStyle);A("mini-compare-chart-mweb",Re,br,Re.variantStyle);A("plans",F,qt,F.variantStyle,F.collectionOptions);A("plans-students",F,_a,F.variantStyle,F.collectionOptions);A("plans-education",F,za,F.variantStyle,F.collectionOptions);A("plans-v2",oe,xr,oe.variantStyle,oe.collectionOptions);A("pro",xt,Fa,xt.variantStyle);A("product",De,ja,De.variantStyle);A("brand-concierge-product",Ie,Va,Ie.variantStyle);A("segment",Fe,Ka,Fe.variantStyle);A("media",Be,Qa,Be.variantStyle);A("headless",je,ni,je.variantStyle);A("special-offers",He,Xa,He.variantStyle);A("simplified-pricing-express",qe,Tr,qe.variantStyle);A("full-pricing-express",Et,Lr,Et.variantStyle);A("mini",Ge,ci,Ge.variantStyle);A("image",ge,xa,ge.variantStyle);A("compare-chart-column",Ve,_r,Ve.variantStyle);A("fries",We,Pr,We.variantStyle);A("marquee",Ke,mi,Ke.variantStyle);A("faq",Ye,ui,Ye.variantStyle);A("banner-blade",Qe,vi,Qe.variantStyle);A("product-pricing",Ze,yi,Ze.variantStyle);A("product-c2",Xe,ki,Xe.variantStyle);var po=(a,r,e)=>{try{let t=Ci.get(a.variant);if(t||(t=new CSSStyleSheet,t.replaceSync(r.cssText),Ci.set(a.variant,t)),e?.styleSheet&&e.styleSheet!==t){let i=a.shadowRoot.adoptedStyleSheets.indexOf(e.styleSheet);i!==-1&&a.shadowRoot.adoptedStyleSheets.splice(i,1)}return a.shadowRoot.adoptedStyleSheets.includes(t)||a.shadowRoot.adoptedStyleSheets.push(t),{styleSheet:t}}catch{let i=document.createElement("style");i.textContent=r.cssText,i.setAttribute("data-variant-style",a.variant);let n=e?.styleElement||a.shadowRoot.querySelector("[data-variant-style]");return n&&n.remove(),a.shadowRoot.appendChild(i),{styleElement:i}}},Or=a=>{let r=er.get(a.variant);if(!r)return;let{class:e,style:t}=r,i=Ei.get(a);if(i?.appliedVariant===a.variant)return new e(a);let n=t?po(a,t,i):{};return Ei.set(a,{appliedVariant:a.variant,...n}),new e(a)};function _e(a){return er.get(a)?.fragmentMapping}function Si(a){return er.get(a)?.collectionOptions}var Ai=document.createElement("style");Ai.innerHTML=`
 :root {
     --consonant-merch-card-detail-font-size: 12px;
     --consonant-merch-card-detail-font-weight: 500;
@@ -11534,7 +11597,7 @@ merch-card [slot='callout-content'] .icon-button {
   min-height: 18px;
   align-items: center;
   justify-content: center;
-  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" height="14" width="14"><path d="M7 .778A6.222 6.222 0 1 0 13.222 7 6.222 6.222 0 0 0 7 .778zM6.883 2.45a1.057 1.057 0 0 1 1.113.998q.003.05.001.1a1.036 1.036 0 0 1-1.114 1.114A1.052 1.052 0 0 1 5.77 3.547 1.057 1.057 0 0 1 6.784 2.45q.05-.002.1.001zm1.673 8.05a.389.389 0 0 1-.39.389H5.834a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h.388V7h-.389a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h1.555a.389.389 0 0 1 .389.39v3.5h.389a.389.389 0 0 1 .389.388z"/></svg>');
+  background-image: ${te(14)};
   background-size: 18px;
 }
 
@@ -11600,7 +11663,7 @@ merch-card merch-mnemonic-list [slot="description"] .icon-button {
   align-items: center;
   justify-content: center;
   vertical-align: middle;
-  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" height="14" width="14"><path d="M7 .778A6.222 6.222 0 1 0 13.222 7 6.222 6.222 0 0 0 7 .778zM6.883 2.45a1.057 1.057 0 0 1 1.113.998q.003.05.001.1a1.036 1.036 0 0 1-1.114 1.114A1.052 1.052 0 0 1 5.77 3.547 1.057 1.057 0 0 1 6.784 2.45q.05-.002.1.001zm1.673 8.05a.389.389 0 0 1-.39.389H5.834a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h.388V7h-.389a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h1.555a.389.389 0 0 1 .389.39v3.5h.389a.389.389 0 0 1 .389.388z"/></svg>');
+  background-image: ${te(14)};
   background-size: 18px;
   background-repeat: no-repeat;
   background-position: center;
@@ -11668,7 +11731,7 @@ merch-card .price-plan-type .icon-button {
   align-items: center;
   justify-content: center;
   vertical-align: middle;
-  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" height="14" width="14"><path d="M7 .778A6.222 6.222 0 1 0 13.222 7 6.222 6.222 0 0 0 7 .778zM6.883 2.45a1.057 1.057 0 0 1 1.113.998q.003.05.001.1a1.036 1.036 0 0 1-1.114 1.114A1.052 1.052 0 0 1 5.77 3.547 1.057 1.057 0 0 1 6.784 2.45q.05-.002.1.001zm1.673 8.05a.389.389 0 0 1-.39.389H5.834a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h.388V7h-.389a.389.389 0 0 1-.389-.389v-.778a.389.389 0 0 1 .39-.389h1.555a.389.389 0 0 1 .389.39v3.5h.389a.389.389 0 0 1 .389.388z"/></svg>');
+  background-image: ${te(14)};
   background-size: 18px;
   background-repeat: no-repeat;
   background-position: center;
@@ -11800,7 +11863,7 @@ merch-card[border-color="spectrum-red-700-plans"] {
   border-color: var(--spectrum-red-700-plans);
 }
 
-@media screen and ${C} {
+@media screen and ${S} {
     merch-card [slot='short-description'] .icon-button.tooltip-left::before,
     merch-card [slot='callout-content'] .icon-button.tooltip-left::before {
         left: -30px;
@@ -11813,7 +11876,7 @@ merch-card[border-color="spectrum-red-700-plans"] {
     }    
 }
 
-@media screen and ${O} {
+@media screen and ${R} {
     merch-card [slot='callout-content'] .icon-button::before {
         top: unset;
         left: unset;
@@ -11884,7 +11947,7 @@ merch-card[border-color="spectrum-red-700-plans"] {
     }
 }
 
-@media screen and ${k} {
+@media screen and ${E} {
 
     .four-merch-cards,
 	.section.four-merch-cards > .content {
@@ -12010,9 +12073,9 @@ merch-card[variant="simplified-pricing-express"][annualized] div[slot="price"] >
 merch-card[variant="full-pricing-express"][annualized] div[slot="price"] > p:first-child {
   display: inline;
 }
-`;document.head.appendChild(rn);import{LitElement as ic,html as ta,css as nc,nothing as oc}from"./lit-all.min.js";import{unsafeHTML as cc}from"./lit-all.min.js";var sc=a=>a?a.startsWith("sp-icon-")?ta`${cc(`<${a} class="badge-icon"></${a}>`)}`:ta`<img src="${a}" class="badge-icon" />`:oc,nt=class extends ic{constructor(){super(),this.color="",this.variant="",this.backgroundColor="",this.borderColor="",this.icon=""}connectedCallback(){this.borderColor&&this.borderColor!=="transparent"?this.style.setProperty("--merch-badge-border",`1px solid var(--${this.borderColor})`):this.backgroundColor.startsWith("gradient-")||this.style.setProperty("--merch-badge-border",`1px solid var(--${this.backgroundColor})`),this.style.setProperty("--merch-badge-background-color",`var(--${this.backgroundColor})`),(!this.borderColor||this.borderColor==="transparent")&&this.backgroundColor.startsWith("gradient-")?this.style.setProperty("--merch-badge-padding","3px 11px 4px 11px"):this.style.setProperty("--merch-badge-padding","2px 10px 3px 10px"),this.style.setProperty("--merch-badge-color",this.color),this.style.setProperty("--merch-badge-font-size","var(--consonant-merch-card-body-xs-font-size)");let t=this.closest("merch-card"),e=t?.getAttribute("size"),r=t?.querySelectorAll(":scope > merch-icon").length||0;this.style.setProperty("--merch-badge-offset",r),this.style.setProperty("--merch-badge-with-offset",r?1:0),this.style.setProperty("--merch-badge-card-size",e?2:1),super.connectedCallback()}render(){return ta`<div class="badge">
-            ${sc(this.icon)}<slot></slot>
-        </div>`}};d(nt,"properties",{color:{type:String},variant:{type:String},backgroundColor:{type:String,attribute:"background-color"},borderColor:{type:String,attribute:"border-color"},icon:{type:String}}),d(nt,"styles",nc`
+`;document.head.appendChild(Ai);import{LitElement as mo,html as Dr,css as go,nothing as uo}from"./lit-all.min.js";import{unsafeHTML as fo}from"./lit-all.min.js";var vo=a=>a?a.startsWith("sp-icon-")?Dr`${fo(`<${a} class="badge-icon"></${a}>`)}`:Dr`<img src="${a}" class="badge-icon" />`:uo,Je=class extends mo{constructor(){super(),this.color="",this.variant="",this.backgroundColor="",this.borderColor="",this.icon=""}connectedCallback(){this.borderColor&&this.borderColor!=="transparent"?this.style.setProperty("--merch-badge-border",`1px solid var(--${this.borderColor})`):this.backgroundColor.startsWith("gradient-")||this.style.setProperty("--merch-badge-border",`1px solid var(--${this.backgroundColor})`),this.style.setProperty("--merch-badge-background-color",`var(--${this.backgroundColor})`),(!this.borderColor||this.borderColor==="transparent")&&this.backgroundColor.startsWith("gradient-")?this.style.setProperty("--merch-badge-padding","3px 11px 4px 11px"):this.style.setProperty("--merch-badge-padding","2px 10px 3px 10px"),this.style.setProperty("--merch-badge-color",this.color),this.style.setProperty("--merch-badge-font-size","var(--consonant-merch-card-body-xs-font-size)");let r=this.closest("merch-card"),e=r?.getAttribute("size"),t=r?.querySelectorAll(":scope > merch-icon").length||0;this.style.setProperty("--merch-badge-offset",t),this.style.setProperty("--merch-badge-with-offset",t?1:0),this.style.setProperty("--merch-badge-card-size",e?2:1),super.connectedCallback()}render(){return Dr`<div class="badge">
+            ${vo(this.icon)}<slot></slot>
+        </div>`}};d(Je,"properties",{color:{type:String},variant:{type:String},backgroundColor:{type:String,attribute:"background-color"},borderColor:{type:String,attribute:"border-color"},icon:{type:String}}),d(Je,"styles",go`
         :host {
             display: block;
             background: var(--merch-badge-background-color);
@@ -12033,10 +12096,10 @@ merch-card[variant="full-pricing-express"][annualized] div[slot="price"] > p:fir
             height: 18px;
             width: 18px;
         }
-    `);customElements.define("merch-badge",nt);import{html as lc,css as dc,LitElement as hc}from"./lit-all.min.js";var Mt=class extends hc{constructor(){super()}render(){return lc`
-            <slot name="icon"></slot>
+    `);customElements.define("merch-badge",Je);import{html as bo,css as xo,LitElement as yo}from"./lit-all.min.js";var tr,Ti,At=class extends yo{constructor(){super();v(this,tr)}render(){return bo`
+            <slot name="icon" @slotchange=${k(this,tr,Ti)}></slot>
             <slot name="description">${this.description}</slot>
-        `}};d(Mt,"styles",dc`
+        `}};tr=new WeakSet,Ti=function(){this.querySelector('[slot="description"]')?.textContent.trim()&&this.querySelectorAll("merch-icon").forEach(t=>{t.alt=""})},d(At,"styles",xo`
         :host {
             display: flex;
             flex-wrap: nowrap;
@@ -12061,12 +12124,12 @@ merch-card[variant="full-pricing-express"][annualized] div[slot="price"] > p:fir
         :host .hidden {
             display: none;
         }
-    `),d(Mt,"properties",{description:{type:String,attribute:!0}});customElements.define("merch-mnemonic-list",Mt);import{html as ra,css as pc,LitElement as mc,nothing as an}from"./lit-all.min.js";var Rt=class extends mc{updated(){this.hideSeeMoreEls()}hideSeeMoreEls(){this.isMobile&&this.rows.forEach((t,e)=>{e>=5&&(t.style.display=this.showAll?"flex":"none")})}constructor(){super(),this.showAll=!1,this.mobileRows=this.mobileRows===void 0?5:this.mobileRows}toggle(){this.showAll=!this.showAll,this.dispatchEvent(new CustomEvent("hide-see-more-elements",{bubbles:!0,composed:!0})),this.requestUpdate()}render(){return ra`<slot name="heading"></slot>
+    `),d(At,"properties",{description:{type:String,attribute:!0}});customElements.define("merch-mnemonic-list",At);import{html as Ir,css as wo,LitElement as ko,nothing as Li}from"./lit-all.min.js";var Tt=class extends ko{updated(){this.hideSeeMoreEls()}hideSeeMoreEls(){this.isMobile&&this.rows.forEach((r,e)=>{e>=5&&(r.style.display=this.showAll?"flex":"none")})}constructor(){super(),this.showAll=!1,this.mobileRows=this.mobileRows===void 0?5:this.mobileRows}toggle(){this.showAll=!this.showAll,this.dispatchEvent(new CustomEvent("hide-see-more-elements",{bubbles:!0,composed:!0})),this.requestUpdate()}render(){return Ir`<slot name="heading"></slot>
             <slot name="contentBullets"></slot>
-            ${!this.isMobile||!this.bulletsAdded?ra`<slot name="content"></slot>`:an}
-            ${this.isMobile&&this.rows.length>this.mobileRows&&!this.bulletsAdded?ra`<div @click=${this.toggle} class="see-more">
+            ${!this.isMobile||!this.bulletsAdded?Ir`<slot name="content"></slot>`:Li}
+            ${this.isMobile&&this.rows.length>this.mobileRows&&!this.bulletsAdded?Ir`<div @click=${this.toggle} class="see-more">
                       ${this.showAll?"- See less":"+ See more"}
-                  </div>`:an}`}get isMobile(){return window.matchMedia("(max-width: 767px)").matches}get rows(){return this.querySelectorAll('[slot="content"] merch-mnemonic-list')}get bulletsAdded(){return!!this.querySelector('[slot="contentBullets"] merch-mnemonic-list')}};d(Rt,"styles",pc`
+                  </div>`:Li}`}get isMobile(){return window.matchMedia("(max-width: 767px)").matches}get rows(){return this.querySelectorAll('[slot="content"] merch-mnemonic-list')}get bulletsAdded(){return!!this.querySelector('[slot="contentBullets"] merch-mnemonic-list')}};d(Tt,"styles",wo`
         :host {
             display: flex;
             flex-wrap: wrap;
@@ -12111,8 +12174,7 @@ merch-card[variant="full-pricing-express"][annualized] div[slot="price"] > p:fir
             text-decoration: underline;
             color: var(--link-color-dark);
         }
-    `),d(Rt,"properties",{heading:{type:String,attribute:!0},mobileRows:{type:Number,attribute:!0}});customElements.define("merch-whats-included",Rt);function nn(a,t={},{metadata:e=!0,search:r=!0,storage:i=!0}={}){let n;if(r&&n==null){let o=new URLSearchParams(window.location.search),c=aa(r)?r:a;n=o.get(c)}if(i&&n==null){let o=aa(i)?i:a;n=window.sessionStorage.getItem(o)??window.localStorage.getItem(o)}if(e&&n==null){let o=uc(aa(e)?e:a);n=document.documentElement.querySelector(`meta[name="${o}"]`)?.content}return n??t[a]}var gc=a=>typeof a=="boolean",dr=a=>typeof a=="function";var aa=a=>typeof a=="string";function on(a,t){if(gc(a))return a;let e=String(a);return e==="1"||e==="true"?!0:e==="0"||e==="false"?!1:t}function uc(a=""){return String(a).replace(/(\p{Lowercase_Letter})(\p{Uppercase_Letter})/gu,(t,e,r)=>`${e}-${r}`).replace(/\W+/gu,"-").toLowerCase()}var te={clientId:"merch-at-scale",delimiter:"\xB6",ignoredProperties:["analytics","literals","element"],serializableTypes:["Array","Object"],sampleRate:1,severity:"e",tags:"acom",isProdDomain:!1,country:""},cn=1e3,sn="mas-commerce-service:country";function fc(a){return a instanceof Error||typeof a?.originatingRequest=="string"}function ln(a){if(a==null)return;let t=typeof a;if(t==="function")return a.name?`function ${a.name}`:"function";if(t==="object"){if(a instanceof Error)return a.message;if(typeof a.originatingRequest=="string"){let{message:r,originatingRequest:i,status:n}=a;return[r,n,i].filter(Boolean).join(" ")}let e=a[Symbol.toStringTag]??Object.getPrototypeOf(a).constructor.name;if(!te.serializableTypes.includes(e))return e}return a}function vc(a,t){if(!te.ignoredProperties.includes(a))return ln(t)}function bc(a){let[t,...e]=a;return t?.constructor===Object?[{...t,[sn]:te.country},...e]:[{[sn]:te.country},...a]}var ia={append(a){if(a.level!=="error")return;let{message:t,params:e}=a,r=[],i=[],n=t;e.forEach(l=>{l!=null&&(fc(l)?r:i).push(l)}),r.length&&(n+=` ${r.map(ln).join(" ")}`);let{pathname:o,search:c}=window.location,s=`${te.delimiter}page=${o}${c}`;s.length>cn&&(s=`${s.slice(0,cn)}<trunc>`),n+=s,n+=`${te.delimiter}facts=`,n+=JSON.stringify(bc(i),vc),window.lana?.log(n,te)}};function dn(a){Object.assign(te,Object.fromEntries(Object.entries(a).filter(([t,e])=>t in te&&e!==""&&e!==null&&e!==void 0&&!Number.isNaN(e))))}var hn={LOCAL:"local",PROD:"prod",STAGE:"stage"},na={DEBUG:"debug",ERROR:"error",INFO:"info",WARN:"warn"},oa=new Set,ca=new Set,pn=new Map,mn={append({level:a,message:t,params:e,timestamp:r,source:i}){console[a](`${r}ms [${i}] %c${t}`,"font-weight: bold;",...e)}},gn={filter:({level:a})=>a!==na.DEBUG},xc={filter:()=>!1};function yc(a,t,e,r,i){return{level:a,message:t,namespace:e,get params(){return r.length===1&&dr(r[0])&&(r=r[0](),Array.isArray(r)||(r=[r])),r},source:i,timestamp:performance.now().toFixed(3)}}function wc(a){[...ca].every(t=>t(a))&&oa.forEach(t=>t(a))}function un(a){let t=(pn.get(a)??0)+1;pn.set(a,t);let e=`${a} #${t}`,r={id:e,namespace:a,module:i=>un(`${r.namespace}/${i}`),updateConfig:dn};return Object.values(na).forEach(i=>{r[i]=(n,...o)=>wc(yc(i,n,a,o,e))}),Object.seal(r)}function hr(...a){a.forEach(t=>{let{append:e,filter:r}=t;dr(r)&&ca.add(r),dr(e)&&oa.add(e)})}function kc(a={}){let{name:t}=a,e=on(nn("commerce.debug",{search:!0,storage:!0}),t===hn.LOCAL);return hr(e?mn:gn),t===hn.PROD&&hr(ia),Ot}function Ec(){oa.clear(),ca.clear()}var Ot={...un(Na),Level:na,Plugins:{consoleAppender:mn,debugFilter:gn,quietFilter:xc,lanaAppender:ia},init:kc,reset:Ec,use:hr};var Sc="mas-commerce-service",Um=Ot.module("utilities");var pr=a=>window.setTimeout(a);function fn(a){return a==null?[]:Array.isArray(a)?a:String(a).split(",").map(t=>t.trim())}function sa(){return typeof document>"u"?null:document.getElementsByTagName(Sc)?.[0]}var mr=class a extends Error{constructor(t,e,r){if(super(t,{cause:r}),this.name="MasError",e.response){let i=e.response.headers?.get(wr);i&&(e.requestId=i),e.response.status&&(e.status=e.response.status,e.statusText=e.response.statusText),e.response.url&&(e.url=e.response.url)}delete e.response,this.context=e,Error.captureStackTrace&&Error.captureStackTrace(this,a)}toString(){let t=Object.entries(this.context||{}).map(([r,i])=>`${r}: ${JSON.stringify(i)}`).join(", "),e=`${this.name}: ${this.message}`;return t&&(e+=` (${t})`),this.cause&&(e+=`
-Caused by: ${this.cause}`),e}};var Cc={[ie]:Pa,[ue]:Ma,[ne]:Ra},Ac={[ie]:Oa,[ne]:I},Nt,gr=class{constructor(t){f(this,Nt);d(this,"changes",new Map);d(this,"connected",!1);d(this,"error");d(this,"log");d(this,"options");d(this,"promises",[]);d(this,"state",ue);d(this,"timer",null);d(this,"value");d(this,"version",0);d(this,"wrapperElement");this.wrapperElement=t,this.log=Ot.module("mas-element")}update(){[ie,ue,ne].forEach(t=>{this.wrapperElement.classList.toggle(Cc[t],t===this.state)})}notify(){(this.state===ne||this.state===ie)&&(this.state===ne?this.promises.forEach(({resolve:e})=>e(this.wrapperElement)):this.state===ie&&this.promises.forEach(({reject:e})=>e(this.error)),this.promises=[]);let t=this.error;this.error instanceof mr&&(t={message:this.error.message,...this.error.context}),this.wrapperElement.dispatchEvent(new CustomEvent(Ac[this.state],{bubbles:!0,composed:!0,detail:t}))}attributeChangedCallback(t,e,r){this.changes.set(t,r),this.requestUpdate()}connectedCallback(){g(this,Nt,sa()),this.requestUpdate(!0)}disconnectedCallback(){this.connected&&(this.connected=!1,this.log?.debug("Disconnected:",{element:this.wrapperElement}))}onceSettled(){let{error:t,promises:e,state:r}=this;return ne===r?Promise.resolve(this.wrapperElement):ie===r?Promise.reject(t):new Promise((i,n)=>{e.push({resolve:i,reject:n})})}toggleResolved(t,e,r){return t!==this.version?!1:(r!==void 0&&(this.options=r),this.state=ne,this.value=e,this.update(),this.log?.debug("Resolved:",{element:this.wrapperElement,value:e}),pr(()=>this.notify()),!0)}toggleFailed(t,e,r){if(t!==this.version)return!1;r!==void 0&&(this.options=r),this.error=e,this.state=ie,this.update();let i=this.wrapperElement.getAttribute("is");return this.log?.error(`${i}: Failed to render: ${e.message}`,{element:this.wrapperElement,...e.context,...h(this,Nt)?.duration}),pr(()=>this.notify()),!0}togglePending(t){return this.version++,t&&(this.options=t),this.state=ue,this.update(),this.log?.debug("Pending:",{osi:this.wrapperElement?.options?.wcsOsi}),this.version}requestUpdate(t=!1){if(!this.wrapperElement.isConnected||!sa()||this.timer)return;let{error:e,options:r,state:i,value:n,version:o}=this;this.state=ue,this.timer=pr(async()=>{this.timer=null;let c=null;if(this.changes.size&&(c=Object.fromEntries(this.changes.entries()),this.changes.clear()),this.connected?this.log?.debug("Updated:",{element:this.wrapperElement,changes:c}):(this.connected=!0,this.log?.debug("Connected:",{element:this.wrapperElement,changes:c})),c||t)try{await this.wrapperElement.render?.()===!1&&this.state===ue&&this.version===o&&(this.state=i,this.error=e,this.value=n,this.update(),this.notify())}catch(s){this.toggleFailed(this.version,s,r)}})}};Nt=new WeakMap;function Tc({env:a,language:t,country:e,offerId:r,promotionCode:i}){let n=a==="PRODUCTION"?"www.adobe.com":"www.stage.adobe.com",o=`locale=${t}_${e}&country=${e}&offer_id=${r}`;return i&&(o+=`&promotion_code=${encodeURIComponent(i)}`),`https://${n}/offers/promo-terms.html?${o}`}var Ee,ke=class ke extends(globalThis.HTMLAnchorElement??class{}){constructor(){super();d(this,"masElement",new gr(this));f(this,Ee);this.setAttribute("is",ke.is)}get isUptLink(){return!0}initializeWcsData(e,r){this.setAttribute("data-wcs-osi",e),r&&this.setAttribute("data-promotion-code",r)}attributeChangedCallback(e,r,i){this.masElement.attributeChangedCallback(e,r,i)}connectedCallback(){this.masElement.connectedCallback(),g(this,Ee,fe()),h(this,Ee)&&(this.log=h(this,Ee).log.module("upt-link"))}disconnectedCallback(){this.masElement.disconnectedCallback(),g(this,Ee,void 0)}requestUpdate(e=!1){this.masElement.requestUpdate(e)}onceSettled(){return this.masElement.onceSettled()}async render(){let e=fe();if(!e)return!1;this.dataset.imsCountry||e.imsCountryPromise.then(o=>{o&&(this.dataset.imsCountry=o)});let r=e.collectCheckoutOptions({},this);if(!r.wcsOsi)return this.log.error("Missing 'data-wcs-osi' attribute on upt-link."),!1;let i=this.masElement.togglePending(r),n=e.resolveOfferSelectors(r);try{let[[o]]=await Promise.all(n),{country:c,language:s,env:l}=r;this.href=Tc({env:l,language:s,country:c,offerId:o.offerId,promotionCode:this.getAttribute("data-promotion-code")}),this.masElement.toggleResolved(i,o,r)}catch(o){let c=new Error(`Could not resolve offer selectors for id: ${r.wcsOsi}.`,o.message);return this.masElement.toggleFailed(i,c,r),!1}}static createFrom(e){let r=new ke;for(let i of e.attributes)i.name!=="is"&&(i.name==="class"&&i.value.includes("upt-link")?r.setAttribute("class",i.value.replace("upt-link","").trim()):r.setAttribute(i.name,i.value));return r.innerHTML=e.innerHTML,r.setAttribute("tabindex",0),r}};Ee=new WeakMap,d(ke,"is","upt-link"),d(ke,"tag","a"),d(ke,"observedAttributes",["data-wcs-osi","data-promotion-code","data-ims-country"]);var he=ke;globalThis.customElements&&!globalThis.customElements.get(he.is)&&globalThis.customElements.define(he.is,he,{extends:he.tag});import{LitElement as zc,css as _c,html as Pc}from"./lit-all.min.js";var Lc="countdown-timer",vn=a=>a.replace(/\s+/g," ").trim().toLowerCase()===Lc,bn=/<(day|hour|minute)>(.*?)<\/\1>/g,la=a=>/^(\{\{)?countdown-[\w-]+(\}\})?$/.test(a);var yn=6e4,wn=["spectrum-green-900","spectrum-red-700"],xn={en:{sentence:"Ends in <day></day>, <hour></hour>, <minute></minute>!",day:["{n} day","{n} days"],hour:["{n} hour","{n} hours"],minute:["{n} minute","{n} minutes"]},ko:{sentence:"<day></day> <hour></hour> <minute></minute> \uD6C4 \uD560\uC778 \uC885\uB8CC!",day:["{n} \uC77C"],hour:["{n} \uC2DC\uAC04"],minute:["{n} \uBD84"]}};function Mc(a,t,e){let r=Date.parse(a),i=Date.parse(t);if(!(r<=e&&e<i))return null;let n=Math.floor((i-e)/yn);return{day:Math.floor(n/1440),hour:Math.floor(n%1440/60),minute:n%60}}function Rc(a,t,e){let r=t.split(/[-_]/)[0],i=xn[r]?r:"en",n=xn[i],o=e?.replace(/<\/?p>/gi,""),c=!o||la(o)?n.sentence:o,s=(l,p)=>new Intl.PluralRules(l).select(p)==="one"?0:1;return c.replace(bn,(l,p,m)=>{let b=a[p],u=m.split("|"),w=u[s(r,b)]??u[0],T=n[p];return(w&&!la(w)?w:T[s(i,b)]??T[0]).replace("{n}",b)})}function Oc(a,t,e,r="en_US",i){let n=Mc(a,t,e);return n?Rc(n,r,i):""}var ot,pe,da,ha,$t=class extends zc{constructor(){super();f(this,pe);f(this,ot);this.locale="en_US",this.text=""}connectedCallback(){super.connectedCallback(),this.hidden=!0,this.setAttribute("role","timer"),this.setAttribute("aria-live","off"),S(this,pe,da).call(this)}disconnectedCallback(){super.disconnectedCallback(),clearTimeout(h(this,ot))}willUpdate(e){["start","end","locale","template","instant"].some(r=>e.has(r))&&S(this,pe,da).call(this)}render(){return Pc`${this.text}`}};ot=new WeakMap,pe=new WeakSet,da=function(){clearTimeout(h(this,ot)),this.isConnected&&(this.lang=this.locale.replace("_","-"),S(this,pe,ha).call(this))},ha=function(){let e=this.instant?Date.parse(this.instant):Date.now();this.text=Oc(this.start,this.end,e,this.locale,this.template),this.hidden=!this.text;let r=Date.parse(this.start),i=Date.parse(this.end);if(this.instant||!(r<i)||e>=i)return;let n=(i-e)%yn+1;g(this,ot,setTimeout(()=>S(this,pe,ha).call(this),e<r?Math.min(n,r-e):n))},d($t,"properties",{start:{type:String},end:{type:String},locale:{type:String},template:{type:String},instant:{type:String},text:{state:!0}}),d($t,"styles",_c`
+    `),d(Tt,"properties",{heading:{type:String,attribute:!0},mobileRows:{type:Number,attribute:!0}});customElements.define("merch-whats-included",Tt);import{UptLink as _o,createTag as j,getService as Po,getHeadlessCtaVariant as Mo,hydrateHeadlessCta as Ro,rewriteImageUrlsForProd as Oi,sanitizePictureMarkup as Di}from"./commerce.js";import{LitElement as Co,css as So,html as Ao}from"./lit-all.min.js";var Eo="countdown-timer",zi=a=>a.replace(/\s+/g," ").trim().toLowerCase()===Eo,_i=/<(day|hour|minute)>(.*?)<\/\1>/g,Fr=a=>/^(\{\{)?countdown-[\w-]+(\}\})?$/.test(a);var Mi=6e4,Ri=["spectrum-green-900","spectrum-red-700"],Pi={en:{sentence:"Ends in <day></day>, <hour></hour>, <minute></minute>!",day:["{n} day","{n} days"],hour:["{n} hour","{n} hours"],minute:["{n} minute","{n} minutes"]},ko:{sentence:"<day></day> <hour></hour> <minute></minute> \uD6C4 \uD560\uC778 \uC885\uB8CC!",day:["{n} \uC77C"],hour:["{n} \uC2DC\uAC04"],minute:["{n} \uBD84"]}};function To(a,r,e){let t=Date.parse(a),i=Date.parse(r);if(!(t<=e&&e<i))return null;let n=Math.floor((i-e)/Mi);return{day:Math.floor(n/1440),hour:Math.floor(n%1440/60),minute:n%60}}function Lo(a,r,e){let t=r.split(/[-_]/)[0],i=Pi[t]?t:"en",n=Pi[i],o=e?.replace(/<\/?p>/gi,""),c=!o||Fr(o)?n.sentence:o,s=(l,h)=>new Intl.PluralRules(l).select(h)==="one"?0:1;return c.replace(_i,(l,h,m)=>{let b=a[h],u=m.split("|"),w=u[s(t,b)]??u[0],T=n[h];return(w&&!Fr(w)?w:T[s(i,b)]??T[0]).replace("{n}",b)})}function zo(a,r,e,t="en_US",i){let n=To(a,r,e);return n?Lo(n,t,i):""}var et,le,Br,Hr,Lt=class extends Co{constructor(){super();v(this,le);v(this,et);this.locale="en_US",this.text=""}connectedCallback(){super.connectedCallback(),this.hidden=!0,this.setAttribute("role","timer"),this.setAttribute("aria-live","off"),k(this,le,Br).call(this)}disconnectedCallback(){super.disconnectedCallback(),clearTimeout(p(this,et))}willUpdate(e){["start","end","locale","template","instant"].some(t=>e.has(t))&&k(this,le,Br).call(this)}render(){return Ao`${this.text}`}};et=new WeakMap,le=new WeakSet,Br=function(){clearTimeout(p(this,et)),this.isConnected&&(this.lang=this.locale.replace("_","-"),k(this,le,Hr).call(this))},Hr=function(){let e=this.instant?Date.parse(this.instant):Date.now();this.text=zo(this.start,this.end,e,this.locale,this.template),this.hidden=!this.text;let t=Date.parse(this.start),i=Date.parse(this.end);if(this.instant||!(t<i)||e>=i)return;let n=(i-e)%Mi+1;g(this,et,setTimeout(()=>k(this,le,Hr).call(this),e<t?Math.min(n,t-e):n))},d(Lt,"properties",{start:{type:String},end:{type:String},locale:{type:String},template:{type:String},instant:{type:String},text:{state:!0}}),d(Lt,"styles",So`
         /* Default inherits the description color; authors pick one of these in the RTE. */
         :host(.spectrum-green-900) {
             color: var(--spectrum-green-900, #05834e);
@@ -12123,11 +12185,4 @@ Caused by: ${this.cause}`),e}};var Cc={[ie]:Pa,[ue]:Ma,[ne]:Ra},Ac={[ie]:Oa,[ne]
         :host([hidden]) {
             display: none;
         }
-    `);customElements.get("merch-countdown")||customElements.define("merch-countdown",$t);var Nc="#000000",pa="#F8D904",$c="#EAEAEA",Dc="#31A547",Ic=/(accent|primary|secondary)(-(outline|link))?/,Fc="mas:product_code/",Bc="daa-ll",ur="daa-lh",kn=["buy-now","select"],Hc=["XL","L","M","S"],ma="...";function q(a,t,e,r){let i=r[a];if(t[a]&&i){let n={slot:i?.slot,...i?.attributes},o=t[a];if(i.maxCount&&typeof o=="string"){let[s,l]=us(o,i.maxCount,i.withSuffix);s!==o&&(n.title=l,o=s)}let c=P(i.tag,n,o);return e.append(c),c}}function qc(a){a&&a.querySelectorAll("li").forEach(t=>{let e=[...t.children];if(!e.length||e.some(n=>n.tagName!=="P")||[...t.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim()))return;let i=e.map(n=>{let o=document.createElement("li");return[...t.attributes].forEach(({name:c,value:s})=>o.setAttribute(c,s)),o.append(...n.childNodes),o});t.replaceWith(...i)})}function Uc(a,t,e){let i=(a.mnemonicIcon||[]).filter(o=>o).map((o,c)=>({icon:o,alt:a.mnemonicAlt?.[c]??"",link:a.mnemonicLink?.[c]??""}));i?.forEach(({icon:o,alt:c,link:s})=>{if(s&&!/^https?:/.test(s))try{s=new URL(`https://${s}`).href.toString()}catch{s="#"}let l={slot:"icons",src:o,loading:t.loading,size:e?.size??"l"};c&&(l.alt=c),s&&(l.href=s);let p=P("merch-icon",l);t.append(p)});let n=t.shadowRoot.querySelector('slot[name="icons"]');n&&(n.style.display=i?.length?null:"none")}function jc(a){let t=new DOMParser().parseFromString(a,"text/html").querySelector("merch-badge");return t?t.querySelector('span[is="inline-price"]')?!1:!t.textContent?.trim():!0}function Gc(a,t,e){if(e.badge?.slot){if(a.badge?.length&&!a.badge?.startsWith("<merch-badge")){let i=pa,n=!1;e.allowedBadgeColors?.includes(e.badge?.default)&&(i=e.badge?.default,a.borderColor||(n=!0));let o=a.badgeBackgroundColor||i,c=a.borderColor||"";n&&(c=e.badge?.default,a.borderColor=e.badge?.default),a.badge=`<merch-badge variant="${a.variant}" background-color="${o}" border-color="${c}">${a.badge}</merch-badge>`}a.badge?.startsWith("<merch-badge")&&jc(a.badge)&&(a.badge=""),q("badge",a,t,e)}else a.badge?(t.setAttribute("badge-text",a.badge),e.disabledAttributes?.includes("badgeColor")||t.setAttribute("badge-color",a.badgeColor||Nc),e.disabledAttributes?.includes("badgeBackgroundColor")||t.setAttribute("badge-background-color",a.badgeBackgroundColor||pa),t.setAttribute("border-color",a.badgeBackgroundColor||pa)):t.setAttribute("border-color",a.borderColor||$c)}function Vc(a,t,e){if(e.trialBadge&&a.trialBadge){if(!a.trialBadge.startsWith("<merch-badge")){let r=!e.disabledAttributes?.includes("trialBadgeBorderColor")&&a.trialBadgeBorderColor||Dc;a.trialBadge=`<merch-badge variant="${a.variant}" border-color="${r}">${a.trialBadge}</merch-badge>`}q("trialBadge",a,t,e)}}function Wc(a,t,e){e?.includes(a.size)&&t.setAttribute("size",a.size)}function Kc(a,t){a.cardName&&t.setAttribute("name",a.cardName)}function Yc(a,t,e){a.cardTitle&&(a.cardTitle=ct(a.cardTitle)),q("cardTitle",a,t,{cardTitle:e})}function Qc(a,t,e){q("subtitle",a,t,e)}function Zc(a,t,e,r){if(!a.backgroundColor||a.backgroundColor.toLowerCase()==="default"){t.style.removeProperty("--merch-card-custom-background-color"),t.removeAttribute("background-color");return}e?.[a.backgroundColor]?(t.style.setProperty("--merch-card-custom-background-color",`var(${e[a.backgroundColor]})`),t.setAttribute("background-color",a.backgroundColor)):r?.attribute&&a.backgroundColor&&(t.setAttribute(r.attribute,a.backgroundColor),t.style.removeProperty("--merch-card-custom-background-color"))}function Xc(a,t,e){let r=e?.borderColor,i="--consonant-merch-card-border-color";if(a.borderColor?.toLowerCase()==="transparent")t.style.setProperty(i,"transparent");else if(a.borderColor&&r){let o=r?.specialValues?.[a.borderColor]?.includes("gradient")||/-gradient/.test(a.borderColor),c=/^spectrum-.*-(plans|special-offers)$/.test(a.borderColor);if(o){t.setAttribute("gradient-border","true");let s=a.borderColor;if(r?.specialValues){for(let[l,p]of Object.entries(r.specialValues))if(p===a.borderColor){s=l;break}}t.setAttribute("border-color",s),t.style.removeProperty(i)}else c?(t.setAttribute("border-color",a.borderColor),t.style.setProperty(i,`var(--${a.borderColor})`)):t.style.setProperty(i,`var(--${a.borderColor})`)}else t.style.removeProperty(i)}var Jc=new Set(["","default"]);function es(a,t,e){let r=e?.whatsIncludedDividerColor,i="--consonant-merch-card-whats-included-divider-color";if(!r)return;let o=(t.querySelector('[slot="footer-rows"] merch-whats-included')??t.querySelector("merch-whats-included"))?.getAttribute("whats-included-divider-color")?.trim(),c=a.whatsIncludedDividerColor!=null?String(a.whatsIncludedDividerColor).trim():"",s=o||c;if(s==null||Jc.has(String(s).trim().toLowerCase())){t.removeAttribute("whats-included-divider-color"),t.style.removeProperty(i);return}let l=String(s).trim();if(l.toLowerCase()==="transparent"){t.removeAttribute("whats-included-divider-color"),t.style.setProperty(i,"transparent");return}let m=r.specialValues?.[l]?.includes("gradient")||/-gradient/.test(l)||/^gradient-/.test(l),b=/^spectrum-.*-(plans|special-offers)$/.test(l);if(m){let u=l;if(r.specialValues){for(let[w,T]of Object.entries(r.specialValues))if(T===l){u=w;break}}t.setAttribute("whats-included-divider-color",u),t.style.removeProperty(i)}else b?(t.setAttribute("whats-included-divider-color",l),t.style.setProperty(i,`var(--${l})`)):(t.removeAttribute("whats-included-divider-color"),t.style.setProperty(i,`var(--${l})`))}function ts(a,t,e){if(a.backgroundImage){let r={loading:t.loading??"lazy",src:a.backgroundImage};if(a.backgroundImageAltText?r.alt=a.backgroundImageAltText:r.role="none",!e)return;if(e?.attribute){t.setAttribute(e.attribute,a.backgroundImage);return}t.append(P(e.tag,{slot:e.slot},P("img",r)))}}function rs(a,t,e){e.image?.slot&&(a.image&&(a.image=Kr(Yr(a.image))),q("image",a,t,e))}function as(a,t,e){e.backgrounds?.slot&&(a.backgrounds&&(a.backgrounds=Kr(Yr(a.backgrounds))),q("backgrounds",a,t,e))}function ct(a){return!a||typeof a!="string"||a.includes("<mas-mnemonic")&&Promise.resolve().then(()=>(Lr(),Tr)).catch(console.error),a}function is(a,t,e){a.prices&&(a.prices=ct(a.prices)),q("prices",a,t,e)}function ua(a){if(a==null||a==="")return[];if(typeof a=="string")return a.trim()?[a]:[];if(Array.isArray(a))return a.flatMap(ua);if(typeof a=="object"){if(typeof a.value=="string")return a.value.trim()?[a.value]:[];if(Array.isArray(a.value))return a.value.flatMap(ua);if(typeof a.content=="string")return a.content.trim()?[a.content]:[];if(typeof a.html=="string")return a.html.trim()?[a.html]:[]}return[]}function ns(a,t,e){let r=ua(a.features).filter(n=>n.trim());if(!r.length)return;let i=P("div",{slot:e?.features?.slot??"features",hidden:"","data-compare-chart-features":""});r.forEach(n=>{let o;try{o=new DOMParser().parseFromString(n,"text/html")}catch{return}let c=o.body.querySelector("p[name]");if(c){i.append(c);return}i.insertAdjacentHTML("beforeend",n)}),i.children.length&&t.append(i),cs(t,e)}function Cn(a,t,e,r=!1){let i=a.hasAttribute("data-wcs-osi")&&!!a.getAttribute("data-wcs-osi"),n=a.className||"";if(r&&Ta.includes(t.variant)){let w=Sr(a),T=Ha(a),L=P("span",{class:"headless-cta-variant-label"});L.textContent=w.endsWith("-link")?"Link":w.startsWith("accent")||w.startsWith("primary")?"Primary":"Secondary";let R=P("span",{class:"headless-cta-item"});return R.append(T,L),R.source=T,R}let c=n?Ic.exec(n)?.[0]??"accent":"accent",s=c.includes("accent"),l=c.includes("primary"),p=c.includes("secondary"),m=c.includes("-outline"),b=c.includes("-link");a.classList.remove("accent","primary","secondary");let u;if(t.consonant)u=xs(a,s,i,b,l,p,e?.ctas?.size);else if(b)u=a;else{let w;s?w="accent":l?w="primary":p&&(w="secondary"),u=t.spectrum==="swc"?bs(a,e,m,w,i):vs(a,e,m,w,i)}return u}function os(a,t){let{slot:e}=t?.description;An(a,t,e)}function cs(a,t){let e=t?.features?.slot;e&&An(a,t,e)}function An(a,t,e){let r=a.querySelectorAll(`[slot="${e}"] a[data-wcs-osi]`);r.length&&r.forEach(i=>{let n=Cn(i,a,t);i.replaceWith(n)})}function ss(a,t,e,r){a.description&&(a.description=ct(a.description)),a.promoText&&(a.promoText=ct(a.promoText)),a.shortDescription&&(a.shortDescription=ct(a.shortDescription)),q("promoText",a,t,e),q("description",a,t,e),q("shortDescription",a,t,e),a.shortDescription&&(t.setAttribute("action-menu","true"),a.actionMenuLabel||t.setAttribute("action-menu-label","More options")),os(t,e),q("callout",a,t,e),ds(a,t,e,r),qc(q("whatsIncluded",a,t,e))}function ls(a,t,e){let r=a.querySelector(`[slot="${t.description?.slot}"]`),i=fe()?.settings;for(let n of r?.querySelectorAll("a")??[]){if(!vn(n.textContent))continue;let o=document.createElement("merch-countdown");o.className=[...n.classList].filter(c=>wn.includes(c)).join(" "),o.start=e.cdtStart,o.end=e.cdtEnd,o.locale=e.previewLocale??i?.locale??"en_US",o.instant=i?.instant,o.template=e.placeholders?.countdownTimerText,n.replaceWith(o)}}function ds(a,t,e,r={}){e.quantitySelect&&(a.quantitySelect||(a.quantitySelect=r.quantitySelect),q("quantitySelect",a,t,e))}function hs(a,t,e,r={}){if(!e.addon)return;let n=(a.addon??r.addon)?.replace(/[{}]/g,"");if(!n||/disabled/.test(n))return;let o,c=n,s=document.createElement("div");s.innerHTML=n;let l=s.firstElementChild;l?.tagName?.toLowerCase()==="merch-addon"&&(o=l.getAttribute("background")||void 0,c=l.innerHTML);let p={slot:"addon"};o&&(p.background=o);let m=P("merch-addon",p,c);[...m.querySelectorAll(y)].forEach(b=>{let u=b.parentElement;u?.nodeName==="P"&&(u.hasAttribute("data-plan-type")||u.setAttribute("data-plan-type",""))}),t.append(m)}function ps(a,t,e){a.addonConfirmation&&q("addonConfirmation",a,t,e)}function ms(a,t,e){let r=e?.customFields;if(!r)return;let i=Array.isArray(a.customFields)?a.customFields:a.customFields?[a.customFields]:[],n=Array.isArray(a.customFieldLabels)?a.customFieldLabels:a.customFieldLabels?[a.customFieldLabels]:[];i.filter(Boolean).forEach((o,c)=>{let s=n[c],l=P(r.tag,{slot:`custom-field-${c}`,"data-label":s||""},o);t.append(l)})}function gs(a,t,e,r){r?.secureLabel&&e?.secureLabel&&t.setAttribute("secure-label",r.secureLabel)}function us(a,t,e=!0){try{let r=typeof a!="string"?"":a,i=En(r);if(i.length<=t)return[r,i];let n=0,o=!1,c=e?t-ma.length<1?1:t-ma.length:t,s=[];for(let m of r){if(n++,m==="<")if(o=!0,r[n]==="/")s.pop();else{let b="";for(let u of r.substring(n)){if(u===" "||u===">")break;b+=u}s.push(b)}if(m==="/"&&r[n]===">"&&s.pop(),m===">"){o=!1;continue}if(!o&&(c--,c===0))break}let l=r.substring(0,n).trim();if(s.length>0){s[0]==="p"&&s.shift();for(let m of s.reverse())l+=`</${m}>`}return[`${l}${e?ma:""}`,i]}catch{let i=typeof a=="string"?a:"",n=En(i);return[i,n]}}function En(a){if(!a)return"";let t="",e=!1;for(let r of a){if(r==="<"&&(e=!0),r===">"){e=!1;continue}e||(t+=r)}return t}function fs(a,t){t.querySelectorAll("a.upt-link").forEach(r=>{let i=he.createFrom(r);r.replaceWith(i),i.initializeWcsData(a.osi,a.promoCode)})}function vs(a,t,e,r,i){let n=a;i?n=customElements.get("checkout-button").createCheckoutButton({},a.innerHTML):n.innerHTML=`<span>${n.textContent}</span>`,n.setAttribute("tabindex",0);for(let p of a.attributes)["class","is"].includes(p.name)||n.setAttribute(p.name,p.value);n.firstElementChild?.classList.add("spectrum-Button-label");let o=t?.ctas?.size??"M",c=`spectrum-Button--${r}`,s=Hc.includes(o)?`spectrum-Button--size${o}`:"spectrum-Button--sizeM",l=["spectrum-Button",c,s];return e&&l.push("spectrum-Button--outline"),n.classList.add(...l),n}function bs(a,t,e,r,i){let n=a;i&&(n=customElements.get("checkout-button").createCheckoutButton(a.dataset),n.connectedCallback(),n.render());let o="fill";e&&(o="outline");let c=P("sp-button",{treatment:o,variant:r,tabIndex:0,size:t?.ctas?.size??"m",...a.dataset.analyticsId&&{"data-analytics-id":a.dataset.analyticsId}},a.innerHTML);return c.source=n,(i?n.onceSettled():Promise.resolve(n)).then(s=>{c.setAttribute("data-navigation-url",s.href)}),c.addEventListener("click",s=>{s.defaultPrevented||n.click()}),c}function xs(a,t,e,r,i,n,o){let c=a;if(e){try{let s=customElements.get("checkout-link");s&&(c=s.createCheckoutLink(a.dataset,a.innerHTML)??a)}catch{}a.hasAttribute("aria-label")&&c.setAttribute("aria-label",a.getAttribute("aria-label")),a.hasAttribute("data-replaced-osi")&&c.setAttribute("data-replaced-osi",a.getAttribute("data-replaced-osi"))}return r||(c.classList.add("button","con-button"),o&&o!=="m"&&c.classList.add(`button-${o}`),t&&c.classList.add("blue"),i&&c.classList.add("primary"),n&&c.classList.add("secondary")),c}var Sn=a=>a.classList.contains("blue"),ys=a=>[...a].sort((t,e)=>Sn(e)-Sn(t)),ga=a=>a.source??a;async function ws(a,t,e,r,i){if(a.ctas&&e.ctas){a.ctas=ct(a.ctas);let{slot:n}=e.ctas,o=P("div",{slot:n},a.ctas),c=[...o.querySelectorAll("a")],s=i?.hideTrialCTAs?c.filter(m=>!xr.has(m.dataset.analyticsId)||m.hasAttribute("data-replaced-osi")):c,l=s.some(m=>kn.includes(m.dataset.analyticsId)),p=s.map(m=>Cn(m,t,e,!0));if(o.textContent="",o.append(...["pro","product-pricing"].includes(t.variant)?ys(p):p),t.append(o),i?.hideTrialCTAs&&s.length>0){let m=[];p.forEach(L=>{let R,F=new Promise(Te=>{R=Te});m.push(F);let z=L.source??L;if(!z.onceSettled){R(!1);return}L.hidden=!0,z.onceSettled().then(()=>{let Te=z.value?.[0]?.offerType;if(Te==="TRIAL")p.some(Ht=>Ht!==L&&!Ht.hidden)?L.remove():L.hidden=!1,R(!1);else if(Te==="BASE"&&xr.has(z.dataset.analyticsId)&&z.hasAttribute("data-replaced-osi"))if(l)z.classList.remove("blue"),z.removeAttribute("data-analytics-id"),L.remove(),R(!0);else if(t.priceLiterals?.buyNow&&t.priceLiterals.buyNow!=="buy-now"){z.setAttribute("data-analytics-id","buy-now"),z.hasAttribute("aria-label")&&z.removeAttribute("aria-label"),z.hasAttribute("data-modal")&&z.setAttribute("data-modal","crm");let ht=z.getAttribute("daa-ll");ht&&z.setAttribute("daa-ll",ht.replaceAll("free-trial","buy-now")),z.textContent=t.priceLiterals.buyNow,L.hidden=!1,R(!0)}else L.remove(),R(!1);else L.hidden=!1,R(!1)}).catch(()=>{L.hidden=!1,R(!1)})});let b=Promise.all(m),u,w=new Promise(L=>{u=Gt(()=>L([]),ae)}),T=await Promise.race([b,w]);if(_e(u),T.some(L=>L===!0)){let L=p.some(F=>{let z=ga(F);return o.contains(F)&&z.classList.contains("blue")}),R=p.find(F=>{let z=ga(F);return kn.includes(z.dataset.analyticsId)});if(!L&&R){let F=ga(R);F.classList.remove("primary"),F.classList.add("blue")}}}}}function ks(a,t){let{tags:e}=a,r=e?.find(n=>typeof n=="string"&&n.startsWith(Fc))?.split("/").pop();if(!r)return;t.setAttribute(ur,r),[...t.shadowRoot.querySelectorAll("a[data-analytics-id],button[data-analytics-id]"),...t.querySelectorAll("a[data-analytics-id],button[data-analytics-id]")].forEach((n,o)=>{n.setAttribute(Bc,`${n.dataset.analyticsId}-${o+1}`)})}function Es(a){a.spectrum==="css"&&[["primary-link","primary"],["secondary-link","secondary"]].forEach(([t,e])=>{a.querySelectorAll(`a.${t}`).forEach(r=>{r.classList.remove(t),r.classList.add("spectrum-Link",`spectrum-Link--${e}`)})})}function Ss(a){a.querySelectorAll("[slot]").forEach(r=>{r.remove()}),a.variant=void 0,["checkbox-label","stock-offer-osis","secure-label","background-image","background-color","border-color","whats-included-divider-color","badge-background-color","badge-color","badge-text","gradient-border","size",ur].forEach(r=>a.removeAttribute(r));let e=["wide-strip","thin-strip"];a.classList.remove(...e)}async function Tn(a,t){if(!a){let l=t?.id||"unknown";throw console.error(`hydrate: Fragment is undefined. Cannot hydrate card (merchCard id: ${l}).`),new Error(`hydrate: Fragment is undefined for card (merchCard id: ${l}).`)}if(!a.fields){let l=a.id||"unknown",p=t?.id||"unknown";throw console.error(`hydrate: Fragment for card ID '${l}' (merchCard id: ${p}) is missing 'fields'. Cannot hydrate.`),new Error(`hydrate: Fragment for card ID '${l}' (merchCard id: ${p}) is missing 'fields'.`)}let{id:e,fields:r,settings:i={},priceLiterals:n,placeholders:o}=a;r.variant==="bizpro"&&(r.variant="pro");let{variant:c}=r;if(!c)throw new Error(`hydrate: no template found in payload ${e}`);Ss(t),t.compatVersion=r.compatVersion,t.contextPromotionCode=r.promoCode,t.cardOsi=r.osi,t.settings=i,n&&(t.priceLiterals=n),o&&(t.placeholders=o),t.id??(t.id=a.id),a.variationId&&t.setAttribute("variation-id",a.variationId),a.maskId&&t.setAttribute("mask-id",a.maskId),a.promoProject&&t.setAttribute("data-promotion-project",a.promoProject),a.promoVariationProject&&t.setAttribute("data-promotion-variation-project",a.promoVariationProject),t.variant=c,await t.updateComplete;let s=t.variantLayout?.aemFragmentMapping??$e(c);if(!s)throw new Error(`hydrate: variant mapping not found for ${e}`);s.style==="consonant"&&!t.hasAttribute("consonant")&&!t.hasAttribute("spectrum")&&t.setAttribute("consonant",!0),Uc(r,t,s.mnemonics),Vc(r,t,s),Wc(r,t,s.size),Kc(r,t),Yc(r,t,s.title),Gc(r,t,s),Qc(r,t,s),is(r,t,s),ts(r,t,s.backgroundImage),rs(r,t,s),as(r,t,s),Zc(r,t,s.allowedColors,s.backgroundColor),Xc(r,t,s),ss(r,t,s,i),ls(t,s,a),ns(r,t,s),es(r,t,s),hs(r,t,s,i),ps(r,t,s),ms(r,t,s),gs(r,t,s,i);try{fs(r,t)}catch{}await ws(r,t,s,c,i),ks(r,t),Es(t)}var Cs=[".","!","?"],As=`
-merch-card span[is='inline-price'][data-template='legal'][data-placeholder='plan-type-text'] {
-    display: inline;
-}
-span[is='inline-price'][data-placeholder='plan-type-text'] {
-    visibility: visible;
-}
-`;if(typeof document<"u"&&!document.querySelector("style[data-plan-type-text]")){let a=document.createElement("style");a.setAttribute("data-plan-type-text",""),a.textContent=As,document.head.append(a)}var Ts="p, div, li, td, th, h1, h2, h3, h4, h5, h6, section, article, blockquote";function Ls(a){let t=a.closest(Ts)??a.parentNode,e=document.createRange();return e.setStart(t,0),e.setEndBefore(a),e.toString().replace(/\s+$/,"").slice(-1)}function Ln(a){let t=[...a.querySelectorAll('[is="inline-price"][data-template="price"]')].filter(r=>!r.closest("merch-addon"));return(t.find(r=>r.dataset.promotionCode&&r.dataset.promotionCode!=="cancel-context")??t[0])?.dataset.wcsOsi??a.aemFragment?.data?.fields?.osi}function zs(a){return!a||Cs.includes(a)?"upper":"lower"}function _s(a){return zs(Ls(a))}function fa(a,t){if(a.dataset.placeholder!==Ia)return;let e=a.closest("merch-card, mas-field")?.osi;e&&(t.wcsOsi=e,t.planTypeCase=_s(a))}function Ms(a){return a.compatVersion>=1||a.hasAttribute("data-promotion-project")}function Rs(a){return Ms(a)?a.contextPromotionCode:null}function va(a,t){if(t.promotionCode)return;let e=Rs(a);e&&(t.promotionCode=e)}function zn(a,t){a&&(t.literals??(t.literals={}),Object.assign(t.literals,a))}function _n(a,t){qa(a)&&(t.displayPerUnit=!1,t.displayTax=!1)}function Pn(a,t){t.displayAnnual===void 0&&typeof a?.settings?.displayAnnual=="boolean"&&(t.displayAnnual=a.settings.displayAnnual,a.settings.displayAnnual&&a.setAttribute("annualized",""))}function Mn(a,t,e){!a?.providers||a.providers.has(t)||(a.providers.price(t),a.providers.checkout(e),a.providers.has(fa)||a.providers.price(fa))}var vr="merch-card",Rn="merch-card:",On=["full-pricing-express","simplified-pricing-express"],Nn=["segment","product","plans-education","mini-compare-chart-mweb"];function Ns(a,t){let e=a.closest(vr);if(!e)return t;zn(e.priceLiterals,t),_n(a,t),va(e,t),e.aemFragment&&(t[Fa]=!0),e.variantLayout?.priceOptionsProvider?.(a,t),a.dataset.template===_&&(t.displayDot??(t.displayDot=e.variantLayout?.legalDisplayDot??!0)),Pn(e,t)}function $s(a,t){let e=a.closest(vr);if(!e)return t;va(e,t)}function Ds(a){Mn(a,Ns,$s)}var Dt=new IntersectionObserver(a=>{a.forEach(t=>{let e=t.target;if(On.includes(e.variant)){if(e.clientHeight===0)return;Dt.unobserve(e),e.requestUpdate();return}if(Nn.includes(e.variant)){if(t.boundingClientRect.width===0)return;if((e.variant==="product"||e.variant==="mini-compare-chart-mweb"||e.variant==="plans-education")&&e.querySelector('merch-icon[slot="icons"]')){Dt.unobserve(e);return}let r=e.getBoundingClientRect().width,i=e.querySelector('[slot="badge"] > merch-badge'),n=i?.getBoundingClientRect().width||0;if(r===0||!i){Dt.unobserve(e);return}e.style.setProperty("--consonant-merch-card-heading-xs-max-width",`${Math.round(r-n-16)}px`),Dt.unobserve(e)}})}),Is=0,Ft,Bt,st,lt,dt,Q,Ce,U,Ae,M,Se,It,ba,fr,me=class extends Os{constructor(){super();f(this,M);f(this,Ft);f(this,Bt);f(this,st);f(this,lt);f(this,dt);f(this,Q);f(this,Ce);f(this,U);f(this,Ae,new Promise(e=>{g(this,U,e)}));d(this,"compatVersion");d(this,"customerSegment");d(this,"marketSegment");d(this,"variantLayout");this.id=null,this.failed=!1,this.filters={},this.types="",this.selected=!1,this.spectrum="css",this.loading="lazy",this.handleAemFragmentEvents=this.handleAemFragmentEvents.bind(this),this.handleMasReady=this.handleMasReady.bind(this),this.handleMerchOfferSelectReady=this.handleMerchOfferSelectReady.bind(this)}get contextPromotionCode(){return h(this,Ft)}set contextPromotionCode(e){g(this,Ft,e),e?this.setAttribute("data-promotion-code",e):this.removeAttribute("data-promotion-code")}get cardOsi(){return h(this,Bt)}set cardOsi(e){g(this,Bt,e);let r=Array.isArray(e)?e.join(","):e;r?this.setAttribute("data-card-osi",r):this.removeAttribute("data-card-osi")}firstUpdated(){this.variantLayout=ea(this),this.variantLayout?.connectedCallbackHook()}willUpdate(e){(e.has("variant")||!this.variantLayout)&&(this.variantLayout?.disconnectedCallbackHook(),this.variantLayout=ea(this),this.variantLayout?.connectedCallbackHook())}updated(e){!this.style.getPropertyValue("--consonant-merch-card-border-color")&&this.computedBorderColor&&(e.has("badgeBackgroundColor")||e.has("borderColor"))&&this.style.setProperty("--consonant-merch-card-border-color",this.computedBorderColor),e.has("backgroundColor")&&this.style.setProperty("--merch-card-custom-background-color",this.backgroundColor?`var(--${this.backgroundColor})`:"");try{this.variantLayoutPromise=this.variantLayout?.postCardUpdateHook(e)}catch(r){S(this,M,Se).call(this,`Error in postCardUpdateHook: ${r.message}`,{},!1)}}get theme(){return this.closest("sp-theme")}get dir(){return this.closest("[dir]")?.getAttribute("dir")??"ltr"}render(){if(!(!this.isConnected||!this.variantLayout||this.style.display==="none"))return this.variantLayout.renderLayout()}get computedBorderColor(){return["ccd-slice","ccd-suggested","ah-promoted-plans","simplified-pricing-express","full-pricing-express"].includes(this.variant)?"":this.borderColor?this.borderColor:this.badgeBackgroundColor}get badgeElement(){return this.shadowRoot.getElementById("badge")}get headingmMSlot(){return this.shadowRoot.querySelector('slot[name="heading-m"]').assignedElements()[0]}get footerSlot(){return this.shadowRoot.querySelector('slot[name="footer"]')?.assignedElements()[0]}get descriptionSlot(){return this.shadowRoot.querySelector('slot[name="body-xs"')?.assignedElements()[0]}get descriptionSlotCompare(){return this.shadowRoot.querySelector('slot[name="body-m"')?.assignedElements()[0]}get iconButton(){return this.querySelector('[slot="callout-content"] .icon-button, [slot="short-description"] .icon-button')}get price(){return this.headingmMSlot?.querySelector(y)}get checkoutLinks(){return[...this.footerSlot?.querySelectorAll(Z)??[]]}get checkoutLinksDescription(){return[...this.descriptionSlot?.querySelectorAll(Z)??[]]}get checkoutLinkDescriptionCompare(){return[...this.descriptionSlotCompare?.querySelectorAll(Z)??[]]}get activeDescriptionLinks(){return this.variant==="mini-compare-chart"||this.variant==="mini-compare-chart-mweb"?this.checkoutLinkDescriptionCompare:this.checkoutLinksDescription}async toggleStockOffer({target:e}){if(!this.stockOfferOsis)return;let r=this.checkoutLinks;if(r.length!==0)for(let i of r){await i.onceSettled();let n=i.value?.[0]?.planType;if(!n)return;let o=this.stockOfferOsis[n];if(!o)return;let c=i.dataset.wcsOsi.split(",").filter(s=>s!==o);e.checked&&c.push(o),i.dataset.wcsOsi=c.join(",")}}changeHandler(e){e.target.tagName==="MERCH-ADDON"&&this.toggleAddon(e.target)}toggleAddon(e){this.variantLayout?.toggleAddon?.(e);let r=[...this.checkoutLinks,...this.activeDescriptionLinks??[]];if(r.length===0)return;let i=n=>{let{offerType:o,planType:c}=n.value?.[0]??{};if(!o||!c)return;let s=e.getOsi(c,o),l=(n.dataset.wcsOsi||"").split(",").filter(p=>p&&p!==s);e.checked&&l.push(s),n.dataset.wcsOsi=l.join(",")};r.forEach(i)}handleQuantitySelection(e){let r=[...this.checkoutLinks,...this.activeDescriptionLinks??[]];if(r.length!==0)for(let i of r)i.dataset.quantity=e.detail.option}get titleElement(){return this.querySelector(this.variantLayout?.headingSelector||".card-heading")}get title(){return this.titleElement?.textContent?.trim()}get description(){return this.querySelector('[slot="body-xs"]')?.textContent?.trim()}updateFilters(e){let r={...this.filters};Object.keys(r).forEach(i=>{if(e){r[i].order=Math.min(r[i].order||2,2);return}let n=r[i].order;n===1||isNaN(n)||(r[i].order=Number(n)+1)}),this.filters=r}showInfoTooltip(e,r){let i="tooltip-left",n="tooltip-right";window.screen.width<600&&e.getAttribute("data-tooltip")?.length>12&&(this.iconButton.classList.remove(i),this.iconButton.classList.remove(n),e.getBoundingClientRect().x<100&&this.iconButton.classList.add(i),e.getBoundingClientRect().x>window.screen.width-100&&this.iconButton.classList.add(n)),this.iconButton.classList.add(r)}handleInfoIconEvents(){let e="tooltip-visible";this.iconButton&&(["mouseenter","focus"].forEach(r=>this.iconButton.addEventListener(r,i=>this.showInfoTooltip(i.target,e),!1)),["mouseleave","blur"].forEach(r=>this.iconButton.addEventListener(r,()=>this.iconButton.classList.remove(e),!1)),this.iconButton.addEventListener("keydown",r=>{r.key==="Escape"&&this.iconButton.classList.remove(e)}))}additionalModalTriggers(){if(!this.settings?.additionalModalTriggers)return;let e=this.variantLayout.aemFragmentMapping.title;this.makeElementModalTrigger(e?.tag,e?.slot),this.makeElementModalTrigger("merch-icon","icons")}handleMasReady(){this.handleInfoIconEvents(),this.additionalModalTriggers()}includes(e){return this.textContent.match(new RegExp(e,"i"))!==null}connectedCallback(){var r;super.connectedCallback(),h(this,lt)||g(this,lt,Is++),this.aemFragment||((r=h(this,U))==null||r.call(this),g(this,U,void 0)),this.id??(this.id=this.getAttribute("id")??this.aemFragment?.getAttribute("fragment"));let e=this.id??h(this,lt);g(this,Ce,`${Rn}${e}${$a}`),g(this,st,`${Rn}${e}${Da}`),performance.mark(h(this,Ce)),g(this,Q,fe()),Ds(h(this,Q)),g(this,dt,h(this,Q).Log.module(vr)),this.addEventListener(D,this.handleQuantitySelection),this.addEventListener(yr,this.handleAddonAndQuantityUpdate),this.addEventListener(La,this.handleMerchOfferSelectReady),this.addEventListener(jt,this.handleAemFragmentEvents),this.addEventListener(Ut,this.handleAemFragmentEvents),this.addEventListener(ge,this.handleMasReady),this.addEventListener("change",this.changeHandler),this.variantLayout&&this.variantLayout.connectedCallbackHook(),this.aemFragment||setTimeout(()=>this.checkReady(),0)}makeElementModalTrigger(e,r){let i=e==="merch-icon",n=this.querySelector(`${e}[slot="${r}"]:not(.modal-trigger)`);if(!n)return;let o=this.querySelector("a.button.placeholder-resolved[data-modal]");if(!o)return;n.setAttribute("tabindex","0"),n.addEventListener("click",l=>{o.checkoutActionHandler?.(l)}),n.addEventListener("keypress",l=>{l.code==="Enter"&&o.checkoutActionHandler?.(l)}),n.classList.add("modal-trigger");let s=`${this.title.replace(/\s+/g,"-").toLowerCase()}${i?"-icon":""}--${this.analyticsId}--card`;n.setAttribute("daa-ll",s),n.setAttribute("role","link"),i&&n.setAttribute("alt",this.title)}disconnectedCallback(){super.disconnectedCallback(),this.variantLayout?.disconnectedCallbackHook(),this.removeEventListener(D,this.handleQuantitySelection),this.removeEventListener(jt,this.handleAemFragmentEvents),this.removeEventListener(Ut,this.handleAemFragmentEvents),this.removeEventListener(ge,this.handleMasReady),this.removeEventListener("change",this.changeHandler),this.removeEventListener(yr,this.handleAddonAndQuantityUpdate)}async handleAemFragmentEvents(e){var r;if(this.isConnected&&(e.type===jt&&S(this,M,Se).call(this,"AEM fragment cannot be loaded"),e.type===Ut&&(this.failed=!1,e.target.nodeName==="AEM-FRAGMENT"))){let i=e.detail;try{h(this,U)||g(this,Ae,new Promise(n=>{g(this,U,n)})),await Tn(i,this)}catch(n){S(this,M,Se).call(this,`hydration has failed: ${n.message}`)}finally{(r=h(this,U))==null||r.call(this),g(this,U,void 0)}this.checkReady()}}async checkReady(){if(!this.isConnected||this.failed)return;h(this,Ae)&&(await h(this,Ae),(On.includes(this.variant)||Nn.includes(this.variant))&&Dt.observe(this),g(this,Ae,void 0)),this.variantLayoutPromise&&(await this.variantLayoutPromise,this.variantLayoutPromise=void 0);let e,r=new Promise(l=>{e=Gt(()=>l("timeout"),ae)});if(this.aemFragment){let l=await Promise.race([this.aemFragment.updateComplete,r]);if(l===!1||l==="timeout"){let p=l==="timeout"?`AEM fragment was not resolved within ${ae} timeout`:"AEM fragment cannot be loaded";_e(e),S(this,M,Se).call(this,p,{},!1);return}}let i=[...this.querySelectorAll(Aa)],n=Promise.all(i.map(l=>{let p=l.onceSettled?.();return p?p.catch(()=>l):Promise.resolve(l)})).then(l=>{let p=l.filter(m=>m.isConnected);return p.length===0||p.every(m=>m.classList.contains("placeholder-resolved"))}),o=await Promise.race([n,r]);if(_e(e),!this.isConnected)return;let c=i.filter(l=>l.isConnected);if(c.length===0||c.every(l=>l.classList.contains("placeholder-resolved"))){this.measure=performance.measure(h(this,st),h(this,Ce));let l={...this.aemFragment?.fetchInfo,...h(this,Q).duration,measure:Cr(this.measure)};return this.dispatchEvent(new CustomEvent(ge,{bubbles:!0,composed:!0,detail:l})),this}else{this.measure=performance.measure(h(this,st),h(this,Ce));let l={measure:Cr(this.measure),...h(this,Q).duration};if(o==="timeout")S(this,M,Se).call(this,`Contains offers that were not resolved within ${ae} timeout`,l);else{let p=c.some(m=>m.matches(Z)&&m.classList.contains("placeholder-failed"));S(this,M,Se).call(this,p?"CTA has an invalid offer":"Contains unresolved offers",l)}}}get aemFragment(){return this.querySelector("aem-fragment")}get addon(){return this.querySelector("merch-addon")}get quantitySelect(){return this.querySelector("merch-quantity-select")}get addonCheckbox(){return this.querySelector("merch-addon")}displayFooterElementsInColumn(){if(!this.classList.contains("product"))return;let e=this.shadowRoot.querySelector(".secure-transaction-label");(this.footerSlot?.querySelectorAll(Z)).length===2&&e&&e.parentElement.classList.add("footer-column")}handleMerchOfferSelectReady(){this.offerSelect&&!this.offerSelect.planType||this.displayFooterElementsInColumn()}get dynamicPrice(){return this.querySelector('[slot="price"]')}handleAddonAndQuantityUpdate({detail:{id:e,items:r,productArrangementCode:i}}){if(!e||!r?.length||this.closest('[role="tabpanel"][hidden="true"]'))return;let o=this.checkoutLinks.find(p=>p.getAttribute("data-modal-id")===e);if(!o)return;let c=i??o.value?.[0]?.productArrangementCode;if(!c)return;let s=r.find(p=>p.productArrangementCode===c)?.quantity,l=!!r.find(p=>p.productArrangementCode!==c);if(s&&this.quantitySelect?.dispatchEvent(new CustomEvent(pt,{detail:{quantity:s},bubbles:!0,composed:!0})),this.addonCheckbox&&this.addonCheckbox.checked!==l){this.toggleStockOffer({target:this.addonCheckbox});let p=new Event("change",{bubbles:!0,cancelable:!0});Object.defineProperty(p,"target",{writable:!1,value:{checked:l}}),this.addonCheckbox.handleChange(p)}}get prices(){return Array.from(this.querySelectorAll(y))}get osi(){return Ln(this)}get promoPrice(){if(!this.querySelector("span.price-strikethrough"))return;let e=this.querySelector(".price.price-alternative");if(e||(e=this.querySelector(`${y}[data-template="price"] > span`)),!!e)return e=e.innerText,e}get regularPrice(){return h(this,M,It)?.innerText}get promotionCode(){let e=[...this.querySelectorAll(`${y}[data-promotion-code],${Z}[data-promotion-code]`)].map(i=>fn(i.dataset.promotionCode)[0]).filter(i=>![void 0,"","cancel-context"].includes(i));if(e.length===0)return this.contextPromotionCode;let r=[...new Set(e)];return r.length>1&&h(this,dt)?.warn(`Multiple different promotion codes found: ${r.join(", ")}`),e[0]}get annualPrice(){return this.querySelector(`${y}[data-template="price"] > .price.price-annual`)?.innerText}get promoText(){}get taxText(){return(h(this,M,ba)??h(this,M,It))?.querySelector("span.price-tax-inclusivity")?.textContent?.trim()||void 0}get recurrenceText(){return h(this,M,It)?.querySelector("span.price-recurrence")?.textContent?.trim()}get unitText(){let e=".price-unit-type";return h(this,M,ba)?.querySelector(e)?.textContent?.trim()??h(this,M,It)?.querySelector(e)?.textContent?.trim()??this.querySelector(e)?.textContent?.trim()??void 0}get planTypeText(){return this.querySelector('[is="inline-price"][data-template="legal"] span.price-plan-type')?.textContent?.trim()}get seeTermsInfo(){let e=this.querySelector('a[is="upt-link"]');if(e)return S(this,M,fr).call(this,e)}get renewalText(){return this.querySelector("span.renewal-text")?.textContent?.trim()}get promoDurationText(){return this.querySelector("span.promo-duration-text")?.textContent?.trim()}get ctas(){let e=this.querySelector('[slot="ctas"], [slot="footer"]')?.querySelectorAll(`${Z}, a`);return Array.from(e??[])}get primaryCta(){return S(this,M,fr).call(this,this.ctas.find(e=>e.variant==="accent"||e.matches(".spectrum-Button--accent,.con-button.blue")))}get secondaryCta(){return S(this,M,fr).call(this,this.ctas.find(e=>e.variant!=="accent"&&!e.matches(".spectrum-Button--accent,.con-button.blue")))}};Ft=new WeakMap,Bt=new WeakMap,st=new WeakMap,lt=new WeakMap,dt=new WeakMap,Q=new WeakMap,Ce=new WeakMap,U=new WeakMap,Ae=new WeakMap,M=new WeakSet,Se=function(e,r={},i=!0){var s;if(!this.isConnected)return;let n=this.aemFragment,o=n?.getAttribute("fragment");o=`[${o}]`;let c={...n?.fetchInfo,...h(this,Q).duration,...r,message:e};h(this,dt).error(`merch-card${o}: ${e}`,c),this.failed=!0,(s=h(this,U))==null||s.call(this),g(this,U,void 0),h(this,Q).isPreview()||(this.style.display="none"),i&&this.dispatchEvent(new CustomEvent(_a,{bubbles:!0,composed:!0,detail:c}))},It=function(){return this.querySelector("span.price-strikethrough")??this.querySelector(`${y}[data-template="price"] > span`)},ba=function(){return this.querySelector(`${y}[data-template="legal"]`)},fr=function(e){if(e)return{text:e.innerText.trim(),analyticsId:e.dataset.analyticsId,href:e.getAttribute("href")??e.dataset.href}},d(me,"properties",{id:{type:String,attribute:"id",reflect:!0},name:{type:String,attribute:"name",reflect:!0},variant:{type:String,reflect:!0},size:{type:String,attribute:"size",reflect:!0},badgeColor:{type:String,attribute:"badge-color",reflect:!0},borderColor:{type:String,attribute:"border-color",reflect:!0},backgroundColor:{type:String,attribute:"background-color",reflect:!0},badgeBackgroundColor:{type:String,attribute:"badge-background-color",reflect:!0},backgroundImage:{type:String,attribute:"background-image",reflect:!0},badgeText:{type:String,attribute:"badge-text"},actionMenu:{type:Boolean,attribute:"action-menu"},actionMenuLabel:{type:String,attribute:"action-menu-label"},customHr:{type:Boolean,attribute:"custom-hr"},consonant:{type:Boolean,attribute:"consonant"},failed:{type:Boolean,attribute:"failed",reflect:!0},spectrum:{type:String,attribute:"spectrum"},detailBg:{type:String,attribute:"detail-bg"},secureLabel:{type:String,attribute:"secure-label"},checkboxLabel:{type:String,attribute:"checkbox-label"},addonTitle:{type:String,attribute:"addon-title"},addonOffers:{type:Object,attribute:"addon-offers"},selected:{type:Boolean,attribute:"aria-selected",reflect:!0},storageOption:{type:String,attribute:"storage",reflect:!0},planType:{type:String,attribute:"plan-type",reflect:!0},heightSync:{type:Boolean,attribute:"height-sync"},settings:{type:Object,attribute:!1},stockOfferOsis:{type:Object,attribute:"stock-offer-osis",converter:{fromAttribute:e=>{if(!e)return;let[r,i,n]=e.split(",");return{PUF:r,ABM:i,M2M:n}}}},filters:{type:String,reflect:!0,converter:{fromAttribute:e=>Object.fromEntries(e.split(",").map(r=>{let[i,n,o]=r.split(":"),c=Number(n);return[i,{order:isNaN(c)?void 0:c,size:o}]})),toAttribute:e=>Object.entries(e).map(([r,{order:i,size:n}])=>[r,i,n].filter(o=>o!=null).join(":")).join(",")}},types:{type:String,attribute:"types",reflect:!0},merchOffer:{type:Object},analyticsId:{type:String,attribute:ur,reflect:!0},loading:{type:String},priceLiterals:{type:Object}}),d(me,"styles",[Sa,...Ca()]),d(me,"registerVariant",A),d(me,"getCollectionOptions",tn),d(me,"getFragmentMapping",$e);customElements.define(vr,me);export{me as MerchCard};
+    `);customElements.get("merch-countdown")||customElements.define("merch-countdown",Lt);var No="#000000",qr="#F8D904",$o="#EAEAEA",Oo="#31A547",Do=/(accent|primary|secondary)(-(outline|link))?/,Io="mas:product_code/",Fo="daa-ll",rr="daa-lh",Bo=["XL","L","M","S"],Ur="...";function B(a,r,e,t){let i=t[a];if(r[a]&&i){let n={slot:i?.slot,...i?.attributes},o=r[a];if(i.maxCount&&typeof o=="string"){let[s,l]=gc(o,i.maxCount,i.withSuffix);s!==o&&(n.title=l,o=s)}let c=j(i.tag,n,o);return e.append(c),c}}function Ho(a){a&&a.querySelectorAll("li").forEach(r=>{let e=[...r.children];if(!e.length||e.some(n=>n.tagName!=="P")||[...r.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim()))return;let i=e.map(n=>{let o=document.createElement("li");return[...r.attributes].forEach(({name:c,value:s})=>o.setAttribute(c,s)),o.append(...n.childNodes),o});r.replaceWith(...i)})}function qo(a,r,e){let i=(a.mnemonicIcon||[]).filter(o=>o).map((o,c)=>({icon:o,alt:a.mnemonicAlt?.[c]??"",link:a.mnemonicLink?.[c]??""}));i?.forEach(({icon:o,alt:c,link:s})=>{if(s&&!/^https?:/.test(s))try{s=new URL(`https://${s}`).href.toString()}catch{s="#"}let l={slot:"icons",src:o,loading:r.loading,size:e?.size??"l"};c&&(l.alt=c),s&&(l.href=s);let h=j("merch-icon",l);r.append(h)});let n=r.shadowRoot.querySelector('slot[name="icons"]');n&&(n.style.display=i?.length?null:"none")}function Uo(a){let r=new DOMParser().parseFromString(a,"text/html").querySelector("merch-badge");return r?r.querySelector('span[is="inline-price"]')?!1:!r.textContent?.trim():!0}function jo(a,r,e){if(e.badge?.slot){if(a.badge?.length&&!a.badge?.startsWith("<merch-badge")){let i=qr,n=!1;e.allowedBadgeColors?.includes(e.badge?.default)&&(i=e.badge?.default,a.borderColor||(n=!0));let o=a.badgeBackgroundColor||i,c=a.borderColor||"";n&&(c=e.badge?.default,a.borderColor=e.badge?.default),a.badge=`<merch-badge variant="${a.variant}" background-color="${o}" border-color="${c}">${a.badge}</merch-badge>`}a.badge?.startsWith("<merch-badge")&&Uo(a.badge)&&(a.badge=""),B("badge",a,r,e)}else a.badge?(r.setAttribute("badge-text",a.badge),e.disabledAttributes?.includes("badgeColor")||r.setAttribute("badge-color",a.badgeColor||No),e.disabledAttributes?.includes("badgeBackgroundColor")||r.setAttribute("badge-background-color",a.badgeBackgroundColor||qr),r.setAttribute("border-color",a.borderColor||a.badgeBackgroundColor||qr)):r.setAttribute("border-color",a.borderColor||$o)}function Go(a,r,e){if(e.trialBadge&&a.trialBadge){if(!a.trialBadge.startsWith("<merch-badge")){let t=!e.disabledAttributes?.includes("trialBadgeBorderColor")&&a.trialBadgeBorderColor||Oo;a.trialBadge=`<merch-badge variant="${a.variant}" border-color="${t}">${a.trialBadge}</merch-badge>`}B("trialBadge",a,r,e)}}function Vo(a,r,e){e?.includes(a.size)&&r.setAttribute("size",a.size)}function Wo(a,r){a.cardName&&r.setAttribute("name",a.cardName)}function Ko(a,r,e){a.cardTitle&&(a.cardTitle=tt(a.cardTitle)),B("cardTitle",a,r,{cardTitle:e})}function Yo(a,r,e){B("subtitle",a,r,e)}function Qo(a,r,e,t){if(!a.backgroundColor||a.backgroundColor.toLowerCase()==="default"){r.style.removeProperty("--merch-card-custom-background-color"),r.removeAttribute("background-color");return}e?.[a.backgroundColor]?(r.style.setProperty("--merch-card-custom-background-color",`var(${e[a.backgroundColor]})`),r.setAttribute("background-color",a.backgroundColor)):t?.attribute&&a.backgroundColor&&(r.setAttribute(t.attribute,a.backgroundColor),r.style.removeProperty("--merch-card-custom-background-color"))}function Zo(a,r,e){let t=e?.borderColor,i="--consonant-merch-card-border-color";if(a.borderColor?.toLowerCase()==="transparent")r.style.setProperty(i,"transparent");else if(a.borderColor&&t){let o=t?.specialValues?.[a.borderColor]?.includes("gradient")||/-gradient/.test(a.borderColor),c=/^spectrum-.*-(plans|special-offers)$/.test(a.borderColor);if(o){r.setAttribute("gradient-border","true");let s=a.borderColor;if(t?.specialValues){for(let[l,h]of Object.entries(t.specialValues))if(h===a.borderColor){s=l;break}}r.setAttribute("border-color",s),r.style.removeProperty(i)}else c?(r.setAttribute("border-color",a.borderColor),r.style.setProperty(i,`var(--${a.borderColor})`)):r.style.setProperty(i,`var(--${a.borderColor})`)}else r.style.removeProperty(i)}var Xo=new Set(["","default"]);function Jo(a,r,e){let t=e?.whatsIncludedDividerColor,i="--consonant-merch-card-whats-included-divider-color";if(!t)return;let o=(r.querySelector('[slot="footer-rows"] merch-whats-included')??r.querySelector("merch-whats-included"))?.getAttribute("whats-included-divider-color")?.trim(),c=a.whatsIncludedDividerColor!=null?String(a.whatsIncludedDividerColor).trim():"",s=o||c;if(s==null||Xo.has(String(s).trim().toLowerCase())){r.removeAttribute("whats-included-divider-color"),r.style.removeProperty(i);return}let l=String(s).trim();if(l.toLowerCase()==="transparent"){r.removeAttribute("whats-included-divider-color"),r.style.setProperty(i,"transparent");return}let m=t.specialValues?.[l]?.includes("gradient")||/-gradient/.test(l)||/^gradient-/.test(l),b=/^spectrum-.*-(plans|special-offers)$/.test(l);if(m){let u=l;if(t.specialValues){for(let[w,T]of Object.entries(t.specialValues))if(T===l){u=w;break}}r.setAttribute("whats-included-divider-color",u),r.style.removeProperty(i)}else b?(r.setAttribute("whats-included-divider-color",l),r.style.setProperty(i,`var(--${l})`)):(r.removeAttribute("whats-included-divider-color"),r.style.setProperty(i,`var(--${l})`))}function ec(a,r,e){if(a.backgroundImage){let t={loading:r.loading??"lazy",src:a.backgroundImage};if(a.backgroundImageAltText?t.alt=a.backgroundImageAltText:t.role="none",!e)return;if(e?.attribute){r.setAttribute(e.attribute,a.backgroundImage);return}r.append(j(e.tag,{slot:e.slot},j("img",t)))}}function tc(a,r,e){e.image?.slot&&(a.image&&(a.image=Oi(Di(a.image))),B("image",a,r,e))}function rc(a,r,e){e.backgrounds?.slot&&(a.backgrounds&&(a.backgrounds=Oi(Di(a.backgrounds))),B("backgrounds",a,r,e))}function tt(a){return!a||typeof a!="string"||a.includes("<mas-mnemonic")&&Promise.resolve().then(()=>(pr(),hr)).catch(console.error),a}function ac(a,r,e){a.prices&&(a.prices=tt(a.prices)),B("prices",a,r,e)}function Gr(a){if(a==null||a==="")return[];if(typeof a=="string")return a.trim()?[a]:[];if(Array.isArray(a))return a.flatMap(Gr);if(typeof a=="object"){if(typeof a.value=="string")return a.value.trim()?[a.value]:[];if(Array.isArray(a.value))return a.value.flatMap(Gr);if(typeof a.content=="string")return a.content.trim()?[a.content]:[];if(typeof a.html=="string")return a.html.trim()?[a.html]:[]}return[]}function ic(a,r,e){let t=Gr(a.features).filter(n=>n.trim());if(!t.length)return;let i=j("div",{slot:e?.features?.slot??"features",hidden:"","data-compare-chart-features":""});t.forEach(n=>{let o;try{o=new DOMParser().parseFromString(n,"text/html")}catch{return}let c=o.body.querySelector("p[name]");if(c){i.append(c);return}i.insertAdjacentHTML("beforeend",n)}),i.children.length&&r.append(i),oc(r,e)}function Ii(a,r,e,t=!1){let i=a.hasAttribute("data-wcs-osi")&&!!a.getAttribute("data-wcs-osi"),n=a.className||"";if(t&&ta.includes(r.variant)){let w=Mo(a),T=Ro(a),L=j("span",{class:"headless-cta-variant-label"});L.textContent=w.endsWith("-link")?"Link":w.startsWith("accent")||w.startsWith("primary")?"Primary":"Secondary";let M=j("span",{class:"headless-cta-item"});return M.append(T,L),M.source=T,M}let c=n?Do.exec(n)?.[0]??"accent":"accent",s=c.includes("accent"),l=c.includes("primary"),h=c.includes("secondary"),m=c.includes("-outline"),b=c.includes("-link");a.classList.remove("accent","primary","secondary");let u;if(r.consonant)u=bc(a,s,i,b,l,h,e?.ctas?.size);else if(b)u=a;else{let w;s?w="accent":l?w="primary":h&&(w="secondary"),u=r.spectrum==="swc"?vc(a,e,m,w,i):fc(a,e,m,w,i)}return u}function nc(a,r){let{slot:e}=r?.description;Fi(a,r,e)}function oc(a,r){let e=r?.features?.slot;e&&Fi(a,r,e)}function Fi(a,r,e){let t=a.querySelectorAll(`[slot="${e}"] a[data-wcs-osi]`);t.length&&t.forEach(i=>{let n=Ii(i,a,r);i.replaceWith(n)})}function cc(a,r,e,t){a.description&&(a.description=tt(a.description)),a.promoText&&(a.promoText=tt(a.promoText)),a.shortDescription&&(a.shortDescription=tt(a.shortDescription)),B("promoText",a,r,e),B("description",a,r,e),B("shortDescription",a,r,e),a.shortDescription&&(r.setAttribute("action-menu","true"),a.actionMenuLabel||r.setAttribute("action-menu-label","More options")),nc(r,e),B("callout",a,r,e),lc(a,r,e,t),Ho(B("whatsIncluded",a,r,e))}function sc(a,r,e){let t=a.querySelector(`[slot="${r.description?.slot}"]`),i=Po()?.settings;for(let n of t?.querySelectorAll("a")??[]){if(!zi(n.textContent))continue;let o=document.createElement("merch-countdown");o.className=[...n.classList].filter(c=>Ri.includes(c)).join(" "),o.start=e.cdtStart,o.end=e.cdtEnd,o.locale=e.previewLocale??i?.locale??"en_US",o.instant=i?.instant,o.template=e.placeholders?.countdownTimerText,n.replaceWith(o)}}function lc(a,r,e,t={}){e.quantitySelect&&(a.quantitySelect||(a.quantitySelect=t.quantitySelect),B("quantitySelect",a,r,e))}function dc(a,r,e,t={}){if(!e.addon)return;let n=(a.addon??t.addon)?.replace(/[{}]/g,"");if(!n||/disabled/.test(n))return;let o,c=n,s=document.createElement("div");s.innerHTML=n;let l=s.firstElementChild;l?.tagName?.toLowerCase()==="merch-addon"&&(o=l.getAttribute("background")||void 0,c=l.innerHTML);let h={slot:"addon"};o&&(h.background=o);let m=j("merch-addon",h,c);[...m.querySelectorAll(y)].forEach(b=>{let u=b.parentElement;u?.nodeName==="P"&&(u.hasAttribute("data-plan-type")||u.setAttribute("data-plan-type",""))}),r.append(m)}function hc(a,r,e){a.addonConfirmation&&B("addonConfirmation",a,r,e)}function pc(a,r,e){let t=e?.customFields;if(!t)return;let i=Array.isArray(a.customFields)?a.customFields:a.customFields?[a.customFields]:[],n=Array.isArray(a.customFieldLabels)?a.customFieldLabels:a.customFieldLabels?[a.customFieldLabels]:[];i.filter(Boolean).forEach((o,c)=>{let s=n[c],l=j(t.tag,{slot:`custom-field-${c}`,"data-label":s||""},o);r.append(l)})}function mc(a,r,e,t){t?.secureLabel&&e?.secureLabel&&r.setAttribute("secure-label",t.secureLabel)}function gc(a,r,e=!0){try{let t=typeof a!="string"?"":a,i=Ni(t);if(i.length<=r)return[t,i];let n=0,o=!1,c=e?r-Ur.length<1?1:r-Ur.length:r,s=[];for(let m of t){if(n++,m==="<")if(o=!0,t[n]==="/")s.pop();else{let b="";for(let u of t.substring(n)){if(u===" "||u===">")break;b+=u}s.push(b)}if(m==="/"&&t[n]===">"&&s.pop(),m===">"){o=!1;continue}if(!o&&(c--,c===0))break}let l=t.substring(0,n).trim();if(s.length>0){s[0]==="p"&&s.shift();for(let m of s.reverse())l+=`</${m}>`}return[`${l}${e?Ur:""}`,i]}catch{let i=typeof a=="string"?a:"",n=Ni(i);return[i,n]}}function Ni(a){if(!a)return"";let r="",e=!1;for(let t of a){if(t==="<"&&(e=!0),t===">"){e=!1;continue}e||(r+=t)}return r}function uc(a,r){r.querySelectorAll("a.upt-link").forEach(t=>{let i=_o.createFrom(t);t.replaceWith(i),i.initializeWcsData(a.osi,a.promoCode)})}function fc(a,r,e,t,i){let n=a;i?n=customElements.get("checkout-button").createCheckoutButton({},a.innerHTML):n.innerHTML=`<span>${n.textContent}</span>`,n.setAttribute("tabindex",0);for(let h of a.attributes)["class","is"].includes(h.name)||n.setAttribute(h.name,h.value);n.firstElementChild?.classList.add("spectrum-Button-label");let o=r?.ctas?.size??"M",c=`spectrum-Button--${t}`,s=Bo.includes(o)?`spectrum-Button--size${o}`:"spectrum-Button--sizeM",l=["spectrum-Button",c,s];return e&&l.push("spectrum-Button--outline"),n.classList.add(...l),n}function vc(a,r,e,t,i){let n=a;i&&(n=customElements.get("checkout-button").createCheckoutButton(a.dataset),n.connectedCallback(),n.render());let o="fill";e&&(o="outline");let c=j("sp-button",{treatment:o,variant:t,tabIndex:0,size:r?.ctas?.size??"m",...a.dataset.analyticsId&&{"data-analytics-id":a.dataset.analyticsId}},a.innerHTML);return c.source=n,(i?n.onceSettled():Promise.resolve(n)).then(s=>{c.setAttribute("data-navigation-url",s.href)}),c.addEventListener("click",s=>{s.defaultPrevented||n.click()}),c}function bc(a,r,e,t,i,n,o){let c=a;if(e){try{let s=customElements.get("checkout-link");s&&(c=s.createCheckoutLink(a.dataset,a.innerHTML)??a)}catch{}a.hasAttribute("aria-label")&&c.setAttribute("aria-label",a.getAttribute("aria-label")),a.hasAttribute("data-replaced-osi")&&c.setAttribute("data-replaced-osi",a.getAttribute("data-replaced-osi"))}return t||(c.classList.add("button","con-button"),o&&o!=="m"&&c.classList.add(`button-${o}`),r&&c.classList.add("blue"),i&&c.classList.add("primary"),n&&c.classList.add("secondary")),c}var $i=a=>a.classList.contains("blue"),xc=a=>[...a].sort((r,e)=>$i(e)-$i(r)),jr=a=>a.source??a;async function yc(a,r,e,t,i){if(a.ctas&&e.ctas){a.ctas=tt(a.ctas);let{slot:n}=e.ctas,o=j("div",{slot:n},a.ctas),c=[...o.querySelectorAll("a")],s=i?.hideTrialCTAs?c.filter(m=>!or.has(m.dataset.analyticsId)||m.hasAttribute("data-replaced-osi")):c,l=s.some(m=>sr.includes(m.dataset.analyticsId)),h=s.map(m=>Ii(m,r,e,!0));if(o.textContent="",o.append(...["pro","product-pricing"].includes(r.variant)?xc(h):h),r.append(o),i?.hideTrialCTAs&&s.length>0){let m=[];h.forEach(L=>{let M,D=new Promise(ye=>{M=ye});m.push(D);let z=L.source??L;if(!z.onceSettled){M(!1);return}L.hidden=!0,z.onceSettled().then(()=>{let ye=z.value?.[0]?.offerType;if(ye==="TRIAL")h.some(he=>he!==L&&!he.hidden)?L.remove():L.hidden=!1,M(!1);else if(ye==="BASE"&&or.has(z.dataset.analyticsId)&&z.hasAttribute("data-replaced-osi"))if(l)z.classList.remove("blue"),z.removeAttribute("data-analytics-id"),L.remove(),M(!0);else if(r.priceLiterals?.buyNow&&r.priceLiterals.buyNow!=="buy-now"){z.setAttribute("data-analytics-id","buy-now");let nt=la(z.getAttribute("aria-label"),z.textContent,r.priceLiterals.buyNow);nt!==null?z.setAttribute("aria-label",nt):z.removeAttribute("aria-label"),z.hasAttribute("data-modal")&&z.setAttribute("data-modal","crm");let he=z.getAttribute("daa-ll");he&&z.setAttribute("daa-ll",he.replaceAll("free-trial","buy-now")),z.textContent=r.priceLiterals.buyNow,L.hidden=!1,M(!0)}else L.remove(),M(!1);else L.hidden=!1,M(!1)}).catch(()=>{L.hidden=!1,M(!1)})});let b=Promise.all(m),u,w=new Promise(L=>{u=Ot(()=>L([]),ae)}),T=await Promise.race([b,w]);if(Ee(u),T.some(L=>L===!0)){let L=h.some(D=>{let z=jr(D);return o.contains(D)&&z.classList.contains("blue")}),M=h.find(D=>{let z=jr(D);return sr.includes(z.dataset.analyticsId)});if(!L&&M){let D=jr(M);D.classList.remove("primary"),D.classList.add("blue")}}}}}function wc(a,r){let{tags:e}=a,t=e?.find(n=>typeof n=="string"&&n.startsWith(Io))?.split("/").pop();if(!t)return;r.setAttribute(rr,t),[...r.shadowRoot.querySelectorAll("a[data-analytics-id],button[data-analytics-id]"),...r.querySelectorAll("a[data-analytics-id],button[data-analytics-id]")].forEach((n,o)=>{n.setAttribute(Fo,`${n.dataset.analyticsId}-${o+1}`)})}function kc(a){a.spectrum==="css"&&[["primary-link","primary"],["secondary-link","secondary"]].forEach(([r,e])=>{a.querySelectorAll(`a.${r}`).forEach(t=>{t.classList.remove(r),t.classList.add("spectrum-Link",`spectrum-Link--${e}`)})})}function Ec(a){a.querySelectorAll("[slot]").forEach(t=>{t.remove()}),a.variant=void 0,["checkbox-label","stock-offer-osis","secure-label","background-image","background-color","border-color","whats-included-divider-color","badge-background-color","badge-color","badge-text","gradient-border","size",rr].forEach(t=>a.removeAttribute(t));let e=["wide-strip","thin-strip"];a.classList.remove(...e)}async function Bi(a,r){if(!a){let l=r?.id||"unknown";throw console.error(`hydrate: Fragment is undefined. Cannot hydrate card (merchCard id: ${l}).`),new Error(`hydrate: Fragment is undefined for card (merchCard id: ${l}).`)}if(!a.fields){let l=a.id||"unknown",h=r?.id||"unknown";throw console.error(`hydrate: Fragment for card ID '${l}' (merchCard id: ${h}) is missing 'fields'. Cannot hydrate.`),new Error(`hydrate: Fragment for card ID '${l}' (merchCard id: ${h}) is missing 'fields'.`)}let{id:e,fields:t,settings:i={},priceLiterals:n,placeholders:o}=a;t.variant==="bizpro"&&(t.variant="pro");let{variant:c}=t;if(!c)throw new Error(`hydrate: no template found in payload ${e}`);Ec(r),r.compatVersion=t.compatVersion,r.contextPromotionCode=t.promoCode,r.cardOsi=t.osi,r.settings=i,n&&(r.priceLiterals=n),o&&(r.placeholders=o),r.id??(r.id=a.id),a.variationId&&r.setAttribute("variation-id",a.variationId),a.maskId&&r.setAttribute("mask-id",a.maskId),a.promoProject&&r.setAttribute("data-promotion-project",a.promoProject),a.promoVariationProject&&r.setAttribute("data-promotion-variation-project",a.promoVariationProject),r.variant=c,await r.updateComplete;let s=r.variantLayout?.aemFragmentMapping??_e(c);if(!s)throw new Error(`hydrate: variant mapping not found for ${e}`);s.style==="consonant"&&!r.hasAttribute("consonant")&&!r.hasAttribute("spectrum")&&r.setAttribute("consonant",!0),qo(t,r,s.mnemonics),Go(t,r,s),Vo(t,r,s.size),Wo(t,r),Ko(t,r,s.title),jo(t,r,s),Yo(t,r,s),ac(t,r,s),ec(t,r,s.backgroundImage),tc(t,r,s),rc(t,r,s),Qo(t,r,s.allowedColors,s.backgroundColor),Zo(t,r,s),cc(t,r,s,i),sc(r,s,a),ic(t,r,s),Jo(t,r,s),dc(t,r,s,i),hc(t,r,s),pc(t,r,s),mc(t,r,s,i);try{uc(t,r)}catch{}await yc(t,r,s,c,i),wc(t,r),kc(r)}import{getService as Sc,printMeasure as Hi,toPromotionCodes as Ac,hostOsi as Tc,applyContextPromotionCode as Ui,applyDisplayAnnualDefault as Lc,applyHideStPriceLabels as zc,mergePriceLiterals as _c,registerContextOptionsProviders as Pc}from"./commerce.js";var ir="merch-card",qi="merch-card:",ji=["full-pricing-express","simplified-pricing-express"],Gi=["segment","product","plans-education","mini-compare-chart-mweb"];function Mc(a,r){let e=a.closest(ir);if(!e)return r;_c(e.priceLiterals,r),zc(a,r),Ui(e,r),e.aemFragment&&(r[ca]=!0),e.variantLayout?.priceOptionsProvider?.(a,r),a.dataset.template===_&&(r.displayDot??(r.displayDot=e.variantLayout?.legalDisplayDot??!0)),Lc(e,r)}function Rc(a,r){let e=a.closest(ir);if(!e)return r;Ui(e,r)}function Nc(a){Pc(a,Mc,Rc)}var zt=new IntersectionObserver(a=>{a.forEach(r=>{let e=r.target;if(ji.includes(e.variant)){if(e.clientHeight===0)return;zt.unobserve(e),e.requestUpdate();return}if(Gi.includes(e.variant)){if(r.boundingClientRect.width===0)return;if((e.variant==="product"||e.variant==="mini-compare-chart-mweb"||e.variant==="plans-education")&&e.querySelector('merch-icon[slot="icons"]')){zt.unobserve(e);return}let t=e.getBoundingClientRect().width,i=e.querySelector('[slot="badge"] > merch-badge'),n=i?.getBoundingClientRect().width||0;if(t===0||!i){zt.unobserve(e);return}e.style.setProperty("--consonant-merch-card-heading-xs-max-width",`${Math.round(t-n-16)}px`),zt.unobserve(e)}})}),$c=0,Pt,Mt,rt,at,it,Z,be,q,xe,P,ve,_t,Vr,ar,de=class extends Cc{constructor(){super();v(this,P);v(this,Pt);v(this,Mt);v(this,rt);v(this,at);v(this,it);v(this,Z);v(this,be);v(this,q);v(this,xe,new Promise(e=>{g(this,q,e)}));d(this,"compatVersion");d(this,"customerSegment");d(this,"marketSegment");d(this,"variantLayout");this.id=null,this.failed=!1,this.filters={},this.types="",this.selected=!1,this.spectrum="css",this.loading="lazy",this.handleAemFragmentEvents=this.handleAemFragmentEvents.bind(this),this.handleMasReady=this.handleMasReady.bind(this),this.handleMerchOfferSelectReady=this.handleMerchOfferSelectReady.bind(this)}get contextPromotionCode(){return p(this,Pt)}set contextPromotionCode(e){g(this,Pt,e),e?this.setAttribute("data-promotion-code",e):this.removeAttribute("data-promotion-code")}get cardOsi(){return p(this,Mt)}set cardOsi(e){g(this,Mt,e);let t=Array.isArray(e)?e.join(","):e;t?this.setAttribute("data-card-osi",t):this.removeAttribute("data-card-osi")}firstUpdated(){this.variantLayout?.disconnectedCallbackHook(),this.variantLayout=Or(this),this.variantLayout?.connectedCallbackHook()}willUpdate(e){(e.has("variant")||!this.variantLayout)&&(this.variantLayout?.disconnectedCallbackHook(),this.variantLayout=Or(this),this.variantLayout?.connectedCallbackHook())}updated(e){!this.style.getPropertyValue("--consonant-merch-card-border-color")&&this.computedBorderColor&&(e.has("badgeBackgroundColor")||e.has("borderColor"))&&this.style.setProperty("--consonant-merch-card-border-color",this.computedBorderColor),e.has("backgroundColor")&&this.style.setProperty("--merch-card-custom-background-color",this.backgroundColor?`var(--${this.backgroundColor})`:"");try{this.variantLayoutPromise=this.variantLayout?.postCardUpdateHook(e)}catch(t){k(this,P,ve).call(this,`Error in postCardUpdateHook: ${t.message}`,{},!1)}}get theme(){return this.closest("sp-theme")}get dir(){return this.closest("[dir]")?.getAttribute("dir")??"ltr"}render(){if(!(!this.isConnected||!this.variantLayout||this.style.display==="none"))return this.variantLayout.renderLayout()}get computedBorderColor(){return["ccd-slice","ccd-suggested","ah-promoted-plans","simplified-pricing-express","full-pricing-express"].includes(this.variant)?"":this.borderColor?this.borderColor:this.badgeBackgroundColor}get badgeElement(){return this.shadowRoot.getElementById("badge")}get headingmMSlot(){return this.shadowRoot.querySelector('slot[name="heading-m"]').assignedElements()[0]}get footerSlot(){return this.shadowRoot.querySelector('slot[name="footer"]')?.assignedElements()[0]}get descriptionSlot(){return this.shadowRoot.querySelector('slot[name="body-xs"')?.assignedElements()[0]}get descriptionSlotCompare(){return this.shadowRoot.querySelector('slot[name="body-m"')?.assignedElements()[0]}get iconButton(){return this.querySelector('[slot="callout-content"] .icon-button, [slot="short-description"] .icon-button')}get price(){return this.headingmMSlot?.querySelector(y)}get checkoutLinks(){return[...this.footerSlot?.querySelectorAll(X)??[]]}get checkoutLinksDescription(){return[...this.descriptionSlot?.querySelectorAll(X)??[]]}get checkoutLinkDescriptionCompare(){return[...this.descriptionSlotCompare?.querySelectorAll(X)??[]]}get activeDescriptionLinks(){return this.variant==="mini-compare-chart"||this.variant==="mini-compare-chart-mweb"?this.checkoutLinkDescriptionCompare:this.checkoutLinksDescription}async toggleStockOffer({target:e}){if(!this.stockOfferOsis)return;let t=this.checkoutLinks;if(t.length!==0)for(let i of t){await i.onceSettled();let n=i.value?.[0]?.planType;if(!n)return;let o=this.stockOfferOsis[n];if(!o)return;let c=i.dataset.wcsOsi.split(",").filter(s=>s!==o);e.checked&&c.push(o),i.dataset.wcsOsi=c.join(",")}}changeHandler(e){e.target.tagName==="MERCH-ADDON"&&this.toggleAddon(e.target)}toggleAddon(e){this.variantLayout?.toggleAddon?.(e);let t=[...this.checkoutLinks,...this.activeDescriptionLinks??[]];if(t.length===0)return;let i=n=>{let{offerType:o,planType:c}=n.value?.[0]??{};if(!o||!c)return;let s=e.getOsi(c,o),l=(n.dataset.wcsOsi||"").split(",").filter(h=>h&&h!==s);e.checked&&l.push(s),n.dataset.wcsOsi=l.join(",")};t.forEach(i)}handleQuantitySelection(e){let t=[...this.checkoutLinks,...this.activeDescriptionLinks??[]];if(t.length!==0)for(let i of t)i.dataset.quantity=e.detail.option}get titleElement(){return this.querySelector(this.variantLayout?.headingSelector||".card-heading")}get title(){return this.titleElement?.textContent?.trim()}get description(){return this.querySelector('[slot="body-xs"]')?.textContent?.trim()}updateFilters(e){let t={...this.filters};Object.keys(t).forEach(i=>{if(e){t[i].order=Math.min(t[i].order||2,2);return}let n=t[i].order;n===1||isNaN(n)||(t[i].order=Number(n)+1)}),this.filters=t}showInfoTooltip(e,t){let i="tooltip-left",n="tooltip-right";window.screen.width<600&&e.getAttribute("data-tooltip")?.length>12&&(this.iconButton.classList.remove(i),this.iconButton.classList.remove(n),e.getBoundingClientRect().x<100&&this.iconButton.classList.add(i),e.getBoundingClientRect().x>window.screen.width-100&&this.iconButton.classList.add(n)),this.iconButton.classList.add(t)}handleInfoIconEvents(){let e="tooltip-visible";this.iconButton&&(["mouseenter","focus"].forEach(t=>this.iconButton.addEventListener(t,i=>this.showInfoTooltip(i.target,e),!1)),["mouseleave","blur"].forEach(t=>this.iconButton.addEventListener(t,()=>this.iconButton.classList.remove(e),!1)),this.iconButton.addEventListener("keydown",t=>{t.key==="Escape"&&this.iconButton.classList.remove(e)}))}additionalModalTriggers(){if(!this.settings?.additionalModalTriggers)return;let e=this.variantLayout.aemFragmentMapping.title;this.makeElementModalTrigger(e?.tag,e?.slot),this.makeElementModalTrigger("merch-icon","icons")}handleMasReady(){this.handleInfoIconEvents(),this.additionalModalTriggers()}includes(e){return this.textContent.match(new RegExp(e,"i"))!==null}connectedCallback(){var t;super.connectedCallback(),p(this,at)||g(this,at,$c++),this.aemFragment||((t=p(this,q))==null||t.call(this),g(this,q,void 0)),this.id??(this.id=this.getAttribute("id")??this.aemFragment?.getAttribute("fragment"));let e=this.id??p(this,at);g(this,be,`${qi}${e}${na}`),g(this,rt,`${qi}${e}${oa}`),performance.mark(p(this,be)),g(this,Z,Sc()),Nc(p(this,Z)),g(this,it,p(this,Z).Log.module(ir)),this.addEventListener(O,this.handleQuantitySelection),this.addEventListener(cr,this.handleAddonAndQuantityUpdate),this.addEventListener(ra,this.handleMerchOfferSelectReady),this.addEventListener($t,this.handleAemFragmentEvents),this.addEventListener(Nt,this.handleAemFragmentEvents),this.addEventListener(pe,this.handleMasReady),this.addEventListener("change",this.changeHandler),this.variantLayout&&this.variantLayout.connectedCallbackHook(),this.aemFragment||setTimeout(()=>this.checkReady(),0)}makeElementModalTrigger(e,t){let i=e==="merch-icon",n=this.querySelector(`${e}[slot="${t}"]:not(.modal-trigger)`);if(!n)return;let o=this.querySelector("a.button.placeholder-resolved[data-modal]");if(!o)return;n.setAttribute("tabindex","0"),n.addEventListener("click",l=>{o.checkoutActionHandler?.(l)}),n.addEventListener("keypress",l=>{l.code==="Enter"&&o.checkoutActionHandler?.(l)}),n.classList.add("modal-trigger");let s=`${this.title.replace(/\s+/g,"-").toLowerCase()}${i?"-icon":""}--${this.analyticsId}--card`;n.setAttribute("daa-ll",s),n.setAttribute("role","link"),i&&n.setAttribute("alt",this.title)}disconnectedCallback(){super.disconnectedCallback(),this.variantLayout?.disconnectedCallbackHook(),this.removeEventListener(O,this.handleQuantitySelection),this.removeEventListener($t,this.handleAemFragmentEvents),this.removeEventListener(Nt,this.handleAemFragmentEvents),this.removeEventListener(pe,this.handleMasReady),this.removeEventListener("change",this.changeHandler),this.removeEventListener(cr,this.handleAddonAndQuantityUpdate)}async handleAemFragmentEvents(e){var t;if(this.isConnected&&(e.type===$t&&k(this,P,ve).call(this,"AEM fragment cannot be loaded"),e.type===Nt&&(this.failed=!1,e.target.nodeName==="AEM-FRAGMENT"))){let i=e.detail;try{p(this,q)||g(this,xe,new Promise(n=>{g(this,q,n)})),await Bi(i,this)}catch(n){k(this,P,ve).call(this,`hydration has failed: ${n.message}`)}finally{(t=p(this,q))==null||t.call(this),g(this,q,void 0)}this.checkReady()}}async checkReady(){if(!this.isConnected||this.failed)return;p(this,xe)&&(await p(this,xe),(ji.includes(this.variant)||Gi.includes(this.variant))&&zt.observe(this),g(this,xe,void 0)),this.variantLayoutPromise&&(await this.variantLayoutPromise,this.variantLayoutPromise=void 0);let e,t=new Promise(l=>{e=Ot(()=>l("timeout"),ae)});if(this.aemFragment){let l=await Promise.race([this.aemFragment.updateComplete,t]);if(l===!1||l==="timeout"){let h=l==="timeout"?`AEM fragment was not resolved within ${ae} timeout`:"AEM fragment cannot be loaded";Ee(e),k(this,P,ve).call(this,h,{},!1);return}}let i=[...this.querySelectorAll(ea)],n=Promise.all(i.map(l=>{let h=l.onceSettled?.();return h?h.catch(()=>l):Promise.resolve(l)})).then(l=>{let h=l.filter(m=>m.isConnected);return h.length===0||h.every(m=>m.classList.contains("placeholder-resolved"))}),o=await Promise.race([n,t]);if(Ee(e),!this.isConnected)return;let c=i.filter(l=>l.isConnected);if(c.length===0||c.every(l=>l.classList.contains("placeholder-resolved"))){this.measure=performance.measure(p(this,rt),p(this,be));let l={...this.aemFragment?.fetchInfo,...p(this,Z).duration,measure:Hi(this.measure)};return this.dispatchEvent(new CustomEvent(pe,{bubbles:!0,composed:!0,detail:l})),this}else{this.measure=performance.measure(p(this,rt),p(this,be));let l={measure:Hi(this.measure),...p(this,Z).duration};if(o==="timeout")k(this,P,ve).call(this,`Contains offers that were not resolved within ${ae} timeout`,l);else{let h=c.some(m=>m.matches(X)&&m.classList.contains("placeholder-failed"));k(this,P,ve).call(this,h?"CTA has an invalid offer":"Contains unresolved offers",l)}}}get aemFragment(){return this.querySelector("aem-fragment")}get addon(){return this.querySelector("merch-addon")}get quantitySelect(){return this.querySelector("merch-quantity-select")}get addonCheckbox(){return this.querySelector("merch-addon")}displayFooterElementsInColumn(){if(!this.classList.contains("product"))return;let e=this.shadowRoot.querySelector(".secure-transaction-label");(this.footerSlot?.querySelectorAll(X)).length===2&&e&&e.parentElement.classList.add("footer-column")}handleMerchOfferSelectReady(){this.offerSelect&&!this.offerSelect.planType||this.displayFooterElementsInColumn()}get dynamicPrice(){return this.querySelector('[slot="price"]')}handleAddonAndQuantityUpdate({detail:{id:e,items:t,productArrangementCode:i}}){if(!e||!t?.length||this.closest('[role="tabpanel"][hidden="true"]'))return;let o=this.checkoutLinks.find(h=>h.getAttribute("data-modal-id")===e);if(!o)return;let c=i??o.value?.[0]?.productArrangementCode;if(!c)return;let s=t.find(h=>h.productArrangementCode===c)?.quantity,l=!!t.find(h=>h.productArrangementCode!==c);if(s&&this.quantitySelect?.dispatchEvent(new CustomEvent(ot,{detail:{quantity:s},bubbles:!0,composed:!0})),this.addonCheckbox&&this.addonCheckbox.checked!==l){this.toggleStockOffer({target:this.addonCheckbox});let h=new Event("change",{bubbles:!0,cancelable:!0});Object.defineProperty(h,"target",{writable:!1,value:{checked:l}}),this.addonCheckbox.handleChange(h)}}get prices(){return Array.from(this.querySelectorAll(y))}get osi(){return Tc(this)}get promoPrice(){if(!this.querySelector("span.price-strikethrough"))return;let e=this.querySelector(".price.price-alternative");if(e||(e=this.querySelector(`${y}[data-template="price"] > span`)),!!e)return e=e.innerText,e}get regularPrice(){return p(this,P,_t)?.innerText}get promotionCode(){let e=[...this.querySelectorAll(`${y}[data-promotion-code],${X}[data-promotion-code]`)].map(i=>Ac(i.dataset.promotionCode)[0]).filter(i=>![void 0,"","cancel-context"].includes(i));if(e.length===0)return this.contextPromotionCode;let t=[...new Set(e)];return t.length>1&&p(this,it)?.warn(`Multiple different promotion codes found: ${t.join(", ")}`),e[0]}get annualPrice(){return this.querySelector(`${y}[data-template="price"] > .price.price-annual`)?.innerText}get promoText(){}get taxText(){return(p(this,P,Vr)??p(this,P,_t))?.querySelector("span.price-tax-inclusivity")?.textContent?.trim()||void 0}get recurrenceText(){return p(this,P,_t)?.querySelector("span.price-recurrence")?.textContent?.trim()}get unitText(){let e=".price-unit-type";return p(this,P,Vr)?.querySelector(e)?.textContent?.trim()??p(this,P,_t)?.querySelector(e)?.textContent?.trim()??this.querySelector(e)?.textContent?.trim()??void 0}get planTypeText(){return this.querySelector('[is="inline-price"][data-template="legal"] span.price-plan-type')?.textContent?.trim()}get seeTermsInfo(){let e=this.querySelector('a[is="upt-link"]');if(e)return k(this,P,ar).call(this,e)}get renewalText(){return this.querySelector("span.renewal-text")?.textContent?.trim()}get promoDurationText(){return this.querySelector("span.promo-duration-text")?.textContent?.trim()}get ctas(){let e=this.querySelector('[slot="ctas"], [slot="footer"]')?.querySelectorAll(`${X}, a`);return Array.from(e??[])}get primaryCta(){return k(this,P,ar).call(this,this.ctas.find(e=>e.variant==="accent"||e.matches(".spectrum-Button--accent,.con-button.blue")))}get secondaryCta(){return k(this,P,ar).call(this,this.ctas.find(e=>e.variant!=="accent"&&!e.matches(".spectrum-Button--accent,.con-button.blue")))}};Pt=new WeakMap,Mt=new WeakMap,rt=new WeakMap,at=new WeakMap,it=new WeakMap,Z=new WeakMap,be=new WeakMap,q=new WeakMap,xe=new WeakMap,P=new WeakSet,ve=function(e,t={},i=!0){var s;if(!this.isConnected)return;let n=this.aemFragment,o=n?.getAttribute("fragment");o=`[${o}]`;let c={...n?.fetchInfo,...p(this,Z).duration,...t,message:e};p(this,it).error(`merch-card${o}: ${e}`,c),this.failed=!0,(s=p(this,q))==null||s.call(this),g(this,q,void 0),p(this,Z).isPreview()||(this.style.display="none"),i&&this.dispatchEvent(new CustomEvent(ia,{bubbles:!0,composed:!0,detail:c}))},_t=function(){return this.querySelector("span.price-strikethrough")??this.querySelector(`${y}[data-template="price"] > span`)},Vr=function(){return this.querySelector(`${y}[data-template="legal"]`)},ar=function(e){if(e)return{text:e.innerText.trim(),analyticsId:e.dataset.analyticsId,href:e.getAttribute("href")??e.dataset.href}},d(de,"properties",{id:{type:String,attribute:"id",reflect:!0},name:{type:String,attribute:"name",reflect:!0},variant:{type:String,reflect:!0},size:{type:String,attribute:"size",reflect:!0},badgeColor:{type:String,attribute:"badge-color",reflect:!0},borderColor:{type:String,attribute:"border-color",reflect:!0},backgroundColor:{type:String,attribute:"background-color",reflect:!0},badgeBackgroundColor:{type:String,attribute:"badge-background-color",reflect:!0},backgroundImage:{type:String,attribute:"background-image",reflect:!0},badgeText:{type:String,attribute:"badge-text"},actionMenu:{type:Boolean,attribute:"action-menu"},actionMenuLabel:{type:String,attribute:"action-menu-label"},customHr:{type:Boolean,attribute:"custom-hr"},consonant:{type:Boolean,attribute:"consonant"},failed:{type:Boolean,attribute:"failed",reflect:!0},spectrum:{type:String,attribute:"spectrum"},detailBg:{type:String,attribute:"detail-bg"},secureLabel:{type:String,attribute:"secure-label"},checkboxLabel:{type:String,attribute:"checkbox-label"},addonTitle:{type:String,attribute:"addon-title"},addonOffers:{type:Object,attribute:"addon-offers"},selected:{type:Boolean,attribute:"aria-selected",reflect:!0},storageOption:{type:String,attribute:"storage",reflect:!0},planType:{type:String,attribute:"plan-type",reflect:!0},heightSync:{type:Boolean,attribute:"height-sync"},settings:{type:Object,attribute:!1},stockOfferOsis:{type:Object,attribute:"stock-offer-osis",converter:{fromAttribute:e=>{if(!e)return;let[t,i,n]=e.split(",");return{PUF:t,ABM:i,M2M:n}}}},filters:{type:String,reflect:!0,converter:{fromAttribute:e=>Object.fromEntries(e.split(",").map(t=>{let[i,n,o]=t.split(":"),c=Number(n);return[i,{order:isNaN(c)?void 0:c,size:o}]})),toAttribute:e=>Object.entries(e).map(([t,{order:i,size:n}])=>[t,i,n].filter(o=>o!=null).join(":")).join(",")}},types:{type:String,attribute:"types",reflect:!0},merchOffer:{type:Object},analyticsId:{type:String,attribute:rr,reflect:!0},loading:{type:String},priceLiterals:{type:Object}}),d(de,"styles",[Xr,...Jr()]),d(de,"registerVariant",A),d(de,"getCollectionOptions",Si),d(de,"getFragmentMapping",_e);customElements.define(ir,de);export{de as MerchCard};

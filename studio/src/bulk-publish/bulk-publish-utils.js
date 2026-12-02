@@ -2,7 +2,7 @@ import { BULK_PUBLISH_PROJECT_MODEL_ID, COLLECTION_MODEL_PATH, DICTIONARY_MODEL_
 import { normalizeKey } from '../utils.js';
 
 /** Builds the standard Bulk Publish project configuration. */
-export function buildBulkPublishProjectPayload({ parentPath, title, status, urls, fragments, locales, items }) {
+export function buildProjectPayload({ parentPath, title, status, urls, fragments, locales, items }) {
     return {
         title,
         name: normalizeKey(title),
@@ -29,9 +29,13 @@ export function itemTypeFromFragment(fragment) {
     return itemTypeFromPath(fragment?.path);
 }
 
+export function isResolvedItem(item) {
+    return item.status === 'resolved' || item.status === 'valid';
+}
+
 export function buildItemsMetadata(items) {
     const meta = items
-        .filter((item) => item.status === 'valid' && item.path)
-        .map((item) => ({ path: item.path, type: item.type ?? itemTypeFromPath(item.path), status: 'valid' }));
+        .filter((item) => isResolvedItem(item) && item.path)
+        .map((item) => ({ path: item.path, type: item.type ?? itemTypeFromPath(item.path), status: 'resolved' }));
     return JSON.stringify(meta);
 }

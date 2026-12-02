@@ -5,11 +5,7 @@ import { FragmentStore } from '../reactivity/fragment-store.js';
 import { normalizeKey } from '../utils.js';
 import { getSearchSurface, loadProjectList, mergePendingProjects } from '../common/utils/project-list-utils.js';
 import { publishBulk, saveSnapshotAction } from '../bulk-publish/bulk-publish-client.js';
-import {
-    buildBulkPublishProjectPayload,
-    buildItemsMetadata,
-    itemTypeFromFragment,
-} from '../bulk-publish/bulk-publish-utils.js';
+import { buildProjectPayload, buildItemsMetadata, itemTypeFromFragment } from '../bulk-publish/bulk-publish-utils.js';
 
 const PROJECT_TITLE_PATTERN = /^\S.*-(MWPW|DOTCOM)-\d+$/;
 
@@ -151,7 +147,7 @@ export async function createBulkEditPublishProject(project, selectedFragments, r
     const fragments = [...selectedFragments.values()];
     const surfaces = new Set(fragments.map(({ path }) => path.split('/')[4]));
     if (!fragments.length || surfaces.size !== 1) throw new Error('Select fragments belonging to the same surface.');
-    const payload = buildBulkPublishProjectPayload({
+    const payload = buildProjectPayload({
         title: project.get().getFieldValue('title'),
         parentPath: repository.getBulkPublishParentPath([...surfaces][0]),
         status: BULK_PUBLISH_STATUS.DRAFT,

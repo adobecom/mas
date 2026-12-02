@@ -112,7 +112,7 @@ test.describe('Product-C2 gallery feature test suite', () => {
             expect(count).toBe(1);
             await expect(cta).toHaveAttribute('class', /blue/);
         });
-    });    
+    });
 
     test(`${features[3].name},${features[3].tags}`, async () => {
         const { data } = features[3];
@@ -137,7 +137,7 @@ test.describe('Product-C2 gallery feature test suite', () => {
             expect(count).toBe(1);
             await expect(cta).toHaveAttribute('class', /blue/);
         });
-    });    
+    });
 
     test(`${features[4].name},${features[4].tags}`, async () => {
         const { data } = features[4];
@@ -162,8 +162,8 @@ test.describe('Product-C2 gallery feature test suite', () => {
             expect(count).toBe(1);
             await expect(cta).toHaveAttribute('class', /blue/);
         });
-    });     
-    
+    });
+
     test(`${features[5].name},${features[5].tags}`, async () => {
         const { data } = features[5];
 
@@ -180,18 +180,12 @@ test.describe('Product-C2 gallery feature test suite', () => {
             await expect(card).toHaveAttribute('variant', data.variant);
             const footerCtas = galleryPage.getCard(data.id).locator('div[slot="footer"] :is(a, button)');
             const cta1 = footerCtas.first();
-            await expect(cta1).toHaveText(data.cta1);
-            await expect(cta1).toHaveAttribute('data-wcs-osi', data.cta1osi);
-            await expect(cta1).toHaveAttribute('data-replaced-osi', data.cta1osiReplaced);
-            await expect(cta1).toHaveAttribute('data-analytics-id', 'buy-now');          
-            const cta2 = footerCtas.last();
-            await expect(cta2).toHaveText(data.cta2);
-            await expect(cta2).toHaveAttribute('data-wcs-osi', data.cta2osi);
-            await expect(cta2).toHaveAttribute('data-analytics-id', 'save-now');
+            await expect(cta1).toHaveText(data.cta);
+            await expect(cta1).toHaveAttribute('data-wcs-osi', data.ctaOsi);
+            await expect(cta1).toHaveAttribute('data-analytics-id', 'save-now');
             const count = await footerCtas.count();
-            expect(count).toBe(2);
+            expect(count).toBe(1);
             await expect(cta1).toHaveAttribute('class', /blue/);
-            await expect(cta2).toHaveAttribute('class', /primary/);
         });
-    });      
+    });
 });

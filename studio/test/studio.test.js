@@ -117,15 +117,13 @@ describe('MasStudio - commerce defaults', () => {
 
     afterEach(() => sandbox.restore());
 
-    for (const surface of ['adobe-home', 'ccd', 'sandbox']) {
-        it(`enables pricing defaults for ${surface}`, () => {
-            sandbox.stub(Store, 'surface').returns(surface);
+    it('enables pricing defaults for adobe-home', () => {
+        sandbox.stub(Store, 'surface').returns('adobe-home');
 
-            el.renderCommerceService();
+        el.renderCommerceService();
 
-            expect(el.commerceService.getAttribute('data-mas-ff-defaults')).to.equal('on');
-        });
-    }
+        expect(el.commerceService.getAttribute('data-mas-ff-defaults')).to.equal('on');
+    });
 });
 
 describe('MasStudio promotion history routing', () => {

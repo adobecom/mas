@@ -4,6 +4,7 @@ import { fixture, fixtureCleanup, waitUntil } from '@open-wc/testing-helpers/pur
 import { sendKeys } from '@web/test-runner-commands';
 import sinon from 'sinon';
 import '../../src/swc.js';
+import '../../src/mas-confirm-dialog.js';
 import Store from '../../src/store.js';
 import Events from '../../src/events.js';
 import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, PAGE_NAMES, WCS_LANDSCAPE_DRAFT } from '../../src/constants.js';
@@ -684,8 +685,10 @@ describe('mas-baseline-cards', () => {
         expect(removeButton(el, 'm2m')).to.be.null;
     });
 
-    it('goes back to the Baselines page, except during a run', async () => {
+    it('goes back to the Baselines page, asking first during a run', async () => {
         Store.page.set(PAGE_NAMES.BASELINE_CARDS);
+        const confirmDialog = document.createElement('mas-confirm-dialog');
+        document.body.append(confirmDialog);
         const el = await mount();
         await pasteLinks(el, CARD_ID);
         await waitForCreatable(el, 3);
@@ -700,14 +703,19 @@ describe('mas-baseline-cards', () => {
 
         createButton(el).click();
         await waitUntil(() => el.running, 'run not started');
-        await el.updateComplete;
-        expect(back.disabled).to.be.true;
+        back.click();
+        await waitUntil(() => Store.confirmDialogOptions.get()?.title === 'Items are being created', 'no confirmation');
+        await confirmDialog.updateComplete;
+        confirmDialog.shadowRoot.querySelector('sp-dialog-wrapper').dispatchEvent(new CustomEvent('cancel'));
+        await confirmDialog.updateComplete;
+        expect(Store.page.value).to.equal(PAGE_NAMES.BASELINE_CARDS);
         release();
         await waitUntil(() => !el.running, 'run not finished');
         await el.updateComplete;
 
         back.click();
         await waitUntil(() => Store.page.value === PAGE_NAMES.BASELINES, 'not back on the Baselines page');
+        confirmDialog.remove();
     });
 
     it('asks to confirm leaving the page once something is entered, until all items are created', async () => {

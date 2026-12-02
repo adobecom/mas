@@ -643,7 +643,7 @@ export class MasBaselineCards extends LitElement {
 
     get #headerTemplate() {
         return html`<div class="baseline-cards-header">
-            <sp-action-button quiet size="s" ?disabled=${this.running} @click=${router.navigateToPage(PAGE_NAMES.BASELINES)}>
+            <sp-action-button quiet size="s" @click=${router.navigateToPage(PAGE_NAMES.BASELINES)}>
                 <sp-icon-chevron-left slot="icon"></sp-icon-chevron-left>
                 Baselines
             </sp-action-button>

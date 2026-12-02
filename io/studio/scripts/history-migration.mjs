@@ -161,7 +161,7 @@ export async function migrateLegacyHistory(state, files, request = fetch, { dryR
                 else if (response.status === 404) summary.wouldCopy += 1;
                 else throw new Error(`Legacy history archive could not be checked (${response.status})`);
             } else if (response.ok) summary.copied += 1;
-            else if (response.status === 412) summary.existing += 1;
+            else if (response.status === 409 || response.status === 412) summary.existing += 1;
             else {
                 throw new Error(`Legacy history entry could not be archived (${response.status})`);
             }

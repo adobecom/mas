@@ -43,7 +43,7 @@ function retirementState() {
     };
 }
 
-function migrationFixture(pages = [[key]]) {
+function migrationFixture(pages = [[key]], existingStatus = 412) {
     const calls = [];
     const source = new Map([[key, JSON.stringify(event)]]);
     const destination = new Map();
@@ -69,7 +69,7 @@ function migrationFixture(pages = [[key]]) {
         const name = new URL(url).pathname.slice(1);
         if (options.method === 'HEAD') return { ok: destination.has(name), status: destination.has(name) ? 200 : 404 };
         assert.equal(options.headers['If-None-Match'], '*');
-        if (destination.has(name)) return { ok: false, status: 412 };
+        if (destination.has(name)) return { ok: false, status: existingStatus };
         destination.set(name, options.body);
         return { ok: true, status: 201 };
     };
@@ -148,13 +148,19 @@ test('migration excludes guards, indexes, other scopes and malformed or suffixed
     );
 });
 
-test('migration leaves an authoritative file unchanged on reruns and duplicate State listing keys', async () => {
-    const fixture = migrationFixture([[key, key]]);
-    fixture.destination.set(path, JSON.stringify({ ...event, version: 99 }));
-    await migrateLegacyHistory(fixture.state, fixture.files, fixture.request);
-    await migrateLegacyHistory(fixture.state, fixture.files, fixture.request);
-    assert.equal(JSON.parse(fixture.destination.get(path)).version, 99);
-});
+for (const status of [409, 412]) {
+    test(`migration counts existing archives on ${status} across reruns and duplicate State listing keys`, async () => {
+        const fixture = migrationFixture([[key], [key]], status);
+        fixture.destination.set(path, JSON.stringify({ ...event, version: 99 }));
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            const summary = await migrateLegacyHistory(fixture.state, fixture.files, fixture.request);
+            assert.equal(summary.existing, 2);
+            assert.equal(summary.copied, 0);
+            assert.equal(summary.impactedProjects, 0);
+        }
+        assert.equal(JSON.parse(fixture.destination.get(path)).version, 99);
+    });
+}
 
 test('migration skips entries that expire between listing and retrieval', async () => {
     const fixture = migrationFixture();

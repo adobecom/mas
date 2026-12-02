@@ -578,7 +578,7 @@ describe('Promotion project versions', () => {
         expect(numberingFiles.get(path).body.entries).to.deep.equal(entries);
     });
 
-    it('caps stale guard checks after filtering recent claims and preserves guarded reservations', async () => {
+    it('caps and batches stale guard checks after filtering recent claims and preserves guarded reservations', async () => {
         const now = Date.now();
         const entries = {};
         for (let index = 0; index < 1001; index++) {
@@ -590,24 +590,39 @@ describe('Promotion project versions', () => {
         stored.set(`history.promotion.${PROJECT}.request.stale-0`, JSON.stringify({ versionPending: true }));
         const path = `/private/history/promotion/${PROJECT}/numbering.json`;
         numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 0, entries: structuredClone(entries) } });
+        const get = state.get;
+        let active = 0;
+        let maximum = 0;
+        state.get = sinon.spy(async (key) => {
+            if (!key.startsWith(`history.promotion.${PROJECT}.request.stale-`)) return get(key);
+            active += 1;
+            maximum = Math.max(maximum, active);
+            try {
+                await Promise.resolve();
+                return await get(key);
+            } finally {
+                active -= 1;
+            }
+        });
 
         await call('record', { phase: 'prepare' });
 
         const checks = state.get
             .getCalls()
             .filter(({ args: [key] }) => key.startsWith(`history.promotion.${PROJECT}.request.stale-`));
-        expect(checks).to.have.length(1000);
+        expect(checks).to.have.length(100);
+        expect(maximum).to.equal(4);
         const remaining = numberingFiles.get(path).body.entries;
         expect(remaining['stale-0']).to.deep.equal(entries['stale-0']);
-        expect(remaining).not.to.have.property('stale-999');
-        expect(remaining['stale-1000']).to.deep.equal(entries['stale-1000']);
+        expect(remaining).not.to.have.property('stale-99');
+        expect(remaining['stale-100']).to.deep.equal(entries['stale-100']);
         expect(remaining['recent-1000']).to.deep.equal(entries['recent-1000']);
     });
 
     it('reclaims stale claims incrementally before enforcing the numbering metadata size limit', async () => {
         const createdAt = new Date(Date.now() - 96 * 86400000).toISOString();
         const entries = {};
-        for (let index = 0; index < 6500; index++) {
+        for (let index = 0; index < 5700; index++) {
             const id = `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, '0')}`;
             entries[id] = { createdAt, claimToken: id };
         }
@@ -618,7 +633,7 @@ describe('Promotion project versions', () => {
         const { event } = await call('record', { action: 'create' });
 
         expect(event.version).to.equal(1);
-        expect(Object.keys(numberingFiles.get(path).body.entries)).to.have.length(4500);
+        expect(Object.keys(numberingFiles.get(path).body.entries)).to.have.length(5500);
         expect(Buffer.byteLength(JSON.stringify(numberingFiles.get(path).body))).to.be.lessThan(750000);
     });
 
@@ -1176,6 +1191,36 @@ describe('Promotion project versions', () => {
         expect(stored.size).to.equal(0);
     });
 
+    it('retries numbering creation after a concurrent blob creator returns 409', async () => {
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        let raced = false;
+        global.fetch = async (url, options = {}) => {
+            if (url.endsWith(path) && options.method === 'PUT' && !raced) {
+                raced = true;
+                expect(options.headers['If-None-Match']).to.equal('*');
+                numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 7, entries: {} } });
+                return response({}, 409);
+            }
+            return fetchStub(url, options);
+        };
+
+        const { event } = await call('record', { action: 'create' });
+
+        expect(event.version).to.equal(8);
+    });
+
+    it('does not retry 409 when updating an existing metadata revision', async () => {
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 7, entries: {} } });
+        const put = fetchStub.withArgs(`https://files.example.com${path}`, sinon.match.has('method', 'PUT'));
+        put.resolves(response({}, 409));
+
+        await expectError(call('record', { action: 'create' }), 503);
+
+        expect(put.callCount).to.equal(1);
+        expect(put.firstCall.args[1].headers['If-Match']).to.equal('"1"');
+    });
+
     it('does not read previous page entries again when following a cursor', async () => {
         await recordHistory(25);
         const first = await call('list');
@@ -1223,20 +1268,22 @@ describe('Promotion project versions', () => {
         expect((await call('list')).events).to.deep.equal([event]);
     });
 
-    it('preserves the authoritative archive when a legacy migration loses a concurrent create race', async () => {
-        const { event } = await save();
-        stored.set(`history.promotion.${PROJECT}.entry.${event.id}`, JSON.stringify({ ...event, version: 999 }));
-        numberingFiles.delete(eventPath(event.id));
-        fetchStub
-            .withArgs(`https://files.example.com${eventPath(event.id)}`, sinon.match.has('method', 'PUT'))
-            .callsFake(async () => {
-                numberingFiles.set(eventPath(event.id), { body: event, etag: '"1"' });
-                return response({}, 412);
-            });
+    for (const status of [409, 412]) {
+        it(`preserves the authoritative archive when a legacy migration loses a concurrent create race with ${status}`, async () => {
+            const { event } = await save();
+            stored.set(`history.promotion.${PROJECT}.entry.${event.id}`, JSON.stringify({ ...event, version: 999 }));
+            numberingFiles.delete(eventPath(event.id));
+            fetchStub
+                .withArgs(`https://files.example.com${eventPath(event.id)}`, sinon.match.has('method', 'PUT'))
+                .callsFake(async () => {
+                    numberingFiles.set(eventPath(event.id), { body: event, etag: '"1"' });
+                    return response({}, status);
+                });
 
-        expect((await call('list')).events).to.deep.equal([event]);
-        expect(numberingFiles.get(eventPath(event.id)).body).to.deep.equal(event);
-    });
+            expect((await call('list')).events).to.deep.equal([event]);
+            expect(numberingFiles.get(eventPath(event.id)).body).to.deep.equal(event);
+        });
+    }
 
     it('releases a re-reserved number when an authoritative archive wins a concurrent record retry', async () => {
         const original = await call('record', { action: 'create' });

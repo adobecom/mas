@@ -314,7 +314,7 @@ async function updateMetadata(context, name, initial, update) {
             body: bounded(value),
         });
         if (written.ok) return value;
-        if (written.status !== 412) fail(503, 'History metadata could not be saved');
+        if (written.status !== 412 && (stored || written.status !== 409)) fail(503, 'History metadata could not be saved');
         await delay(25 * 2 ** attempt);
     }
     fail(503, 'History metadata is busy; retry shortly');
@@ -360,11 +360,16 @@ async function compactReservations(context, ledger, keepId) {
     const stale = Object.entries(ledger.entries).filter(
         ([id, entry]) => id !== keepId && Math.max(Date.parse(entry.createdAt), entry.lockedUntil ?? 0) < cutoff,
     );
-    for (const [id] of stale.slice(0, 1000)) {
-        const guard = await context.state.get(`${namespace(context, 'request')}${id}`);
-        if (guard?.value) continue;
-        delete ledger.entries[id];
-        changed = true;
+    const staleBatch = stale.slice(0, 100);
+    for (let offset = 0; offset < staleBatch.length; offset += HISTORY_CONCURRENCY) {
+        await Promise.all(
+            staleBatch.slice(offset, offset + HISTORY_CONCURRENCY).map(async ([id]) => {
+                const guard = await context.state.get(`${namespace(context, 'request')}${id}`);
+                if (guard?.value) return;
+                delete ledger.entries[id];
+                changed = true;
+            }),
+        );
     }
     const candidates = Object.entries(ledger.entries).filter(([id, entry]) => id !== keepId && !entry.lockedUntil);
     const pages = new Map();

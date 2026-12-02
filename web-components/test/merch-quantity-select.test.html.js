@@ -12,9 +12,6 @@ import { ARROW_DOWN, ARROW_UP } from '../src/focus.js';
 import { withWcs } from './mocks/wcs.js';
 import '../src/mas.js';
 
-const nextFrame = () =>
-    new Promise((resolve) => requestAnimationFrame(resolve));
-
 const skipTests = sessionStorage.getItem('skipTests');
 
 runTests(async () => {
@@ -233,47 +230,64 @@ runTests(async () => {
                 expect(options.length).to.equal(10);
             });
 
-            it('computes placement after a layout frame on open, instead of a pre-layout rect', async () => {
-                const el = document.createElement('merch-quantity-select');
-                el.setAttribute('title', 'Qty');
-                el.setAttribute('min', '1');
-                el.setAttribute('max', '10');
-                el.setAttribute('step', '1');
-                el.style.position = 'fixed';
-                el.style.top = `${window.innerHeight - 10}px`;
-                document.querySelector('main').append(el);
-                await delay();
-                const button = el.shadowRoot.querySelector('.picker-button');
-                const popover = el.shadowRoot.querySelector('.popover');
-                button.click();
-                await el.updateComplete;
-                expect(popover.getAttribute('placement')).to.equal('bottom');
-                await nextFrame();
-                await delay();
-                expect(popover.getAttribute('placement')).to.equal('top');
-                el.remove();
-            });
+            describe('popover placement', () => {
+                let el;
+                let frames;
+                let rafStub;
 
-            it('re-evaluates placement on resize while open and stops listening after disconnect', async () => {
-                const el = document.createElement('merch-quantity-select');
-                el.setAttribute('title', 'Qty');
-                el.setAttribute('min', '1');
-                el.setAttribute('max', '10');
-                el.setAttribute('step', '1');
-                document.querySelector('main').append(el);
-                await delay();
-                const adjustSpy = sinon.spy(el, 'adjustPopoverPlacement');
-                const button = el.shadowRoot.querySelector('.picker-button');
-                button.click();
-                await el.updateComplete;
-                await nextFrame();
-                adjustSpy.resetHistory();
-                window.dispatchEvent(new Event('resize'));
-                expect(adjustSpy.called).to.be.true;
-                el.remove();
-                adjustSpy.resetHistory();
-                window.dispatchEvent(new Event('resize'));
-                expect(adjustSpy.called).to.be.false;
+                beforeEach(async () => {
+                    // Background CI pages may never receive animation frames.
+                    frames = [];
+                    rafStub = sinon
+                        .stub(window, 'requestAnimationFrame')
+                        .callsFake((callback) => frames.push(callback));
+                    el = document.createElement('merch-quantity-select');
+                    el.setAttribute('title', 'Qty');
+                    el.setAttribute('min', '1');
+                    el.setAttribute('max', '10');
+                    el.setAttribute('step', '1');
+                    document.querySelector('main').append(el);
+                    await el.updateComplete;
+                });
+
+                afterEach(() => {
+                    el.remove();
+                    rafStub.restore();
+                });
+
+                it('computes placement after a layout frame on open, instead of a pre-layout rect', async () => {
+                    el.style.position = 'fixed';
+                    el.style.top = `${window.innerHeight - 10}px`;
+                    const button =
+                        el.shadowRoot.querySelector('.picker-button');
+                    const popover = el.shadowRoot.querySelector('.popover');
+                    button.click();
+                    await el.updateComplete;
+                    expect(popover.getAttribute('placement')).to.equal(
+                        'bottom',
+                    );
+                    expect(frames.length).to.equal(1);
+                    frames.shift()();
+                    expect(popover.getAttribute('placement')).to.equal('top');
+                });
+
+                it('re-evaluates placement on resize while open and stops listening after disconnect', async () => {
+                    const adjustSpy = sinon.spy(el, 'adjustPopoverPlacement');
+                    const button =
+                        el.shadowRoot.querySelector('.picker-button');
+                    button.click();
+                    await el.updateComplete;
+                    expect(frames.length).to.equal(1);
+                    frames.shift()();
+                    expect(adjustSpy.calledOnce).to.be.true;
+                    adjustSpy.resetHistory();
+                    window.dispatchEvent(new Event('resize'));
+                    expect(adjustSpy.calledOnce).to.be.true;
+                    el.remove();
+                    adjustSpy.resetHistory();
+                    window.dispatchEvent(new Event('resize'));
+                    expect(adjustSpy.called).to.be.false;
+                });
             });
         });
     }

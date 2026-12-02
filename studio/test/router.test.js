@@ -976,6 +976,42 @@ describe('Router', () => {
         });
     });
 
+    describe('hashchange discard cancellation', () => {
+        it('skips the prompt for the restored hash and prompts again on the next hashchange', async () => {
+            const listeners = {};
+            sandbox.stub(window, 'addEventListener').callsFake((type, listener) => {
+                listeners[type] = listener;
+            });
+            mockLocation.hash = '#page=content&path=acom';
+            router.start();
+            const originalHash = router.previousHash;
+            const promptDiscardChanges = sandbox.stub();
+            promptDiscardChanges.onFirstCall().resolves(false);
+            promptDiscardChanges.onSecondCall().resolves(true);
+            sandbox
+                .stub(router, 'getActiveEditor')
+                .returns({ editor: { promptDiscardChanges }, shouldCheckUnsavedChanges: true });
+
+            mockLocation.hash = '#page=content&path=nala';
+            const preventDefault = sandbox.stub();
+            await listeners.hashchange({ preventDefault });
+
+            expect(preventDefault.calledOnce).to.be.true;
+            expect(mockLocation.hash).to.equal(originalHash);
+
+            await listeners.hashchange({ preventDefault: () => {} });
+
+            expect(promptDiscardChanges.calledOnce).to.be.true;
+            expect(Store.search.get().path).to.equal('acom');
+
+            mockLocation.hash = '#page=content&path=sandbox';
+            await listeners.hashchange({ preventDefault: () => {} });
+
+            expect(promptDiscardChanges.calledTwice).to.be.true;
+            expect(Store.search.get().path).to.equal('sandbox');
+        });
+    });
+
     describe('settings route and editor branches', () => {
         it('should return settings editor metadata on settings page', () => {
             Store.page.value = PAGE_NAMES.SETTINGS;

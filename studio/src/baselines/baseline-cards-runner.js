@@ -173,7 +173,8 @@ async function createOrReuse(repository, item, folders) {
 async function enableBaselines(repository, item, fragment) {
     const fragmentsApi = repository.aem.sites.cf.fragments;
     try {
-        const latest = { tags: fragment.tags, ...(await fragmentsApi.getWithEtag(fragment.id)) };
+        const fetched = await fragmentsApi.getWithEtag(fragment.id);
+        const latest = { ...fetched, tags: fetched.tags ?? fragment.tags };
         const result = reuse(item, latest);
         if (result.status !== ITEM_STATUS.ENABLE_BASELINES) return result;
         const planned = item.fields.find(({ name }) => name === ENABLE_BASELINES);
@@ -181,7 +182,7 @@ async function enableBaselines(repository, item, fragment) {
             ? latest.fields.map((field) => (field.name === ENABLE_BASELINES ? { ...field, values: planned.values } : field))
             : [...latest.fields, planned];
         const saved = await fragmentsApi.save({ ...latest, fields }, { refetchEtag: false });
-        return { status: ITEM_STATUS.BASELINES_ENABLED, fragment: { tags: latest.tags, ...saved } };
+        return { status: ITEM_STATUS.BASELINES_ENABLED, fragment: { ...saved, tags: saved.tags ?? latest.tags } };
     } catch (error) {
         return { status: ITEM_STATUS.FAILED, error: error.message };
     }
@@ -197,6 +198,7 @@ function setSavedTags(fragment, tagIds) {
     const store = Store.baselines.list.data.get().find(({ id }) => id === fragment.id);
     if (!store) return;
     store.get().tags = tags;
+    store.notify();
     Store.baselines.list.data.notify();
 }
 

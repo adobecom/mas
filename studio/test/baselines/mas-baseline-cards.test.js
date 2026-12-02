@@ -13,6 +13,7 @@ import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, PAGE_NAMES, WCS_LANDSCAPE_DRAFT
 import { MasBaselineCards } from '../../src/baselines/mas-baseline-cards.js';
 import { MasOfferField } from '../../src/common/components/mas-offer-field.js';
 import { clearProductCache } from '../../src/services/product-api.js';
+import { Wcs } from '../../../web-components/src/wcs.js';
 
 const CARD_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const FOLDER = '/content/dam/mas/acom-cc/en_US/mini-compare';
@@ -167,7 +168,9 @@ describe('mas-baseline-cards', () => {
         createdFragments = new Map();
         service = document.createElement('mas-commerce-service');
         service.collectPriceOptions = ({ wcsOsi }) => ({ wcsOsi });
+        service.flushWcsCache = sandbox.stub();
         service.resolveOfferSelectors = ({ wcsOsi }) => [Promise.resolve([OFFERS[wcsOsi]])];
+        service.flushWcsCache = () => {};
         document.body.append(service);
         initialSearch = Store.search.get();
         initialPage = Store.page.get();
@@ -263,6 +266,44 @@ describe('mas-baseline-cards', () => {
         expect(getById.callCount).to.equal(2);
     });
 
+    it('debounces fragment retries until 300 ms after the last links input', async () => {
+        const { getById } = repository.aem.sites.cf.fragments;
+        getById.rejects(new Error('Failed to get fragment: 503 Service Unavailable'));
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitUntil(() => query(el, '.link-error'), 'no load error');
+        const clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+        await pasteLinks(el, `${CARD_ID}\n`);
+        await clock.tickAsync(200);
+        await pasteLinks(el, `${CARD_ID}\n\n`);
+        await clock.tickAsync(299);
+        expect(getById.callCount).to.equal(1);
+
+        await clock.tickAsync(1);
+        expect(getById.callCount).to.equal(2);
+    });
+
+    it('debounces regrouping cards with unresolved offers until the last links input settles', async () => {
+        repository = createRepository({ [CARD_ID]: createCard({ osi: 'unresolved' }) });
+        const resolve = sandbox.spy(service, 'resolveOfferSelectors');
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitUntil(() => query(el, '.link-error'), 'no unresolved offer error');
+        const calls = resolve.callCount;
+        const clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+        await pasteLinks(el, `${CARD_ID}\n`);
+        await clock.tickAsync(200);
+        await pasteLinks(el, `${CARD_ID}\n\n`);
+        await clock.tickAsync(299);
+        expect(resolve.callCount).to.equal(calls);
+
+        await clock.tickAsync(1);
+        await el.updateComplete;
+        expect(resolve.callCount).to.equal(calls + 1);
+    });
+
     it('disables Create without cards and while an offer is invalid', async () => {
         const el = await mount();
         expect(createButton(el).disabled).to.be.true;
@@ -300,6 +341,9 @@ describe('mas-baseline-cards', () => {
         expect(query(el, 'sp-table-cell.status[data-status="conflict"] .item-differences').textContent).to.include('Model');
         const existingLink = query(el, 'sp-table-cell.status[data-status="conflict"] a');
         expect(existingLink.textContent.trim()).to.equal('Open existing fragment');
+        expect(existingLink.getAttribute('aria-label')).to.equal(
+            `Open existing fragment for ${el.items.find(({ path }) => path === conflictPath).title}`,
+        );
         expect(existingLink.target).to.equal('_blank');
         expect(existingLink.getAttribute('href')).to.include(`fragmentId=${encodeURIComponent(conflictPath)}`);
         expect(toast.calledOnceWithExactly({ variant: 'negative', content: '1 of 3 items could not be created.' })).to.be.true;
@@ -353,6 +397,35 @@ describe('mas-baseline-cards', () => {
         expect(query(el, '.product').dataset.product).to.equal('ccsn_direct_individual');
     });
 
+    it('requests a card offer from WCS again on the next edit once its lookup failed', async () => {
+        const unresolvedId = '66666666-6666-4666-8666-666666666667';
+        repository = createRepository({ [unresolvedId]: createCard({ id: unresolvedId, osi: 'ccpro-wcs' }) });
+        const wcs = Wcs({
+            settings: { env: 'PROD', wcsURL: 'https://wcs.test/artifact', wcsApiKey: 'test', landscape: 'PUBLISHED' },
+        });
+        service.collectPriceOptions = ({ wcsOsi }) => ({ wcsOsi: [wcsOsi], country: 'US', language: 'en' });
+        service.resolveOfferSelectors = wcs.resolveOfferSelectors;
+        service.flushWcsCache = wcs.flushWcsCacheInternal;
+        const fetch = sandbox.stub(window, 'fetch').callThrough();
+        const wcsFetch = fetch.withArgs(sinon.match(/^https:\/\/wcs\.test\//));
+        wcsFetch.resolves(new Response('', { status: 503 }));
+        const el = await mount();
+
+        await pasteLinks(el, unresolvedId);
+        await waitUntil(() => query(el, '.link-error'), 'unresolved offer not reported');
+
+        const offer = { ...wcsOffer('YEAR', 'MONTHLY'), offerSelectorIds: ['ccpro-wcs'] };
+        wcsFetch.resolves(new Response(JSON.stringify({ resolvedOffers: [offer] })));
+        await pasteLinks(el, `${unresolvedId}\n`);
+        await waitUntil(() => query(el, '.product'), 'card not grouped after WCS recovered');
+
+        const offerRequests = wcsFetch.args.filter(
+            ([url]) => new URL(url).searchParams.get('offer_selector_ids') === 'ccpro-wcs',
+        );
+        expect(offerRequests).to.have.lengthOf(2);
+        expect(query(el, '.link-error')).to.be.null;
+    });
+
     it('resolves a card whose offer is only in Draft once the landscape switches to Draft', async () => {
         const draftId = '77777777-7777-4777-8777-777777777777';
         repository = createRepository({ [draftId]: createCard({ id: draftId, osi: 'ccpro-draft' }) });
@@ -384,6 +457,61 @@ describe('mas-baseline-cards', () => {
         const details = offerField(el, 'm2m').shadowRoot.querySelector('.offer-details').textContent;
         expect(details).to.include('Commitment: YEAR');
         expect(details).to.include('Term: ANNUAL');
+    });
+
+    it('drops old landscape checks and planned offers while replacement checks are pending', async () => {
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await selectOffer(el, 'm2m', 'ccpro-m2m');
+        await waitForCreatable(el, 5);
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        service.resolveOfferSelectors = ({ wcsOsi }) => [gate.then(() => [OFFERS[wcsOsi]])];
+
+        Store.landscape.set(WCS_LANDSCAPE_DRAFT);
+        await el.updateComplete;
+        try {
+            expect(el.checks.size).to.equal(0);
+            expect(el.items.some(({ plan }) => plan === 'm2m')).to.be.false;
+        } finally {
+            release();
+        }
+        await waitForCreatable(el, 5);
+    });
+
+    it('drops planned items for edited offers until the new offers are checked', async () => {
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await selectOffer(el, 'm2m', 'ccpro-m2m');
+        await waitForCreatable(el, 5);
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        service.resolveOfferSelectors = ({ wcsOsi }) => [gate.then(() => [OFFERS[wcsOsi]])];
+
+        await selectOffer(el, 'm2m', 'ccpro-m2m-alt');
+        try {
+            expect(el.items.some(({ plan }) => plan === 'm2m')).to.be.false;
+        } finally {
+            release();
+        }
+        await waitForCreatable(el, 5);
+    });
+
+    it('ignores the resolved change event for an already selected offer', async () => {
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await selectOffer(el, 'm2m', 'ccpro-m2m');
+        await waitForCreatable(el, 5);
+        const offers = el.offers;
+        const checks = el.checks;
+
+        offerField(el, 'm2m').dispatchEvent(
+            new CustomEvent('change', { detail: { osi: 'ccpro-m2m', offer: OFFERS['ccpro-m2m'] } }),
+        );
+        await el.updateComplete;
+
+        expect(el.offers).to.equal(offers);
+        expect(el.checks).to.equal(checks);
     });
 
     it('removes the products and items of all cards once their links are cleared, with a card whose offer is unresolved', async () => {
@@ -429,12 +557,15 @@ describe('mas-baseline-cards', () => {
         await pasteLinks(el, CARD_ID);
         await waitUntil(() => query(el, '.product'), 'product not shown');
         expect(query(el, '.shared-offer')).to.be.null;
+        const announcement = query(el, '.product [aria-live="polite"]');
+        expect(announcement).to.exist;
 
         await pasteLinks(el, `${CARD_ID}\n${otherId}`);
         await waitUntil(() => query(el, '.shared-offer'), 'shared offer warning not shown');
 
         expect(el.shadowRoot.querySelectorAll('.product')).to.have.length(1);
         expect(query(el, '.shared-offer').textContent).to.include('"Reader card"');
+        expect(query(el, '.shared-offer').parentElement).to.equal(announcement);
     });
 
     it('keeps the offers of products with the same PA code apart by market segment', async () => {
@@ -481,6 +612,15 @@ describe('mas-baseline-cards', () => {
         expect(el.shadowRoot.querySelectorAll('.product:not(.free)')).to.have.length(1);
         expect(query(el, '.free-collections').textContent).to.include('ABM');
         expect(query(el, '.shared-offer')).to.be.null;
+        const announcement = query(el, '.product:not(.free) [aria-live="polite"]');
+        expect(announcement).to.exist;
+        await selectOffer(el, 'm2m', 'ccpro-m2m');
+        await waitUntil(() => query(el, '.free-collections')?.textContent.includes('M2M'), 'free plans not updated');
+        removeButton(el, 'm2m').click();
+        await waitUntil(
+            () => query(el, '.free-collections') && !query(el, '.free-collections').textContent.includes('M2M'),
+            'removed free plan kept',
+        );
 
         const freeSwitch = query(el, `.link[data-id="${freeId}"] sp-switch`);
         freeSwitch.checked = false;
@@ -488,6 +628,7 @@ describe('mas-baseline-cards', () => {
         await waitUntil(() => query(el, '.shared-offer'), 'card not grouped with its offer product');
 
         expect(query(el, '.product.free')).to.be.null;
+        expect(query(el, '.shared-offer').parentElement).to.equal(announcement);
     });
 
     it('shows a free card in no collection when no other card of its template and market segment has a plan card', async () => {
@@ -1021,10 +1162,11 @@ describe('mas-baseline-cards', () => {
         release();
         await waitUntil(() => !el.running, 'run not finished');
         expect(Store.baselines.creating.get()).to.be.false;
-        await waitUntil(() => query(el, '.link-error'), 'surface not switched');
+        await waitUntil(() => !el.linksText && !el.items.length, 'completed input not cleared on surface switch');
 
         expect(createFragment.callCount).to.equal(3);
-        expect(query(el, '.link-error').textContent).to.equal('Surface acom-cc, not express.');
+        expect(el.hasChanges).to.be.false;
+        expect(query(el, '.link-error')).to.be.null;
     });
 
     it('keeps the selected offers when leaving for another folder is cancelled', async () => {
@@ -1071,6 +1213,54 @@ describe('mas-baseline-cards', () => {
         label.value = ' ';
         label.dispatchEvent(new Event('input'));
         expect(el.hasChanges).to.be.false;
+    });
+
+    it('keeps a completed run clean when the folder picker changes surface before hashchange', async () => {
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+        createButton(el).click();
+        await waitUntil(() => !el.running, 'run not finished');
+        await el.updateComplete;
+        expect(el.hasChanges).to.be.false;
+        const folderPicker = document.createElement('mas-folder-picker');
+        document.body.append(folderPicker);
+
+        try {
+            folderPicker._handleSelection('express');
+            await el.updateComplete;
+
+            expect(el.hasChanges).to.be.false;
+            expect(await el.promptDiscardChanges()).to.be.true;
+            expect(Store.confirmDialogOptions.get()).to.be.null;
+        } finally {
+            folderPicker.remove();
+        }
+    });
+
+    it('clears discarded inputs when folder switching leaves the page mounted', async () => {
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+        el.label = 'Discarded collection';
+        el.freeOverrides = new Map([[CARD_ID, false]]);
+        await el.updateComplete;
+        Store.search.set((prev) => ({ ...prev, path: 'express' }));
+        await el.updateComplete;
+        const dialog = document.createElement('mas-confirm-dialog');
+        document.body.append(dialog);
+        const confirmation = el.promptDiscardChanges();
+        await dialog.updateComplete;
+        dialog.shadowRoot.querySelector('sp-dialog-wrapper').dispatchEvent(new CustomEvent('confirm'));
+        dialog.remove();
+
+        expect(await confirmation).to.be.true;
+        await el.updateComplete;
+        expect(el.linksText).to.equal('');
+        expect(el.label).to.equal('');
+        expect(el.freeOverrides.size).to.equal(0);
+        expect(el.hasChanges).to.be.false;
+        expect(el.items).to.have.length(0);
     });
 
     it('asks the confirm dialog before leaving only when there are unsaved changes', async () => {

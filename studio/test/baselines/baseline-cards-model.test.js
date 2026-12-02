@@ -8,7 +8,10 @@ import {
     buildPlanTitle,
     checkPlanOffers,
     getAbmCardError,
+    getCardMarketSegment,
     getPlanOfferError,
+    getProductKey,
+    getSharedTemplateCards,
     getTrialOsi,
     groupCardsByProduct,
     isFreeCard,
@@ -235,6 +238,52 @@ describe('baseline-cards-model', () => {
 
         it('reads nothing without a free trial CTA', () => {
             expect(getTrialOsi({ fields: [field('ctas', [`<p>${buyNow('osi')}</p>`])] })).to.be.undefined;
+        });
+    });
+
+    describe('getCardMarketSegment', () => {
+        it('reads the market segment tag in upper case', () => {
+            expect(getCardMarketSegment(freeCard({ id: 'edu-card', marketSegment: 'edu' }))).to.equal('EDU');
+        });
+
+        it('reads a market segment tag given as a string id', () => {
+            expect(getCardMarketSegment({ tags: ['mas:plan_type/abm', 'mas:market_segments/gov'] })).to.equal('GOV');
+        });
+
+        it('falls back to the default market segment without a market segment tag', () => {
+            expect(getCardMarketSegment(ccProCard())).to.equal('COM');
+        });
+
+        it('falls back to the default market segment without tags', () => {
+            expect(getCardMarketSegment({})).to.equal('COM');
+        });
+    });
+
+    describe('getProductKey', () => {
+        it('joins the PA code and the market segment', () => {
+            expect(getProductKey({ productArrangementCode: CCSN_INDIVIDUAL, marketSegment: 'EDU' })).to.equal(
+                `${CCSN_INDIVIDUAL}/EDU`,
+            );
+        });
+
+        it('tells apart products with the same PA code in different market segments', () => {
+            const com = getProductKey({ productArrangementCode: CCSN_INDIVIDUAL, marketSegment: 'COM' });
+            const edu = getProductKey({ productArrangementCode: CCSN_INDIVIDUAL, marketSegment: 'EDU' });
+            expect(com).to.not.equal(edu);
+        });
+    });
+
+    describe('getSharedTemplateCards', () => {
+        it('returns the templates with several cards, with their cards in paste order', () => {
+            const first = ccProCard();
+            const second = illustratorTeamCard();
+            const other = createCard({ title: 'CC: Other: CC Pro: Individual: default', osi: 'ccpro-abm', variant: 'plans' });
+            expect(getSharedTemplateCards({ cards: [first, other, second] })).to.deep.equal([[TEMPLATE, [first, second]]]);
+        });
+
+        it('returns nothing when each template has a single card', () => {
+            const other = createCard({ title: 'CC: Other: CC Pro: Individual: default', osi: 'ccpro-abm', variant: 'plans' });
+            expect(getSharedTemplateCards({ cards: [ccProCard(), other] })).to.deep.equal([]);
         });
     });
 

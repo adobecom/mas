@@ -193,6 +193,19 @@ export default [
             border-inline-start: 1px solid var(--spectrum-gray-200);
         }
 
+        @media (max-width: 768px) {
+            .plans {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .plan + .plan {
+                padding-block-start: 24px;
+                padding-inline-start: 0;
+                border-block-start: 1px solid var(--spectrum-gray-200);
+                border-inline-start: none;
+            }
+        }
+
         .offer {
             display: flex;
             align-items: flex-start;

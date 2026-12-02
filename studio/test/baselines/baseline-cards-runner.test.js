@@ -264,19 +264,26 @@ describe('baseline-cards-runner', () => {
             Store.baselines.list.data.set([store]);
             const onListChange = sinon.spy();
             Store.baselines.list.data.subscribe(onListChange);
+            const onStoreChange = sinon.spy();
+            store.subscribe(onStoreChange);
             const reported = [];
 
-            await runBaselineCardsPlan(repository, ITEMS, {
-                existing,
-                onStatus: ({ path }, result) => path === baseline.path && reported.push(result),
-            });
-            Store.baselines.list.data.unsubscribe(onListChange);
+            try {
+                await runBaselineCardsPlan(repository, ITEMS, {
+                    existing,
+                    onStatus: ({ path }, result) => path === baseline.path && reported.push(result),
+                });
+            } finally {
+                Store.baselines.list.data.unsubscribe(onListChange);
+                store.unsubscribe(onStoreChange);
+            }
 
             const tags = BASELINE_TAGS.map((id) => ({ id }));
             expect(reported.at(-1)).to.include({ status: ITEM_STATUS.EXISTS });
             expect(reported.at(-1).fragment.tags).to.deep.equal(tags);
             expect(store.get().tags).to.deep.equal(tags);
             expect(onListChange.callCount).to.equal(2);
+            expect(onStoreChange.callCount).to.equal(2);
         });
 
         it('saves the missing tags of a reused card, so a restart repairs a card whose tags failed to save', async () => {
@@ -592,7 +599,9 @@ describe('baseline-cards-runner', () => {
                 fields.filter(({ name }) => name !== 'enableBaselines'),
             );
             expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.BASELINES_ENABLED);
+            expect(saved.tags).to.deep.equal([{ id: 'mas:plan_type/abm' }]);
             expect(results.get(card('abm').path).fragment.tags).to.deep.equal([{ id: 'mas:plan_type/abm' }]);
+            expect(repository.aem.saveValidTags.calledWith(disabledCard.id)).to.be.false;
             expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.CREATED);
             expect(repository.createFragment.calledWith(sinon.match({ name: 'abm-card' }))).to.be.false;
         });

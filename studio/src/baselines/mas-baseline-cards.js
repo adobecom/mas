@@ -5,7 +5,7 @@ import { BASELINE_SOURCE_LOCALE, PAGE_NAMES } from '../constants.js';
 import Store from '../store.js';
 import router from '../router.js';
 import ReactiveController from '../reactivity/reactive-controller.js';
-import { showToast } from '../utils.js';
+import { getService, showToast } from '../utils.js';
 import { confirmation } from '../mas-confirm-dialog.js';
 import { buildEditorHref } from '../common/utils/editor-link.js';
 import { isFragmentNotFoundError } from '../common/utils/fragment-api.js';
@@ -103,11 +103,22 @@ const OFFER_ROLES = [
 ];
 
 /**
- * `loadOfferData` cache that forgets failed lookups, so they are retried.
+ * `loadOfferData` cache that forgets failed lookups, so they are retried. Commerce keeps failed lookups in its own
+ * cache, so `retryFailed` flushes it before the next lookups once one failed.
  */
 class OfferCache extends Map {
+    #failed = false;
+
     set(key, value) {
-        return value ? super.set(key, value) : this;
+        if (value) return super.set(key, value);
+        this.#failed = true;
+        return this;
+    }
+
+    retryFailed() {
+        if (!this.#failed) return;
+        this.#failed = false;
+        getService().flushWcsCache();
     }
 }
 
@@ -150,9 +161,12 @@ export class MasBaselineCards extends LitElement {
     #pendingLookups = new Set();
     #itemsToLookUp = [];
     #lookUpTimeout = null;
+    #linksTimeout = null;
     #runIdentities = new Map();
     #runAbortController = null;
     #statusByPath = new Map();
+    #sharedTemplateCards = new Map();
+    #freeCardPlans = new Map();
 
     constructor() {
         super();
@@ -191,6 +205,7 @@ export class MasBaselineCards extends LitElement {
         this.#fetchAbortController.abort();
         this.#runAbortController?.abort();
         clearTimeout(this.#lookUpTimeout);
+        clearTimeout(this.#linksTimeout);
     }
 
     #onBeforeUnload = (event) => {
@@ -220,13 +235,23 @@ export class MasBaselineCards extends LitElement {
                 variant: 'confirmation',
             });
         }
-        return confirmation({
+        const confirmed = await confirmation({
             title: 'Unsaved changes',
             content: 'You have unsaved changes. Leave anyway?',
             confirmLabel: 'Discard',
             cancelLabel: 'Stay',
             variant: 'confirmation',
         });
+        if (confirmed) this.#resetInputs();
+        return confirmed;
+    }
+
+    #resetInputs() {
+        clearTimeout(this.#linksTimeout);
+        this.#linksTimeout = null;
+        this.linksText = '';
+        this.label = '';
+        this.freeOverrides = new Map();
     }
 
     get repository() {
@@ -240,18 +265,35 @@ export class MasBaselineCards extends LitElement {
     willUpdate(changed) {
         const surface = Store.surface();
         const surfaceChanged = surface !== this.#surface && !this.running;
-        if (surfaceChanged) this.#changeSurface(surface);
+        if (surfaceChanged) {
+            if (this.#surface && !this.hasChanges) this.#resetInputs();
+            this.#changeSurface(surface);
+        }
         const landscapeChanged = Store.landscape.value !== this.#landscape && !this.running;
         if (landscapeChanged) this.#changeLandscape();
         const linksChanged =
             surfaceChanged || landscapeChanged || this.#linksStale || changed.has('linksText') || changed.has('freeOverrides');
         if (linksChanged) this.#updateLinks();
-        if (linksChanged || ['products', 'checks', 'label'].some((name) => changed.has(name))) {
+        if (linksChanged || ['products', 'checks', 'offers', 'label'].some((name) => changed.has(name))) {
             this.items = this.#buildItems();
             this.#pruneResults();
             const items = this.items.filter(({ path }) => !this.#lookedUpPaths.has(path) && !this.#pendingLookups.has(path));
             for (const { path } of items) this.#pendingLookups.add(path);
             this.#itemsToLookUp.push(...items);
+            this.#freeCardPlans = new Map();
+            for (const { type, cards, plan } of this.items) {
+                if (type !== 'collection') continue;
+                for (const path of cards) {
+                    const plans = this.#freeCardPlans.get(path) ?? [];
+                    plans.push(plan.toUpperCase());
+                    this.#freeCardPlans.set(path, plans);
+                }
+            }
+        }
+        if (linksChanged || changed.has('products')) {
+            this.#sharedTemplateCards = new Map(
+                this.products.map((product) => [getProductKey(product), getSharedTemplateCards(product)]),
+            );
         }
         this.#statusByPath = new Map(this.items.map((item) => [item.path, this.#buildStatus(item)]));
     }
@@ -294,6 +336,8 @@ export class MasBaselineCards extends LitElement {
     #changeLandscape() {
         this.#landscape = Store.landscape.value;
         this.#offerCache = new OfferCache();
+        this.checks = new Map();
+        this.#checkKeys = new Map();
         this.#cardsKey = null;
         this.#groupingId += 1;
     }
@@ -306,6 +350,7 @@ export class MasBaselineCards extends LitElement {
         this.cardIds = cards.map(({ id }) => id);
         this.freeCards = cards.filter(({ free }) => free).map(({ fragment }) => fragment);
         const paidCards = cards.filter(({ free }) => !free).map(({ fragment }) => fragment);
+        if (this.#linksTimeout !== null) return;
         const cardsKey = paidCards.map(({ id }) => id).join(',');
         if (cardsKey === this.#cardsKey) return;
         this.#cardsKey = cardsKey;
@@ -362,6 +407,7 @@ export class MasBaselineCards extends LitElement {
     async #groupProducts(cards) {
         const groupingId = ++this.#groupingId;
         if (cards.length) this.#loadProductNames();
+        this.#offerCache.retryFailed();
         const { products, unresolvedCards } = await groupCardsByProduct(cards, { cache: this.#offerCache });
         if (groupingId !== this.#groupingId) return;
         const leadCardIds = new Map(this.products.map((product) => [getProductKey(product), product.cards[0].id]));
@@ -415,6 +461,7 @@ export class MasBaselineCards extends LitElement {
             return [{ product: { ...product, offers }, productKey, key }];
         });
         if (!toCheck.length) return;
+        this.#offerCache.retryFailed();
         const checks = await processConcurrently(toCheck, (entry) => this.#checkProductOffers(entry), FETCH_CONCURRENCY);
         const current = checks.filter((check) => check && this.#checkKeys.get(check.productKey) === check.key);
         if (!current.length) return;
@@ -458,7 +505,7 @@ export class MasBaselineCards extends LitElement {
         if (!this.products.length) return [];
         const products = this.products.map((product) => ({
             ...product,
-            offers: this.checks.get(getProductKey(product))?.offers ?? {},
+            offers: this.#checkedOffersOf(product) ?? {},
         }));
         return buildBaselineCardsPlan({
             surface: this.#surface,
@@ -473,7 +520,7 @@ export class MasBaselineCards extends LitElement {
      * Drops the results of items that are no longer planned or would now create another fragment.
      */
     #pruneResults() {
-        if (this.running || !this.results.size) return;
+        if (this.running || this.#checking || !this.results.size) return;
         const identities = new Map(this.items.map((item) => [item.path, getItemIdentity(item)]));
         const results = [...this.results].filter(([path]) => identities.get(path) === this.#runIdentities.get(path));
         if (results.length < this.results.size) this.results = new Map(results);
@@ -552,6 +599,7 @@ export class MasBaselineCards extends LitElement {
      */
     get #settled() {
         return (
+            this.#linksTimeout === null &&
             !this.links.some(({ loading }) => loading) &&
             !this.#checking &&
             !this.#hasInvalidOffer &&
@@ -616,14 +664,21 @@ export class MasBaselineCards extends LitElement {
     }
 
     #setLinksText(text) {
-        for (const [id, { retry }] of this.#fragments) {
-            if (!retry) continue;
-            this.#fragments.delete(id);
-            this.#requestedIds.delete(id);
-        }
-        if (this.unresolvedIds.size) this.#cardsKey = null;
+        clearTimeout(this.#linksTimeout);
+        this.#linksTimeout = setTimeout(() => {
+            this.#linksTimeout = null;
+            for (const [id, { retry }] of this.#fragments) {
+                if (!retry) continue;
+                this.#fragments.delete(id);
+                this.#requestedIds.delete(id);
+            }
+            if (this.unresolvedIds.size) this.#cardsKey = null;
+            this.#linksStale = true;
+            this.#fetchFragments(parseFragmentIds(this.linksText));
+            this.requestUpdate();
+        }, LOOKUP_DELAY_MS);
         this.linksText = text;
-        this.#fetchFragments(parseFragmentIds(text));
+        this.requestUpdate();
     }
 
     #setFree(id, free) {
@@ -632,8 +687,9 @@ export class MasBaselineCards extends LitElement {
 
     #setOffer(product, plan, role, osi) {
         const productKey = getProductKey(product);
-        this.#checkKeys.delete(productKey);
         const offers = this.#offersOf(product);
+        if ((offers[plan]?.[role] ?? '') === osi) return;
+        this.#checkKeys.delete(productKey);
         const planOffer = role === 'osi' && !osi ? {} : { ...offers[plan], [role]: osi };
         this.offers = new Map(this.offers).set(productKey, { ...offers, [plan]: planOffer });
     }
@@ -789,7 +845,11 @@ export class MasBaselineCards extends LitElement {
                     .filter(Boolean)
                     .join(' · ')}
             </p>
-            ${getSharedTemplateCards(product).map((entry) => this.#sharedOfferTemplate(name || productArrangementCode, entry))}
+            <div aria-live="polite">
+                ${(this.#sharedTemplateCards.get(getProductKey(product)) ?? []).map((entry) =>
+                    this.#sharedOfferTemplate(name || productArrangementCode, entry),
+                )}
+            </div>
             <div class="plans">
                 ${PLAN_TYPES.map(
                     (plan) =>
@@ -804,9 +864,7 @@ export class MasBaselineCards extends LitElement {
     #freeCardTemplate(card) {
         const template = fieldValues(card, 'variant')[0];
         const marketSegment = getCardMarketSegment(card);
-        const plans = this.items
-            .filter(({ type, cards }) => type === 'collection' && cards.includes(card.path))
-            .map(({ plan }) => plan.toUpperCase());
+        const plans = this.#freeCardPlans.get(card.path) ?? [];
         const collections = plans.length
             ? html`<p class="free-collections">Added as is to the ${plans.join(', ')} collections.</p>`
             : html`<sp-help-text>In no collection: no other ${template} ${marketSegment} card has a plan card.</sp-help-text>`;
@@ -876,7 +934,7 @@ export class MasBaselineCards extends LitElement {
                 ? html`<a
                       href=${buildEditorHref(fragment)}
                       target="_blank"
-                      aria-label="Open the fragment at the path of ${item.title}"
+                      aria-label="Open existing fragment for ${item.title}"
                       >Open existing fragment</a
                   >`
                 : nothing}

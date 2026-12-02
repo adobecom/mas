@@ -78,8 +78,9 @@ export async function resolveOfferId(context, offerId) {
     const load = async () => {
         const aosContext = { ...context, DEFAULT_HEADERS: { ...context.DEFAULT_HEADERS, 'x-api-key': AOS_API_KEY } };
         const response = await fetch(url.toString(), aosContext, 'aos-offer');
-        if (response.status == 200) {
+        if (response.status == 200 && Array.isArray(response.body)) {
             const [offer] = response.body;
+            if (!offer) return { status: 404, message: `Offer '${offerId}' not found` };
             return {
                 status: 200,
                 productArrangementCode: offer.product_arrangement_code,
@@ -315,9 +316,15 @@ async function init(initContext) {
             fetchFragmentBaselines(context, surface, defaultLocale, template),
         ]),
     );
+    // AOS offer ids are looked up in parallel with WCS
+    const aosOffers = Object.fromEntries(
+        targets.filter(({ offerId }) => offerId).map(({ offerId }) => [offerId, resolveOfferId(context, offerId)]),
+    );
     const { resolveOffer, wcsPrefetch } = await resolveProductArrangements(context, tokens, prefetched);
     const entries = targets.map(async ({ fragment, token, offerId, template }) => {
-        const resolved = offerId ? await resolveOfferId(context, offerId) : resolveOffer(token);
+        const resolved = offerId ? await aosOffers[offerId] : resolveOffer(token);
+        // not cached without the baselines of an offer id not published yet, so that it is rebuilt once it is
+        if (resolved.status == 404) markDegraded(context, `aos offer ${offerId}`);
         const { productArrangementCode } = resolved;
         if (!productArrangementCode) {
             logError(`No product arrangement found for offer '${offerId ?? token.osi}' of ${fragment.id}`, initContext);

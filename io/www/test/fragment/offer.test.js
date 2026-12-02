@@ -6,6 +6,7 @@ import { clearSettingsCache } from '../../src/fragment/transformers/settings.js'
 import { clearPromoCache } from '../../src/fragment/transformers/promotions.js';
 import {
     clearBaselineCache,
+    isOfferId,
     offersUrl,
     resolveOfferInfos,
     transformer as offerTransformer,
@@ -116,6 +117,21 @@ async function getFragment(params) {
             : undefined;
     return { ...response, body };
 }
+
+describe('isOfferId', () => {
+    const cases = [
+        ['257E1D82082387D152029F93C1030624', true],
+        ['257E1D82082387D152029F93C103062', false],
+        ['257E1D82082387D152029F93C10306245', false],
+        ['257e1d82082387d152029f93c1030624', false],
+        ['257E1D82082387D152029F93C103062G', false],
+        [OSI, false],
+        [undefined, false],
+    ];
+    for (const [offer, expected] of cases) {
+        it(`${offer} -> ${expected}`, () => expect(isOfferId(offer)).to.equal(expected));
+    }
+});
 
 describe('offer transformer', () => {
     beforeEach(() => {
@@ -262,6 +278,44 @@ describe('offer transformer', () => {
                     expect(body.id).to.equal('edu-baseline-id');
                 } finally {
                     clock.restore();
+                }
+            });
+
+            it('returns 404 when AOS has no such offer in a 200', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, []));
+                expect((await request()).statusCode).to.equal(404);
+            });
+
+            it('returns 503 when AOS answers a 200 that is not a list of offers', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, { offer_id: OFFER_ID }));
+                expect((await request()).statusCode).to.equal(503);
+            });
+
+            it('selects the baselines without segment of an offer without market segment', async () => {
+                mockOdin();
+                fetchStub
+                    .withArgs(aosUrl())
+                    .returns(createResponse(200, [{ offer_id: OFFER_ID, product_arrangement_code: PA }]));
+                const { statusCode, body } = await request();
+                expect(statusCode).to.equal(200);
+                expect(body.id).to.equal('fragment-baseline-id');
+                expect(body.offerBaselineId).to.equal('offer-baseline-id');
+                expect(body.fields.eduNote).to.be.undefined;
+            });
+
+            it('never logs the AOS api key', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+                const logs = [sinon.spy(console, 'log'), sinon.spy(console, 'info'), sinon.spy(console, 'error')];
+                try {
+                    await request();
+                    const logged = logs.flatMap(({ args }) => args.flat().map(String)).join('\n');
+                    expect(logged).to.include('starting request pipeline');
+                    expect(logged).not.to.include(AOS.AOS_API_KEY);
+                } finally {
+                    logs.forEach((spy) => spy.restore());
                 }
             });
 
@@ -467,6 +521,23 @@ describe('offer transformer', () => {
             expect(failed.body.fragmentBaselineId).to.be.undefined;
             fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
             // the degraded response was not stored: the same request is rebuilt
+            const { body } = await getFragment(params);
+            expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
+        });
+
+        it('rebuilds a response whose offer id was not published yet once it is', async () => {
+            mockOdin();
+            fetchStub
+                .withArgs(`${ODIN}/?path=/content/dam/mas/promotions&limit=50`)
+                .returns(createResponse(200, { items: [] }));
+            fetchStub.withArgs(aosUrl()).returns(createResponse(404, { status: 404 }, 'Not Found'));
+            const params = { id: 'some-en-us-fragment', offer: OFFER_ID, template: 'plans', locale: 'en_US', ...AOS };
+            const missing = await getFragment(params);
+            expect(missing.statusCode).to.equal(200);
+            expect(missing.body.fragmentBaselineId).to.be.undefined;
+            fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+            clearBaselineCache();
+            // the response without baselines was not stored: the same request is rebuilt
             const { body } = await getFragment(params);
             expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
         });

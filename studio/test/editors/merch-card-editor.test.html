@@ -1785,7 +1785,9 @@
                         it('serializes bullet multifield changes and preserves the stored label', async () => {
                             const store = await setupPro('pro-wi-bullets');
 
-                            const multifield = editor.querySelector('#whatsIncluded mas-multifield[button-label="Add bullet"]');
+                            const multifield = editor.querySelector(
+                                '#whatsIncluded mas-multifield[button-label="Add section"]',
+                            );
                             multifield.value = [{ icon: 'sp-icon-star', alt: '<p>Title</p><p>new row</p>', link: '' }];
                             multifield.dispatchEvent(new CustomEvent('change'));
 
@@ -1809,15 +1811,13 @@
                             expect(stored).to.include('PDF');
                         });
 
-                        it('ignores the "Add application" multifield for pro', async () => {
+                        it('does not render the "Add application" multifield for pro', async () => {
                             const store = await setupPro('pro-wi-applications');
 
-                            const multifield = editor.querySelector(
+                            const applications = editor.querySelector(
                                 '#whatsIncluded mas-multifield[button-label="Add application"]',
                             );
-                            multifield.value = [{ icon: '', alt: 'ignored', link: '' }];
-                            multifield.dispatchEvent(new CustomEvent('change'));
-
+                            expect(applications).to.be.null;
                             expect(store.get().getFieldValue('whatsIncluded')).to.equal(PRO_SEED);
                         });
                     });

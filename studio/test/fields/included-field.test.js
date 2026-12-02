@@ -38,6 +38,16 @@ describe('Included field', () => {
         expect(iconImg).to.exist;
     });
 
+    it('renders no action menu and ignores openModal when readonly', async () => {
+        const el = await fixture(html`<mas-included-field readonly alt="Plans"></mas-included-field>`, {
+            parentNode: spTheme(),
+        });
+        expect(el.shadowRoot.querySelector('sp-action-menu')).to.not.exist;
+        expect(el.value.alt).to.equal('Plans');
+        el.openModal();
+        expect(el.modalOpen).to.be.false;
+    });
+
     it('should show description in preview when icon is missing', async () => {
         const el = await fixture(html`<mas-included-field alt="Plans and pricing"></mas-included-field>`, {
             parentNode: spTheme(),

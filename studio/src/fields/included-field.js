@@ -18,6 +18,7 @@ class IncludedField extends LitElement {
             variant: { type: String, reflect: true },
             fieldState: { type: String, attribute: 'data-field-state' },
             itemStatus: { type: Boolean, attribute: 'item-status' },
+            readonly: { type: Boolean, reflect: true },
         };
     }
 
@@ -91,6 +92,11 @@ class IncludedField extends LitElement {
                 margin-left: auto;
             }
 
+            :host([readonly]) .included-preview {
+                opacity: 0.7;
+                box-shadow: none;
+            }
+
             :host([data-field-state='overridden']) .included-preview {
                 border: 2px solid var(--spectrum-blue-400);
                 background-color: var(--spectrum-blue-100);
@@ -120,6 +126,7 @@ class IncludedField extends LitElement {
     }
 
     #handleEditClick() {
+        if (this.readonly) return;
         this.modalOpen = true;
     }
 
@@ -270,19 +277,27 @@ class IncludedField extends LitElement {
                     <div class="value">${this.#renderDescription()}</div>
                 </div>
 
-                <sp-action-menu class="action-menu" quiet size="s" placement="bottom-end" @change=${this.#handleMenuChange}>
-                    <sp-icon-more slot="icon"></sp-icon-more>
-                    <sp-menu>
-                        <sp-menu-item value="edit">
-                            <sp-icon-edit slot="icon"></sp-icon-edit>
-                            Edit
-                        </sp-menu-item>
-                        <sp-menu-item value="delete">
-                            <sp-icon-delete slot="icon"></sp-icon-delete>
-                            Delete
-                        </sp-menu-item>
-                    </sp-menu>
-                </sp-action-menu>
+                ${this.readonly
+                    ? nothing
+                    : html`<sp-action-menu
+                          class="action-menu"
+                          quiet
+                          size="s"
+                          placement="bottom-end"
+                          @change=${this.#handleMenuChange}
+                      >
+                          <sp-icon-more slot="icon"></sp-icon-more>
+                          <sp-menu>
+                              <sp-menu-item value="edit">
+                                  <sp-icon-edit slot="icon"></sp-icon-edit>
+                                  Edit
+                              </sp-menu-item>
+                              <sp-menu-item value="delete">
+                                  <sp-icon-delete slot="icon"></sp-icon-delete>
+                                  Delete
+                              </sp-menu-item>
+                          </sp-menu>
+                      </sp-action-menu>`}
             </div>
 
             <mas-mnemonic-modal

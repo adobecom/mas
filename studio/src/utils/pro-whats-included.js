@@ -75,6 +75,17 @@ export function parseProWhatsIncluded(html) {
     return { label, values: [], bullets };
 }
 
+/**
+ * True when a section heading leads with a raw `<svg>` icon, which parseProWhatsIncluded drops.
+ * Re-serializing such content would lose the icon, so callers treat it as read-only.
+ */
+export function hasUnsupportedProIcon(html) {
+    const doc = new DOMParser().parseFromString(html || '', 'text/html');
+    return Array.from(doc.querySelectorAll('div.section h4')).some(
+        (h4) => h4.querySelector(':scope > *')?.tagName.toLowerCase() === 'svg',
+    );
+}
+
 function iconMarkup(icon) {
     if (!icon) return '';
     if (icon.startsWith('sp-icon-')) {

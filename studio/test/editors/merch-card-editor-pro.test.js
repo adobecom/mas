@@ -67,6 +67,17 @@ describe('merch-card-editor whats-included variant routing', () => {
         expect(wi.label).to.equal('');
         expect(wi.bullets).to.have.lengthOf(0);
     });
+
+    it('reports List markup on a pro card as read-only and keeps the empty projection', () => {
+        const listMarkup =
+            '<merch-whats-included><div slot="heading">Included</div><div slot="contentBullets"></div>' +
+            '<div slot="content"><merch-mnemonic-list><div slot="icon"></div>' +
+            '<p slot="description"><span>App</span></p></merch-mnemonic-list></div></merch-whats-included>';
+        const editor = makeEditor(VARIANT_NAMES.PRO, listMarkup);
+        expect(editor.whatsIncludedReadOnly.readOnly).to.be.true;
+        expect(editor.whatsIncludedReadOnly.items).to.have.lengthOf(1);
+        expect(editor.whatsIncluded).to.deep.equal({ label: '', values: [], bullets: [] });
+    });
 });
 
 describe('merch-card-editor pro appearance mapping', () => {

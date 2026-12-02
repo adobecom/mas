@@ -1,5 +1,10 @@
 import { expect } from '@esm-bundle/chai';
-import { parseProWhatsIncluded, serializeProWhatsIncluded, proBulletIsEmpty } from '../../src/utils/pro-whats-included.js';
+import {
+    parseProWhatsIncluded,
+    serializeProWhatsIncluded,
+    proBulletIsEmpty,
+    hasUnsupportedProIcon,
+} from '../../src/utils/pro-whats-included.js';
 
 const SECTIONS_HTML =
     '<div class="section"><h4><sp-icon-star class="sp-icon"></sp-icon-star>70+ PDF tools</h4>' +
@@ -150,6 +155,24 @@ describe('edu rich label (OST)', () => {
     it('still escapes a plain textfield label containing markup (richLabel=false)', () => {
         const html = serializeProWhatsIncluded([{ icon: 'sp-icon-star', alt: '<p>T</p>', link: '' }], '<b>x</b>');
         expect(html).to.contain('<p class="whats-included-label">&lt;b&gt;x&lt;/b&gt;</p>');
+    });
+});
+
+describe('hasUnsupportedProIcon', () => {
+    it('is true when a section heading leads with a raw svg', () => {
+        const html = '<div class="section"><h4><svg></svg>Title</h4><ul><li>row</li></ul></div>';
+        expect(hasUnsupportedProIcon(html)).to.be.true;
+    });
+
+    it('is false for sp-icon and merch-icon sections', () => {
+        expect(hasUnsupportedProIcon(SECTIONS_HTML)).to.be.false;
+        const merch = '<div class="section"><h4><merch-icon size="xs" src="a.svg"></merch-icon>T</h4></div>';
+        expect(hasUnsupportedProIcon(merch)).to.be.false;
+    });
+
+    it('is false for empty input', () => {
+        expect(hasUnsupportedProIcon('')).to.be.false;
+        expect(hasUnsupportedProIcon(null)).to.be.false;
     });
 });
 

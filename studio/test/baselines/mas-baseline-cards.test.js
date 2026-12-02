@@ -790,7 +790,7 @@ describe('mas-baseline-cards', () => {
         expect(query(el, 'sp-table-cell.status[data-status="enable-baselines"]').textContent).to.include(
             'Baselines will be enabled on the existing fragment.',
         );
-        expect(createButton(el).textContent.trim()).to.equal('Create 1 item');
+        expect(createButton(el).textContent.trim()).to.equal('Update 1 item');
 
         const toast = sandbox.spy(Events.toast, 'emit');
         createButton(el).click();
@@ -804,6 +804,31 @@ describe('mas-baseline-cards', () => {
         expect(toast.firstCall.args[0]).to.deep.include({ variant: 'positive' });
         expect(toast.firstCall.args[0].content).to.match(/^Baselines enabled on 1 existing item in \d/);
         expect(el.hasChanges).to.be.false;
+    });
+
+    it('counts the items to create and the existing items to update apart on Create', async () => {
+        let el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+        createButton(el).click();
+        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
+        const cardPath = query(el, 'sp-table-row[data-type="card"]').getAttribute('value');
+        const collectionPath = query(el, 'sp-table-row[data-type="collection"]').getAttribute('value');
+        const createdCard = createdFragments.get(cardPath);
+        createdFragments.set(cardPath, {
+            ...createdCard,
+            fields: createdCard.fields.map((field) =>
+                field.name === 'enableBaselines' ? { ...field, values: [false] } : field,
+            ),
+        });
+        createdFragments.delete(collectionPath);
+        fixtureCleanup();
+        el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+
+        expect(statuses(el)).to.deep.equal(['exists', 'enable-baselines', 'pending']);
+        expect(createButton(el).textContent.trim()).to.equal('Create 1 item, update 1');
     });
 
     it('checks again which items exist on the next edit when the check failed', async () => {

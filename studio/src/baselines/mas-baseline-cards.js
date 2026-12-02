@@ -517,6 +517,17 @@ export class MasBaselineCards extends LitElement {
         return this.items.filter((item) => TO_CREATE.has(this.#statusOf(item).status)).length;
     }
 
+    get #createLabel() {
+        if (this.running) return 'Creating…';
+        const toRun = this.items.filter((item) => TO_CREATE.has(this.#statusOf(item).status));
+        const updateCount = toRun.filter(({ path }) => this.existing.has(path)).length;
+        const createCount = toRun.length - updateCount;
+        const items = (count) => `${count} ${count === 1 ? 'item' : 'items'}`;
+        if (!updateCount) return `Create ${items(createCount)}`;
+        if (!createCount) return `Update ${items(updateCount)}`;
+        return `Create ${items(createCount)}, update ${updateCount}`;
+    }
+
     get #hasUncreatedItems() {
         return this.items.some((item) => {
             const { status } = this.#statusOf(item);
@@ -876,7 +887,6 @@ export class MasBaselineCards extends LitElement {
     }
 
     get #itemsTemplate() {
-        const count = this.#toCreateCount;
         let content = html`<div class="empty-state">
             <sp-icon-apps size="xl"></sp-icon-apps>
             <div class="label">
@@ -920,7 +930,7 @@ export class MasBaselineCards extends LitElement {
             <div class="create-actions">
                 <span class="visually-hidden" aria-live="polite">${this.#runProgress}</span>
                 <sp-button variant="accent" ?disabled=${!this.#canCreate} @click=${this.#create}>
-                    ${this.running ? 'Creating…' : `Create ${count} ${count === 1 ? 'item' : 'items'}`}
+                    ${this.#createLabel}
                 </sp-button>
             </div>
         </section>`;

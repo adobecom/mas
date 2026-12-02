@@ -1,8 +1,10 @@
 import { writeFileSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build, transform } from 'esbuild';
 
 const outfolder = './dist';
+const commerceEntry = resolve('./src/commerce.js');
 
 // Note: minifyIdentifiers can differ between macOS arm64 and Linux x64.
 // Always run this build on Linux (ubuntu-latest) before committing dist files.
@@ -75,12 +77,12 @@ Promise.all([
         {
             name: 'external-commerce',
             setup(build) {
-                build.onResolve(
-                    {
-                        filter: /^\.\.?\/commerce\.js$/,
-                    },
-                    () => ({ path: './commerce.js', external: true }),
-                );
+                build.onResolve({ filter: /commerce\.js$/ }, (args) => {
+                    if (resolve(args.resolveDir, args.path) === commerceEntry) {
+                        return { path: './commerce.js', external: true };
+                    }
+                    return undefined;
+                });
             },
         },
     ]),

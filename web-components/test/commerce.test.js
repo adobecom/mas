@@ -1,7 +1,36 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+// Intentionally imports built dist bundles (like checkout-capability.test.js)
+// to verify the external ./commerce.js boundary; run `npm run build:bundle`
+// before `npm test` locally after changing build.mjs or shared imports.
 import * as commerce from '../dist/commerce.js';
 import '../dist/merch-card.js';
+
+describe('commerce exports', () => {
+    it('exposes the shared helpers required by merch cards', () => {
+        for (const name of [
+            'createTag',
+            'getHeadlessCtaVariant',
+            'getService',
+            'hydrateHeadlessCta',
+            'printMeasure',
+            'createMasElement',
+            'toPromotionCodes',
+            'UptLink',
+            'extractBackgroundUrl',
+            'rewriteImageUrlsForProd',
+            'sanitizePictureMarkup',
+            'hostOsi',
+            'applyContextPromotionCode',
+            'applyDisplayAnnualDefault',
+            'applyHideStPriceLabels',
+            'mergePriceLiterals',
+            'registerContextOptionsProviders',
+        ]) {
+            expect(commerce[name], name).to.not.equal(undefined);
+        }
+    });
+});
 
 describe('built commerce/card shared boundary', () => {
     let service;

@@ -31,10 +31,6 @@ import { styles, headerStyles } from './merch-card-collection.css.js';
 
 const MERCH_CARD_COLLECTION = 'merch-card-collection';
 const MERCH_CARD_COLLECTION_LOAD_TIMEOUT = 30000;
-const DEFAULT_SEARCH_PLACEHOLDER = 'Search all products';
-
-const isBlankPlaceholder = (value) =>
-    typeof value !== 'string' || value.trim() === '';
 
 const VARIANT_CLASSES = {
     catalog: ['four-merch-cards'],
@@ -413,14 +409,13 @@ export class MerchCardCollection extends LitElement {
         const placeholders = this.data?.placeholders || {};
         // If searchText is empty but sidenavSettings has it, use that value
         if (
-            isBlankPlaceholder(placeholders.searchText) &&
-            !isBlankPlaceholder(this.data?.sidenavSettings?.searchText)
+            !placeholders.searchText &&
+            this.data?.sidenavSettings?.searchText
         ) {
             placeholders.searchText = this.data.sidenavSettings.searchText;
         }
         for (const key of Object.keys(placeholders)) {
             const value = placeholders[key];
-            if (typeof value !== 'string') continue;
             const tag = value.includes('<p>') ? 'div' : 'p';
             const placeholder = document.createElement(tag);
             placeholder.setAttribute('slot', key);
@@ -996,8 +991,8 @@ export default class MerchCardCollectionHeader extends LitElement {
 
     get searchAction() {
         if (!this.#visibility.search) return nothing;
-        const searchPlaceholder =
-            getSlotText(this, 'searchText') || DEFAULT_SEARCH_PLACEHOLDER;
+        const searchPlaceholder = getSlotText(this, 'searchText');
+        if (!searchPlaceholder) return nothing;
         return html`
             <merch-search deeplink="search" id="search">
                 <sp-search

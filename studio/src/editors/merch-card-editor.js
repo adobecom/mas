@@ -3179,7 +3179,7 @@ class MerchCardEditor extends LitElement {
                     <sp-textfield
                         id="fragment-org"
                         class="uppercase"
-                        placeholder="i.e. mas"
+                        placeholder="i.e. MERCH, OPT, EDU, HOMEPAGE"
                         value="${this.titleOrg}"
                         ?invalid=${orgInvalid}
                         @input=${this.#handleOrgInput}

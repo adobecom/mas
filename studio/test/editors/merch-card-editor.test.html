@@ -73,6 +73,7 @@
         <script type="module">
             import { runTests } from '@web/test-runner-mocha';
             import { expect } from '@esm-bundle/chai';
+            import { sendKeys, sendMouse } from '@web/test-runner-commands';
             import { html, render } from 'lit';
             // Import actual components
             import '../../src/swc.js';
@@ -2321,15 +2322,14 @@
                             it('closes the menu on Escape and on an outside click without changing sections', async () => {
                                 const { editor } = await setupPlans({}, 'optional-menu-close');
                                 const before = [...editor.shownSectionIds];
-                                const trigger = await openMenu(editor);
-                                // Synthetic events cannot trigger the browser's native light dismiss, so assert
-                                // the overlay is the auto type that closes on Escape and outside clicks.
-                                const overlay = trigger.shadowRoot.querySelector('sp-overlay[trigger$="@click"]');
-                                expect(overlay.type).to.equal('auto');
-                                expect(overlay.open).to.be.true;
-                                overlay.open = false;
-                                await overlay.updateComplete;
-                                expect(overlay.open).to.be.false;
+                                const closesOn = async (dismiss) => {
+                                    const trigger = await openMenu(editor);
+                                    await dismiss();
+                                    for (let i = 0; i < 40 && trigger.open; i++) await delay(25);
+                                    expect(trigger.open).to.be.undefined;
+                                };
+                                await closesOn(() => sendKeys({ press: 'Escape' }));
+                                await closesOn(() => sendMouse({ type: 'click', position: [1, 1] }));
                                 expect(editor.shownSectionIds).to.deep.equal(before);
                             });
 
@@ -2435,6 +2435,9 @@
                                     ]);
                                     expect(fragmentStore.get().hasChanges).to.be.true;
                                     expect(editor.shownSectionIds).to.include('callout');
+                                    expect(menuCheckbox(editor, 'callout').checked).to.be.true;
+                                    expect(menuCheckbox(editor, 'callout').disabled).to.be.true;
+                                    expect(restoreLink(editor, 'callout')).to.not.exist;
                                 });
 
                                 it('restores after Save resets the changed flag', async () => {

@@ -2920,6 +2920,59 @@
                         });
                     });
 
+                    describe('Deep linking name visibility', () => {
+                        it('shows Deep linking name on every Plans template', async () => {
+                            for (const variant of ['plans', 'plans-v2', 'plans-students', 'plans-education']) {
+                                const { editor } = await setupTestEnvironment(
+                                    { isVariation: false, variant: [variant], cardName: ['my-card'] },
+                                    `deep-link-${variant}`,
+                                );
+                                await editor.toggleFields();
+                                const group = editor.querySelector('.editor-section--meta sp-field-group#cardName');
+                                expect(group, variant).to.exist;
+                                expect(group.querySelector('sp-field-label').textContent).to.equal('Deep linking name');
+                                expect(editor.querySelector('sp-textfield#card-name').value).to.equal('my-card');
+                                layoutContainer.remove();
+                            }
+                        });
+
+                        it('hides Deep linking name on Product', async () => {
+                            const { editor } = await setupTestEnvironment(
+                                { isVariation: false, variant: ['product'], cardName: ['my-card'] },
+                                'deep-link-product',
+                            );
+                            await editor.toggleFields();
+                            expect(editor.querySelector('#cardName')).to.not.exist;
+                            expect(editor.querySelector('#card-name')).to.not.exist;
+                            expect(editor.querySelector('.editor-section--meta #tags')).to.exist;
+                        });
+
+                        it('shows and hides Deep linking name when the Template is switched', async () => {
+                            const { editor, fragmentStore } = await setupTestEnvironment(
+                                { isVariation: false, variant: ['plans-v2'], cardName: ['my-card'] },
+                                'deep-link-switch',
+                            );
+                            await editor.toggleFields();
+                            editor.updateFragment = ({ target }) =>
+                                fragmentStore.updateField(target.dataset.field, [target.value]);
+                            expect(editor.querySelector('#cardName')).to.exist;
+
+                            const picker = editor.querySelector('#card-variant');
+                            picker.value = 'product';
+                            picker.dispatchEvent(new Event('change', { bubbles: true }));
+                            await editor.updateComplete;
+                            expect(editor.querySelector('#cardName')).to.not.exist;
+                            expect(fragmentStore.get().getFieldValue('cardName')).to.equal('my-card');
+
+                            picker.value = 'plans-v2';
+                            picker.dispatchEvent(new Event('change', { bubbles: true }));
+                            await editor.updateComplete;
+                            expect(editor.querySelector('#cardName')).to.exist;
+                            expect(editor.querySelector('sp-textfield#card-name').value).to.equal('my-card');
+                            expect(fragmentStore.get().getFieldValue('cardName')).to.equal('my-card');
+                        });
+                    });
+
                     describe('Meta data collapse', () => {
                         const toggleSelector = '.editor-section--meta .section-header-row sp-action-button.meta-data-toggle';
 

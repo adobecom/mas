@@ -164,6 +164,13 @@ const UNVALIDATED_REQUIRED_FIELDS_MESSAGES = {
     [BASELINE_STATUS.ERROR]: 'Baselines could not be looked up to validate the required fields. Reload the page and try again.',
 };
 const SILENT_BASELINE_FIELDS = new Set(['cardName']);
+/** Only Plans-page collections read the card `name`, so the Deep linking name is shown on these templates only. */
+const PLANS_TEMPLATES = new Set([
+    VARIANT_NAMES.PLANS,
+    VARIANT_NAMES.PLANS_V2,
+    VARIANT_NAMES.PLANS_STUDENTS,
+    VARIANT_NAMES.PLANS_EDUCATION,
+]);
 
 export const parseWhatsIncludedDivider = (html) => {
     const divider =
@@ -2620,18 +2627,20 @@ class MerchCardEditor extends LitElement {
                         </sp-action-button>
                     </div>
                     <div id="meta-data-body" class="meta-data-body" ?hidden=${this.metaCollapsed}>
-                        <sp-field-group class="toggle" id="cardName" ?hidden=${this.metaCollapsed}>
-                            <sp-field-label for="card-name">Deep linking name</sp-field-label>
-                            <sp-textfield
-                                placeholder="Enter card name"
-                                id="card-name"
-                                data-field="cardName"
-                                data-field-state="${this.getFieldState('cardName')}"
-                                value="${form.cardName.values[0]}"
-                                @input="${this.#handleFragmentUpdate}"
-                            ></sp-textfield>
-                            ${this.renderFieldStatusIndicator('cardName')}
-                        </sp-field-group>
+                        ${PLANS_TEMPLATES.has(variantValue)
+                            ? html`<sp-field-group class="toggle" id="cardName" ?hidden=${this.metaCollapsed}>
+                                  <sp-field-label for="card-name">Deep linking name</sp-field-label>
+                                  <sp-textfield
+                                      placeholder="Enter card name"
+                                      id="card-name"
+                                      data-field="cardName"
+                                      data-field-state="${this.getFieldState('cardName')}"
+                                      value="${form.cardName.values[0]}"
+                                      @input="${this.#handleFragmentUpdate}"
+                                  ></sp-textfield>
+                                  ${this.renderFieldStatusIndicator('cardName')}
+                              </sp-field-group>`
+                            : nothing}
                         <sp-field-group id="tags" ?hidden=${this.metaCollapsed}>
                             <sp-field-label for="tags-field">Tags</sp-field-label>
                             <aem-tag-picker-field

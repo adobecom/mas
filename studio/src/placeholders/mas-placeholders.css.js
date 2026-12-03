@@ -122,7 +122,9 @@ export default [
             padding: 0 30px 0 0;
         }
 
-        .placeholders-table sp-table-cell.updated-by {
+        .placeholders-table sp-table-cell.updated-by,
+        .placeholders-table sp-table-cell.published-by,
+        .placeholders-table sp-table-cell.last-modified-date {
             overflow: hidden;
 
             & overlay-trigger {

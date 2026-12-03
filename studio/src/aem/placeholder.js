@@ -1,4 +1,5 @@
 import { Fragment } from './fragment.js';
+import { formatModifiedDate, formatPublishedBy } from '../common/utils/fragment-meta.js';
 
 export class Placeholder extends Fragment {
     get key() {
@@ -17,6 +18,14 @@ export class Placeholder extends Fragment {
 
     get updatedBy() {
         return this.modified?.by || 'Unknown';
+    }
+
+    get lastModifiedDate() {
+        return formatModifiedDate(this.modified);
+    }
+
+    get publishedBy() {
+        return formatPublishedBy(this.published);
     }
 
     get updatedAt() {

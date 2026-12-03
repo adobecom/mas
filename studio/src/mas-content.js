@@ -38,8 +38,10 @@ const tableSkeletonRow = () =>
         <sp-table-cell class="offer-id"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="offer-type"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="last-modified-by"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
+        <sp-table-cell class="last-modified-date"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="price"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="status"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
+        <sp-table-cell class="published-by"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="actions"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="preview"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
     </sp-table-row>`;
@@ -51,8 +53,10 @@ const CONTENT_TABLE_COLUMNS = [
     { key: 'offer-id', label: 'Offer ID' },
     { key: 'offer-type', label: 'Offer Type' },
     { key: 'last-modified-by', label: 'Last Modified By' },
+    { key: 'last-modified-date', label: 'Last Modified date' },
     { key: 'price', label: 'Price' },
     { key: 'status', label: 'Status' },
+    { key: 'published-by', label: 'Published By' },
     { key: 'actions', label: 'Actions' },
     { key: 'preview', label: 'Preview' },
 ];

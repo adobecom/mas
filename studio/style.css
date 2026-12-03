@@ -415,6 +415,8 @@ mas-content {
     --table-content-offer-id-flex-grow: 0.3;
     --table-content-offer-type-flex-grow: 0.4;
     --table-content-last-modified-by-flex-grow: 0.7;
+    --table-content-last-modified-date-flex-grow: 0.5;
+    --table-content-published-by-flex-grow: 0.6;
     --table-content-price-flex-grow: 0.7;
     --table-content-status-flex-grow: 0.3;
     --table-content-actions-flex-grow: 0.2;
@@ -594,6 +596,25 @@ sp-table-cell {
         word-break: break-word;
     }
 
+    &.last-modified-date {
+        flex-grow: var(--table-content-last-modified-date-flex-grow);
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    &.published-by {
+        flex-grow: var(--table-content-published-by-flex-grow);
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    &.last-modified-date .cell-text,
+    &.published-by .cell-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     &.price {
         flex-grow: var(--table-content-price-flex-grow);
     }
@@ -735,6 +756,14 @@ sp-table-head-cell {
 
     &.last-modified-by {
         flex-grow: var(--table-content-last-modified-by-flex-grow);
+    }
+
+    &.last-modified-date {
+        flex-grow: var(--table-content-last-modified-date-flex-grow);
+    }
+
+    &.published-by {
+        flex-grow: var(--table-content-published-by-flex-grow);
     }
 
     &.price {

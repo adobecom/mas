@@ -1363,6 +1363,8 @@ class RteField extends LitElement {
             handleDOMEvents: {
                 focusout: this.#boundHandlers.focusout,
                 focus: this.#boundHandlers.focus,
+                // ProseMirror calls preventDefault on every Escape, so a popup around this field would treat it as handled. Let Escape through untouched.
+                keydown: (view, event) => event.key === 'Escape',
             },
             handleDoubleClickOn: this.#boundHandlers.doubleClickOn,
             nodeViews: {

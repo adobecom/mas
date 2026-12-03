@@ -303,6 +303,18 @@ describe('mas-whats-included-modal', () => {
             expect(el.open).to.be.false;
         });
 
+        it('closes on Escape typed in a text field inside the popup', async () => {
+            const el = await openModal();
+            const rte = el.shadowRoot.querySelector('rte-field');
+            await rte.updateComplete;
+            rte.editorView.focus();
+            // keyCode 27 is what makes ProseMirror call preventDefault on a real Escape.
+            rte.editorView.dom.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, composed: true, cancelable: true }),
+            );
+            expect(el.open).to.be.false;
+        });
+
         it('ignores an Escape that was already handled', async () => {
             const el = await openModal();
             const heading = el.shadowRoot.querySelector('h2');

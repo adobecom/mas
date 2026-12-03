@@ -33,7 +33,11 @@ async function loadBulkPublishAccess() {
         });
         if (!response.ok) return false;
         const access = await response.json();
-        return { allowed: access.allowed === true, ...(access.surfaces ? { surfaces: access.surfaces } : {}) };
+        return {
+            allowed: access.allowed === true,
+            ...(access.surfaces ? { surfaces: access.surfaces } : {}),
+            ...(access.scopedCurator ? { scopedCurator: true } : {}),
+        };
     } catch {
         return false;
     }

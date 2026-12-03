@@ -699,10 +699,7 @@ class MasBulkPublishEditor extends LitElement {
     }
 
     async deleteBulkProject() {
-        if (!this.hasProjectAccess) {
-            showToast('You do not have access to this bulk publish project.', 'negative');
-            return;
-        }
+        if (!this.checkEditingAccess()) return;
         if (!this.isNewProject) {
             try {
                 await this.repository.deleteFragment(this.project.value);
@@ -874,12 +871,7 @@ class MasBulkPublishEditor extends LitElement {
         await this.#withPendingAction(QUICK_ACTION.CHECK_MODIFICATIONS, async () => {
             try {
                 const { checkModificationsAction } = await import('./bulk-publish-client.js');
-                const results = await checkModificationsAction({
-                    ioBaseUrl: this.ioBaseUrl,
-                    projectId: this.project.id,
-                    entries,
-                    token: this.token,
-                });
+                const results = await checkModificationsAction({ ioBaseUrl: this.ioBaseUrl, entries, token: this.token });
                 this.modifications = new Map(results.map(({ path, modified }) => [path, modified]));
 
                 const modifiedCount = results.filter((r) => r.modified === true).length;
@@ -952,7 +944,7 @@ class MasBulkPublishEditor extends LitElement {
     }
 
     render() {
-        if (!this.project) return html`<p>Loading…</p>`;
+        if (!this.project || !Store.users.getMeta('loaded')) return html`<p>Loading…</p>`;
         if (!this.hasProjectAccess) return html`<p>You do not have access to bulk publish for this surface.</p>`;
         const published = this.status === BULK_PUBLISH_STATUS.PUBLISHED;
         const partial = this.status === BULK_PUBLISH_STATUS.PARTIALLY_PUBLISHED;

@@ -9,10 +9,13 @@ import { publishToast } from '../../src/bulk-publish/mas-bulk-publish-editor.js'
 
 let originalProfile;
 let originalUsers;
+let originalLoaded;
 
 beforeEach(() => {
     originalProfile = Store.profile.get();
     originalUsers = Store.users.get();
+    originalLoaded = Store.users.getMeta('loaded');
+    Store.users.setMeta('loaded', true);
     Store.profile.set({ email: 'curator@adobe.com' });
     Store.users.set([{ userPrincipalName: 'curator@adobe.com', groups: ['GRP-ODIN-MAS-ACOM-CURATORS'] }]);
 });
@@ -20,6 +23,7 @@ beforeEach(() => {
 afterEach(() => {
     Store.profile.set(originalProfile);
     Store.users.set(originalUsers);
+    Store.users.setMeta('loaded', originalLoaded);
 });
 
 if (!customElements.get('aem-fragment')) {

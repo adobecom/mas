@@ -55,16 +55,23 @@ function hasCuratorAccess(surface, groups = getCurrentUserNormalizedGroups()) {
     return false;
 }
 
+function getImsCuratorAccess() {
+    const email = Store.profile.get()?.email?.toLowerCase();
+    if (!email?.endsWith('@adobetest.com')) return null;
+    const access = Store.users.getMeta('imsBulkPublishAccess');
+    return access?.email === email && access.allowed === true ? access : null;
+}
+
+function isScopedCurator(groups) {
+    return groups?.includes(MAS_CCDAH_CURATORS_GROUP) || getImsCuratorAccess()?.scopedCurator === true;
+}
+
 /** Curator UI access for the selected surface; Odin controls effective publish permissions. */
 export function canAccessBulkPublish(surface = Store.surface()) {
     const email = Store.profile.get()?.email?.toLowerCase();
     if (email?.endsWith('@adobetest.com')) {
-        const access = Store.users.getMeta('imsBulkPublishAccess');
-        return (
-            access?.email === email &&
-            access.allowed === true &&
-            (!access.surfaces || access.surfaces.includes(normalizeSurface(surface)))
-        );
+        const access = getImsCuratorAccess();
+        return !!access && (!access.surfaces || access.surfaces.includes(normalizeSurface(surface)));
     }
     return hasCuratorAccess(surface);
 }
@@ -125,24 +132,16 @@ export function canAccessMasks(surface) {
     const groups = getCurrentUserNormalizedGroups();
     return (
         canAccessSettings(surface) ||
-        !!(
-            groups?.includes(MAS_CCDAH_CURATORS_GROUP) &&
-            CURATOR_SURFACES_BY_GROUP.get(MAS_CCDAH_CURATORS_GROUP).has(normalizeSurface(surface))
-        )
+        !!(isScopedCurator(groups) && CURATOR_SURFACES_BY_GROUP.get(MAS_CCDAH_CURATORS_GROUP).has(normalizeSurface(surface)))
     );
 }
 
 /** Limits CCDAH curators while preserving existing Odin-controlled dictionary editing. */
 export function canEditPlaceholders(surface) {
-    const groups = getCurrentUserNormalizedGroups();
-    if (!groups || !Store.users.getMeta('loaded')) return false;
+    if (!Store.users.getMeta('loaded')) return false;
+    const groups = getCurrentUserNormalizedGroups() ?? [];
     const editorGroup = `${SURFACE_EDITOR_PREFIX}${normalizeSurface(surface).toUpperCase()}${SURFACE_EDITOR_SUFFIX}`;
-    return (
-        !groups.includes(MAS_CCDAH_CURATORS_GROUP) ||
-        hasCuratorAccess(surface, groups) ||
-        groups.includes(editorGroup) ||
-        canAccessSettings(surface)
-    );
+    return !isScopedCurator(groups) || canAccessBulkPublish(surface) || groups.includes(editorGroup) || canAccessMasks(surface);
 }
 
 /** Offer mapping is an advanced, per-surface capability gated like settings (for now). */

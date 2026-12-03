@@ -19,8 +19,7 @@ describe('bulk-publish — reference publishing pipeline contract', () => {
             });
         });
         deps = {
-            authorizeProject: sinon.stub().resolves({
-                assertPaths: () => {},
+            readProjectFragment: sinon.stub().resolves({
                 fragment: {
                     fields: [
                         { name: 'title', values: ['Project'] },
@@ -82,8 +81,7 @@ describe('bulk-publish — reference publishing pipeline contract', () => {
         it(`keeps explicit dictionary indexes on replication with publishReferences=${publishReferences}`, async () => {
             const entryPath = '/content/dam/mas/acom/en_US/dictionary/free';
             const indexPath = '/content/dam/mas/acom/en_US/dictionary/index';
-            deps.authorizeProject.resolves({
-                assertPaths: () => {},
+            deps.readProjectFragment.resolves({
                 fragment: {
                     fields: [
                         { name: 'fragments', values: [entryPath, indexPath] },

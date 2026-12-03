@@ -145,11 +145,82 @@ describe('groups', () => {
         expect(canEditPlaceholders('acom')).to.be.false;
     });
 
-    it('denies dictionary editing when the current user is missing from the loaded membership list', () => {
+    it('preserves dictionary editing when the current user is missing from the loaded membership list', () => {
         Store.profile.set({ email: 'a@adobe.com' });
         Store.users.set([]);
 
-        expect(canEditPlaceholders('acom')).to.be.false;
+        expect(canEditPlaceholders('acom')).to.be.true;
+    });
+
+    it('preserves dictionary editing for test accounts missing from LDAP', () => {
+        Store.profile.set({ email: 'automation@adobetest.com' });
+        Store.users.set([]);
+
+        expect(canEditPlaceholders('nala')).to.be.true;
+    });
+
+    for (const surface of ['ccd', 'adobe-home']) {
+        it(`allows IMS-approved CCDAH test accounts to edit masks on ${surface}`, () => {
+            Store.profile.set({ email: 'automation@adobetest.com' });
+            Store.users.set([]);
+            Store.users.setMeta('imsBulkPublishAccess', {
+                email: 'automation@adobetest.com',
+                allowed: true,
+                surfaces: ['ccd', 'adobe-home'],
+                scopedCurator: true,
+            });
+
+            expect(canAccessMasks(surface)).to.be.true;
+        });
+    }
+
+    it('restricts placeholders for IMS-approved CCDAH test accounts on unrelated surfaces', () => {
+        Store.profile.set({ email: 'automation@adobetest.com' });
+        Store.users.set([]);
+        Store.users.setMeta('imsBulkPublishAccess', {
+            email: 'automation@adobetest.com',
+            allowed: true,
+            surfaces: ['ccd', 'adobe-home'],
+            scopedCurator: true,
+        });
+
+        expect(canEditPlaceholders('express')).to.be.false;
+        expect(canEditPlaceholders('ccd')).to.be.true;
+    });
+
+    it('does not turn combined IMS curator memberships into global masks access', () => {
+        Store.profile.set({ email: 'automation@adobetest.com' });
+        Store.users.set([]);
+        Store.users.setMeta('imsBulkPublishAccess', {
+            email: 'automation@adobetest.com',
+            allowed: true,
+            scopedCurator: true,
+        });
+
+        expect(canAccessMasks('express')).to.be.false;
+        expect(canAccessMasks('ccd')).to.be.true;
+        expect(canEditPlaceholders('express')).to.be.true;
+    });
+
+    it('does not grant masks through ACOM-only IMS approval', () => {
+        Store.profile.set({ email: 'automation@adobetest.com' });
+        Store.users.set([]);
+        Store.users.setMeta('imsBulkPublishAccess', { email: 'automation@adobetest.com', allowed: true });
+
+        expect(canAccessMasks('ccd')).to.be.false;
+    });
+
+    it('ignores scoped IMS membership belonging to another test account', () => {
+        Store.profile.set({ email: 'other@adobetest.com' });
+        Store.users.set([]);
+        Store.users.setMeta('imsBulkPublishAccess', {
+            email: 'automation@adobetest.com',
+            allowed: true,
+            scopedCurator: true,
+        });
+
+        expect(canAccessMasks('ccd')).to.be.false;
+        expect(canEditPlaceholders('express')).to.be.true;
     });
 
     it('preserves dictionary editing for known non-CCDAH members', () => {

@@ -12,7 +12,6 @@ describe('bulk-publish/index.js — dispatcher', () => {
         invokeAsyncActionStub = sinon.stub().resolves({ activationId: 'act-1' });
         isAllowedStub = sinon.stub().resolves(true);
         action = proxyquire('../../src/bulk-publish/index.js', {
-            './permissions.js': { authorizeProject: async () => ({}) },
             '../common.js': {
                 invokeAsyncAction: invokeAsyncActionStub,
                 buildSiblingActionName: () => 'MerchAtScaleStudio/bulk-publish-worker',
@@ -43,7 +42,6 @@ describe('bulk-publish/index.js — dispatcher', () => {
 
     it('returns 400 and does not invoke worker when projectId missing', async () => {
         action = proxyquire('../../src/bulk-publish/index.js', {
-            './permissions.js': { authorizeProject: async () => ({}) },
             '../common.js': {
                 invokeAsyncAction: invokeAsyncActionStub,
                 buildSiblingActionName: () => 'MerchAtScaleStudio/bulk-publish-worker',
@@ -67,6 +65,16 @@ describe('bulk-publish/index.js — dispatcher', () => {
         const res = await action.main(valid);
         expect(res.statusCode).to.equal(401);
         expect(invokeAsyncActionStub).to.not.have.been.called;
+    });
+
+    it('dispatches with the existing token check without additional IMS or membership cache requests', async () => {
+        const fetchStub = sinon.stub(global, 'fetch').rejects(new Error('Membership service unavailable'));
+
+        const result = await action.main(valid);
+
+        expect(result.statusCode).to.equal(202);
+        expect(isAllowedStub).to.have.been.calledOnce;
+        expect(fetchStub).not.to.have.been.called;
     });
 
     it('returns 500 when invoking the worker rejects', async () => {

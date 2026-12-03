@@ -25,11 +25,14 @@ describe('mas-bulk-publish-editor', () => {
     let originalProfile;
     let originalUsers;
     let originalSearch;
+    let originalLoaded;
 
     beforeEach(() => {
         originalProfile = Store.profile.get();
         originalUsers = Store.users.get();
         originalSearch = Store.search.get();
+        originalLoaded = Store.users.getMeta('loaded');
+        Store.users.setMeta('loaded', true);
         Store.profile.set({ email: 'admin@adobe.com' });
         Store.users.set([{ userPrincipalName: 'admin@adobe.com', groups: ['GRP-ODIN-MAS-ADMINS'] }]);
     });
@@ -40,6 +43,25 @@ describe('mas-bulk-publish-editor', () => {
         Store.profile.set(originalProfile);
         Store.users.set(originalUsers);
         Store.search.set(originalSearch);
+        Store.users.setMeta('loaded', originalLoaded);
+    });
+
+    it('shows loading instead of access denied until users finish loading', async () => {
+        Store.profile.set({ email: 'curator@adobe.com' });
+        Store.users.set([]);
+        Store.users.setMeta('loaded', false);
+        const el = await fixture(html`<mas-bulk-publish-editor></mas-bulk-publish-editor>`);
+        seedInEdit(el, { status: BULK_PUBLISH_STATUS.DRAFT });
+        await el.updateComplete;
+
+        expect(el.shadowRoot.textContent).to.include('Loading');
+        expect(el.shadowRoot.textContent).not.to.include('You do not have access');
+
+        Store.users.setMeta('loaded', true);
+        Store.users.notify();
+        await el.updateComplete;
+
+        expect(el.shadowRoot.textContent).to.include('You do not have access');
     });
 
     it('denies a foreign project even when CCD is selected', async () => {
@@ -340,7 +362,7 @@ describe('mas-bulk-publish-editor', () => {
     });
 
     describe('Check for modifications', () => {
-        it('passes the project context when comparing cross-surface snapshots', async () => {
+        it('compares cross-surface snapshots using the caller token', async () => {
             const el = await fixture(html`<mas-bulk-publish-editor></mas-bulk-publish-editor>`);
             const entries = [JSON.stringify({ fragmentId: 'express-card', path: '/content/dam/mas/express/en_US/card' })];
             seedInEdit(el, { status: BULK_PUBLISH_STATUS.DRAFT, snapshots: entries, locales: [] }, { id: 'ccd-project' });
@@ -351,7 +373,8 @@ describe('mas-bulk-publish-editor', () => {
 
             await el.handleCheckModifications();
 
-            expect(JSON.parse(fetchStub.firstCall.args[1].body)).to.deep.equal({ projectId: 'ccd-project', entries });
+            expect(JSON.parse(fetchStub.firstCall.args[1].body)).to.deep.equal({ entries });
+            expect(fetchStub.firstCall.args[1].headers.Authorization).to.equal('Bearer token');
         });
 
         it('"check-modifications" event from items triggers handleCheckModifications', async () => {

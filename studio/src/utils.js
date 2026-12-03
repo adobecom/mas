@@ -207,6 +207,17 @@ export function normalizeKey(str) {
 }
 
 /**
+ * Normalizes a string to be used as a fragment name
+ * Converts to lowercase, replaces spaces with hyphens, removes special characters and collapses or trims hyphens
+ * @param {string} str - The string to normalize
+ * @returns {string} - The normalized string
+ */
+export function normalizeFragmentName(str) {
+    if (!str) return '';
+    return normalizeKey(str).replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+/**
  * Returns the fragment mapping for a given variant
  * @param {string} variant
  * @returns {object | null}
@@ -603,9 +614,11 @@ export function previewFragmentOnPage(fragment) {
         window.open(url.href, '_blank');
         return;
     }
-    const hostname = fragment?.status === STATUS_PUBLISHED ? 'milo.adobe.com' : 'main--milo--adobecom.aem.page';
+    const isPublished = fragment?.status === STATUS_PUBLISHED;
+    const hostname = isPublished ? 'milo.adobe.com' : 'main--milo--adobecom.aem.page';
+    const previewOn = isPublished ? '&mas.preview=on' : '';
     window.open(
-        `https://${hostname}/merch/mas/preview?fragment-id=${fragment?.id}&content-type=${type}&locale=${locale}`,
+        `https://${hostname}/merch/mas/preview?fragment-id=${fragment?.id}&content-type=${type}&locale=${locale}${previewOn}`,
         '_blank',
     );
 }

@@ -1,4 +1,5 @@
 import { getJsonFromState, mark, measureTiming } from './common.js';
+import { getOfferSelection, getOfferSelectionSuffix } from './offer-selection.js';
 import { geoCacheKey } from '../locales.js';
 import { log, logError } from './log.js';
 import { createSwrCache } from './swr-cache.js';
@@ -9,8 +10,9 @@ const escapeKeyValue = (value) =>
         .replace(/[.!~*'()]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
         .replaceAll('%', '.');
 
-// e.g. `req-<id>-fr_FR-CA.p-edu.m-catalog`, or `req-.offer-en_US.o-<offer>.t-plans.s-acom` without a fragment id;
-// `-latest` follows the geo when latest Stage offers are served (`serveLatest`, with a Stage WCS configuration).
+// e.g. `req-<id>-fr_FR-CA.p-edu.m-catalog`, or `req-.offer-en_US.o-<offer>.t-plans.s-acom.y-json` without a fragment id;
+// `-latest-v2` / `-legacy` follow the geo for explicit WCS selection; stage-only defaults also use `-legacy`.
+// Mixed configurations default to `-stage-legacy`, keeping production defaults apart from explicit legacy selection.
 const getRequestMetadataKey = ({
     id,
     locale,
@@ -20,16 +22,21 @@ const getRequestMetadataKey = ({
     offer,
     template,
     surface,
+    type,
     serveLatest,
     wcsConfiguration = [],
 }) => {
     const geo = geoCacheKey(locale, country);
-    const useLatestStage =
-        (serveLatest === true || serveLatest === 'true') && wcsConfiguration.some(({ env }) => env === 'stage');
-    const fragment = [`req-${id ? escapeKeyValue(id) : '.offer'}`, geo.locale, geo.country, useLatestStage && 'latest']
-        .filter(Boolean)
-        .join('-');
-    const parameters = Object.entries({ p: pzn, m: mask, o: offer, t: template, s: surface })
+    const stageOnly = wcsConfiguration.every(({ env }) => env === 'stage');
+    const selectionSuffix = wcsConfiguration.length
+        ? getOfferSelectionSuffix(getOfferSelection(serveLatest, stageOnly ? 'stage' : undefined)) ||
+          (wcsConfiguration.some(({ env }) => env === 'stage') ? '-stage-legacy' : '')
+        : '';
+    const fragment =
+        [`req-${id ? escapeKeyValue(id) : '.offer'}`, geo.locale, geo.country].filter(Boolean).join('-') +
+        selectionSuffix +
+        (selectionSuffix === '-latest' ? '-v2' : '');
+    const parameters = Object.entries({ p: pzn, m: mask, o: offer, t: template, s: surface, y: type })
         .filter(([, value]) => value)
         .map(([tag, value]) => `.${tag}-${escapeKeyValue(value)}`);
     return [fragment, ...parameters].join('');
@@ -37,10 +44,11 @@ const getRequestMetadataKey = ({
 
 // Memory copies of the stored values, re-read from State and Files at most every minute or so per container.
 const MEMORY_TTL = 60 * 1000;
-// A stored response refreshed less than this ago is served as is; an older one is rebuilt.
+// A stored response refreshed less than this ago is served as is (`hit`).
 const RESPONSE_MAX_AGE = 5 * 60 * 1000;
-// While a rebuild is in progress, an older stored response is still served, up to this age; beyond it requests wait.
-const STALE_MAX_AGE = 15 * 60 * 1000;
+// An older one is still served, up to this age, while it is refreshed in the background (`stale`); beyond it, it is
+// rebuilt while the request waits (`miss`).
+const STALE_MAX_AGE = 60 * 60 * 1000;
 // Larger responses are neither stored nor kept in memory (most are under 20 KB).
 const MAX_STORED_RESPONSE_LENGTH = 900 * 1024;
 // A Files read or write taking longer is given up: a miss rather than a slow response.

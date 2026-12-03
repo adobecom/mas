@@ -1,6 +1,4 @@
-import { css } from 'lit';
-
-export const styles = css`
+export const styles = `
     :host {
         box-sizing: border-box;
         --background-color: var(--qs-background-color, #f6f6f6);
@@ -147,7 +145,7 @@ export const styles = css`
     }
 
     .item.highlighted {
-        background-color: var(--qs-background-color-highlighted, #e8e8e8);
+        background-color: var(--qs-background-color-highlighted, #949494);
     }
 
     .item.selected {

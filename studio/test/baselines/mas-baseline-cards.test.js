@@ -1187,6 +1187,10 @@ describe('mas-baseline-cards', () => {
         await waitForCreatable(el, 5);
 
         folderPicker._handleSelection('express');
+        await waitUntil(
+            () => new URLSearchParams(router.location.hash.replace(/^#/, '')).get('path') === 'express',
+            'folder change not synced to hash',
+        );
         await el.updateComplete;
         const navigation = listeners.hashchange({ preventDefault: () => {} });
         await waitUntil(() => Store.confirmDialogOptions.get()?.title === 'Unsaved changes', 'no confirmation');

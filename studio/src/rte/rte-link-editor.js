@@ -181,11 +181,33 @@ export class RteLinkEditor extends LitElement {
         return this.checkoutParameters !== undefined;
     }
 
+    #analyticsIdTouched = false;
+
     get #analyticsIdMissingAndRequired() {
-        if (!this.linkAttrs) return false;
-        const template = this.linkAttrs['data-template'];
-        const osi = this.linkAttrs['data-wcs-osi'];
-        return osi && template === 'checkoutUrl' && !this.analyticsId;
+        if (this.#isCheckoutLink) {
+            if (!this.linkAttrs) return false;
+            const template = this.linkAttrs['data-template'];
+            const osi = this.linkAttrs['data-wcs-osi'];
+            return osi && template === 'checkoutUrl' && !this.analyticsId;
+        }
+        return !this.isPhone && !this.analyticsId;
+    }
+
+    /** Matches the link text to a known English CTA label first, then to its slug; only known link IDs are accepted. */
+    get #analyticsIdFromText() {
+        const text = this.text.trim();
+        const label = text.toLowerCase();
+        const labelKey = Object.keys(CHECKOUT_CTA_TEXTS).find((key) => CHECKOUT_CTA_TEXTS[key].toLowerCase() === label);
+        const slug = label
+            .replace(/&/g, 'and')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        return [labelKey, slug].find((id) => id && ANALYTICS_LINK_IDS.includes(id)) ?? '';
+    }
+
+    willUpdate() {
+        if (this.#isCheckoutLink || this.isPhone || this.#analyticsIdTouched || this.analyticsId || !this.text) return;
+        this.analyticsId = this.#analyticsIdFromText;
     }
 
     get #analyticsIdField() {
@@ -196,7 +218,10 @@ export class RteLinkEditor extends LitElement {
                 id="analyticsId"
                 invalid=${this.#analyticsIdMissingAndRequired || nothing}
                 .value=${this.analyticsId}
-                @change=${(e) => (this.analyticsId = e.target.value)}
+                @change=${(e) => {
+                    this.#analyticsIdTouched = true;
+                    this.analyticsId = e.target.value;
+                }}
             >
                 <sp-menu> ${options.map((option) => html`<sp-menu-item value="${option}">${option}</sp-menu-item>`)} </sp-menu>
             </sp-picker>`;

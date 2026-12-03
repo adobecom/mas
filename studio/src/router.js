@@ -61,6 +61,10 @@ export function translationHashIsSearchSync(previousHash, nextHash) {
     return editorHashIsSearchSync(previousHash, nextHash, PAGE_NAMES.TRANSLATION_EDITOR, 'translationProjectId');
 }
 
+export function baselineCardsHashIsLandscapeSync(previousHash, nextHash) {
+    return editorHashIsSearchSync(previousHash, nextHash, PAGE_NAMES.BASELINE_CARDS, 'page', new Set(['commerce.landscape']));
+}
+
 /**
  * Alphabetical hash order, but places `region` immediately after `locale`.
  * @param {[string, string][]} entries
@@ -617,7 +621,8 @@ export class Router extends EventTarget {
                 const skipDiscardForSearchHash =
                     shouldCheckUnsavedChanges &&
                     (promoHashIsSearchSync(this.previousHash, this.location.hash) ||
-                        translationHashIsSearchSync(this.previousHash, this.location.hash));
+                        translationHashIsSearchSync(this.previousHash, this.location.hash) ||
+                        baselineCardsHashIsLandscapeSync(this.previousHash, this.location.hash));
 
                 if (shouldCheckUnsavedChanges && !skipDiscardForSearchHash) {
                     const confirmed = editor ? await editor.promptDiscardChanges() : true;

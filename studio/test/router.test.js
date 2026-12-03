@@ -1,6 +1,12 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { Router, promoHashIsSearchSync, translationHashIsSearchSync, orderHashParamEntries } from '../src/router.js';
+import {
+    Router,
+    promoHashIsSearchSync,
+    translationHashIsSearchSync,
+    baselineCardsHashIsLandscapeSync,
+    orderHashParamEntries,
+} from '../src/router.js';
 import Store from '../src/store.js';
 import { PAGE_NAMES, COLLECTION_MODEL_PATH, COMPARE_CHART_FIELD } from '../src/constants.js';
 import { FragmentStore } from '../src/reactivity/fragment-store.js';
@@ -1296,6 +1302,24 @@ describe('Router', () => {
             const prev = '#page=translation-editor&translationProjectId=p1&path=sandbox';
             const next = '#page=translation-editor&translationProjectId=p2&path=sandbox&query=x';
             expect(translationHashIsSearchSync(prev, next)).to.be.false;
+        });
+    });
+
+    describe('baselineCardsHashIsLandscapeSync', () => {
+        const page = `page=${PAGE_NAMES.BASELINE_CARDS}`;
+
+        it('returns true when only the landscape changes on the baseline cards page', () => {
+            expect(baselineCardsHashIsLandscapeSync(`#${page}&path=acom`, `#commerce.landscape=DRAFT&${page}&path=acom`)).to.be
+                .true;
+        });
+
+        it('returns false when the surface changes on the baseline cards page', () => {
+            expect(baselineCardsHashIsLandscapeSync(`#${page}&path=acom`, `#${page}&path=nala`)).to.be.false;
+        });
+
+        it('returns false when leaving the baseline cards page', () => {
+            expect(baselineCardsHashIsLandscapeSync(`#${page}&path=acom`, '#commerce.landscape=DRAFT&page=content&path=acom'))
+                .to.be.false;
         });
     });
 

@@ -883,6 +883,8 @@ class RteField extends LitElement {
             fixCtaKeys: this.#handleFixCtaKeys.bind(this),
             iconSave: this.#handleIconSave.bind(this),
             mnemonicSave: this.#handleMnemonicSave.bind(this),
+            // The closed editor is hidden, so focus would drop to <body> and the next Escape could not reach a popup around this field.
+            editorClose: () => this.editorView?.focus(),
             focusout: this.#handleFocusout.bind(this),
             focus: this.#handleFocus.bind(this),
             doubleClickOn: this.#handleDoubleClickOn.bind(this),
@@ -2151,12 +2153,17 @@ class RteField extends LitElement {
             .linkAttrs=${attributes}
             @save="${this.#boundHandlers.linkSave}"
             @fix-cta-keys="${this.#boundHandlers.fixCtaKeys}"
+            @close="${this.#boundHandlers.editorClose}"
         ></rte-link-editor>`;
     }
 
     get iconEditor() {
         if (!this.showIconEditor) return nothing;
-        return html`<rte-icon-editor dialog @save="${this.#boundHandlers.iconSave}"></rte-icon-editor>`;
+        return html`<rte-icon-editor
+            dialog
+            @save="${this.#boundHandlers.iconSave}"
+            @close="${this.#boundHandlers.editorClose}"
+        ></rte-icon-editor>`;
     }
 
     get mnemonicEditor() {
@@ -2166,6 +2173,7 @@ class RteField extends LitElement {
             @save="${this.#boundHandlers.mnemonicSave}"
             @close="${() => {
                 this.showMnemonicEditor = false;
+                this.#boundHandlers.editorClose();
             }}"
         ></rte-mnemonic-editor>`;
     }

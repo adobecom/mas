@@ -192,6 +192,26 @@ class MasIconPickerModal extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         this.#initializeFromIcon();
+        this.addEventListener('keydown', this.#handleKeydown);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.removeEventListener('keydown', this.#handleKeydown);
+    }
+
+    /** Escape closes like Cancel, unless an open picker inside should take it first. */
+    #handleKeydown = (event) => {
+        if (event.key !== 'Escape' || !this.open || event.defaultPrevented) return;
+        if (this.shadowRoot.querySelector('sp-picker[open]')) return;
+        event.stopPropagation();
+        this.#handleCancel();
+    };
+
+    async #focusDialog() {
+        await this.updateComplete;
+        if (this.matches(':focus-within')) return;
+        this.shadowRoot.querySelector('sp-dialog')?.focus({ preventScroll: true });
     }
 
     #storeOriginalValues() {
@@ -203,6 +223,7 @@ class MasIconPickerModal extends LitElement {
         if (changedProperties.has('open') && this.open) {
             this.#storeOriginalValues();
             this.#initializeFromIcon();
+            this.#focusDialog();
         }
     }
 
@@ -404,7 +425,7 @@ class MasIconPickerModal extends LitElement {
         return html`
             <div @input=${(e) => e.stopPropagation()} @change=${(e) => e.stopPropagation()}>
                 <sp-underlay ?open=${this.open}></sp-underlay>
-                <sp-dialog>
+                <sp-dialog tabindex="-1">
                     <h2 slot="heading">${isEditing ? 'Edit' : 'Add'} Icon</h2>
 
                     <form @submit=${this.#handleSubmit}>

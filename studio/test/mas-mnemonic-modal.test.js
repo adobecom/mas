@@ -330,6 +330,77 @@ describe('MAS Mnemonic Modal', () => {
         localStorage.removeItem('mas-studio-recent-products');
     });
 
+    describe('Escape key', () => {
+        const pressEscape = (target) =>
+            target.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+            );
+        const variants = {
+            'Add visual': html`<mas-mnemonic-modal open></mas-mnemonic-modal>`,
+            'icon library': html`<mas-mnemonic-modal open .iconLibrary=${true}></mas-mnemonic-modal>`,
+            'Badge icon': html`<mas-mnemonic-modal open .iconLibrary=${true} .badgeIcon=${true}></mas-mnemonic-modal>`,
+        };
+
+        Object.entries(variants).forEach(([name, template]) => {
+            it(`closes the ${name} popup, restoring original values and not saving`, async () => {
+                const el = await fixture(template, { parentNode: spTheme() });
+                el.icon = 'https://example.com/changed.svg';
+                el.alt = 'Changed';
+                el.link = 'https://example.com/changed';
+                await el.updateComplete;
+                let saved = false;
+                el.addEventListener('save', () => (saved = true));
+                const listener = oneEvent(el, 'modal-close');
+                pressEscape(el.shadowRoot.querySelector('sp-dialog'));
+                await listener;
+                expect(el.open).to.be.false;
+                expect(saved).to.be.false;
+                expect(el.icon).to.equal('');
+                expect(el.alt).to.equal('');
+                expect(el.link).to.equal('');
+            });
+        });
+
+        it('leaves the popup open while a picker inside is open, then closes on the next Escape', async () => {
+            const el = await fixture(variants['Add visual'], { parentNode: spTheme() });
+            const openPicker = document.createElement('sp-picker');
+            openPicker.setAttribute('open', '');
+            el.shadowRoot.querySelector('sp-dialog').append(openPicker);
+            pressEscape(openPicker);
+            expect(el.open).to.be.true;
+            openPicker.removeAttribute('open');
+            pressEscape(openPicker);
+            expect(el.open).to.be.false;
+        });
+
+        it('ignores an Escape that was already handled', async () => {
+            const el = await fixture(variants['Add visual'], { parentNode: spTheme() });
+            const dialog = el.shadowRoot.querySelector('sp-dialog');
+            dialog.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+            pressEscape(dialog);
+            expect(el.open).to.be.true;
+        });
+
+        it('does not reach listeners behind the popup', async () => {
+            const el = await fixture(variants['Add visual'], { parentNode: spTheme() });
+            let reached = false;
+            const spy = () => (reached = true);
+            document.addEventListener('keydown', spy);
+            pressEscape(el.shadowRoot.querySelector('sp-dialog'));
+            document.removeEventListener('keydown', spy);
+            expect(el.open).to.be.false;
+            expect(reached).to.be.false;
+        });
+
+        it('does nothing when closed', async () => {
+            const el = await fixture(html`<mas-mnemonic-modal></mas-mnemonic-modal>`, { parentNode: spTheme() });
+            let closed = false;
+            el.addEventListener('modal-close', () => (closed = true));
+            pressEscape(el);
+            expect(closed).to.be.false;
+        });
+    });
+
     it('should filter products by search query', async () => {
         const el = await fixture(html`<mas-mnemonic-modal open></mas-mnemonic-modal>`, { parentNode: spTheme() });
 

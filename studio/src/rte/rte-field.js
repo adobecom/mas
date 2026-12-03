@@ -1685,16 +1685,8 @@ class RteField extends LitElement {
             return;
         }
 
-        // Handle ESC key at the RteField level
+        // The editors close themselves on Escape; only the offer selector tool is handled here
         if (event.key === 'Escape') {
-            event.stopPropagation(); // Stop propagation here
-            if (this.showLinkEditor) {
-                this.showLinkEditor = false;
-            } else if (this.showIconEditor) {
-                this.showIconEditor = false;
-            } else if (this.showMnemonicEditor) {
-                this.showMnemonicEditor = false;
-            }
             closeOfferSelectorTool();
         }
     }

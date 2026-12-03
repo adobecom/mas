@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+    <head>
+        <script>
+            window.__swc = { warn: () => {} };
+        </script>
+        <script type="module">
+            window.process = { env: {} };
+            window.__swc = { warn: () => {} };
+        </script>
+        <title>RTE icon editor custom element</title>
+        <meta name="nofollow-links" content="on" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>
+            main {
+                margin: 32px;
+                display: grid;
+                gap: 32px;
+                grid-template-columns: 1fr 1fr;
+                height: 90vh;
+            }
+            sp-theme {
+                display: contents;
+            }
+        </style>
+    </head>
+    <body>
+        <script type="module">
+            import { runTests } from '@web/test-runner-mocha';
+            import { expect } from '@esm-bundle/chai';
+            import { oneEvent } from '@open-wc/testing-helpers/pure';
+
+            import '../../src/swc.js';
+            import '../../src/rte/rte-icon-editor.js';
+
+            import { createFromTemplate } from '../utils.js';
+
+            const pressEscape = (target) =>
+                target.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+                );
+
+            runTests(async () => {
+                describe('RTE icon editor Escape key', () => {
+                    it('closes like Cancel without saving', async function () {
+                        const editor = await createFromTemplate('dialogOpen', this.test.title);
+                        let saved = false;
+                        editor.addEventListener('save', () => (saved = true));
+                        editor.tooltip = 'typed tooltip';
+                        await editor.updateComplete;
+                        const listener = oneEvent(editor, 'close');
+                        pressEscape(editor.shadowRoot.getElementById('tooltip'));
+                        await listener;
+                        expect(editor.open).to.be.false;
+                        expect(saved).to.be.false;
+                    });
+
+                    it('ignores an Escape that was already handled', async function () {
+                        const editor = await createFromTemplate('dialogOpen', this.test.title);
+                        const field = editor.shadowRoot.getElementById('tooltip');
+                        field.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+                        pressEscape(field);
+                        expect(editor.open).to.be.true;
+                    });
+
+                    it('does not reach listeners behind the editor', async function () {
+                        const editor = await createFromTemplate('dialogOpen', this.test.title);
+                        let reached = false;
+                        const spy = () => (reached = true);
+                        document.addEventListener('keydown', spy);
+                        pressEscape(editor.shadowRoot.getElementById('tooltip'));
+                        document.removeEventListener('keydown', spy);
+                        expect(editor.open).to.be.false;
+                        expect(reached).to.be.false;
+                    });
+
+                    it('does nothing when closed', async function () {
+                        const editor = await createFromTemplate('dialogClosed', this.test.title);
+                        let closed = false;
+                        editor.addEventListener('close', () => (closed = true));
+                        pressEscape(editor.shadowRoot.getElementById('tooltip'));
+                        expect(closed).to.be.false;
+                    });
+                });
+            });
+        </script>
+
+        <main>
+            <sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme>
+        </main>
+
+        <template id="dialogOpen">
+            <rte-icon-editor dialog open></rte-icon-editor>
+        </template>
+
+        <template id="dialogClosed">
+            <rte-icon-editor dialog></rte-icon-editor>
+        </template>
+    </body>
+</html>

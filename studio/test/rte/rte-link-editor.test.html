@@ -108,6 +108,79 @@
                     });
                 });
 
+                describe('RTE link editor Escape key', () => {
+                    const pressEscape = (target) =>
+                        target.dispatchEvent(
+                            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+                        );
+
+                    it('closes like Cancel without saving', async function () {
+                        const linkEditor = await createFromTemplate('dialogOpen', this.test.title);
+                        let saved = false;
+                        linkEditor.addEventListener('save', () => (saved = true));
+                        linkEditor.text = 'typed text';
+                        await linkEditor.updateComplete;
+                        const listener = oneEvent(linkEditor, 'close');
+                        pressEscape(linkEditor.linkTextElement);
+                        await listener;
+                        expect(linkEditor.open).to.be.false;
+                        expect(saved).to.be.false;
+                    });
+
+                    it('leaves the editor open while the target picker is open', async function () {
+                        const linkEditor = await createFromTemplate('dialogOpen', this.test.title);
+                        const picker = linkEditor.linkTargetElement;
+                        picker.setAttribute('open', '');
+                        pressEscape(picker);
+                        expect(linkEditor.open).to.be.true;
+                        picker.removeAttribute('open');
+                        pressEscape(picker);
+                        expect(linkEditor.open).to.be.false;
+                    });
+
+                    it('leaves the editor open while the CTA reference picker is open', async function () {
+                        const linkEditor = await createFromTemplate('dialogCtaVariation', this.test.title);
+                        linkEditor.parentCtas = [{ text: 'Buy now', key: 'buynow' }];
+                        await linkEditor.updateComplete;
+                        const picker = linkEditor.shadowRoot.getElementById('ctaRefPicker');
+                        picker.setAttribute('open', '');
+                        pressEscape(picker);
+                        expect(linkEditor.open).to.be.true;
+                        picker.removeAttribute('open');
+                        pressEscape(picker);
+                        expect(linkEditor.open).to.be.false;
+                    });
+
+                    it('ignores an Escape that was already handled', async function () {
+                        const linkEditor = await createFromTemplate('dialogOpen', this.test.title);
+                        const field = linkEditor.linkTextElement;
+                        field.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+                        pressEscape(field);
+                        expect(linkEditor.open).to.be.true;
+                    });
+
+                    it('does not reach listeners behind the editor', async function () {
+                        const linkEditor = await createFromTemplate('dialogOpen', this.test.title);
+                        let reached = false;
+                        const spy = () => (reached = true);
+                        document.addEventListener('keydown', spy);
+                        pressEscape(linkEditor.linkTextElement);
+                        document.removeEventListener('keydown', spy);
+                        expect(linkEditor.open).to.be.false;
+                        expect(reached).to.be.false;
+                    });
+
+                    it('does nothing when closed', async function () {
+                        const linkEditor = await createFromTemplate('dialogOpen', this.test.title);
+                        linkEditor.open = false;
+                        await linkEditor.updateComplete;
+                        let closed = false;
+                        linkEditor.addEventListener('close', () => (closed = true));
+                        pressEscape(linkEditor.linkTextElement);
+                        expect(closed).to.be.false;
+                    });
+                });
+
                 describe('RTE checkout link editor', () => {
                     it('should render empty form with extra checkout parameters field', async function () {
                         const linkEditor = await createFromTemplate('checkout', this.test.title);
@@ -293,6 +366,14 @@
 
         <template id="default">
             <rte-link-editor open></rte-link-editor>
+        </template>
+
+        <template id="dialogOpen">
+            <rte-link-editor dialog open></rte-link-editor>
+        </template>
+
+        <template id="dialogCtaVariation">
+            <rte-link-editor dialog open show-cta-reference is-variation cta-ref="buynow"></rte-link-editor>
         </template>
 
         <template id="values">

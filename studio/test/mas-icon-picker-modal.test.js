@@ -102,6 +102,73 @@ describe('MAS Icon Picker Modal', () => {
         expect(el.alt).to.equal('Photoshop');
     });
 
+    describe('Escape key', () => {
+        const pressEscape = (target) =>
+            target.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+            );
+
+        it('closes without saving and restores the original values', async () => {
+            const el = await fixture(
+                html`<mas-icon-picker-modal open icon="sp-icon-star" alt="Star"></mas-icon-picker-modal>`,
+                {
+                    parentNode: spTheme(),
+                },
+            );
+            el.icon = 'sp-icon-brush';
+            el.alt = 'Changed';
+            await el.updateComplete;
+            let saved = false;
+            el.addEventListener('save', () => (saved = true));
+            const listener = oneEvent(el, 'modal-close');
+            pressEscape(el.shadowRoot.querySelector('sp-dialog'));
+            await listener;
+            expect(el.open).to.be.false;
+            expect(saved).to.be.false;
+            expect(el.icon).to.equal('sp-icon-star');
+            expect(el.alt).to.equal('Star');
+        });
+
+        it('leaves the popup open while a picker inside is open, then closes on the next Escape', async () => {
+            const el = await fixture(html`<mas-icon-picker-modal open></mas-icon-picker-modal>`, { parentNode: spTheme() });
+            const openPicker = document.createElement('sp-picker');
+            openPicker.setAttribute('open', '');
+            el.shadowRoot.querySelector('sp-dialog').append(openPicker);
+            pressEscape(openPicker);
+            expect(el.open).to.be.true;
+            openPicker.removeAttribute('open');
+            pressEscape(openPicker);
+            expect(el.open).to.be.false;
+        });
+
+        it('ignores an Escape that was already handled', async () => {
+            const el = await fixture(html`<mas-icon-picker-modal open></mas-icon-picker-modal>`, { parentNode: spTheme() });
+            const dialog = el.shadowRoot.querySelector('sp-dialog');
+            dialog.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+            pressEscape(dialog);
+            expect(el.open).to.be.true;
+        });
+
+        it('does not reach listeners behind the popup', async () => {
+            const el = await fixture(html`<mas-icon-picker-modal open></mas-icon-picker-modal>`, { parentNode: spTheme() });
+            let reached = false;
+            const spy = () => (reached = true);
+            document.addEventListener('keydown', spy);
+            pressEscape(el.shadowRoot.querySelector('sp-dialog'));
+            document.removeEventListener('keydown', spy);
+            expect(el.open).to.be.false;
+            expect(reached).to.be.false;
+        });
+
+        it('does nothing when closed', async () => {
+            const el = await fixture(html`<mas-icon-picker-modal></mas-icon-picker-modal>`, { parentNode: spTheme() });
+            let closed = false;
+            el.addEventListener('modal-close', () => (closed = true));
+            pressEscape(el);
+            expect(closed).to.be.false;
+        });
+    });
+
     it('should dispatch modal-close event on cancel', async () => {
         const el = await fixture(html`<mas-icon-picker-modal open></mas-icon-picker-modal>`, { parentNode: spTheme() });
 

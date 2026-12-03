@@ -5,6 +5,7 @@ import {
     USAGE_METRICS,
     classifySurfaceFragment,
     countSearch,
+    fetchFragmentCount,
     getPathSurface,
     summarizeBulkPublishProjects,
     summarizePlaceholders,
@@ -12,7 +13,7 @@ import {
     summarizeSurfaceFragments,
     summarizeTemplates,
 } from '../../src/analytics/usage-analytics.js';
-import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, SURFACES } from '../../src/constants.js';
+import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, DICTIONARY_ENTRY_MODEL_ID, SURFACES } from '../../src/constants.js';
 
 const SURFACE_COUNT = Object.keys(SURFACES).length;
 const card = (path) => ({ path, model: { path: CARD_MODEL_PATH } });
@@ -28,7 +29,11 @@ function createRepository(itemsByPath = {}) {
         yield itemsByPath[path] ?? [];
     });
     return {
-        aem: { sites: { cf: { fragments: { search } } } },
+        aem: {
+            baseUrl: 'https://aem.example.test',
+            headers: { Authorization: 'Bearer test-token' },
+            sites: { cf: { fragments: { search } } },
+        },
         getBulkPublishParentPath: (surface) => `/content/dam/mas/${surface}/bulk-publish-projects`,
         getPromotionsPath: () => '/content/dam/mas/promotions',
     };
@@ -214,6 +219,7 @@ describe('usage analytics', () => {
     });
 
     it('loaders never call Store list setters', async () => {
+        sinon.stub(window, 'fetch').resolves({ ok: true, json: async () => ({ success: true, total: 0 }) });
         const setters = [Store.fragments.list.data, Store.promotions.list.data, Store.placeholders.list.data].map((store) =>
             sinon.spy(store, 'set'),
         );
@@ -225,5 +231,188 @@ describe('usage analytics', () => {
         await countSearch(repository.aem, { path: '/content/dam/mas/acom' });
         for (const setter of setters) expect(setter.called).to.be.false;
         sinon.restore();
+    });
+
+    describe('count-only fragment inventory', () => {
+        let requests;
+        const fragments = USAGE_METRICS.find(({ id }) => id === 'fragments');
+
+        beforeEach(() => {
+            requests = sinon.stub(window, 'fetch').resolves({
+                ok: true,
+                json: async () => ({ success: true, total: 10000, hits: [{ 'jcr:path': 'one-path-only' }] }),
+            });
+        });
+
+        afterEach(() => sinon.restore());
+
+        it('gets exact totals with model, path and permission scope without fetching fragment bodies', async () => {
+            const repository = createRepository();
+            const signal = new AbortController().signal;
+            const data = await fragments.load({ repository, surface: 'acom', signal });
+            expect(data.cards.total).to.equal(10000);
+            expect(data.collections.total).to.equal(10000);
+            expect(data.placeholders.total).to.equal(10000);
+            expect(requests.callCount).to.equal(5);
+            expect(repository.aem.sites.cf.fragments.search.called).to.be.false;
+            for (const {
+                args: [url, options],
+            } of requests.getCalls()) {
+                const query = new URL(url).searchParams;
+                expect(new URL(url).pathname).to.equal('/bin/querybuilder.json');
+                expect(query.get('path')).to.equal('/content/dam/mas/acom');
+                expect(query.get('type')).to.equal('dam:Asset');
+                expect(query.get('contentfragment')).to.equal('true');
+                expect(query.get('property')).to.equal('jcr:content/data/cq:model');
+                expect(query.get('p.limit')).to.equal('1');
+                expect(query.get('p.guessTotal')).to.equal('false');
+                expect(query.get('p.hits')).to.equal('selective');
+                expect(query.get('p.properties')).to.equal('jcr:path');
+                expect(options.headers).to.equal(repository.aem.headers);
+                expect(options.signal).to.equal(signal);
+            }
+        });
+
+        it('preserves default-fragment and placeholder classification in server predicates', async () => {
+            const dictionaryModel = atob(DICTIONARY_ENTRY_MODEL_ID);
+            const items = [
+                ...[
+                    'ordinary',
+                    'pzn/grouped',
+                    'nested/pzn/grouped',
+                    'baselines/plans/abc/baseline',
+                    'promotions/sale/promo',
+                    'nested/promotions/ordinary',
+                    'not-pzn/ordinary',
+                    'nested/not-baselines/ordinary',
+                ].flatMap((suffix) => [
+                    card(`/content/dam/mas/acom/en_US/${suffix}`),
+                    { path: `/content/dam/mas/acom/en_US/${suffix}-collection`, model: { path: COLLECTION_MODEL_PATH } },
+                ]),
+                { path: '/content/dam/mas/acom/en_US/dictionary/key', model: { path: dictionaryModel } },
+                { path: '/content/dam/mas/acom/en_US/dictionary/nested/key', model: { path: dictionaryModel } },
+                { path: '/content/dam/mas/acom/en_US/dictionary/index', model: { path: dictionaryModel } },
+                { path: '/content/dam/mas/acom/en_US/not-dictionary/key', model: { path: dictionaryModel } },
+            ];
+            requests.callsFake(async (url) => {
+                const query = new URL(url).searchParams;
+                const exclude = query.get('excludepaths');
+                const matching = items.filter(
+                    (item) =>
+                        item.model.path === query.get('property.value') && (!exclude || !new RegExp(exclude).test(item.path)),
+                );
+                return { ok: true, json: async () => ({ success: true, total: matching.length }) };
+            });
+            const data = await fragments.load({ repository: createRepository(), surface: 'acom' });
+            const expected = summarizeSurfaceFragments(items);
+            for (const key of ['cards', 'collections', 'defaultCards', 'defaultCollections']) {
+                expect(data[key].total, key).to.equal(expected[key].total);
+            }
+            expect(data.placeholders.total).to.equal(2);
+        });
+
+        it('publishes completed counts while other requests are still pending and caches completed queries', async () => {
+            let finishPlaceholders;
+            requests.callsFake(async (url) => {
+                const query = new URL(url).searchParams;
+                if (query.get('property.value') === atob(DICTIONARY_ENTRY_MODEL_ID)) {
+                    await new Promise((resolve) => {
+                        finishPlaceholders = resolve;
+                    });
+                }
+                return { ok: true, json: async () => ({ success: true, total: 12 }) };
+            });
+            const updates = [];
+            const shared = new Map();
+            const context = {
+                repository: createRepository(),
+                surface: 'acom',
+                shared,
+                onProgress: (partial) => updates.push(partial),
+            };
+            const pending = fragments.load(context);
+            while (!finishPlaceholders) await new Promise((resolve) => setTimeout(resolve, 0));
+            const partial = Object.assign({}, ...updates);
+            expect(partial.cards.total).to.equal(12);
+            expect(partial.collections.total).to.equal(12);
+            expect(partial.placeholders.total).to.equal(null);
+            expect(partial.placeholders.rows[0].count).to.equal(null);
+            finishPlaceholders();
+            await pending;
+            await fragments.load(context);
+            expect(requests.callCount).to.equal(5);
+        });
+
+        it('bounds concurrent count requests across all columns and all surfaces', async () => {
+            let active = 0;
+            let maximum = 0;
+            requests.callsFake(async () => {
+                active += 1;
+                maximum = Math.max(maximum, active);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                active -= 1;
+                return { ok: true, json: async () => ({ success: true, total: 2 }) };
+            });
+            const data = await fragments.load({ repository: createRepository(), surface: 'all' });
+            expect(maximum).to.equal(3);
+            expect(requests.callCount).to.equal(SURFACE_COUNT * 5);
+            expect(data.cards.total).to.equal(SURFACE_COUNT * 2);
+            expect(data.cards.rows).to.have.length(SURFACE_COUNT);
+        });
+
+        it('keeps failed counts unavailable without blocking other totals and retries only failed queries', async () => {
+            const shared = new Map();
+            requests.callsFake(async (url) => {
+                const query = new URL(url).searchParams;
+                return {
+                    ok: query.get('path') !== '/content/dam/mas/acom' || !query.get('excludepaths'),
+                    status: 403,
+                    statusText: 'Forbidden',
+                    json: async () => ({ success: true, total: 8 }),
+                };
+            });
+            const context = { repository: createRepository(), surface: 'all', shared };
+            const data = await fragments.load(context);
+            expect(data.cards.total).to.equal(SURFACE_COUNT * 8);
+            expect(data.collections.total).to.equal(SURFACE_COUNT * 8);
+            expect(data.defaultCards.total).to.equal(null);
+            expect(count(data.defaultCards, 'ccd')).to.equal(8);
+            expect(count(data.placeholders, 'acom')).to.equal(null);
+            expect(data.columnErrors.defaultCards.acom.message).to.include('403');
+            requests.resolves({ ok: true, json: async () => ({ success: true, total: 3 }) });
+            const retried = await fragments.load(context);
+            expect(requests.callCount).to.equal(SURFACE_COUNT * 5 + 3);
+            expect(retried.defaultCards.total).to.equal((SURFACE_COUNT - 1) * 8 + 3);
+            expect(retried.cards.total).to.equal(SURFACE_COUNT * 8);
+        });
+
+        it('stops queued queries and progress updates when selection is cancelled', async () => {
+            const controller = new AbortController();
+            requests.callsFake(async () => {
+                controller.abort();
+                throw new DOMException('Aborted', 'AbortError');
+            });
+            const progress = sinon.spy();
+            const error = await fragments
+                .load({
+                    repository: createRepository(),
+                    surface: 'all',
+                    signal: controller.signal,
+                    onProgress: progress,
+                })
+                .catch((error) => error);
+            expect(error.name).to.equal('AbortError');
+            expect(requests.callCount).to.be.at.most(3);
+            expect(progress.callCount).to.equal(1);
+        });
+
+        it('does not present AEM query errors returned with HTTP 200 as real counts', async () => {
+            requests.resolves({ ok: true, json: async () => ({ success: false, total: 0 }) });
+            const error = await fetchFragmentCount(createRepository().aem, {
+                surface: 'acom',
+                modelPath: CARD_MODEL_PATH,
+            }).catch((error) => error);
+            expect(error.message).to.include('could not calculate');
+        });
     });
 });

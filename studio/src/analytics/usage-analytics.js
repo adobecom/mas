@@ -1,9 +1,12 @@
 import {
     BASELINE_NAME,
+    BASELINES_FOLDER,
     CARD_MODEL_PATH,
     COLLECTION_MODEL_PATH,
     DICTIONARY_ENTRY_MODEL_ID,
     EDITABLE_FRAGMENT_MODEL_IDS,
+    PROMOTIONS_PATH_PREFIX,
+    PZN_FOLDER,
     ROOT_PATH,
     SURFACES,
 } from '../constants.js';
@@ -26,10 +29,29 @@ const EXTRA_BUCKET_LABELS = {
 
 const SURFACE_NAMES = Object.values(SURFACES).map(({ name }) => name);
 const SURFACE_LABELS = Object.fromEntries(Object.values(SURFACES).map(({ name, label }) => [name, label]));
+const DEFAULT_FRAGMENT_EXCLUSIONS =
+    `^(?:.*/(?:${PZN_FOLDER}|${BASELINES_FOLDER})/.*|` + `${ROOT_PATH}/[\\w-]+/[\\w-]+/${PROMOTIONS_PATH_PREFIX}.*)$`;
+const FRAGMENT_COUNT_COLUMNS = [
+    { key: 'cards', label: 'All cards', modelPath: CARD_MODEL_PATH },
+    { key: 'collections', label: 'All collections', modelPath: COLLECTION_MODEL_PATH },
+    { key: 'defaultCards', label: 'Default cards', modelPath: CARD_MODEL_PATH, excludePaths: DEFAULT_FRAGMENT_EXCLUSIONS },
+    {
+        key: 'defaultCollections',
+        label: 'Default collections',
+        modelPath: COLLECTION_MODEL_PATH,
+        excludePaths: DEFAULT_FRAGMENT_EXCLUSIONS,
+    },
+    {
+        key: 'placeholders',
+        label: 'Placeholders',
+        modelPath: atob(DICTIONARY_ENTRY_MODEL_ID),
+        excludePaths: '^(?:(?!.*\\/dictionary\\/).*|.*/index)$',
+    },
+];
 
 /**
- * @typedef {{ key: string, label: string, count: number }} MetricRow
- * @typedef {{ total: number, rows: MetricRow[] }} Metric
+ * @typedef {{ key: string, label: string, count: number|null }} MetricRow
+ * @typedef {{ total: number|null, rows: MetricRow[] }} Metric
  */
 
 /**
@@ -217,8 +239,83 @@ async function loadSurfaceScan({ repository, signal, shared, surface }) {
 }
 
 /**
+ * Fetches an exact, permission-scoped total without downloading fragment fields or paginating assets.
+ * The single returned hit contains only its path; template and variation details still use the CF search API.
+ * @param {object} aem repository AEM client
+ * @param {{surface: string, modelPath: string, excludePaths?: string}} options count predicates
+ * @param {AbortSignal} signal cancellation signal
+ * @returns {Promise<number>} exact matching asset count
+ */
+export async function fetchFragmentCount(aem, { surface, modelPath, excludePaths }, signal) {
+    const query = new URLSearchParams({
+        path: `${ROOT_PATH}/${surface}`,
+        type: 'dam:Asset',
+        contentfragment: 'true',
+        property: 'jcr:content/data/cq:model',
+        'property.value': modelPath,
+        'p.limit': '1',
+        'p.guessTotal': 'false',
+        'p.hits': 'selective',
+        'p.properties': 'jcr:path',
+    });
+    if (excludePaths) query.set('excludepaths', excludePaths);
+    const response = await fetch(`${aem.baseUrl}/bin/querybuilder.json?${query}`, { headers: aem.headers, signal });
+    if (!response.ok) throw new Error(`Count query failed: ${response.status} ${response.statusText}`);
+    const result = await response.json();
+    if (!result.success) throw new Error('AEM could not calculate the fragment count.');
+    return result.total;
+}
+
+async function loadFragmentCounts({
+    repository,
+    surface = 'all',
+    signal = new AbortController().signal,
+    shared = new Map(),
+    onProgress = () => {},
+}) {
+    const surfaces = surface === 'all' ? SURFACE_NAMES : [surface];
+    const breakdowns = new Map(
+        FRAGMENT_COUNT_COLUMNS.map(({ key }) => [key, Object.fromEntries(surfaces.map((name) => [name, null]))]),
+    );
+    const data = { columnErrors: {} };
+    for (const [key, breakdown] of breakdowns) data[key] = { ...toMetric(breakdown), total: null };
+    onProgress({ ...data });
+    const queries = surfaces.flatMap((name) => FRAGMENT_COUNT_COLUMNS.map((column) => ({ surface: name, column })));
+    await processConcurrently(
+        queries,
+        async ({ surface: name, column }) => {
+            if (signal.aborted) return;
+            const { key } = column;
+            const cacheKey = `fragment-count:${name}:${key}`;
+            try {
+                if (!shared.has(cacheKey)) {
+                    shared.set(cacheKey, await fetchFragmentCount(repository.aem, { ...column, surface: name }, signal));
+                }
+                breakdowns.get(key)[name] = shared.get(cacheKey);
+            } catch (error) {
+                if (signal.aborted) return;
+                data.columnErrors = {
+                    ...data.columnErrors,
+                    [key]: { ...data.columnErrors[key], [name]: error },
+                };
+            }
+            if (signal.aborted) return;
+            const breakdown = breakdowns.get(key);
+            const metric = toMetric(breakdown);
+            if (data.columnErrors[key] || Object.values(breakdown).includes(null)) metric.total = null;
+            data[key] = metric;
+            onProgress({ [key]: metric, columnErrors: data.columnErrors });
+        },
+        SEARCH_CONCURRENCY,
+    );
+    signal.throwIfAborted();
+    return data;
+}
+
+/**
  * Each metric loads independently. `context` is `{ repository, signal, shared }`, where `shared` is a Map
- * that lets metrics reuse one surface scan per page load. A loader resolves to `{ [columnKey]: Metric }`.
+ * that lets metrics reuse one surface scan per page load. Progressive loaders also emit partial metrics
+ * through `context.onProgress`, with null counts for unfinished queries and per-surface errors.
  */
 export const USAGE_METRICS = [
     {
@@ -316,34 +413,12 @@ export const USAGE_METRICS = [
     {
         id: 'fragments',
         title: 'Fragments',
+        progressive: true,
         description:
             'All cards and collections include variations and baselines. Default counts exclude both. ' +
-            'Placeholders exclude dictionary indexes. Inventory reflects content accessible to your AEM account.',
-        columns: [
-            { key: 'cards', label: 'All cards' },
-            { key: 'collections', label: 'All collections' },
-            { key: 'defaultCards', label: 'Default cards' },
-            { key: 'defaultCollections', label: 'Default collections' },
-            { key: 'placeholders', label: 'Placeholders' },
-        ],
-        async load(context) {
-            const { repository, signal, surface } = context;
-            const [{ cards, collections, defaultCards, defaultCollections }, placeholderPages] = await Promise.all([
-                loadSurfaceScan(context),
-                searchSurfaces(
-                    repository.aem,
-                    (surface) => ({ path: `${ROOT_PATH}/${surface}`, modelIds: [DICTIONARY_ENTRY_MODEL_ID] }),
-                    signal,
-                    surface,
-                ),
-            ]);
-            return {
-                cards,
-                collections,
-                defaultCards,
-                defaultCollections,
-                placeholders: summarizePlaceholders(placeholderPages.flat()),
-            };
-        },
+            'Placeholders exclude dictionary indexes. Exact AEM counts load independently; unfinished counts are not shown as zero. ' +
+            'Inventory reflects content accessible to your AEM account.',
+        columns: FRAGMENT_COUNT_COLUMNS,
+        load: loadFragmentCounts,
     },
 ];

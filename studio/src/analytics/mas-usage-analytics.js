@@ -157,7 +157,8 @@ class MasUsageAnalytics extends LitElement {
         }
         this.scanSurface = this.surface;
         this.abortController = new AbortController();
-        if (this.states[this.stateKey]?.data) return;
+        const cached = this.states[this.stateKey];
+        if (cached?.data && !cached.loading && !Object.keys(cached.data.columnErrors ?? {}).length) return;
         const context = {
             repository: this.repository ?? document.querySelector('mas-repository'),
             signal: this.abortController.signal,
@@ -175,9 +176,16 @@ class MasUsageAnalytics extends LitElement {
     }
 
     async loadMetric(metric, context, key) {
-        this.setState(key, { loading: true });
+        this.setState(key, { loading: true, data: {} });
         try {
-            const data = await metric.load(context);
+            const data = await metric.load({
+                ...context,
+                onProgress: (partial) => {
+                    if (!context.signal.aborted) {
+                        this.setState(key, { loading: true, data: { ...this.states[key].data, ...partial } });
+                    }
+                },
+            });
             if (!context.signal.aborted) this.setState(key, { data });
         } catch (error) {
             if (context.signal.aborted) return;
@@ -193,15 +201,34 @@ class MasUsageAnalytics extends LitElement {
     getRows(metric, data) {
         const rows = new Map();
         for (const { key } of metric.columns) {
-            for (const row of data[key].rows) {
+            for (const row of data[key]?.rows ?? []) {
                 if (this.surface !== 'all' && row.key !== this.surface) continue;
                 if (!rows.has(row.key)) rows.set(row.key, row.label);
             }
         }
         return [...rows].map(([key, label]) => ({
             label,
-            counts: metric.columns.map((column) => data[column.key].rows.find((row) => row.key === key)?.count ?? 0),
+            key,
+            counts: metric.columns.map(
+                (column) => data[column.key]?.rows.find((row) => row.key === key)?.count ?? (metric.progressive ? null : 0),
+            ),
         }));
+    }
+
+    renderCount({ label }, count, error) {
+        if (error) {
+            return html`<sp-help-text variant="negative" role="alert"
+                >Could not load ${label.toLowerCase()}. ${error.message}</sp-help-text
+            >`;
+        }
+        if (count === null || count === undefined) {
+            return html`<sp-progress-circle
+                indeterminate
+                size="s"
+                label=${`Loading ${label.toLowerCase()}`}
+            ></sp-progress-circle>`;
+        }
+        return count;
     }
 
     get totalsTemplate() {
@@ -212,7 +239,13 @@ class MasUsageAnalytics extends LitElement {
                 ${metric.columns.map(
                     ({ key, label }) => html`
                         <div class="total">
-                            <span class="total-count">${data[key].total}</span>
+                            <span class="total-count"
+                                >${this.renderCount(
+                                    { label },
+                                    data[key]?.total,
+                                    Object.values(data.columnErrors?.[key] ?? {})[0],
+                                )}</span
+                            >
                             <span class="total-label">${label}</span>
                         </div>
                     `,
@@ -233,10 +266,20 @@ class MasUsageAnalytics extends LitElement {
                     </sp-table-head>
                     <sp-table-body>
                         ${this.getRows(metric, data).map(
-                            ({ label, counts }) => html`
+                            ({ key, label, counts }) => html`
                                 <sp-table-row>
                                     <sp-table-cell>${label}</sp-table-cell>
-                                    ${counts.map((count) => html`<sp-table-cell class="center">${count}</sp-table-cell>`)}
+                                    ${counts.map(
+                                        (count, index) => html`
+                                            <sp-table-cell class="center">
+                                                ${this.renderCount(
+                                                    metric.columns[index],
+                                                    count,
+                                                    data.columnErrors?.[metric.columns[index].key]?.[key],
+                                                )}
+                                            </sp-table-cell>
+                                        `,
+                                    )}
                                 </sp-table-row>
                             `,
                         )}
@@ -329,7 +372,7 @@ class MasUsageAnalytics extends LitElement {
     get metricBodyTemplate() {
         const metric = this.activeMetric;
         const { loading, error, data } = this.states[this.stateKey] ?? { loading: true };
-        if (loading) {
+        if (loading && !metric.progressive) {
             return html`<sp-progress-circle indeterminate size="m" label=${`Loading ${metric.title}`}></sp-progress-circle>`;
         }
         if (error) {

@@ -34,6 +34,7 @@ import '@spectrum-web-components/icons-workflow/icons/sp-icon-camera.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-campaign.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-cancel.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-chat.js';
+import '@spectrum-web-components/icons-workflow/icons/sp-icon-chart-bar-vert.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-cclibrary.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-checkmark-circle.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-checkmark.js';

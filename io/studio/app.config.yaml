@@ -13,6 +13,15 @@ application:
                     translationJobPayloadTtl: $TRANSLATION_JOB_PAYLOAD_TTL
                     translationProjectSummaryTtl: $TRANSLATION_PROJECT_SUMMARY_TTL
                 actions:
+                    studio-usage-events:
+                        function: src/analytics/usage-events.js
+                        web: 'yes'
+                        runtime: nodejs:22
+                        limits:
+                            timeout: 60000
+                        annotations:
+                            require-adobe-auth: false
+                            final: true
                     history-cleanup:
                         function: src/history/cleanup.js
                         runtime: nodejs:22

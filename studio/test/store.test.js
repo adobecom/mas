@@ -134,5 +134,10 @@ describe('store', () => {
             Store.page.set(PAGE_NAMES.BASELINES);
             expect(Store.page.get()).to.equal(PAGE_NAMES.BASELINES);
         });
+
+        it('accepts the usage analytics page', () => {
+            Store.page.set(PAGE_NAMES.USAGE_ANALYTICS);
+            expect(Store.page.get()).to.equal(PAGE_NAMES.USAGE_ANALYTICS);
+        });
     });
 });

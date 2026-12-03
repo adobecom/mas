@@ -180,17 +180,98 @@
                         expect(el.querySelector('rte-field').value).to.equal('Sale');
                     });
 
-                    it('does not render color pickers when there is no text', async () => {
-                        const el = await mount(
-                            html`<badge-section
-                                show-colors
-                                .colors=${BADGE_COLORS}
-                                .borderColors=${BORDER_COLORS}
-                            ></badge-section>`,
-                        );
-                        await el.updateComplete;
-                        expect(el.querySelector('sp-picker')).to.be.null;
-                    });
+                    for (const field of ['badge', 'trialBadge']) {
+                        describe(`colors without text (${field})`, () => {
+                            const BG = 'spectrum-yellow-300-plans';
+                            const BORDER = 'spectrum-gray-700-plans';
+                            const mountEmpty = async () => {
+                                const el = await mount(
+                                    html`<badge-section
+                                        show-colors
+                                        field=${field}
+                                        .colors=${BADGE_COLORS}
+                                        .borderColors=${BORDER_COLORS}
+                                    ></badge-section>`,
+                                );
+                                await el.updateComplete;
+                                return el;
+                            };
+                            const pick = async (el, id, color) => {
+                                const picker = el.querySelector(`sp-picker#${id}`);
+                                picker.value = color;
+                                picker.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                await el.updateComplete;
+                            };
+                            const type = (el, text) => {
+                                const rte = el.querySelector('rte-field');
+                                rte.value = text;
+                                rte.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                            };
+
+                            it('renders enabled color pickers with empty text', async () => {
+                                const el = await mountEmpty();
+                                const pickers = el.querySelectorAll('sp-picker');
+                                expect(pickers.length).to.equal(2);
+                                for (const picker of pickers) expect(picker.hasAttribute('disabled')).to.be.false;
+                            });
+
+                            it('saves picked colors once text is typed', async () => {
+                                const el = await mountEmpty();
+                                const events = [];
+                                el.addEventListener('change', (e) => events.push(e.detail.value));
+                                await pick(el, `${field}Color`, BG);
+                                await pick(el, `${field}BorderColor`, BORDER);
+                                type(el, 'New');
+                                expect(events).to.deep.equal([
+                                    `<merch-badge background-color="${BG}" border-color="${BORDER}">New</merch-badge>`,
+                                ]);
+                            });
+
+                            it('writes nothing while text is empty', async () => {
+                                const el = await mountEmpty();
+                                let count = 0;
+                                el.addEventListener('change', () => count++);
+                                await pick(el, `${field}Color`, BG);
+                                await pick(el, `${field}BorderColor`, BORDER);
+                                expect(count).to.equal(0);
+                                expect(el.value).to.equal('');
+                                expect(el.querySelector(`sp-picker#${field}Color`).value).to.equal(BG);
+                            });
+
+                            it('keeps colors when text is cleared and retyped', async () => {
+                                const value = `<merch-badge background-color="${BG}" border-color="${BORDER}">Sale</merch-badge>`;
+                                const el = await mount(
+                                    html`<badge-section
+                                        show-colors
+                                        field=${field}
+                                        .value=${value}
+                                        .colors=${BADGE_COLORS}
+                                        .borderColors=${BORDER_COLORS}
+                                    ></badge-section>`,
+                                );
+                                await el.updateComplete;
+                                const events = [];
+                                el.addEventListener('change', (e) => events.push(e.detail.value));
+                                type(el, '');
+                                expect(events).to.deep.equal(['']);
+                                el.value = '';
+                                await el.updateComplete;
+                                type(el, 'Again');
+                                expect(events[1]).to.equal(
+                                    `<merch-badge background-color="${BG}" border-color="${BORDER}">Again</merch-badge>`,
+                                );
+                            });
+
+                            it('resyncs colors from an external value', async () => {
+                                const el = await mountEmpty();
+                                await pick(el, `${field}Color`, BG);
+                                el.value = `<merch-badge border-color="${BORDER}">Other</merch-badge>`;
+                                await el.updateComplete;
+                                expect(el.querySelector(`sp-picker#${field}Color`).value).to.equal('Default');
+                                expect(el.querySelector(`sp-picker#${field}BorderColor`).value).to.equal(BORDER);
+                            });
+                        });
+                    }
 
                     it('renders both color pickers when show-colors and text are present', async () => {
                         const el = await mount(

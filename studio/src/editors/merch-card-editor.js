@@ -1866,9 +1866,7 @@ class MerchCardEditor extends LitElement {
             const addonStyleField = this.querySelector('sp-field-group.toggle#addonStyle');
             if (addonStyleField) addonStyleField.style.display = 'block';
         }
-        this.#displayBadgeColorFields(this.badgeText);
         this.#displayBadgeIconField(this.badgeText);
-        this.#displayTrialBadgeColorFields(this.trialBadgeText);
 
         if (variant.disabledAttributes && Array.isArray(variant.disabledAttributes)) {
             variant.disabledAttributes.forEach((attributeId) => {
@@ -4035,9 +4033,7 @@ class MerchCardEditor extends LitElement {
         } else {
             this.availableWhatsIncludedDividerColors = [];
         }
-        this.#displayBadgeColorFields(this.badgeText);
         this.#displayBadgeIconField(this.badgeText);
-        this.#displayTrialBadgeColorFields(this.trialBadgeText);
     }
 
     get supportsBadgeColors() {
@@ -4047,19 +4043,6 @@ class MerchCardEditor extends LitElement {
         const variantMapping = this.currentVariantMapping;
         const supports = !!(variantMapping && variantMapping.badge && variantMapping.badge.tag);
         return supports;
-    }
-
-    #displayBadgeColorFields(text) {
-        if (!this.supportsBadgeColors) return;
-        const badgeColorField = document.querySelector('#badgeColor');
-        const badgeBorderColorField = document.querySelector('#badgeBorderColor');
-
-        if (badgeColorField) {
-            badgeColorField.style.display = text ? 'block' : 'none';
-        }
-        if (badgeBorderColorField) {
-            badgeBorderColorField.style.display = text ? 'block' : 'none';
-        }
     }
 
     #displayBadgeIconField(text) {
@@ -4167,19 +4150,6 @@ class MerchCardEditor extends LitElement {
         });
         this.fragmentStore.updateField(fieldName, [value]);
         this.#showRestoredToast(fieldName);
-    }
-
-    #displayTrialBadgeColorFields(text) {
-        if (!this.supportsBadgeColors) return;
-        const trialBadgeColorField = document.querySelector('#trialBadgeColor');
-        const trialBadgeBorderColorField = document.querySelector('#trialBadgeBorderColor');
-
-        if (trialBadgeColorField) {
-            trialBadgeColorField.style.display = text ? 'block' : 'none';
-        }
-        if (trialBadgeBorderColorField) {
-            trialBadgeBorderColorField.style.display = text ? 'block' : 'none';
-        }
     }
 
     async #updateBackgroundColors() {

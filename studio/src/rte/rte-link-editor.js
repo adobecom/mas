@@ -66,6 +66,9 @@ export class RteLinkEditor extends LitElement {
             flex-direction: column;
             gap: 16px;
             margin-top: 8px;
+            /* fill the sp-tab-panel flex box so the Phone tab is as wide as the Web tab */
+            flex: 1 1 auto;
+            min-width: 0;
         }
 
         .field {
@@ -110,6 +113,8 @@ export class RteLinkEditor extends LitElement {
             --mod-textfield-corner-radius: 8px;
             --mod-picker-border-radius: 8px;
             --mod-picker-border-color-default: var(--spectrum-gray-300);
+            --mod-picker-background-color-default: var(--spectrum-white);
+            --mod-picker-border-width: 2px;
         }
 
         sp-textfield::part(input)::placeholder {

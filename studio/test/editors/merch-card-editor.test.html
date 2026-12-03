@@ -2379,6 +2379,20 @@
                                     expect(fragmentStore.get().getField('addon').values).to.deep.equal([addon]);
                                 });
 
+                                it('restores a Quantity selector/Addon shown only from global settings', async () => {
+                                    const { editor, fragmentStore } = await setupPlans({}, 'restore-settings-only');
+                                    await editor.toggleFields();
+                                    expect(editor.hasContent('quantityAddon')).to.be.true;
+                                    await removeSection(editor, 'Quantity selector/Addon');
+                                    expect(editor.hasContent('quantityAddon')).to.be.false;
+                                    expect(restoreLink(editor, 'quantityAddon')).to.exist;
+                                    await clickRestore(editor, 'quantityAddon');
+                                    expect(editor.hasExplicitSettingOverride('addon')).to.be.false;
+                                    expect(editor.hasExplicitSettingOverride('quantitySelect')).to.be.false;
+                                    expect(editor.hasContent('quantityAddon')).to.be.true;
+                                    expect(editor.shownSectionIds).to.include('quantityAddon');
+                                });
+
                                 it('does not offer restore for an empty section', async () => {
                                     const { editor } = await setupPlans({}, 'restore-empty');
                                     await editor.toggleFields();

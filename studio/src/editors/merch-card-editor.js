@@ -1400,7 +1400,8 @@ class MerchCardEditor extends LitElement {
         if (!this.hasContent(id)) return;
         const section = getOptionalSection(id);
         const snapshot = new Map(section.fields.map((name) => [name, this.#ownSectionValues(name)]));
-        if (!sectionHasContent(section, (name) => snapshot.get(name)[0])) return;
+        // A top-level card can show a section from global settings alone; restoring its empty own values brings them back.
+        if (this.effectiveIsVariation && !sectionHasContent(section, (name) => snapshot.get(name)[0])) return;
         this.#removedSectionSnapshots.set(id, snapshot);
     }
 

@@ -560,8 +560,11 @@
                         expect(getComputedStyle(badgeText.closest('sp-field-group')).display).to.not.equal('none');
                         await badgeText.updateComplete;
                         expect(badgeText.shadowRoot.querySelector('[title="Offer Selector Tool"]')).to.exist;
-                        expect(badgeSection.querySelector('#badgeColor')).to.not.exist;
-                        expect(badgeSection.querySelector('#badgeBorderColor')).to.not.exist;
+                        for (const id of ['badgeColor', 'badgeBorderColor']) {
+                            const picker = badgeSection.querySelector(`sp-picker#${id}`);
+                            expect(picker).to.exist;
+                            expect(getComputedStyle(picker.closest('sp-field-group')).display).to.not.equal('none');
+                        }
 
                         badgeText.value = 'Special offer';
                         badgeText.dispatchEvent(new Event('change', { bubbles: true, composed: true }));

@@ -1096,7 +1096,7 @@ describe('pipeline end to end', () => {
             expect(result.body.fields.osi).to.equal(OFFER_OSI);
         });
 
-        it('DE (outside fr_FR market): promo, grouped-variation matching AND WCS pricing all consistently use the restricted FR country (MWPW-207865)', async () => {
+        it('DE (outside fr_FR market): promo, pzn-variation matching AND WCS pricing all consistently use the restricted FR country (MWPW-207865)', async () => {
             setupPromoScenario(fetchStub, { withPriceElement: true });
             const state = new MockState();
             const result = await getFragment({ id: 'some-en-us-fragment', state, locale: 'fr_FR', country: 'DE' });

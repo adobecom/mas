@@ -842,16 +842,16 @@ describe('offer transformer', () => {
             ['BE', undefined, 1],
             ['US', 'country/BE', 0],
         ]) {
-            it(`only prefetches offers from the matching grouped collection for ${country}${pzn ? ' with invalid pzn' : ''}`, async () => {
+            it(`only prefetches offers from the matching pzn collection for ${country}${pzn ? ' with invalid pzn' : ''}`, async () => {
                 const collection = {
                     ...COLLECTION,
-                    fields: { enableBaselines: true, cards: ['card-1'], variations: ['grouped'] },
+                    fields: { enableBaselines: true, cards: ['card-1'], variations: ['pzn'] },
                     references: {
                         'card-1': COLLECTION.references['card-1'],
                         'card-5': card('card-5', {
                             variant: 'mini',
                             osi: OTHER_OSI,
-                            promoCode: 'GROUPED-PROMO',
+                            promoCode: 'PZN-PROMO',
                         }),
                         nested: {
                             type: 'content-fragment',
@@ -861,10 +861,10 @@ describe('offer transformer', () => {
                                 fields: { cards: ['card-5'] },
                             },
                         },
-                        grouped: {
+                        pzn: {
                             type: 'content-fragment',
                             value: {
-                                id: 'grouped',
+                                id: 'pzn',
                                 path: '/content/dam/mas/sandbox/en_US/my-collection/pzn/be',
                                 fields: {
                                     cards: ['card-1'],
@@ -883,7 +883,7 @@ describe('offer transformer', () => {
                 expect(statusCode).to.equal(200);
                 expect(wcsCalls(OTHER_OSI)).to.have.length(expectedCalls);
                 expect(callsTo(MINI_LISTING)).to.have.length(expectedCalls);
-                expect(Object.keys(body.wcs.prod).filter((key) => key.includes('grouped-promo'))).to.have.length(expectedCalls);
+                expect(Object.keys(body.wcs.prod).filter((key) => key.includes('pzn-promo'))).to.have.length(expectedCalls);
             });
         }
 

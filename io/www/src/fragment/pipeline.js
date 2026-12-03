@@ -326,7 +326,7 @@ async function mainProcess(context, refresh) {
     // MWPW-207865: fetchFragment's init, once `surface` is known, restricts `context.country` itself
     // to the locale's market family (see restrictCountryToLocaleMarket) — a request country outside
     // that family (e.g. fr_FR + country=DE, DE not being a registered region of fr_FR) is replaced
-    // by the locale's own country everywhere downstream: promo/grouped-variation matching in
+    // by the locale's own country everywhere downstream: promo/pzn-variation matching in
     // customize, geo-tag settings overrides, and WCS pricing all end up keyed on the same restricted
     // country. promotions.init's own project listing runs earlier (in the init fan-out, before
     // fetchFragment resolves) and still sees the raw country — see pipeline-e2e's "per-offer promo

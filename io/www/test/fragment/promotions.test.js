@@ -514,7 +514,7 @@ describe('promotions', () => {
             expect(result.activeProjects[0].promoCode).to.equal('SAVE20');
         });
 
-        it('derives groupedVariationPaths from fragments under a /pzn/ folder', async () => {
+        it('derives pznVariationPaths from fragments under a /pzn/ folder', async () => {
             const project = makeProject({ id: 'proj-1', surfaces: ['acom'], geos: ['/content/cq:tags/mas/locale/en_US'] });
             const hydrated = makeHydratedProject({ fragmentPath: '/content/dam/mas/acom/en_US/PA-123/pzn/edu' });
             fetchStub.withArgs(FOLDER_URL).returns(createResponse(200, { items: [project] }));
@@ -522,32 +522,32 @@ describe('promotions', () => {
 
             const result = await promotionsTransformer.init(createContext({ regionLocale: 'en_US' }));
             expect(result.activeProjects[0].fragmentPaths).to.deep.equal(['PA-123/pzn/edu']);
-            expect(result.activeProjects[0].groupedVariationPaths).to.deep.equal(['PA-123/pzn/edu']);
+            expect(result.activeProjects[0].pznVariationPaths).to.deep.equal(['PA-123/pzn/edu']);
         });
 
-        it('derives groupedVariationReferences with the fully hydrated fragment (including .path) for a /pzn/ folder fragment', async () => {
+        it('derives pznVariationReferences with the fully hydrated fragment (including .path) for a /pzn/ folder fragment', async () => {
             const project = makeProject({ id: 'proj-1', surfaces: ['acom'], geos: ['/content/cq:tags/mas/locale/en_US'] });
             const hydrated = makeHydratedProject({ fragmentPath: '/content/dam/mas/acom/en_US/PA-123/pzn/edu' });
             fetchStub.withArgs(FOLDER_URL).returns(createResponse(200, { items: [project] }));
             fetchStub.withArgs(hydrateUrl('proj-1')).returns(createResponse(200, hydrated));
 
             const result = await promotionsTransformer.init(createContext({ regionLocale: 'en_US' }));
-            const groupedVariationReferences = result.activeProjects[0].groupedVariationReferences;
-            expect(groupedVariationReferences).to.be.instanceOf(Map);
-            expect(groupedVariationReferences.size).to.equal(1);
-            const value = groupedVariationReferences.get('PA-123/pzn/edu');
+            const pznVariationReferences = result.activeProjects[0].pznVariationReferences;
+            expect(pznVariationReferences).to.be.instanceOf(Map);
+            expect(pznVariationReferences.size).to.equal(1);
+            const value = pznVariationReferences.get('PA-123/pzn/edu');
             expect(value.path).to.equal('/content/dam/mas/acom/en_US/PA-123/pzn/edu');
             expect(value.id).to.equal('frag-1');
         });
 
-        it('does not classify a plain fragment as a grouped variation path', async () => {
+        it('does not classify a plain fragment as a pzn variation path', async () => {
             const project = makeProject({ id: 'proj-1', surfaces: ['acom'], geos: ['/content/cq:tags/mas/locale/en_US'] });
             const hydrated = makeHydratedProject();
             fetchStub.withArgs(FOLDER_URL).returns(createResponse(200, { items: [project] }));
             fetchStub.withArgs(hydrateUrl('proj-1')).returns(createResponse(200, hydrated));
 
             const result = await promotionsTransformer.init(createContext({ regionLocale: 'en_US' }));
-            expect(result.activeProjects[0].groupedVariationPaths).to.deep.equal([]);
+            expect(result.activeProjects[0].pznVariationPaths).to.deep.equal([]);
         });
 
         it('carries the project title, startDate and endDate through hydration', async () => {
@@ -1571,7 +1571,7 @@ describe('promotions', () => {
             }
         });
 
-        it('preserves grouped reference Maps in memory until the preview TTL expires', async () => {
+        it('preserves pzn reference Maps in memory until the preview TTL expires', async () => {
             const previewCtx = createContext({ preview: { url: 'https://odin.adobe.com/adobe/contentFragments' } });
             fetchStub.withArgs(FOLDER_URL).returns(createResponse(200, { items: [makeProject()] }));
             const hydrated = makeHydratedProject({ fragmentPath: '/content/dam/mas/acom/en_US/PA-123/pzn/edu' });
@@ -1581,11 +1581,9 @@ describe('promotions', () => {
             const first = await promotionsTransformer.init(previewCtx);
             clock.returns(T0 + 60000);
             const second = await promotionsTransformer.init(previewCtx);
-            expect(second.activeProjects[0].groupedVariationReferences).to.be.instanceOf(Map);
-            expect(second.activeProjects[0].groupedVariationReferences).to.equal(
-                first.activeProjects[0].groupedVariationReferences,
-            );
-            expect(second.activeProjects[0].groupedVariationReferences.get('PA-123/pzn/edu')).to.deep.equal(
+            expect(second.activeProjects[0].pznVariationReferences).to.be.instanceOf(Map);
+            expect(second.activeProjects[0].pznVariationReferences).to.equal(first.activeProjects[0].pznVariationReferences);
+            expect(second.activeProjects[0].pznVariationReferences.get('PA-123/pzn/edu')).to.deep.equal(
                 hydrated.references['frag-1'].value,
             );
             clock.returns(T0 + 60001);
@@ -1697,7 +1695,7 @@ describe('promotions', () => {
             expect([...result.promoProjects[0].fragmentPaths]).to.have.members(['offers/offer-1', 'offers/offer-2']);
         });
 
-        it('builds a groupedVariationPaths Set from the project, defaulting to empty', async () => {
+        it('builds a pznVariationPaths Set from the project, defaulting to empty', async () => {
             const context = createContext({
                 promises: {
                     promotions: Promise.resolve({
@@ -1706,7 +1704,7 @@ describe('promotions', () => {
                             {
                                 id: 'proj-1',
                                 fragmentPaths: ['PA-123/pzn/edu'],
-                                groupedVariationPaths: ['PA-123/pzn/edu'],
+                                pznVariationPaths: ['PA-123/pzn/edu'],
                                 offerOverrides: [],
                                 promoCode: 'SUMMER25',
                             },
@@ -1716,8 +1714,8 @@ describe('promotions', () => {
                 },
             });
             const result = await promotionsTransformer.process(context);
-            expect([...result.promoProjects[0].groupedVariationPaths]).to.deep.equal(['PA-123/pzn/edu']);
-            expect([...result.promoProjects[1].groupedVariationPaths]).to.deep.equal([]);
+            expect([...result.promoProjects[0].pznVariationPaths]).to.deep.equal(['PA-123/pzn/edu']);
+            expect([...result.promoProjects[1].pznVariationPaths]).to.deep.equal([]);
         });
 
         it('preserves project order in promoProjects', async () => {

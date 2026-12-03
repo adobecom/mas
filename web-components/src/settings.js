@@ -18,14 +18,15 @@ import { resolveMasIOUrl } from './utils.js';
 const isAupSelectEnabled = (value) =>
     value != null && value !== 'off' && value !== 'false';
 
-export const getAupSelect = (service) =>
-    isAupSelectEnabled(
-        getParameter(
-            'aup-select',
-            { 'aup-select': service.getAttribute('aup-select') },
-            { search: true, storage: false },
-        ),
+export const getAupSelectValue = (service) =>
+    getParameter(
+        'aup-select',
+        { 'aup-select': service.getAttribute('aup-select') },
+        { search: true, storage: false },
     );
+
+export const getAupSelect = (service) =>
+    isAupSelectEnabled(getAupSelectValue(service));
 
 const PREVIEW_REGISTERED_SURFACE = {
     'wcms-commerce-ims-ro.+': 'acom',

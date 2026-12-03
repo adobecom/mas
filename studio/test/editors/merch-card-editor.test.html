@@ -2181,9 +2181,26 @@
 
                         describe('optional sections', () => {
                             const menuValues = (editor) =>
-                                [...editor.querySelectorAll('.add-section-trigger sp-menu-item')].map((item) =>
+                                [...editor.querySelectorAll('.add-section-trigger .add-section-row sp-checkbox')].map((item) =>
                                     item.getAttribute('value'),
                                 );
+                            const menuCheckbox = (editor, id) =>
+                                editor.querySelector(`.add-section-trigger sp-checkbox[value="${id}"]`);
+                            const checkSection = async (editor, id) => {
+                                const checkbox = menuCheckbox(editor, id);
+                                checkbox.checked = true;
+                                checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+                                await editor.updateComplete;
+                            };
+                            const openMenu = async (editor) => {
+                                const trigger = editor.querySelector('.add-section-trigger');
+                                const opened = new Promise((resolve) =>
+                                    trigger.addEventListener('sp-opened', resolve, { once: true }),
+                                );
+                                editor.querySelector('.add-section-button').click();
+                                await opened;
+                                return trigger;
+                            };
                             const setupPlans = (extra, testId) =>
                                 setupTestEnvironment(
                                     { isVariation: false, variant: ['plans'], showOptionalSections: false, ...extra },
@@ -2241,15 +2258,79 @@
                                 await editor.toggleFields();
                                 expect(editor.querySelector('sp-field-group#callout')).to.not.exist;
                                 expect(editor.querySelector('badge-section')).to.not.exist;
-                                expect(menuValues(editor)).to.include.members(['callout', 'badge']);
-                                expect(menuValues(editor)).to.not.include('quantityAddon');
+                                for (const id of ['callout', 'badge']) {
+                                    expect(menuCheckbox(editor, id).checked).to.be.false;
+                                    expect(menuCheckbox(editor, id).disabled).to.be.false;
+                                }
+                                expect(menuCheckbox(editor, 'quantityAddon').checked).to.be.true;
+                                expect(menuCheckbox(editor, 'quantityAddon').disabled).to.be.true;
                             });
 
-                            it('shows a saved callout on load and leaves it out of the menu', async () => {
+                            it('shows a saved callout on load as checked and disabled in the menu', async () => {
                                 const { editor } = await setupPlans({ callout: ['<p>Saved callout</p>'] }, 'optional-saved');
                                 await editor.toggleFields();
                                 expect(editor.querySelector('sp-field-group#callout')).to.exist;
-                                expect(menuValues(editor)).to.not.include('callout');
+                                expect(menuCheckbox(editor, 'callout').checked).to.be.true;
+                                expect(menuCheckbox(editor, 'callout').disabled).to.be.true;
+                            });
+
+                            it('lists every supported optional section with a checkbox in section order', async () => {
+                                const { editor } = await setupPlans({}, 'optional-menu-list');
+                                const expected = OPTIONAL_SECTIONS.filter((s) => editor.supported(s.id));
+                                expect(menuValues(editor)).to.deep.equal(expected.map((s) => s.id));
+                                const rows = [...editor.querySelectorAll('.add-section-trigger .add-section-row')];
+                                expect(rows.map((row) => row.querySelector('sp-checkbox').textContent.trim())).to.deep.equal(
+                                    expected.map((s) => s.title),
+                                );
+                            });
+
+                            it('clears the menu checkbox of a section removed with its delete icon', async () => {
+                                const { editor } = await setupPlans(
+                                    { badge: ['<merch-badge>New</merch-badge>'] },
+                                    'optional-menu-remove',
+                                );
+                                await editor.toggleFields();
+                                expect(menuCheckbox(editor, 'badge').checked).to.be.true;
+                                expect(menuCheckbox(editor, 'badge').disabled).to.be.true;
+                                editor.querySelector('sp-action-button[aria-label="Remove Badge and card decoration"]').click();
+                                await editor.updateComplete;
+                                await delay(50);
+                                expect(menuCheckbox(editor, 'badge').checked).to.be.false;
+                                expect(menuCheckbox(editor, 'badge').disabled).to.be.false;
+                            });
+
+                            it('adds a checked section, disables its checkbox and keeps the menu open', async () => {
+                                const { editor } = await setupPlans({}, 'optional-menu-check');
+                                const trigger = await openMenu(editor);
+                                await checkSection(editor, 'callout');
+                                expect(editor.querySelector('sp-field-group#callout')).to.exist;
+                                expect(menuCheckbox(editor, 'callout').checked).to.be.true;
+                                expect(menuCheckbox(editor, 'callout').disabled).to.be.true;
+                                expect(trigger.open).to.equal('click');
+                            });
+
+                            it('adds both sections when two are checked in one open menu', async () => {
+                                const { editor } = await setupPlans({}, 'optional-menu-two');
+                                const trigger = await openMenu(editor);
+                                await checkSection(editor, 'callout');
+                                await checkSection(editor, 'badge');
+                                expect(editor.shownSectionIds).to.include.members(['callout', 'badge']);
+                                expect(trigger.open).to.equal('click');
+                            });
+
+                            it('closes the menu on Escape and on an outside click without changing sections', async () => {
+                                const { editor } = await setupPlans({}, 'optional-menu-close');
+                                const before = [...editor.shownSectionIds];
+                                const trigger = await openMenu(editor);
+                                // Synthetic events cannot trigger the browser's native light dismiss, so assert
+                                // the overlay is the auto type that closes on Escape and outside clicks.
+                                const overlay = trigger.shadowRoot.querySelector('sp-overlay[trigger$="@click"]');
+                                expect(overlay.type).to.equal('auto');
+                                expect(overlay.open).to.be.true;
+                                overlay.open = false;
+                                await overlay.updateComplete;
+                                expect(overlay.open).to.be.false;
+                                expect(editor.shownSectionIds).to.deep.equal(before);
                             });
 
                             it('shows Quantity selector/Addon for a global settings default alone', async () => {
@@ -2330,7 +2411,7 @@
                                 };
                                 const restoreLink = (editor, id) =>
                                     editor.querySelector(
-                                        `.add-section-trigger sp-menu-item[value="${id}"] .restore-section-link`,
+                                        `.add-section-trigger .add-section-row[data-section="${id}"] .restore-section-link`,
                                     );
                                 const clickRestore = async (editor, id) => {
                                     restoreLink(editor, id).click();
@@ -2412,8 +2493,7 @@
                                     );
                                     await editor.toggleFields();
                                     await removeSection(editor, 'Callout text');
-                                    editor.querySelector('.add-section-trigger sp-menu-item[value="callout"]').click();
-                                    await editor.updateComplete;
+                                    await checkSection(editor, 'callout');
                                     expect(fragmentStore.get().getField('callout').values).to.deep.equal([]);
                                     expect(editor.shownSectionIds).to.include('callout');
                                 });
@@ -2612,10 +2692,12 @@
                                 expect(section.querySelector('.two-column-grid sp-field-group#badge')).to.not.exist;
                             });
 
-                            it("labels the What's included title field Section title", async () => {
+                            it("opens the What's included popup with one empty item and labels the title field", async () => {
                                 const { editor } = await setupPlans({}, 'optional-whats-included-label');
-                                editor.querySelector('.add-section-trigger sp-menu-item[value="whatsIncluded"]')?.click();
-                                await editor.updateComplete;
+                                await checkSection(editor, 'whatsIncluded');
+                                const modal = editor.querySelector('mas-whats-included-modal');
+                                expect(modal.open).to.be.true;
+                                expect(modal.items).to.deep.equal([{ icon: '', alt: '', link: '' }]);
                                 const label = editor.querySelector('sp-field-group#whatsIncluded sp-field-label');
                                 expect(label?.textContent.trim()).to.equal('Section title');
                             });
@@ -2634,10 +2716,9 @@
 
                             it('shows a section picked from the menu and resets the picks on another fragment', async () => {
                                 const { editor } = await setupPlans({}, 'optional-pick');
-                                editor.querySelector('.add-section-trigger sp-menu-item[value="callout"]').click();
-                                await editor.updateComplete;
+                                await checkSection(editor, 'callout');
                                 expect(editor.querySelector('sp-field-group#callout')).to.exist;
-                                expect(menuValues(editor)).to.not.include('callout');
+                                expect(menuCheckbox(editor, 'callout').disabled).to.be.true;
                                 expect(editor.addedSections.has('callout')).to.be.true;
 
                                 const other = generateFragmentStore(

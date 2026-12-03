@@ -122,11 +122,20 @@ export class RteLinkEditor extends LitElement {
         }
 
         sp-button-group {
-            gap: 8px;
+            gap: 10px;
         }
 
         sp-field-label {
             font-size: 14px;
+        }
+
+        /* Figma: Style is a section heading, not a field label */
+        sp-field-label[for='linkVariant'] {
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 22px;
+            padding-top: 16px;
+            padding-bottom: 0;
         }
 
         sp-link {

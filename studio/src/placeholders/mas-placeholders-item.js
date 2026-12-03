@@ -181,7 +181,6 @@ class MasPlaceholdersItem extends LitElement {
                 ${this.renderTableCell(this.placeholder.publishedBy, '', 'published-by', true)}
                 ${this.renderTableCell(Store.localeOrRegion(), 'right')}
                 ${this.renderTableCell(this.placeholder.updatedBy, 'right', 'updated-by', true)}
-                ${this.renderTableCell(this.placeholder.lastModifiedDate, 'right', 'last-modified-date')}
                 ${this.renderTableCell(this.placeholder.updatedAt, 'right')} ${this.actionCell}
             </sp-table-row>
         `;

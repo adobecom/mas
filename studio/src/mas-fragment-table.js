@@ -3,8 +3,7 @@ import ReactiveController from './reactivity/reactive-controller.js';
 import { extractLocaleFromPath, generateLinkToUse, getService, showToast, previewFragmentOnPage } from './utils.js';
 import { getFragmentName } from './translation/translation-utils.js';
 import Store, { toggleSelection } from './store.js';
-import { shouldIgnoreRowClickForSelection } from './common/utils/render-utils.js';
-import { formatModifiedDate, formatPublishedBy } from './common/utils/fragment-meta.js';
+import { shouldIgnoreRowClickForSelection, formatModifiedDate, extractUserId } from './common/utils/render-utils.js';
 import { renderEditorLink, renderRowLinkOverlay } from './common/utils/editor-link.js';
 import { tableRowLinkStyles } from './common/styles/table-styles.css.js';
 import { closePreview, openPreview } from './mas-card-preview.js';
@@ -300,7 +299,7 @@ class MasFragmentTable extends LitElement {
                         : ''}
                 </sp-table-cell>
                 <sp-table-cell class="offer-type">${this.offerData?.offerType}</sp-table-cell>
-                <sp-table-cell class="last-modified-by">${data.modified?.by}</sp-table-cell>
+                <sp-table-cell class="last-modified-by">${extractUserId(data.modified)}</sp-table-cell>
                 <sp-table-cell class="last-modified-date"
                     ><span class="cell-text">${formatModifiedDate(data.modified)}</span></sp-table-cell
                 >
@@ -317,8 +316,8 @@ class MasFragmentTable extends LitElement {
                         : nothing}</sp-table-cell
                 >
                 <sp-table-cell class="published-by"
-                    ><span class="cell-text" title=${formatPublishedBy(data.published)}
-                        >${formatPublishedBy(data.published)}</span
+                    ><span class="cell-text" title=${extractUserId(data.published)}
+                        >${extractUserId(data.published)}</span
                     ></sp-table-cell
                 >
                 <sp-table-cell class="actions">

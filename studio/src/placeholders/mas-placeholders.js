@@ -401,15 +401,14 @@ class MasPlaceholders extends LitElement {
                 style: 'min-width: 300px;',
             },
             { key: 'status', label: 'Status', sortable: true, priority: true },
-            { key: 'publishedBy', label: 'Published By' },
+            { key: 'publishedBy', label: 'Published by' },
             { key: 'locale', label: 'Locale', sortable: true, align: 'right' },
             {
                 key: 'updatedBy',
-                label: 'Updated by',
+                label: 'Modified by',
                 sortable: true,
                 align: 'right',
             },
-            { key: 'lastModifiedDate', label: 'Last Modified date', align: 'right' },
             {
                 key: 'updatedAt',
                 label: 'Date & Time',

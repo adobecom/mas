@@ -1,9 +1,9 @@
 import { expect } from '@open-wc/testing';
-import { EMPTY_CELL, formatModifiedDate, formatPublishedBy } from '../../src/common/utils/fragment-meta.js';
+import { EMPTY_CELL, formatModifiedDate, extractUserId } from '../../src/common/utils/render-utils.js';
 
 describe('fragment-meta', () => {
     it('formats modified.at as the UTC date', () => {
-        expect(formatModifiedDate({ at: '2025-03-14T22:45:10.000Z' })).to.equal('2025-03-14');
+        expect(formatModifiedDate({ at: '2025-03-14T22:45:10.000Z' })).to.equal('3/14/2025');
     });
 
     it('falls back when modified is missing or invalid', () => {
@@ -12,7 +12,7 @@ describe('fragment-meta', () => {
     });
 
     it('returns the publisher or falls back when never published', () => {
-        expect(formatPublishedBy({ by: 'jdoe' })).to.equal('jdoe');
-        expect(formatPublishedBy(undefined)).to.equal(EMPTY_CELL);
+        expect(extractUserId({ by: 'jdoe@adobe.com' })).to.equal('jdoe');
+        expect(extractUserId(undefined)).to.equal(EMPTY_CELL);
     });
 });

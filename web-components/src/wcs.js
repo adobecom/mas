@@ -10,13 +10,17 @@ import {
 } from './constants.js';
 
 import { PlanType } from '@dexter/tacocat-core/src/wcsUtils.js';
-import { applyPlanType } from '../../price/src/index.js';
+import { applyPlanType } from '../../price/src/offers.js';
 import { Log } from './log.js';
 import { MasError } from './mas-error.js';
 import { masFetch } from './utils/mas-fetch.js';
 import { getLogHeaders, getService } from './utilities.js';
 import { printMeasure } from './utils.js';
 import { Defaults } from './defaults.js';
+import {
+    getOfferSelection,
+    getOfferSelectionSuffix,
+} from '../../io/www/src/fragment/utils/offer-selection.js';
 
 const NAMESPACE = 'wcs';
 
@@ -83,6 +87,9 @@ const NAMESPACE = 'wcs';
 export function Wcs({ settings, fetchTimeout }) {
     const log = Log.module(NAMESPACE);
     const { env, wcsApiKey: apiKey } = settings;
+    const wcsEnv = env === Env.STAGE ? 'stage' : 'prod';
+    const serveLatest = getOfferSelection(settings.orion, wcsEnv);
+    const envKey = `${wcsEnv}${getOfferSelectionSuffix(serveLatest)}`;
     /**
      * Cache of promises resolving to arrays of Wcs offers grouped by osi-based keys.
      * @type {Map<string, Promise<Offer[]>>}
@@ -140,6 +147,9 @@ export function Wcs({ settings, fetchTimeout }) {
                 env === Env.STAGE ? 'ALL' : settings.landscape,
             );
             url.searchParams.set('api_key', apiKey);
+            if (serveLatest !== undefined) {
+                url.searchParams.set('serveLatest', String(serveLatest));
+            }
             // language can be undefined if its a UK offer
             if (options.language) {
                 url.searchParams.set('language', options.language);
@@ -236,10 +246,9 @@ export function Wcs({ settings, fetchTimeout }) {
         if (!preloadedCache || typeof preloadedCache !== 'object') {
             throw new TypeError('Cache must be a Map or similar object');
         }
-        const envKey = env === Env.STAGE ? 'stage' : 'prod';
         const envCache = preloadedCache[envKey];
         if (!envCache || typeof envCache !== 'object') {
-            log.warn(`No cache found for environment: ${env}`);
+            log.warn(`No cache found for environment: ${envKey}`);
             return;
         }
         // Fill cache with provided entries
@@ -318,7 +327,13 @@ export function Wcs({ settings, fetchTimeout }) {
             // 2+ codes zip positionally, missing positions default to ''.
             const osiPromotionCode =
                 codes.length === 1 ? codes[0] : (codes[index] ?? '');
-            const groupKey = [validCountry, validLanguage, osiPromotionCode]
+            const groupKey = [
+                validCountry,
+                serveLatest && validCountry === 'GB'
+                    ? undefined
+                    : validLanguage,
+                osiPromotionCode,
+            ]
                 .filter((val) => val)
                 .join('-')
                 .toLowerCase();

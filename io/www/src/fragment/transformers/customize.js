@@ -39,6 +39,20 @@ function deepMerge(...objects) {
     return _deepMerge(true, ...objects);
 }
 
+/**
+ * Merges a layer (variation, mask) over a fragment. An icon's alt text describes it: on a fragment with baselines, a layer
+ * setting its own icons, cleared ones (['']) included, never keeps the fragment alt text, while a layer without icons
+ * ([] or unset) inherits them along with their alt text, and can override the alt text alone. Fragments without baselines
+ * keep a plain merge: their variations changing the icon only keep the fragment alt text.
+ */
+function mergeLayer(fragment, layer) {
+    const icons = layer.fields?.mnemonicIcon;
+    const usesBaselines = fragment.offerBaselineId || fragment.fragmentBaselineId || fragment.fragmentSegmentBaselineId;
+    if (!usesBaselines || icons === undefined || (Array.isArray(icons) && !icons.length)) return deepMerge(fragment, layer);
+    const { mnemonicAlt, ...fields } = fragment.fields;
+    return deepMerge({ ...fragment, fields }, layer);
+}
+
 function _deepMerge(topLevel, ...objects) {
     const result = {};
     if (topLevel) {
@@ -104,6 +118,20 @@ function parsePznTokens(pzn) {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean);
+}
+
+export function getValidatedPzn(context) {
+    const { pzn } = context;
+    if (
+        pzn &&
+        String(pzn)
+            .split(',')
+            .some((token) => !VALID_PARAMETER_VALUE_REGEX.test(token.trim()))
+    ) {
+        logError(`Invalid pzn value '${pzn}', ignoring...`, context);
+        return undefined;
+    }
+    return pzn;
 }
 
 const PZN_TAG_RE = /(?:^|[/:])pzn\/(.+)$/i;
@@ -268,7 +296,7 @@ function resolvePromoVariationForPath(project, fragmentPath, { regionLocale, cou
         country,
         pzn,
     });
-    return defaultVar && regionVar ? deepMerge(defaultVar, regionVar) : defaultVar || regionVar;
+    return defaultVar && regionVar ? mergeLayer(defaultVar, regionVar) : defaultVar || regionVar;
 }
 
 // A matching audience PZN uses its own promo variation when available, otherwise it suppresses
@@ -403,7 +431,7 @@ function selectPromoProjectForFragment(root, customizeContext) {
 function mergeVariations(root, customizeContext, selectedPromoProject) {
     const { variation, label } = findPromoVariation(root, customizeContext, selectedPromoProject);
     if (variation) {
-        const merged = deepMerge(root, variation);
+        const merged = mergeLayer(root, variation);
         merged.variationId = variation.id;
         if (Object.keys(variation).length) {
             merged.promoVariationProject = label;
@@ -420,7 +448,7 @@ function mergeVariations(root, customizeContext, selectedPromoProject) {
     const regionalVariation = isRegionLocale ? findRegionalVariation(variations, customizeContext) : null;
     if (regionalVariation) {
         logDebug(() => `Merging regional variation ${regionalVariation.id} for fragment ${root.id}`, customizeContext);
-        const merged = deepMerge(root, regionalVariation);
+        const merged = mergeLayer(root, regionalVariation);
         merged.variationId = regionalVariation.id;
         return merged;
     }
@@ -430,7 +458,7 @@ function mergeVariations(root, customizeContext, selectedPromoProject) {
             () => `Merging personalization variation ${personalizationVariation.id} for fragment ${root.id}`,
             customizeContext,
         );
-        const merged = deepMerge(root, personalizationVariation);
+        const merged = mergeLayer(root, personalizationVariation);
         merged.variationId = personalizationVariation.id;
         return merged;
     }
@@ -447,7 +475,7 @@ function mergeVariations(root, customizeContext, selectedPromoProject) {
  * @param {Array} [variationReferencesTree] hydrated referencesTree of the merged promo variation
  * @returns {Array}
  */
-function adaptReferencesTree(referencesTree, customizedRoot, variationReferencesTree = []) {
+export function adaptReferencesTree(referencesTree, customizedRoot, variationReferencesTree = []) {
     const customizedCards = customizedRoot.fields?.cards;
     const customizedCollections = customizedRoot.fields?.collections;
     if (!Array.isArray(customizedCards) && !Array.isArray(customizedCollections)) {
@@ -487,22 +515,68 @@ function adaptReferencesTree(referencesTree, customizedRoot, variationReferences
 }
 
 /**
- * Baseline fragments only provide defaults: their own variations are never resolved.
+ * Card identity & system fields: a card never takes them from a baseline. `variant` is not one of them: a baseline layer
+ * served as main body inherits it from a lower layer.
+ */
+export const NON_INHERITED_FIELDS = new Set([
+    'osi',
+    'tags',
+    'pznTags',
+    'variations',
+    'enableBaselines',
+    'locReady',
+    'compatVersion',
+    'originalId',
+]);
+
+const isEmptyEntry = (entry) => [undefined, null, ''].includes(entry);
+
+/**
+ * Same as `hasContent` in Studio's baseline model, which previews the layering: a field is empty when none of its entries
+ * holds a value (`''`, `null`, `[]`, `['']`, `{ value: '' }`, `{ value: null }`, `{ value: [''] }`, `{}`).
+ */
+const isEmptyFieldValue = (value) =>
+    [value]
+        .flat()
+        .flatMap((entry) => (entry instanceof Object ? entry.value : entry))
+        .every(isEmptyEntry);
+
+/**
+ * Baseline fragments only provide defaults: their own variations are never resolved, their card-own fields are ignored
+ * and their empty fields inherit from lower layers, like the card's.
  */
 function prepareBaseline(baseline) {
-    const { variations, ...fields } = baseline.fields;
     // explicit empty sentinels must survive layering to override lower layers, they are normalized once merged
+    const fields = Object.fromEntries(
+        Object.entries(baseline.fields).filter(([name, value]) => !NON_INHERITED_FIELDS.has(name) && !isEmptyFieldValue(value)),
+    );
     return { ...skimFragmentFromReferences(baseline), fields };
 }
 
 /**
- * An offer baseline's `mnemonicAlt` describes its own icon: both are dropped when a higher layer sets its own icons. Unset
- * icons are delivered as `[]`, which merging skips: they don't count.
+ * An icon's alt text describes it: the icons & alt text of the layers below the highest one setting icons are dropped, so an
+ * icon never gets the alt text of a lower layer, while a higher layer can still override the alt text alone. Empty icons
+ * (`[]`, `['']`) don't count.
  */
-function withOfferIcon(offerBaseline, higherLayers) {
-    if (!higherLayers.some(({ fields }) => fields.mnemonicIcon?.length)) return offerBaseline;
-    const { mnemonicIcon, mnemonicAlt, ...fields } = offerBaseline.fields;
-    return { ...offerBaseline, fields };
+function withoutLowerIcons(layers, fragment) {
+    const iconLayer = [...layers, fragment].findLastIndex(({ fields }) => !isEmptyFieldValue(fields.mnemonicIcon));
+    return layers.map((layer, index) => {
+        if (index >= iconLayer) return layer;
+        const { mnemonicIcon, mnemonicAlt, ...fields } = layer.fields;
+        return { ...layer, fields };
+    });
+}
+
+/**
+ * Odin leaves out empty text fields: such fields inherit from the baselines
+ * providing them, only the explicit_empty sentinel clears a baseline value.
+ */
+function withoutInheritedEmptyFields(fragment, baselines) {
+    const provided = new Set(baselines.flatMap(({ fields }) => Object.keys(fields)));
+    const fields = Object.fromEntries(
+        Object.entries(fragment.fields).filter(([name, value]) => !provided.has(name) || !isEmptyFieldValue(value)),
+    );
+    return { ...fragment, fields };
 }
 
 /**
@@ -511,14 +585,13 @@ function withOfferIcon(offerBaseline, higherLayers) {
  */
 function applyBaselines(fragment, { baselines }) {
     const { offerBaseline, fragmentBaseline, fragmentSegmentBaseline } = baselines?.[fragment.id] ?? {};
-    const higherLayers = [fragmentBaseline, fragmentSegmentBaseline, fragment].filter(Boolean);
-    const layers = [
-        offerBaseline && withOfferIcon(offerBaseline, higherLayers),
-        fragmentBaseline,
-        fragmentSegmentBaseline,
-    ].filter((baseline) => baseline && baseline.id !== fragment.id);
+    const layers = [offerBaseline, fragmentBaseline, fragmentSegmentBaseline].filter(
+        (baseline) => baseline && baseline.id !== fragment.id,
+    );
     if (!layers.length) return fragment;
-    const merged = deepMerge(fragment, ...layers.map(prepareBaseline), fragment);
+    const preparedLayers = withoutLowerIcons(layers, fragment).map(prepareBaseline);
+    const card = withoutInheritedEmptyFields(fragment, preparedLayers);
+    const merged = deepMerge(card, ...preparedLayers, card);
     if (offerBaseline) merged.offerBaselineId = offerBaseline.id;
     if (fragmentBaseline) merged.fragmentBaselineId = fragmentBaseline.id;
     if (fragmentSegmentBaseline) merged.fragmentSegmentBaselineId = fragmentSegmentBaseline.id;
@@ -526,10 +599,23 @@ function applyBaselines(fragment, { baselines }) {
 }
 
 function applyMask(fragment, maskFragment) {
-    const merged = { ...deepMerge(fragment, maskFragment), maskId: maskFragment.id };
+    const merged = { ...mergeLayer(fragment, maskFragment), maskId: maskFragment.id };
     const tags = [...new Set([...(maskFragment.fields?.tags ?? []), ...(fragment.fields?.tags ?? [])])];
     if (tags.length > 0) merged.fields.tags = tags;
     return merged;
+}
+
+export function resolveActiveFragment(
+    root,
+    customizeContext,
+    selectedPromoProject = selectPromoProjectForFragment(root, customizeContext),
+) {
+    const { references, referencesTree, ...fragment } = mergeVariations(root, customizeContext, selectedPromoProject);
+    if (references) {
+        customizeContext.references = { ...references, ...customizeContext.references };
+    }
+    fragment.fields = normalizeExplicitEmptyInFields(fragment.fields);
+    return { fragment, referencesTree };
 }
 
 /**
@@ -542,19 +628,12 @@ function applyMask(fragment, maskFragment) {
 function customizeTree(fragment, referencesTree = [], customizeContext) {
     const root = applyBaselines(fragment, customizeContext);
     const selectedPromoProject = selectPromoProjectForFragment(root, customizeContext);
-    //apply regional or promo variation, if any.
-    const {
-        references: variationReferences,
-        referencesTree: variationReferencesTree,
-        ...mergedRoot
-    } = mergeVariations(root, customizeContext, selectedPromoProject);
+    const { fragment: mergedRoot, referencesTree: variationReferencesTree } = resolveActiveFragment(
+        root,
+        customizeContext,
+        selectedPromoProject,
+    );
     let customizedRoot = mergedRoot;
-    if (variationReferences) {
-        // Hydrated collection promo variation: make fragments it adds resolvable. Existing references
-        // win, since they may already hold customized values.
-        customizeContext.references = { ...variationReferences, ...customizeContext.references };
-    }
-    customizedRoot.fields = normalizeExplicitEmptyInFields(customizedRoot.fields);
     if (customizeContext.maskFragment && customizedRoot.model?.id === CARD_MODEL_ID) {
         customizedRoot = applyMask(customizedRoot, customizeContext.maskFragment);
     }
@@ -607,6 +686,10 @@ function customizeTree(fragment, referencesTree = [], customizeContext) {
             }
         }
     }
+    if (customizedRoot.fields) {
+        const { variations, ...fields } = customizedRoot.fields;
+        customizedRoot.fields = fields;
+    }
     //finally we return updated root and references (stable id: default fragment key in references map)
     const refs = customizeContext.references;
     if (refs && root.id != null) {
@@ -631,7 +714,6 @@ async function customize(context) {
     const fragmentInit = await resolveFragmentInit(context, requestInfos);
     const { body, defaultLocale, status, message, regionLocale: regionLocaleFromInit } = fragmentInit;
     const promoProjects = context.promoProjects ?? [];
-    const { pzn } = context;
 
     if (status != 200) {
         return { ...context, status, message };
@@ -648,28 +730,33 @@ async function customize(context) {
         regionLocale,
         references,
         surface,
+        pzn: getValidatedPzn(context),
         // Accumulates each in-scope fragment's promo scope by fragment id, consumed by the wcs transformer.
         promoScopeById: {},
         // adapted references tree of each customized card / collection, by id
         customizedTrees: new Map(),
     };
-    if (
-        pzn &&
-        String(pzn)
-            .split(',')
-            .some((token) => !VALID_PARAMETER_VALUE_REGEX.test(token.trim()))
-    ) {
-        logError(`Invalid pzn value '${pzn}', ignoring...`, context);
-        customizeContext.pzn = undefined;
-    }
-
     const customizedTree = customizeTree(baseFragment, referencesTree, customizeContext);
     const { fragment: customizedFragment } = customizedTree;
-    if (context.offer) customizedFragment.fields = { ...customizedFragment.fields, osi: context.offer };
+    // an AOS offer id selects baselines only, it never overrides the osi
+    if (context.offer && !context.offerId) customizedFragment.fields = { ...customizedFragment.fields, osi: context.offer };
     const { references: customizedReferences, referencesTree: customizedReferenceTree } = customizedTree;
 
-    customizedFragment.references = customizedReferences;
-    customizedFragment.referencesTree = customizedReferenceTree;
+    const activeReferences = new Set([customizedFragment.id]);
+    const collectReferences = (tree) =>
+        tree
+            .filter(({ fieldName }) => fieldName !== 'variations')
+            .map((entry) => {
+                activeReferences.add(entry.identifier);
+                return entry.referencesTree ? { ...entry, referencesTree: collectReferences(entry.referencesTree) } : entry;
+            });
+    const activeTree = collectReferences(customizedReferenceTree);
+    customizedFragment.references = Object.fromEntries(
+        Object.entries(customizedReferences ?? {}).filter(
+            ([id, ref]) => ref.type !== 'content-fragment' || activeReferences.has(id),
+        ),
+    );
+    customizedFragment.referencesTree = activeTree;
     return {
         ...context,
         status: 200,
@@ -683,4 +770,4 @@ export const transformer = {
     name: 'customize',
     process: customize,
 };
-export { deepMerge };
+export { deepMerge, MERGE_CONFIG };

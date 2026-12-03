@@ -18,9 +18,10 @@ import StoreController from './reactivity/store-controller.js';
 import Store from './store.js';
 import router from './router.js';
 import Events from './events.js';
-import { CONSUMER_FEATURE_FLAGS, PAGE_NAMES, PICKERS, WCS_ENV_PROD } from './constants.js';
+import { PAGE_NAMES, PICKERS, WCS_ENV_PROD } from './constants.js';
 import './utils/price-error-handler.js';
 import { startOdinTelemetry } from './utils/odin-telemetry.js';
+import { startNetworkLatencyMonitor } from './utils/network-latency.js';
 
 const LAZY_IMPORT_RETRIES = 2;
 const LAZY_IMPORT_RETRY_DELAY = 1000;
@@ -33,6 +34,7 @@ const BUCKET_TO_ENV = {
 
 router.start();
 startOdinTelemetry();
+startNetworkLatencyMonitor();
 
 class MasStudio extends LitElement {
     static properties = {
@@ -167,6 +169,7 @@ class MasStudio extends LitElement {
     profile = new StoreController(this, Store.profile);
     landscape = new StoreController(this, Store.landscape);
     viewMode = new StoreController(this, Store.viewMode);
+    promotionId = new StoreController(this, Store.promotions.promotionId);
 
     get content() {
         if (this.page.value !== PAGE_NAMES.CONTENT) return nothing;
@@ -230,6 +233,12 @@ class MasStudio extends LitElement {
         return html`<mas-promotions-editor></mas-promotions-editor>`;
     }
 
+    get promotionsHistory() {
+        if (this.page.value !== PAGE_NAMES.PROMOTIONS_HISTORY) return nothing;
+        if (!this.#lazyLoad('mas-promotion-history', './promotions/mas-promotion-history.js')) return nothing;
+        return html`<mas-promotion-history .projectId=${this.promotionId.value}></mas-promotion-history>`;
+    }
+
     get translation() {
         if (this.page.value !== PAGE_NAMES.TRANSLATIONS) return nothing;
         if (!this.#lazyLoad('mas-translation', './translation/mas-translation.js')) return nothing;
@@ -285,15 +294,14 @@ class MasStudio extends LitElement {
     }
 
     get pickersToHide() {
-        if ([PAGE_NAMES.PROMOTIONS_EDITOR, PAGE_NAMES.PROMOTIONS].includes(this.page.value)) {
+        if ([PAGE_NAMES.PROMOTIONS_EDITOR, PAGE_NAMES.PROMOTIONS_HISTORY, PAGE_NAMES.PROMOTIONS].includes(this.page.value)) {
             return [PICKERS.FOLDER, PICKERS.LOCALE];
         }
         return [];
     }
 
     renderCommerceService() {
-        const ffDefaults = CONSUMER_FEATURE_FLAGS[Store.surface()]?.['mas-ff-defaults'] ?? 'on';
-        this.commerceService.outerHTML = `<mas-commerce-service env="${WCS_ENV_PROD}" locale="${Store.localeOrRegion()}" data-mas-ff-defaults="${ffDefaults}" preview="true" lana-tags="studio"></mas-commerce-service>`;
+        this.commerceService.outerHTML = `<mas-commerce-service env="${WCS_ENV_PROD}" locale="${Store.localeOrRegion()}" data-mas-ff-defaults="on" preview="true" lana-tags="studio"></mas-commerce-service>`;
 
         // Update service landscape settings based on Store.landscape
         if (this.commerceService?.settings && Store.landscape.value) {
@@ -353,6 +361,8 @@ class MasStudio extends LitElement {
                 return this.promotions;
             case PAGE_NAMES.PROMOTIONS_EDITOR:
                 return this.promotionsEditor;
+            case PAGE_NAMES.PROMOTIONS_HISTORY:
+                return this.promotionsHistory;
             case PAGE_NAMES.VERSION:
                 return this.versionPage;
             case PAGE_NAMES.TRANSLATIONS:

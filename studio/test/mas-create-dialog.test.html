@@ -36,6 +36,7 @@
             import { runTests } from '@web/test-runner-mocha';
             import { expect } from '@esm-bundle/chai';
             import { createSandbox, stub } from 'sinon';
+            import { waitUntil } from '@open-wc/testing-helpers/pure';
 
             import Store from '../src/store.js';
             import Events from '../src/events.js';
@@ -44,7 +45,7 @@
             import { delay } from './utils.js';
             import '../libs/swc.js';
             import '../../src/mas-create-dialog.js';
-            import '../../src/mas-repository.js';
+            import { MasRepository } from '../../src/mas-repository.js';
             runTests(async () => {
                 describe('mas-create-dialog custom element', async () => {
                     let dialog;
@@ -63,6 +64,14 @@
                     after(() => {
                         repository.remove();
                         loadFoldersStub.restore();
+                    });
+
+                    before(() => {
+                        stub(MasRepository.prototype, 'loadFolders').resolves();
+                        const repository = document.createElement('mas-repository');
+                        repository.setAttribute('bucket', 'test');
+                        repository.setAttribute('base-url', '/test/mocks');
+                        document.querySelector('main').prepend(repository);
                     });
 
                     beforeEach(async () => {
@@ -102,6 +111,8 @@
                             service.resolveOfferSelectors = sandbox.stub();
                             document.body.append(service);
                             await dialog.updateComplete;
+                            await dialog.offerField.updateComplete;
+                            sandbox.stub(dialog.offerField.osiField, 'handleOpenOfferSelector');
                         });
 
                         afterEach(() => {
@@ -110,51 +121,68 @@
                             dialog.close();
                         });
 
+                        const selectOffer = (detail) => {
+                            dialog.offerField.openOfferSelector();
+                            document.dispatchEvent(new CustomEvent('ost-offer-select', { detail }));
+                        };
+
+                        const renderedOfferField = async () => {
+                            await dialog.updateComplete;
+                            await dialog.offerField.updateComplete;
+                            return dialog.offerField.shadowRoot;
+                        };
+
+                        const offerErrorText = async () =>
+                            (await renderedOfferField()).querySelector('#error').textContent.trim();
+
+                        const stubBaselineCreation = () => {
+                            const repository = document.querySelector('mas-repository');
+                            return {
+                                ensureFolderExists: sandbox
+                                    .stub(repository.aem.sites.cf.fragments, 'ensureFolderExists')
+                                    .resolves(),
+                                createFragment: sandbox.stub(repository, 'createFragment').resolves({ id: 'baseline-id' }),
+                            };
+                        };
+
+                        const expectNoBaselineCreated = ({ ensureFolderExists, createFragment }) => {
+                            expect(ensureFolderExists.called).to.be.false;
+                            expect(createFragment.called).to.be.false;
+                        };
+
                         it('reports a failed PA code lookup inline only and clears the PA code', async () => {
                             const toast = sandbox.stub(Events.toast, 'emit');
                             service.resolveOfferSelectors.returns([Promise.reject(new Error('Lookup failed'))]);
                             dialog.productArrangementCode = 'PREVIOUS-PA';
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: {} },
-                                }),
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
+                            await waitUntil(
+                                () => dialog.errors.offer === 'No PA code found for this offer',
+                                'offer lookup should finish',
                             );
-                            await delay();
 
                             expect(dialog.productArrangementCode).to.equal('');
-                            expect(dialog.errors.offer).to.equal('No PA code found for this offer');
                             expect(toast.called).to.be.false;
                         });
 
                         it('shows the missing PA code error when submitting before the lookup finishes', async () => {
                             service.resolveOfferSelectors.returns([new Promise(() => {})]);
                             dialog.template = 'catalog';
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: {} },
-                                }),
-                            );
-                            const create = sandbox.stub(dialog, 'tryToCreateFragment').resolves(true);
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
+                            const creation = stubBaselineCreation();
 
                             await dialog.handleSubmit();
                             await dialog.updateComplete;
 
-                            expect(create.called).to.be.false;
+                            expectNoBaselineCreated(creation);
                             expect(dialog.loading).to.be.false;
-                            expect(dialog.shadowRoot.querySelector('#offer-error').textContent.trim()).to.equal(
-                                'No PA code found for this offer',
-                            );
+                            expect(await offerErrorText()).to.equal('No PA code found for this offer');
                         });
 
                         it('uses the resolved PA code for the selected offer', async () => {
                             service.resolveOfferSelectors.returns([Promise.resolve([{ productArrangementCode: 'PA-123' }])]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: {} },
-                                }),
-                            );
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
                             await delay();
 
                             expect(dialog.productArrangementCode).to.equal('PA-123');
@@ -163,30 +191,23 @@
                         it('shows an offer error when the selected offer has no PA code', async () => {
                             service.resolveOfferSelectors.returns([Promise.resolve([{}])]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: {} },
-                                }),
-                            );
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
                             await delay();
-                            await dialog.updateComplete;
 
                             expect(dialog.productArrangementCode).to.equal('');
-                            expect(dialog.shadowRoot.querySelector('#offer-error').textContent.trim()).to.equal(
-                                'No PA code found for this offer',
-                            );
+                            expect(await offerErrorText()).to.equal('No PA code found for this offer');
                         });
 
                         it('rejects a card title without letters or digits', async () => {
                             dialog.type = 'merch-card';
                             dialog.title = '!!!';
-                            const create = sandbox.stub(dialog, 'tryToCreateFragment').resolves(true);
+                            const creation = stubBaselineCreation();
 
                             await dialog.handleSubmit();
                             await dialog.updateComplete;
 
                             const titleField = dialog.shadowRoot.querySelector('#fragment-title');
-                            expect(create.called).to.be.false;
+                            expectNoBaselineCreated(creation);
                             expect(dialog.loading).to.be.false;
                             expect(titleField.getAttribute('aria-describedby')).to.equal('title-error');
                             expect(dialog.shadowRoot.querySelector('#title-error').textContent.trim()).to.equal(
@@ -203,11 +224,12 @@
 
                         it('blocks baseline creation without a PA code', async () => {
                             dialog.osi = 'ABC123';
-                            const create = sandbox.stub(dialog, 'tryToCreateFragment').resolves(true);
+                            dialog.template = 'catalog';
+                            const creation = stubBaselineCreation();
 
                             await dialog.handleSubmit();
 
-                            expect(create.called).to.be.false;
+                            expectNoBaselineCreated(creation);
                             expect(dialog.loading).to.be.false;
                         });
 
@@ -219,19 +241,57 @@
                             expect(dialog.offerSelectorOpened).to.be.false;
                         });
 
+                        it('resets the product code on close', () => {
+                            dialog.productCode = 'CCSN';
+
+                            dialog.close();
+
+                            expect(dialog.productCode).to.equal('');
+                        });
+
+                        it('stores the product code carried by the selected offer', async () => {
+                            selectOffer({
+                                offerSelectorId: 'ABC123',
+                                offer: { productArrangementCode: 'PA-1', product_code: 'CCSN' },
+                            });
+                            await delay();
+
+                            expect(dialog.productCode).to.equal('CCSN');
+                        });
+
+                        it('takes the product code from the WCS lookup', async () => {
+                            service.resolveOfferSelectors.returns([
+                                Promise.resolve([
+                                    { productArrangementCode: 'PA-1', productArrangement: { productCode: 'PHSP' } },
+                                ]),
+                            ]);
+
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
+                            await delay();
+
+                            expect(dialog.productCode).to.equal('PHSP');
+                        });
+
+                        it('clears the previous product code while the new offer lookup is pending', async () => {
+                            service.resolveOfferSelectors.returns([new Promise(() => {})]);
+                            dialog.productCode = 'OLD';
+
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
+                            await delay();
+
+                            expect(dialog.productCode).to.equal('');
+                        });
+
                         it('exposes accessible labels and errors on an empty offer', async () => {
-                            sandbox.stub(dialog, 'tryToCreateFragment').resolves(true);
-
                             await dialog.handleSubmit();
-                            await dialog.updateComplete;
 
-                            const root = dialog.shadowRoot;
-                            const offerButton = root.querySelector('[aria-labelledby="offer-label"] sp-action-button');
-                            expect(root.querySelector('#offer-label').textContent.trim()).to.equal('Offer');
+                            const root = await renderedOfferField();
+                            const offerButton = root.querySelector('[aria-labelledby="label"] sp-action-button');
+                            expect(root.querySelector('#label').textContent.trim()).to.equal('Offer');
                             expect(offerButton.getAttribute('aria-invalid')).to.equal('true');
                             expect(offerButton.classList.contains('invalid')).to.be.true;
-                            expect(offerButton.getAttribute('aria-describedby')).to.equal('offer-error');
-                            expect(root.querySelector('#offer-error').textContent.trim()).to.equal('Select an offer');
+                            expect(offerButton.getAttribute('aria-describedby')).to.equal('error');
+                            expect(root.querySelector('#error').textContent.trim()).to.equal('Select an offer');
                         });
 
                         it('labels the template picker and describes its error', async () => {
@@ -253,10 +313,12 @@
                             dialog.title = '';
 
                             await dialog.handleSubmit();
-                            await dialog.updateComplete;
+                            const offerRoot = await renderedOfferField();
 
-                            for (const id of ['title-error', 'offer-error']) {
-                                const region = dialog.shadowRoot.querySelector(`#${id}`).closest('.field-message');
+                            for (const region of [
+                                dialog.shadowRoot.querySelector('#title-error').closest('.field-message'),
+                                offerRoot.querySelector('#error').closest('.field-message'),
+                            ]) {
                                 expect(region.getAttribute('aria-live')).to.equal('polite');
                             }
                         });
@@ -271,22 +333,16 @@
                         });
 
                         it('keeps the offer button and relabels it once an offer is selected', async () => {
-                            const selectButton = dialog.shadowRoot.querySelector(
-                                '[aria-labelledby="offer-label"] sp-action-button',
-                            );
+                            const offerButton = () =>
+                                dialog.offerField.shadowRoot.querySelector('[aria-labelledby="label"] sp-action-button');
+                            const selectButton = offerButton();
                             expect(selectButton.textContent.trim()).to.equal('Select offer…');
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: { productArrangementCode: 'PA-1' } },
-                                }),
-                            );
+                            selectOffer({ offerSelectorId: 'ABC123', offer: { productArrangementCode: 'PA-1' } });
                             await delay();
-                            await dialog.updateComplete;
+                            await renderedOfferField();
 
-                            const changeButton = dialog.shadowRoot.querySelector(
-                                '[aria-labelledby="offer-label"] sp-action-button',
-                            );
+                            const changeButton = offerButton();
                             expect(changeButton).to.equal(selectButton);
                             expect(changeButton.textContent.trim()).to.equal('Change offer');
                         });
@@ -298,14 +354,17 @@
                         describe('on create', () => {
                             let fragments;
                             let repository;
+                            let tagExists;
 
                             beforeEach(() => {
                                 repository = document.querySelector('mas-repository');
                                 fragments = repository.aem.sites.cf.fragments;
+                                tagExists = sandbox.stub(repository.aem.tags, 'exists').resolves(true);
                                 sandbox.stub(console, 'error');
                                 sandbox.stub(router, 'navigateToFragmentEditor').resolves();
                                 dialog.osi = 'ABC123';
                                 dialog.productArrangementCode = 'ccsn_direct_individual';
+                                dialog.productCode = 'CCSN';
                                 Store.search.set((prev) => ({ ...prev, path: 'sandbox' }));
                                 dialog.template = 'catalog';
                             });
@@ -367,6 +426,20 @@
                                 expect(dialog.shadowRoot.querySelector('#title-error')).to.not.exist;
                             });
 
+                            it('creates the baseline without tags that do not exist and shows no error', async () => {
+                                tagExists.resolves(false);
+                                sandbox.stub(fragments, 'ensureFolderExists').resolves(true);
+                                sandbox
+                                    .stub(fragments, 'getByPath')
+                                    .rejects(Object.assign(new Error('Fragment not found'), { status: 404 }));
+                                const create = sandbox.stub(repository, 'createFragment').resolves({ id: 'baseline-id' });
+
+                                await dialog.handleSubmit();
+
+                                expect(create.firstCall.args[0].tags).to.deep.equal([]);
+                                expect(dialog.errors.offer).to.equal('');
+                            });
+
                             it('creates a Card fragment in the baseline folder', async () => {
                                 sandbox.stub(fragments, 'ensureFolderExists').resolves(true);
                                 sandbox
@@ -385,6 +458,11 @@
                                     title: 'Test Baseline',
                                     name: BASELINE_NAME,
                                     parentPath: '/content/dam/mas/sandbox/en_US/baselines/catalog/ccsn_direct_individual',
+                                    tags: [
+                                        '/content/cq:tags/mas/product_code/ccsn',
+                                        '/content/cq:tags/mas/market_segments/com',
+                                        '/content/cq:tags/mas/product_arrangement_code/ccsn_direct_individual',
+                                    ],
                                     data: {
                                         osi: 'ABC123',
                                         cardTitle: 'Test Baseline',
@@ -520,19 +598,18 @@
 
                             dialog.handleTitleChange('Another Baseline');
                             await dialog.updateComplete;
-
                             expect(dialog.shadowRoot.querySelector('#title-error')).to.not.exist;
                         });
 
                         it('blocks baseline creation without a template', async () => {
                             dialog.osi = 'ABC123';
                             dialog.productArrangementCode = 'PA-123';
-                            const create = sandbox.stub(dialog, 'tryToCreateFragment').resolves(true);
+                            const creation = stubBaselineCreation();
 
                             await dialog.handleSubmit();
                             await dialog.updateComplete;
 
-                            expect(create.called).to.be.false;
+                            expectNoBaselineCreated(creation);
                             expect(dialog.shadowRoot.querySelector('#template-error').textContent.trim()).to.equal(
                                 'Select a template',
                             );
@@ -568,18 +645,24 @@
                         });
 
                         it('shows an offer error after the offer selector closes without a selection', async () => {
-                            sandbox.stub(dialog.osiField, 'handleOpenOfferSelector');
-
-                            dialog.openOfferSelector();
+                            dialog.offerField.openOfferSelector();
                             document.dispatchEvent(new CustomEvent('ost-close'));
-                            await dialog.updateComplete;
 
-                            expect(dialog.osiField.handleOpenOfferSelector.calledOnce).to.be.true;
-                            expect(dialog.offerSelectorOpened).to.be.false;
+                            expect(dialog.offerField.osiField.handleOpenOfferSelector.calledOnce).to.be.true;
                             expect(dialog.touched.osi).to.be.true;
-                            expect(dialog.shadowRoot.querySelector('#offer-error').textContent.trim()).to.equal(
-                                'Select an offer',
+                            expect(await offerErrorText()).to.equal('Select an offer');
+                        });
+
+                        it('ignores an offer selected from another offer selector', async () => {
+                            document.dispatchEvent(
+                                new CustomEvent('ost-offer-select', {
+                                    detail: { offerSelectorId: 'OTHER', offer: { productArrangementCode: 'PA-1' } },
+                                }),
                             );
+                            await delay();
+
+                            expect(dialog.osi).to.equal('');
+                            expect(dialog.productArrangementCode).to.equal('');
                         });
 
                         it('tracks when the card offer selector is opened', async () => {
@@ -610,11 +693,7 @@
                         });
 
                         it('uses the PA code carried by the selected offer without resolving it', async () => {
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: { productArrangementCode: 'PA-OFFER' } },
-                                }),
-                            );
+                            selectOffer({ offerSelectorId: 'ABC123', offer: { productArrangementCode: 'PA-OFFER' } });
                             await delay();
 
                             expect(dialog.productArrangementCode).to.equal('PA-OFFER');
@@ -626,11 +705,7 @@
                                 Promise.resolve([{ productArrangementCode: 'PA-EDU', marketSegments: ['EDU'] }]),
                             ]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: { market_segments: ['COM'] } },
-                                }),
-                            );
+                            selectOffer({ offerSelectorId: 'ABC123', offer: { market_segments: ['COM'] } });
                             await delay();
 
                             expect(dialog.productArrangementCode).to.equal('PA-EDU');
@@ -640,11 +715,7 @@
                         it('shows a missing PA code error when the lookup returns no offers', async () => {
                             service.resolveOfferSelectors.returns([Promise.resolve(undefined)]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', {
-                                    detail: { offerSelectorId: 'ABC123', offer: {} },
-                                }),
-                            );
+                            selectOffer({ offerSelectorId: 'ABC123', offer: {} });
                             await delay();
 
                             expect(dialog.productArrangementCode).to.equal('');
@@ -660,12 +731,8 @@
                                 .onSecondCall()
                                 .returns([Promise.resolve([{ productArrangementCode: 'PA-2' }])]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'FIRST', offer: {} } }),
-                            );
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'SECOND', offer: {} } }),
-                            );
+                            selectOffer({ offerSelectorId: 'FIRST', offer: {} });
+                            selectOffer({ offerSelectorId: 'SECOND', offer: {} });
                             await delay();
                             resolveFirst([{ productArrangementCode: 'PA-1' }]);
                             await delay();
@@ -684,12 +751,8 @@
                                 .onSecondCall()
                                 .returns([Promise.resolve([{ productArrangementCode: 'PA-2' }])]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'FIRST', offer: {} } }),
-                            );
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'SECOND', offer: {} } }),
-                            );
+                            selectOffer({ offerSelectorId: 'FIRST', offer: {} });
+                            selectOffer({ offerSelectorId: 'SECOND', offer: {} });
                             await delay();
                             rejectFirst(new Error('Lookup failed'));
                             await delay();
@@ -707,12 +770,8 @@
                                 .onSecondCall()
                                 .returns([Promise.resolve([{ productArrangementCode: 'PA-1' }])]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'SAME', offer: {} } }),
-                            );
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'SAME', offer: {} } }),
-                            );
+                            selectOffer({ offerSelectorId: 'SAME', offer: {} });
+                            selectOffer({ offerSelectorId: 'SAME', offer: {} });
                             await delay();
                             rejectFirst(new Error('Lookup failed'));
                             await delay();
@@ -725,9 +784,7 @@
                             let resolveFirst;
                             service.resolveOfferSelectors.returns([new Promise((resolve) => (resolveFirst = resolve))]);
 
-                            document.dispatchEvent(
-                                new CustomEvent('ost-offer-select', { detail: { offerSelectorId: 'FIRST', offer: {} } }),
-                            );
+                            selectOffer({ offerSelectorId: 'FIRST', offer: {} });
                             await delay();
                             dialog.close();
                             resolveFirst([{ productArrangementCode: 'PA-1' }]);

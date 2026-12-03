@@ -4,6 +4,7 @@ import { MasRepository } from '../mas-repository.js';
 import '../aem/aem-tag-picker-field.js';
 import { fromAttribute, toAttribute } from '../aem/tag-path-utils.js';
 import Store from '../store.js';
+import router from '../router.js';
 import StoreController from '../reactivity/store-controller.js';
 import ReactiveController from '../reactivity/reactive-controller.js';
 import { FragmentStore } from '../reactivity/fragment-store.js';
@@ -38,7 +39,7 @@ import {
 import { Fragment } from '../aem/fragment.js';
 import { Promotion } from '../aem/promotion.js';
 import '../common/components/mas-items-selector.js';
-import '../common/components/mas-search-and-filters.js';
+import { SELECTION_ENABLED_FILTERS } from '../common/components/mas-search-and-filters.js';
 import '../common/components/mas-grouped-selector.js';
 import '../common/components/mas-region-picker.js';
 import {
@@ -51,7 +52,12 @@ import {
 } from './promotion-countries.js';
 import '../common/components/mas-group-by-select.js';
 import './mas-promotions-items-table.js';
-import { promoVariationColumns, promoVariationCells } from './mas-promotions-items-table.js';
+import {
+    promoVariationColumns,
+    promoVariationCells,
+    groupedVariationColumns,
+    groupedVariationCells,
+} from './mas-promotions-items-table.js';
 import { getItemsSelectionStore, pushItemsSelectionStore, popItemsSelectionStore } from '../common/items-selection-store.js';
 import { showConfirmDialog, renderConfirmDialog } from './confirm-dialog-utils.js';
 import {
@@ -84,14 +90,13 @@ import { COUNTDOWN_RANGE_MESSAGE, countdownDateError } from './countdown-preview
 import './mas-promo-codes-manager.js';
 import { MANAGE_PROMO_CODES_AND_OFFERS_LABEL } from './mas-promo-codes-manager.js';
 import './mas-promotion-duplicate-dialog.js';
+import './mas-promotion-publish-dialog.js';
 import { loadSelectedFragments } from '../common/utils/items-loader.js';
 import { openOfferSelectorTool } from '../rte/ost.js';
 import {
     canPublishPromotionNow,
     canSchedulePromotion,
-    confirmPublishDespiteUnpublishedPromoVariations,
     confirmUnpublishAlongsidePromoVariations,
-    publishPromotionProject,
     unpublishPromotionProject,
     promotionDeleteConfirmMessage,
     PROMOTION_EXPIRED_PUBLISH_MESSAGE,
@@ -101,9 +106,11 @@ import { renderFragmentStatusCell } from '../common/utils/render-utils.js';
 import { clearCaches } from '../../libs/fragment-client.js';
 import { canEditPromotions, canManagePromotions } from '../groups.js';
 import {
+    createPromotionFragment,
     duplicatePromotionProject,
     getAllAttachedPromoVariations,
     getPromotionProjectsForProbe,
+    savePromotionFragment,
 } from './promotions-repository.js';
 
 function getPromotionPickerFragmentLabel(data) {
@@ -135,6 +142,19 @@ const PROMOTION_ITEM_VARIATION_TABS = [VARIATION_TAB_NAME.PROMOTION, VARIATION_T
 const PROMOTION_ITEM_SELECTABLE_TABS = [VARIATION_TAB_NAME.GROUPED];
 const PROMOTION_ITEM_VARIATION_COLUMNS = promoVariationColumns.filter(({ key }) => !['actions', 'relatedPages'].includes(key));
 const PROMOTION_ITEM_VARIATION_CELLS = promoVariationCells.filter((cell) => !['Actions', 'RelatedPages'].includes(cell));
+export const PROMOTION_ITEM_GROUPED_VARIATION_COLUMNS = [
+    { label: '', key: 'select', class: 'table-icon-cell' },
+    ...groupedVariationColumns
+        .filter(({ key }) => !['chevron', 'actions', 'relatedPages'].includes(key))
+        .flatMap((column) =>
+            column.key === 'pznTags'
+                ? [column, { label: 'Promo code', key: 'promoCode', class: 'promo-code-head-cell' }]
+                : [column],
+        ),
+];
+export const PROMOTION_ITEM_GROUPED_VARIATION_CELLS = groupedVariationCells
+    .filter((cell) => !['Actions', 'RelatedPages'].includes(cell))
+    .flatMap((cell) => (cell === 'PersonalizationTags' ? [cell, 'PromoCodeValue'] : [cell]));
 
 const PROMOTION_QUICK_ACTIONS = [
     QUICK_ACTION.SAVE,
@@ -144,11 +164,13 @@ const PROMOTION_QUICK_ACTIONS = [
     QUICK_ACTION.COPY,
     QUICK_ACTION.LINK,
     QUICK_ACTION.LOCK,
+    QUICK_ACTION.HISTORY,
     QUICK_ACTION.DELETE,
 ];
 
 const PROMOTION_QUICK_ACTION_ICON_OVERRIDES = {
     [QUICK_ACTION.SAVE]: { icon: SAVE_SVG, title: 'Save' },
+    [QUICK_ACTION.HISTORY]: { icon: 'sp-icon-history', title: 'Version history' },
     [QUICK_ACTION.DUPLICATE]: { icon: CLONE_SVG, title: 'Duplicate' },
 
     [QUICK_ACTION.PUBLISH]: { icon: PUBLISH_SVG, title: 'Publish' },
@@ -179,6 +201,7 @@ class MasPromotionsEditor extends LitElement {
         promotionItemsLoading: { type: Boolean, state: true },
         promotionPublish: { type: Boolean, state: true },
         promotionPublishAction: { type: String, state: true },
+        promotionPublishError: { state: true },
         duplicateDialogOpen: { type: Boolean, state: true },
         duplicating: { type: Boolean, state: true },
         promotionItemsPickerOpen: { type: Boolean, state: true },
@@ -198,7 +221,6 @@ class MasPromotionsEditor extends LitElement {
     #cardsSnapshot = [];
     #collectionsSnapshot = [];
     #itemsPickerConfirmed = false;
-    #itemClassificationToken = 0;
     #promotionItemsPickerHoldEmptyState = false;
     #duplicateProposedTitle = '';
     #duplicateExistingTitles = [];
@@ -226,6 +248,7 @@ class MasPromotionsEditor extends LitElement {
         this.selectedItemsViewTab = TABLE_TYPE.OFFERS;
         this.promotionPublish = false;
         this.promotionPublishAction = null;
+        this.promotionPublishError = null;
         this.duplicateDialogOpen = false;
         this.duplicating = false;
         this.promotionItemsPickerOpen = false;
@@ -547,15 +570,12 @@ class MasPromotionsEditor extends LitElement {
         } else if (!hasStoredItemSelection) {
             // Optimistic split for instant paint: trust the legacy `collections` field and
             // treat the rest as cards. Writes now merge everything into `fragments`, so this
-            // can be wrong for collections saved into `fragments` — the background refine
-            // below corrects it without blocking first paint (a surface's full collection
-            // catalog must never gate the editor).
+            // can be wrong for collections saved into `fragments` — the cards table flags those
+            // from the fragments it fetches (promotion-collections-detected) and they get
+            // re-bucketed then, without crawling every surface's collection catalog.
             const legacyCollections = new Set(fromCollections);
             Store.promotions.selectedCards.set(allPaths.filter((path) => !legacyCollections.has(path)));
             Store.promotions.selectedCollections.set([...legacyCollections]);
-            // MWPW-204645: correct the optimistic split in the background with a single
-            // bounded collection search per surface (not one GET per attached path).
-            void this.#refinePromotionItemClassification(fromCollections);
         }
 
         const offerValues = f.getField('offers') ? f.getFieldValues('offers') : [];
@@ -572,31 +592,15 @@ class MasPromotionsEditor extends LitElement {
         }
     }
 
-    /**
-     * Corrects the optimistic card/collection split in the background. Issues one bounded
-     * collection-model search per surface (not one GET per attached path) and re-buckets the
-     * live selection, so the editor never blocks first paint on classification and a refine
-     * that is still in flight when the user edits the selection cannot clobber those edits.
-     * @param {string[]} legacyCollectionPaths paths listed in the legacy `collections` field
-     */
-    async #refinePromotionItemClassification(legacyCollectionPaths = []) {
-        if (!this.repository?.getCollectionPathsForSurfaces) return;
-        const token = ++this.#itemClassificationToken;
-        const collectionPaths = await this.repository.getCollectionPathsForSurfaces(this.promotionPickerSurfaces);
-        if (token !== this.#itemClassificationToken) return;
-        const legacy = new Set(legacyCollectionPaths);
-        const isCollection = (path) => collectionPaths.has(path) || legacy.has(path);
-        // Re-bucket the live selection rather than the hydration snapshot, so paths the user
-        // added or removed while the search was in flight are preserved.
-        const livePaths = [
-            ...new Set([...Store.promotions.selectedCards.value, ...Store.promotions.selectedCollections.value]),
-        ];
-        const cards = [];
-        const cols = [];
-        for (const path of livePaths) (isCollection(path) ? cols : cards).push(path);
-        Store.promotions.selectedCards.set(cards);
-        Store.promotions.selectedCollections.set(cols);
-    }
+    // Re-buckets the live selection, so paths the user added or removed meanwhile are preserved.
+    #onPromotionCollectionsDetected = ({ detail: { paths } }) => {
+        const detected = new Set(paths);
+        const cards = Store.promotions.selectedCards.value;
+        const moved = cards.filter((path) => detected.has(path));
+        if (!moved.length) return;
+        Store.promotions.selectedCards.set(cards.filter((path) => !detected.has(path)));
+        Store.promotions.selectedCollections.set([...new Set([...Store.promotions.selectedCollections.value, ...moved])]);
+    };
 
     #ensurePromotionModelFields(promotion) {
         const names = new Set(promotion.fields.map((field) => field.name));
@@ -645,11 +649,39 @@ class MasPromotionsEditor extends LitElement {
     }
 
     async #reloadPromotionFromServer() {
-        const id = this.fragment?.id;
-        if (!id) return;
+        const currentStore = this.fragmentStore;
+        const currentPromotion = currentStore?.get();
+        if (!currentPromotion?.id) return;
+        const lifecycleToken = this.#itemsSelectionStoreToken;
+        let changed;
+        const reactivity = new ReactiveController(
+            this,
+            [
+                currentStore,
+                this.inEdit,
+                this.promotionId,
+                Store.promotions.selectedCards,
+                Store.promotions.selectedCollections,
+                Store.promotions.selectedOffers,
+            ],
+            () => {
+                changed = true;
+            },
+        );
+        changed = false;
         try {
-            const promotion = await this.#fetchPromotionModelById(id);
-            if (!promotion) return;
+            const promotion = await this.#fetchPromotionModelById(currentPromotion.id);
+            if (
+                !promotion ||
+                !this.isConnected ||
+                lifecycleToken !== this.#itemsSelectionStoreToken ||
+                currentStore !== this.fragmentStore ||
+                currentPromotion !== this.fragment ||
+                changed ||
+                this.#promotionPublishOptions.hasUnsavedChanges
+            )
+                return;
+            this.repository.updatePromotionInList(promotion.initialValue);
             this.storeController?.hostDisconnected();
             this.fragmentStore = new FragmentStore(promotion);
             this.storeController = new StoreController(this, this.fragmentStore);
@@ -659,13 +691,36 @@ class MasPromotionsEditor extends LitElement {
         } catch (error) {
             console.error(error);
             showToast('Failed to refresh promotion.', 'negative');
+        } finally {
+            reactivity.hostDisconnected();
+            this.removeController(reactivity);
         }
     }
 
-    async #confirmPublishWithUnpublishedPromoVariations() {
-        return confirmPublishDespiteUnpublishedPromoVariations(this.repository.aem, this.fragment, (title, message, options) =>
-            showConfirmDialog(this, title, message, options),
-        );
+    get promotionPublishDialog() {
+        return this.renderRoot.querySelector('mas-promotion-publish-dialog');
+    }
+
+    #confirmPromotionPublish(event) {
+        if (!this.#checkPermission(canManagePromotions())) {
+            event.preventDefault();
+            return;
+        }
+        if (
+            this.#promotionPublishOptions.hasUnsavedChanges ||
+            event.detail.promotion.id !== this.fragment?.id ||
+            (!canPublishPromotionNow(this.fragment) && !canSchedulePromotion(this.fragment))
+        ) {
+            event.preventDefault();
+            showToast('The promotion changed or can no longer be published. Review it before publishing.', 'negative');
+        }
+    }
+
+    async #onPromotionPublishResult({ detail }) {
+        this.promotionPublishError = detail.error;
+        if (detail.promotion.status === 'accepted' || detail.promotion.status === 'unknown') {
+            await this.#reloadPromotionFromServer();
+        }
     }
 
     get #promotionPublishOptions() {
@@ -676,6 +731,7 @@ class MasPromotionsEditor extends LitElement {
     }
 
     async #publishOrSchedulePromotion() {
+        if (this.promotionPublish || this.isDialogOpen || this.promotionPublishDialog.phase !== 'closed') return;
         if (!this.#checkPermission(canManagePromotions())) return;
         if (!this.fragment?.id || this.isNewPromotion) return;
         if (this.#promotionPublishOptions.hasUnsavedChanges) {
@@ -691,14 +747,11 @@ class MasPromotionsEditor extends LitElement {
             }
             return;
         }
-        const { confirmed, variationPaths, skippedCount } = await this.#confirmPublishWithUnpublishedPromoVariations();
-        if (!confirmed) return;
-        if (!this.#checkPermission(canManagePromotions())) return;
         this.promotionPublish = true;
         this.promotionPublishAction = 'publish';
+        this.promotionPublishError = null;
         try {
-            const ok = await publishPromotionProject(this.repository, this.fragment, variationPaths, skippedCount);
-            if (ok) await this.#reloadPromotionFromServer();
+            await this.promotionPublishDialog.requestPublish(this.repository, this.fragment);
         } finally {
             this.promotionPublish = false;
             this.promotionPublishAction = null;
@@ -706,6 +759,7 @@ class MasPromotionsEditor extends LitElement {
     }
 
     #handlePublishPromotion = async () => {
+        if (this.promotionPublish || this.isDialogOpen || this.promotionPublishDialog.phase !== 'closed') return;
         if (!this.#checkPermission(canManagePromotions())) return;
         const confirmed =
             !this.fragment?.isStaged ||
@@ -960,7 +1014,8 @@ class MasPromotionsEditor extends LitElement {
                 if (tag) await this.#deletePromotionTag(tag);
                 return;
             }
-            const newPromotion = await this.repository.createFragment(
+            const newPromotion = await createPromotionFragment(
+                this.repository,
                 this.#buildPromotionFragmentPayload(this.fragment.getFieldValue('title')),
                 false,
             );
@@ -1045,7 +1100,7 @@ class MasPromotionsEditor extends LitElement {
         showToast('Saving project...');
         let saved;
         try {
-            saved = await this.repository.saveFragment(this.fragmentStore, { withToast: false, refetchEtag: false });
+            saved = await savePromotionFragment(this.repository, this.fragmentStore, { withToast: false, refetchEtag: false });
         } catch (error) {
             showToast(error.message || 'Failed to save project.', 'negative');
             return;
@@ -1228,7 +1283,9 @@ class MasPromotionsEditor extends LitElement {
             disabled.add(QUICK_ACTION.UNPUBLISH);
         }
         if (!this.canEdit) {
-            PROMOTION_QUICK_ACTIONS.forEach((action) => disabled.add(action));
+            for (const action of PROMOTION_QUICK_ACTIONS) {
+                if (action !== QUICK_ACTION.HISTORY || this.loadingPromotion || !this.fragment?.id) disabled.add(action);
+            }
             return disabled;
         }
         const publishOptions = this.#promotionPublishOptions;
@@ -1237,6 +1294,7 @@ class MasPromotionsEditor extends LitElement {
             return disabled;
         }
         if (this.isNewPromotion) {
+            disabled.add(QUICK_ACTION.HISTORY);
             if (this.isCreated) disabled.add(QUICK_ACTION.SAVE);
             disabled.add(QUICK_ACTION.DUPLICATE);
             disabled.add(QUICK_ACTION.PUBLISH);
@@ -1250,6 +1308,7 @@ class MasPromotionsEditor extends LitElement {
             disabled.add(QUICK_ACTION.SAVE);
         }
         if (!this.fragment?.id) {
+            disabled.add(QUICK_ACTION.HISTORY);
             disabled.add(QUICK_ACTION.COPY);
             disabled.add(QUICK_ACTION.LINK);
             disabled.add(QUICK_ACTION.DELETE);
@@ -1498,6 +1557,7 @@ class MasPromotionsEditor extends LitElement {
                 .type=${tab.value}
                 .searchQuery=${tab.value === host.selectedTab ? host.searchQuery : ''}
                 .searchOnly=${false}
+                .enabledFilters=${SELECTION_ENABLED_FILTERS}
                 .promotionSurfaceOptions=${promotionSurfaceOptions}
                 .promotionSurface=${surfacePickerValue ?? ''}
                 .externalProductFilter=${true}
@@ -1528,6 +1588,7 @@ class MasPromotionsEditor extends LitElement {
                 .getDisplayName=${host.getDisplayName}
                 .renderFragmentStatusCell=${host.renderFragmentStatusCell}
                 @view-only-loading-change=${this.#onPromotionItemsLoadingChange}
+                @promotion-collections-detected=${this.#onPromotionCollectionsDetected}
                 @group-by-cancel=${() => (this.promotionGroupBy = GROUP_BY.NONE)}
                 @show-toast=${(e) => host.openToast(e.detail.text, e.detail.variant)}
                 @promotion-offer-removed=${() =>
@@ -1835,6 +1896,8 @@ class MasPromotionsEditor extends LitElement {
                     .selectableTabs=${PROMOTION_ITEM_SELECTABLE_TABS}
                     .variationColumns=${PROMOTION_ITEM_VARIATION_COLUMNS}
                     .variationCells=${PROMOTION_ITEM_VARIATION_CELLS}
+                    .groupedVariationColumns=${PROMOTION_ITEM_GROUPED_VARIATION_COLUMNS}
+                    .groupedVariationCells=${PROMOTION_ITEM_GROUPED_VARIATION_CELLS}
                     .hideVariationExpand=${true}
                     .restrictImportSurface=${this.promotionPickerSurfaces}
                     .validateImportFragment=${this.#validatePromotionImportFragment}
@@ -1900,7 +1963,7 @@ class MasPromotionsEditor extends LitElement {
                       <sp-progress-circle label="Duplicating project" indeterminate size="l"></sp-progress-circle>
                   </div>`
                 : nothing}
-            ${this.promotionPublish
+            ${this.promotionPublish && this.promotionPublishAction !== 'publish'
                 ? html`<div class="publishing-overlay">
                       <sp-progress-circle
                           label=${this.promotionPublishAction === 'unpublish' ? 'Unpublishing project' : 'Publishing project'}
@@ -1918,8 +1981,15 @@ class MasPromotionsEditor extends LitElement {
                     this.duplicateDialogOpen = false;
                 }}
             ></mas-promotion-duplicate-dialog>
+            <mas-promotion-publish-dialog
+                @promotion-publish-confirm=${this.#confirmPromotionPublish}
+                @promotion-publish-result=${this.#onPromotionPublishResult}
+            ></mas-promotion-publish-dialog>
             <div class="page-container">
                 ${this.renderValidationBanner()}
+                ${this.promotionPublishError
+                    ? html`<div class="fragment-validation-banner" role="alert">${this.promotionPublishError}</div>`
+                    : nothing}
                 <div class="promotions-form-header">
                     <h1>${this.isNewPromotion ? 'Create new promotion project' : 'Edit promotion project'}</h1>
                 </div>
@@ -2205,6 +2275,7 @@ class MasPromotionsEditor extends LitElement {
                       @copy=${this.#handleCopyPromotionLink}
                       @link=${this.#handleCopyVariationsList}
                       @lock=${this.#handleLockPromotion}
+                      @history=${router.navigateToPage(PAGE_NAMES.PROMOTIONS_HISTORY)}
                       @delete=${this.#handleDeletePromotion}
                   ></mas-quick-actions>`
                 : nothing}

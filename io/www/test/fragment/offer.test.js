@@ -3,8 +3,10 @@ import sinon from 'sinon';
 import zlib from 'zlib';
 import { main as action, resetCache } from '../../src/fragment/pipeline.js';
 import { clearSettingsCache } from '../../src/fragment/transformers/settings.js';
+import { clearPromoCache } from '../../src/fragment/transformers/promotions.js';
 import {
     clearBaselineCache,
+    isOfferId,
     offersUrl,
     resolveOfferInfos,
     transformer as offerTransformer,
@@ -55,6 +57,11 @@ const EDU_BASELINE = {
     model: CARD_MODEL,
     fields: { cardTitle: 'Photoshop for students', eduNote: 'Students & teachers', variations: ['some-edu-variation'] },
 };
+
+const OFFER_ID = '257E1D82082387D152029F93C1030624';
+const AOS = { AOS_URL: 'https://aos.example/offers', AOS_API_KEY: 'aos-key' };
+const aosUrl = (offerId = OFFER_ID) => `https://aos.example/offers/${offerId}?country=US&landscape=PUBLISHED`;
+const AOS_EDU_OFFER = [{ offer_id: OFFER_ID, product_arrangement_code: PA, market_segments: ['EDU'] }];
 
 const PLANS_FOLDER = '/content/dam/mas/sandbox/en_US/baselines/plans';
 const listing = (folder, cursor) => `${ODIN}/?path=${folder}&limit=50${cursor ? `&cursor=${cursor}` : ''}`;
@@ -111,11 +118,27 @@ async function getFragment(params) {
     return { ...response, body };
 }
 
+describe('isOfferId', () => {
+    const cases = [
+        ['257E1D82082387D152029F93C1030624', true],
+        ['257E1D82082387D152029F93C103062', false],
+        ['257E1D82082387D152029F93C10306245', false],
+        ['257e1d82082387d152029f93c1030624', false],
+        ['257E1D82082387D152029F93C103062G', false],
+        [OSI, false],
+        [undefined, false],
+    ];
+    for (const [offer, expected] of cases) {
+        it(`${offer} -> ${expected}`, () => expect(isOfferId(offer)).to.equal(expected));
+    }
+});
+
 describe('offer transformer', () => {
     beforeEach(() => {
         state = new MockState();
         fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() => createResponse(404, { detail: 'Not Found' }, 'Not Found'));
         clearSettingsCache();
+        clearPromoCache();
         clearBaselineCache();
         resetCache();
     });
@@ -212,6 +235,103 @@ describe('offer transformer', () => {
             expect(body.fields.osi).to.equal(OSI);
             expect(body.wcs.prod[`${OSI}-us-mult`]).to.deep.equal(RESOLVED_OFFERS);
             expect(wcsCalls()).to.have.length(1);
+        });
+
+        describe('with an offer id', () => {
+            const request = (offer = OFFER_ID) =>
+                getFragment({ offer, template: 'plans', surface: 'sandbox', locale: 'en_US', ...AOS });
+
+            it('selects baselines from the AOS offer, the main body osi driving prices', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+                const { statusCode, body } = await request();
+                expect(statusCode).to.equal(200);
+                expect(body.id).to.equal('edu-baseline-id');
+                expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
+                expect(body.offerBaselineId).to.equal('offer-baseline-id');
+                expect(body.fields.osi).not.to.equal(OFFER_ID);
+                expect(body.fields.eduNote).to.equal('Students & teachers');
+                expect(wcsCalls(OFFER_ID)).to.have.length(0);
+                resetCache();
+                await request();
+                const aosCalls = fetchStub.getCalls().filter(({ args: [url] }) => url === aosUrl());
+                expect(aosCalls).to.have.length(1);
+                // the api key is a header, out of the logged url & cache key
+                expect(aosCalls[0].args[1].headers['x-api-key']).to.equal('aos-key');
+            });
+
+            it('returns 404 for an unknown offer id, looked up again once published', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(404, { status: 404 }, 'Not Found'));
+                expect((await request()).statusCode).to.equal(404);
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+                const now = Date.now();
+                const clock = sinon.stub(Date, 'now').returns(now + 2 * 60 * 1000);
+                try {
+                    resetCache();
+                    // the expired 404 is served once while it is looked up again in the background
+                    expect((await request()).statusCode).to.equal(404);
+                    await new Promise((resolve) => setTimeout(resolve, 10));
+                    resetCache();
+                    const { statusCode, body } = await request();
+                    expect(statusCode).to.equal(200);
+                    expect(body.id).to.equal('edu-baseline-id');
+                } finally {
+                    clock.restore();
+                }
+            });
+
+            it('returns 404 when AOS has no such offer in a 200', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, []));
+                expect((await request()).statusCode).to.equal(404);
+            });
+
+            it('returns 503 when AOS answers a 200 that is not a list of offers', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, { offer_id: OFFER_ID }));
+                expect((await request()).statusCode).to.equal(503);
+            });
+
+            it('selects the baselines without segment of an offer without market segment', async () => {
+                mockOdin();
+                fetchStub
+                    .withArgs(aosUrl())
+                    .returns(createResponse(200, [{ offer_id: OFFER_ID, product_arrangement_code: PA }]));
+                const { statusCode, body } = await request();
+                expect(statusCode).to.equal(200);
+                expect(body.id).to.equal('fragment-baseline-id');
+                expect(body.offerBaselineId).to.equal('offer-baseline-id');
+                expect(body.fields.eduNote).to.be.undefined;
+            });
+
+            it('never logs the AOS api key', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+                const logs = [sinon.spy(console, 'log'), sinon.spy(console, 'info'), sinon.spy(console, 'error')];
+                try {
+                    await request();
+                    const logged = logs.flatMap(({ args }) => args.flat().map(String)).join('\n');
+                    expect(logged).to.include('starting request pipeline');
+                    expect(logged).not.to.include(AOS.AOS_API_KEY);
+                } finally {
+                    logs.forEach((spy) => spy.restore());
+                }
+            });
+
+            it('returns 503 when AOS fails or is not configured', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(500, {}, 'Internal Server Error'));
+                expect((await request()).statusCode).to.equal(503);
+                resetCache();
+                const { statusCode } = await getFragment({
+                    offer: OFFER_ID,
+                    template: 'plans',
+                    surface: 'sandbox',
+                    locale: 'en_US',
+                });
+                expect(statusCode).to.equal(503);
+            });
         });
 
         it('only maps the MCS fields an offer baseline has', async () => {
@@ -354,7 +474,7 @@ describe('offer transformer', () => {
             expect(body.fields.mnemonicIcon).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.mnemonicIcon);
             expect(body.fields.mnemonicAlt).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.mnemonicAlt);
             expect(body.fields.osi).to.equal(OSI);
-            expect(body.fields.variations).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.variations);
+            expect(body.fields).not.to.have.property('variations');
             expect(wcsCalls()).to.have.length(1);
         });
 
@@ -370,7 +490,64 @@ describe('offer transformer', () => {
             // the fragment's own icons win over the offer baseline's, and so does their alt text
             expect(body.fields.mnemonicIcon).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.mnemonicIcon);
             expect(body.fields.mnemonicAlt).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.mnemonicAlt);
-            expect(body.fields.variations).to.deep.equal(FRAGMENT_RESPONSE_EN.fields.variations);
+            expect(body.fields).not.to.have.property('variations');
+        });
+
+        it('layers the baselines of an offer id, keeping the fragment osi', async () => {
+            mockOdin();
+            fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+            const { statusCode, body } = await getFragment({
+                id: 'some-en-us-fragment',
+                offer: OFFER_ID,
+                template: 'plans',
+                locale: 'en_US',
+                ...AOS,
+            });
+            expect(statusCode).to.equal(200);
+            expect(body.fragmentBaselineId).to.equal('fragment-baseline-id');
+            expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
+            expect(body.fields.osi).to.equal(FRAGMENT_RESPONSE_EN.fields.osi);
+        });
+
+        it('rebuilds a response whose offer id failed to resolve once AOS recovers', async () => {
+            mockOdin();
+            fetchStub
+                .withArgs(`${ODIN}/?path=/content/dam/mas/promotions&limit=50`)
+                .returns(createResponse(200, { items: [] }));
+            fetchStub.withArgs(aosUrl()).returns(createResponse(500, {}, 'Internal Server Error'));
+            const params = { id: 'some-en-us-fragment', offer: OFFER_ID, template: 'plans', locale: 'en_US', ...AOS };
+            const failed = await getFragment(params);
+            expect(failed.statusCode).to.equal(200);
+            expect(failed.body.fragmentBaselineId).to.be.undefined;
+            fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+            // the degraded response was not stored: the same request is rebuilt
+            const { body } = await getFragment(params);
+            expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
+        });
+
+        it('rebuilds a response whose offer id was not published yet once it is', async () => {
+            mockOdin();
+            fetchStub
+                .withArgs(`${ODIN}/?path=/content/dam/mas/promotions&limit=50`)
+                .returns(createResponse(200, { items: [] }));
+            fetchStub.withArgs(aosUrl()).returns(createResponse(404, { status: 404 }, 'Not Found'));
+            const params = { id: 'some-en-us-fragment', offer: OFFER_ID, template: 'plans', locale: 'en_US', ...AOS };
+            const missing = await getFragment(params);
+            expect(missing.statusCode).to.equal(200);
+            expect(missing.body.fragmentBaselineId).to.be.undefined;
+            fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+            clearBaselineCache();
+            // the response without baselines was not stored: the same request is rebuilt
+            const { body } = await getFragment(params);
+            expect(body.fragmentSegmentBaselineId).to.equal('edu-baseline-id');
+        });
+
+        it('skips baselines when an offer id does not resolve', async () => {
+            mockOdin();
+            const { statusCode, body } = await getFragment({ id: 'some-en-us-fragment', offer: OFFER_ID, locale: 'en_US' });
+            expect(statusCode).to.equal(200);
+            expect(body.offerBaselineId).to.be.undefined;
+            expect(body.fields.osi).to.equal(FRAGMENT_RESPONSE_EN.fields.osi);
         });
 
         it("resolves the fragment's own osi when only a template is requested", async () => {
@@ -508,7 +685,7 @@ describe('offer transformer', () => {
             id: 'collection-id',
             path: '/content/dam/mas/sandbox/en_US/my-collection',
             model: { id: COLLECTION_MODEL_ID },
-            fields: { enableBaselines: true, cards: ['card-1', 'card-2', 'card-3', 'card-4'] },
+            fields: { enableBaselines: true, cards: ['card-1', 'card-2', 'card-3', 'card-4', 'missing-card'] },
             references: {
                 'card-1': card('card-1', { variant: 'plans', osi: OSI, cardTitle: 'own title' }),
                 'card-2': card('card-2', { variant: 'plans', osi: OSI }),
@@ -562,6 +739,75 @@ describe('offer transformer', () => {
             expect(callsTo(offersUrl('en_US'))).to.have.length(1);
         });
 
+        it('prefetches baseline offers for cards introduced by the selected collection promo', async () => {
+            const collection = {
+                ...COLLECTION,
+                fields: { enableBaselines: true, cards: ['card-1'] },
+                references: { 'card-1': COLLECTION.references['card-1'] },
+                referencesTree: [{ fieldName: 'cards', identifier: 'card-1', referencesTree: [] }],
+            };
+            const variation = {
+                id: 'promo-collection',
+                path: '/content/dam/mas/sandbox/en_US/promotions/black-friday/my-collection',
+                model: { id: COLLECTION_MODEL_ID },
+                fields: { cards: ['promo-card'] },
+            };
+            fetchStub.withArgs(`${ODIN}/collection-id?references=all-hydrated`).returns(createResponse(200, collection));
+            fetchStub.withArgs(listing('/content/dam/mas/promotions')).returns(
+                createResponse(200, {
+                    items: [
+                        {
+                            id: 'proj-1',
+                            path: '/content/dam/mas/promotions/black-friday',
+                            fields: {
+                                surfaces: ['sandbox'],
+                                startDate: '2020-01-01T00:00:00Z',
+                                endDate: '2099-12-31T23:59:59Z',
+                                tags: ['mas:promotion/black-friday'],
+                            },
+                        },
+                    ],
+                }),
+            );
+            fetchStub.withArgs(`${ODIN}/proj-1?references=all-hydrated`).returns(
+                createResponse(200, {
+                    fields: { fragments: [collection.id], promoCode: 'PROMO10', offers: [], title: null },
+                    references: {
+                        [collection.id]: {
+                            type: 'content-fragment',
+                            value: { id: collection.id, path: collection.path, fields: {} },
+                        },
+                    },
+                }),
+            );
+            fetchStub
+                .withArgs(listing('/content/dam/mas/sandbox/en_US/promotions/black-friday'))
+                .returns(createResponse(200, { items: [variation] }));
+            fetchStub.withArgs(`${ODIN}/${variation.id}?references=all-hydrated`).returns(
+                createResponse(200, {
+                    ...variation,
+                    references: {
+                        'promo-card': card('promo-card', {
+                            variant: 'mini',
+                            osi: OTHER_OSI,
+                            promoCode: 'COLLECTION-PROMO',
+                            prices: `<span data-wcs-osi="${OTHER_OSI}"></span>`,
+                        }),
+                    },
+                    referencesTree: [{ fieldName: 'cards', identifier: 'promo-card', referencesTree: [] }],
+                }),
+            );
+
+            const { statusCode, body } = await getFragment({ id: collection.id, locale: 'en_US' });
+
+            expect(statusCode).to.equal(200);
+            expect(body.references).to.have.all.keys('promo-card');
+            expect(body.references['promo-card'].value.offerBaselineId).to.equal(OFFER_BASELINE.id);
+            expect(wcsCalls()).to.have.length(0);
+            expect(wcsCalls(OTHER_OSI)).to.have.length(1);
+            expect(body.wcs.prod).to.have.all.keys(`${OTHER_OSI}-us-mult-collection-promo`);
+        });
+
         it('looks up baselines of cards a variation brings, even without references tree entry', async () => {
             const collection = {
                 ...COLLECTION,
@@ -585,11 +831,61 @@ describe('offer transformer', () => {
                 ],
             };
             fetchStub.withArgs(`${ODIN}/collection-id?references=all-hydrated`).returns(createResponse(200, collection));
-            const { statusCode } = await getFragment({ id: 'collection-id', locale: 'en_US' });
+            const { statusCode } = await getFragment({ id: 'collection-id', locale: 'en_BE' });
             expect(statusCode).to.equal(200);
             expect(callsTo(MINI_LISTING)).to.have.length(1);
             expect(callsTo(listing(PLANS_FOLDER))).to.have.length(1);
         });
+
+        for (const [country, pzn, expectedCalls] of [
+            ['US', undefined, 0],
+            ['BE', undefined, 1],
+            ['US', 'country/BE', 0],
+        ]) {
+            it(`only prefetches offers from the matching grouped collection for ${country}${pzn ? ' with invalid pzn' : ''}`, async () => {
+                const collection = {
+                    ...COLLECTION,
+                    fields: { enableBaselines: true, cards: ['card-1'], variations: ['grouped'] },
+                    references: {
+                        'card-1': COLLECTION.references['card-1'],
+                        'card-5': card('card-5', {
+                            variant: 'mini',
+                            osi: OTHER_OSI,
+                            promoCode: 'GROUPED-PROMO',
+                        }),
+                        nested: {
+                            type: 'content-fragment',
+                            value: {
+                                id: 'nested',
+                                path: '/content/dam/mas/sandbox/en_US/nested',
+                                fields: { cards: ['card-5'] },
+                            },
+                        },
+                        grouped: {
+                            type: 'content-fragment',
+                            value: {
+                                id: 'grouped',
+                                path: '/content/dam/mas/sandbox/en_US/my-collection/pzn/be',
+                                fields: {
+                                    cards: ['card-1'],
+                                    collections: ['nested'],
+                                    pznTags: ['mas:pzn/country/BE'],
+                                },
+                            },
+                        },
+                    },
+                    referencesTree: [{ fieldName: 'cards', identifier: 'card-1', referencesTree: [] }],
+                };
+                fetchStub.withArgs(`${ODIN}/collection-id?references=all-hydrated`).returns(createResponse(200, collection));
+
+                const { statusCode, body } = await getFragment({ id: 'collection-id', locale: 'en_US', country, pzn });
+
+                expect(statusCode).to.equal(200);
+                expect(wcsCalls(OTHER_OSI)).to.have.length(expectedCalls);
+                expect(callsTo(MINI_LISTING)).to.have.length(expectedCalls);
+                expect(Object.keys(body.wcs.prod).filter((key) => key.includes('grouped-promo'))).to.have.length(expectedCalls);
+            });
+        }
 
         it('retries offer baselines that failed to load on the next request', async () => {
             fetchStub.withArgs(offersUrl('en_US')).returns(createResponse(500, { detail: 'boom' }, 'Internal Server Error'));
@@ -598,6 +894,7 @@ describe('offer transformer', () => {
             expect(failed.body.references['card-3'].value.offerBaselineId).to.be.undefined;
             expect(failed.body.references['card-2'].value.fragmentBaselineId).to.equal('fragment-baseline-id');
             fetchStub.withArgs(offersUrl('en_US')).returns(createResponse(200, { [PA]: OFFER_BASELINE }));
+            // the degraded response was not stored: the same request is rebuilt
             const { body } = await getFragment({ id: 'collection-id', locale: 'en_US' });
             expect(body.references['card-3'].value.offerBaselineId).to.equal('offer-baseline-id');
         });

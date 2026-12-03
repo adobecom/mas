@@ -9,6 +9,7 @@ import {
 import { Defaults } from '../src/defaults.js';
 import { Env } from '../src/constants.js';
 import {
+    getAupSelectValue,
     getLocaleSettings,
     getPreviewSurface,
     getSettings,
@@ -94,6 +95,7 @@ describe('getSettings', () => {
                 'https://14257-merchatscale-axel.adobeioruntime.net/api/v1/web/MerchAtScale',
             env: 'STAGE',
             wcsURL: WCS_STAGE_URL,
+            orion: false,
             hasExplicitCountry: false,
         });
     });
@@ -104,6 +106,118 @@ describe('getSettings', () => {
         window.history.replaceState({}, '', url.toString());
         const settings = getSettings({}, mockService);
         expect(settings.masIOUrl).to.equal('https://www.adobe.com/mas/io');
+    });
+
+    describe('Orion offer selection', () => {
+        let meta;
+        let baseHref;
+        const config = { commerce: { allowOverride: 'true' } };
+
+        beforeEach(() => {
+            const url = new URL(href);
+            url.search = '';
+            baseHref = url.href;
+            meta = document.createElement('meta');
+            meta.name = 'mas.orion';
+            document.head.append(meta);
+            window.history.replaceState(
+                {},
+                '',
+                `${baseHref}?commerce.env=stage`,
+            );
+        });
+
+        afterEach(() => {
+            meta.remove();
+        });
+
+        for (const value of ['on', 'true', 'ON', 'True', 'oN', 'tRuE']) {
+            it(`enables Orion through "${value}" metadata on stage`, () => {
+                meta.content = value;
+                expect(getSettings(config, mockService).orion).to.be.true;
+            });
+
+            it(`enables Orion through "${value}" query parameter on stage`, () => {
+                window.history.replaceState(
+                    {},
+                    '',
+                    `${baseHref}?commerce.env=stage&mas.orion=${value}`,
+                );
+                expect(getSettings(config, mockService).orion).to.be.true;
+            });
+        }
+
+        for (const value of ['off', 'false', '', 'other']) {
+            it(`does not enable Orion through "${value}"`, () => {
+                meta.content = value;
+                expect(getSettings(config, mockService).orion).not.to.be.true;
+            });
+        }
+
+        for (const value of ['off', 'OFF', 'FaLsE', '']) {
+            it(`lets "${value}" query parameter override enabled metadata`, () => {
+                meta.content = 'ON';
+                window.history.replaceState(
+                    {},
+                    '',
+                    `${baseHref}?commerce.env=stage&mas.orion=${value}`,
+                );
+                expect(getSettings(config, mockService).orion).not.to.be.true;
+            });
+        }
+
+        it('supports kebab-case metadata used by existing parameter helpers', () => {
+            meta.name = 'mas-orion';
+            meta.content = 'true';
+            expect(getSettings(config, mockService).orion).to.be.true;
+        });
+
+        for (const value of ['true', 'ON', 'True']) {
+            it(`enables Orion in production through "${value}"`, () => {
+                meta.content = value;
+                window.history.replaceState(
+                    {},
+                    '',
+                    `${baseHref}?mas.orion=${value}`,
+                );
+                expect(getSettings(config, mockService).orion).to.be.true;
+            });
+        }
+
+        it('respects the existing commerce environment override permission', () => {
+            meta.content = 'on';
+            const settings = getSettings({}, mockService);
+            expect(settings.env).to.equal(Env.PRODUCTION);
+            expect(settings.orion).to.be.true;
+        });
+
+        it('defaults stage to explicit legacy selection', () => {
+            meta.remove();
+            expect(getSettings(config, mockService).orion).to.be.false;
+        });
+
+        for (const value of ['off', 'false', 'OFF', 'FaLsE']) {
+            it(`selects legacy in production through "${value}" metadata`, () => {
+                meta.content = value;
+                window.history.replaceState({}, '', baseHref);
+                expect(getSettings(config, mockService).orion).to.be.false;
+            });
+        }
+
+        for (const value of ['', 'other']) {
+            it(`preserves the production WCS default for "${value}"`, () => {
+                meta.content = value;
+                window.history.replaceState({}, '', baseHref);
+                expect(getSettings(config, mockService)).not.to.have.property(
+                    'orion',
+                );
+            });
+        }
+
+        it('does not enable Orion from session storage', () => {
+            window.sessionStorage.setItem('mas.orion', 'true');
+            expect(getSettings(config, mockService).orion).not.to.be.true;
+        });
     });
 
     describe('aupSelect', () => {
@@ -147,6 +261,47 @@ describe('getSettings', () => {
                 expect(getSettings({}, mockService).aupSelect).to.be.false;
             });
         }
+
+        describe('getAupSelectValue', () => {
+            let href;
+            const service = (value) => ({
+                getAttribute: (name) => (name === 'aup-select' ? value : null),
+            });
+
+            beforeEach(() => {
+                href = window.location.href;
+                const url = new URL(href);
+                url.searchParams.delete('aup-select');
+                window.history.replaceState({}, '', url.toString());
+            });
+
+            afterEach(() => {
+                window.history.replaceState({}, '', href);
+            });
+
+            it('falls back to the service aup-select attribute', () => {
+                expect(getAupSelectValue(service('on'))).to.equal('on');
+                expect(getAupSelectValue(service('enabled'))).to.equal(
+                    'enabled',
+                );
+            });
+
+            it('prefers the aup-select query parameter over the attribute', () => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('aup-select', 'enabled');
+                window.history.replaceState({}, '', url.toString());
+                expect(getAupSelectValue(service('on'))).to.equal('enabled');
+            });
+
+            it('prefers the aup-select query parameter over metadata', () => {
+                meta.content = 'on';
+                document.head.append(meta);
+                const url = new URL(window.location.href);
+                url.searchParams.set('aup-select', 'enabled');
+                window.history.replaceState({}, '', url.toString());
+                expect(getAupSelectValue(service(null))).to.equal('enabled');
+            });
+        });
     });
 
     it('uses document metadata and storage', () => {
@@ -185,6 +340,7 @@ describe('getSettings', () => {
             wcsApiKey,
             wcsURL: WCS_STAGE_URL,
             landscape: Landscape.DRAFT,
+            orion: false,
             hasExplicitCountry: true,
         });
         window.sessionStorage.removeItem(PARAM_ENV);

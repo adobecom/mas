@@ -29,9 +29,30 @@
 <p>This custom element renders a checkout link supporting most of the features documented at <a href="https://wiki.corp.adobe.com/pages/viewpage.action?spaceKey=businessservices&amp;title=UCv3+Link+Creation+Guide.">https://wiki.corp.adobe.com/pages/viewpage.action?spaceKey=businessservices&amp;title=UCv3+Link+Creation+Guide.</a><br>
 Sometimes a checkout-link can be also referred as placeholder, as it can be used as an inline link resolving at runtime.<br>
 The term placeholder will be deprecated and it is recommended to refer as <strong>checkout-link custom element</strong> going forward.</p>
-<p>Behind the scene, it uses <a href="https://git.corp.adobe.com/PandoraUI/commerce-core">https://git.corp.adobe.com/PandoraUI/commerce-core</a> to generate the checkout url.</p>
+<p>Checkout URL construction and try/buy intent resolution use the shared source files in the repository-root <code>checkout/</code> folder.</p>
 <p>It requires an Offer Selector ID to retrieve the offer details from WCS.</p>
 <p>See <a href="mas.html#terminology">MAS</a> to learn more.</p>
+<h3 id="shared-checkout-source" tabindex="-1">Shared checkout source <a class="header-anchor" href="#shared-checkout-source" href="#shared-checkout-source" title="Permalink to this heading">#</a></h3>
+<p>The shared files run in Node and browsers without runtime dependencies or DOM access. Import them directly by relative path; there is no shared checkout package or workspace. For example, from <code>web-components/src/</code>:</p>
+<pre><code class="hljs language-js"><span class="hljs-keyword">import</span> { buildCheckoutUrl } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;../../checkout/src/buildCheckoutUrl.js&#x27;</span>;
+<span class="hljs-keyword">import</span> { resolveCheckoutData, resolveCheckoutIntent } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;../../checkout/src/checkout.js&#x27;</span>;
+
+<span class="hljs-keyword">const</span> data = <span class="hljs-title function_">resolveCheckoutData</span>(resolvedOffers, normalizedOptions, {
+    <span class="hljs-attr">env</span>: <span class="hljs-string">&#x27;PRODUCTION&#x27;</span>,
+    <span class="hljs-attr">landscape</span>: <span class="hljs-string">&#x27;PUBLISHED&#x27;</span>,
+    <span class="hljs-attr">is3in1</span>: <span class="hljs-literal">false</span>,
+    <span class="hljs-attr">context</span>: <span class="hljs-string">&#x27;fp&#x27;</span>,
+});
+<span class="hljs-keyword">const</span> url = <span class="hljs-title function_">buildCheckoutUrl</span>(data, {
+    <span class="hljs-attr">search</span>: <span class="hljs-string">&#x27;?sdid=example&#x27;</span>,
+    <span class="hljs-attr">pathnames</span>: [<span class="hljs-string">&#x27;/us/products/example&#x27;</span>],
+});
+<span class="hljs-keyword">const</span> intent = <span class="hljs-title function_">resolveCheckoutIntent</span>(resolvedOffers[<span class="hljs-number">0</span>]);
+</code></pre>
+<p>Callers supply non-empty resolved offers and normalized options, including <code>checkoutClientId</code>, <code>checkoutWorkflowStep</code>, <code>country</code>, <code>language</code>, and a <code>quantity</code> array. The first offer is primary; its quantity applies to all URL items. Existing extra-option precedence is preserved, including <code>env</code> supplied in normalized options. <code>resolveCheckoutIntent</code> returns <code>try</code> for a primary <code>TRIAL</code> offer and <code>buy</code> otherwise.</p>
+<p><code>buildCheckoutUrl</code> also accepts already-resolved checkout data directly (<code>env</code>, <code>workflowStep</code>, <code>clientId</code>, <code>country</code>, and <code>items</code> for workflows other than segmentation and team-upgrade plans). It retains required-field errors and returns a URL string.</p>
+<p>The optional second argument is explicit page context. Only allowlisted search parameters are forwarded, with the same precedence and sanitation as browser checkout. A TW or HK traditional-Chinese pathname, including a supplied parent pathname, sets top-level and per-item checkout language to <code>zh-Hant</code>. Omit page context to avoid page-derived query or language changes.</p>
+<p>Web-components keep their existing APIs and collect page, parent-frame, iframe, meta-tag and service/provider state before calling the shared code. Custom checkout action URLs still receive the page-locale adjustment. Offer fetching, AUP SDK requests and launches, click handlers, and modal lifecycle remain browser-owned. Server pipeline wiring is a separate follow-up; this extraction does not enable server-side rendering.</p>
 <h3 id="example" tabindex="-1">Example <a class="header-anchor" href="#example" href="#example" title="Permalink to this heading">#</a></h3>
 <pre><code class="hljs demo language-html"><span class="hljs-tag">&lt;<span class="hljs-name">a</span>
     <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;#&quot;</span>
@@ -60,6 +81,46 @@ The term placeholder will be deprecated and it is recommended to refer as <stron
 <p>Downloads, modified link clicks, and links targeting another browsing context retain the existing action. If the SDK is unavailable, reports no matching workflow, or launch fails, M@S invokes the saved checkout action once. Workflow completion or cancellation does not trigger fallback. Repeated AUP-eligible checkout clicks are suppressed until the SDK reports workflow exit; clicks that bypass AUP retain their existing behavior. Errors from the saved checkout action are logged without retrying it.</p>
 <p>The original link URL and click event remain available to the host’s analytics. This also applies to headless CTAs after their <code>mas-field</code> wrapper is removed.</p>
 <p>On cancellation, M@S uses the SDK’s <code>System/AppClosed</code> cart report to synchronize the originating card’s addon and quantity. Only products matching that card’s main offer and authored addon are applied. Product identity comes from resolved offer data, so hash-based host actions and checkout URLs without <code>pa</code> can synchronize. If addon offer data is unavailable, the card retains its current state. Cart synchronization errors do not trigger checkout fallback. Host and SDK default message handlers remain in the delegation chain. Addon presentation in Select (<code>showaddon</code>: <code>off</code>, <code>checkbox</code>, or <code>toggle</code>) remains controlled by the experience campaign; it does not preselect the card’s addon.</p>
+<h2 id="checkout-attribution" tabindex="-1">Checkout attribution <a class="header-anchor" href="#checkout-attribution" href="#checkout-attribution" title="Permalink to this heading">#</a></h2>
+<p>AUP SDK launches (<code>aup-select</code> enabled) add <code>params.via = &lt;pageId&gt;|&lt;bucket&gt;</code> (for example <code>cc-plans|ch1</code>) for A/B/C cohort analysis. The platform turns it into <code>scid</code> for Unified Checkout. The bucket is <code>ch1</code> for <code>aup-select=on</code> (3-in-1 in the AUP iframe) and <code>ch2</code> for any other enabling value (Select). Checkout URLs built by M@S (control) are unchanged.</p>
+<p>A page can set its own value with a checkout provider:</p>
+<pre><code class="hljs language-js">service.<span class="hljs-property">providers</span>.<span class="hljs-title function_">checkout</span>(<span class="hljs-function">(<span class="hljs-params">element, options</span>) =&gt;</span> {
+    options.<span class="hljs-property">via</span> = <span class="hljs-string">&#x27;pricing|ch1&#x27;</span>;
+});
+</code></pre>
+<p>A single link can set it with <code>data-extra-options='{&quot;via&quot;:&quot;cc-plans|ch1&quot;}'</code>. Non-AUP checkout URLs accept an authored <code>scid</code> the same way: <code>data-extra-options='{&quot;scid&quot;:&quot;creative|cc-plans|ctl&quot;}'</code>.</p>
+<p>The page ID has at most 12 characters from <code>[a-z0-9-]</code> and is the same in every locale. M@S derives it from the path. It drops leading locale segments (such as <code>fr</code>, <code>jp</code>, <code>la</code>, <code>ch_de</code>), file extensions and a trailing <code>index</code>. It keeps up to 6 segments, splits the 12 characters (minus hyphens between segments) as evenly as possible across them, and joins the slices with <code>-</code>. The site root is <code>home</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Page ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/acrobat/free-trial-download.html</code></td>
+<td><code>acroba-free</code></td>
+</tr>
+<tr>
+<td><code>/fr/products/photoshop.html</code></td>
+<td><code>produc-photo</code></td>
+</tr>
+<tr>
+<td><code>/creativecloud/plans.html</code></td>
+<td><code>creati-plans</code></td>
+</tr>
+<tr>
+<td><code>/creativecloud/business/teams.html</code></td>
+<td><code>crea-bus-tea</code></td>
+</tr>
+<tr>
+<td><code>/</code></td>
+<td><code>home</code></td>
+</tr>
+</tbody>
+</table>
+<p>Two-letter non-locale first segments are treated as locales.</p>
 <h2 id="attributes" tabindex="-1">Attributes <a class="header-anchor" href="#attributes" href="#attributes" title="Permalink to this heading">#</a></h2>
 <table>
 <thead>

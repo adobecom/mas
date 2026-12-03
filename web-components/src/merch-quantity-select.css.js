@@ -1,6 +1,4 @@
-import { css } from 'lit';
-
-export const styles = css`
+export const styles = `
     :host {
         box-sizing: border-box;
         --background-color: var(--qs-background-color, #f6f6f6);
@@ -24,6 +22,10 @@ export const styles = css`
         position: relative;
         color: var(--text-color);
         line-height: var(--qs-line-height, 2);
+    }
+
+    :host(:not([closed])) {
+        z-index: var(--qs-open-z-index, 1000);
     }
 
     .text-field {
@@ -125,6 +127,7 @@ export const styles = css`
         visibility: visible;
         background: #ffffff;
         border: var(--border-width) solid var(--border-color);
+        overflow: visible;
     }
 
     .popover.closed {

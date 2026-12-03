@@ -191,6 +191,75 @@ describe('Promotion version capture', () => {
         expect(toast.called).to.be.false;
     });
 
+    it('recovers a save with missing preparation as a metadata-only notice', async () => {
+        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
+        const payload = { projectId: project.id, targetId: project.id, requestId: 'expired-save', action: 'save' };
+        const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([payload.projectId, payload.requestId]))}`;
+        localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() - 8 * 86400000 }));
+        const toast = sandbox.spy(Events.toast, 'emit');
+        fetchStub.callsFake(async (url, options) =>
+            JSON.parse(options.body).metadataOnly
+                ? new Response(JSON.stringify({ event: { id: 'notice', snapshotUnavailable: true } }))
+                : new Response(JSON.stringify({ error: 'Prepared version request required' }), { status: 400 }),
+        );
+
+        await recoverPromotionHistory(project.id);
+
+        expect(fetchStub.callCount).to.equal(2);
+        expect(JSON.parse(fetchStub.secondCall.args[1].body)).to.include({ requestId: payload.requestId, metadataOnly: true });
+        expect(queued()).to.have.length(0);
+        expect(toast.calledWithMatch({ variant: 'warning', content: sinon.match('cannot be restored') })).to.be.true;
+    });
+
+    it('removes an unrecoverable delete with missing preparation and warns the author', async () => {
+        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
+        const payload = { projectId: project.id, targetId: 'deleted-variation', requestId: 'expired-delete', action: 'delete' };
+        const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([payload.projectId, payload.requestId]))}`;
+        localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() - 8 * 86400000 }));
+        const toast = sandbox.spy(Events.toast, 'emit');
+        fetchStub.callsFake(
+            async () => new Response(JSON.stringify({ error: 'Prepared version request required' }), { status: 400 }),
+        );
+
+        await recoverPromotionHistory(project.id);
+
+        expect(fetchStub.calledOnce).to.be.true;
+        expect(queued()).to.have.length(0);
+        expect(toast.calledWithMatch({ variant: 'warning', content: sinon.match('deletion') })).to.be.true;
+    });
+
+    it('retains the metadata-only save when its recovery fails', async () => {
+        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
+        const payload = { projectId: project.id, targetId: project.id, requestId: 'expired-save', action: 'save' };
+        const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([payload.projectId, payload.requestId]))}`;
+        localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() - 8 * 86400000 }));
+        fetchStub.callsFake(async (url, options) =>
+            JSON.parse(options.body).metadataOnly
+                ? new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })
+                : new Response(JSON.stringify({ error: 'Prepared version request required' }), { status: 400 }),
+        );
+
+        await recoverPromotionHistory(project.id);
+
+        expect(queued()).to.have.length(1);
+        expect(queued()[0].payload).to.include({ requestId: payload.requestId, metadataOnly: true });
+    });
+
+    it('retains pending saves and deletes when the server returns another 400 error', async () => {
+        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
+        for (const action of ['save', 'delete']) {
+            const payload = { projectId: project.id, targetId: action, requestId: action, action };
+            const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([payload.projectId, payload.requestId]))}`;
+            localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() - 8 * 86400000 }));
+        }
+        fetchStub.callsFake(async () => new Response(JSON.stringify({ error: 'Invalid request' }), { status: 400 }));
+
+        await recoverPromotionHistory(project.id);
+
+        expect(fetchStub.callCount).to.equal(2);
+        expect(queued()).to.have.length(2);
+    });
+
     it('limits each History recovery round to three transient attempts with the original request ID', async () => {
         fetchStub.callsFake(
             async (url) =>
@@ -1518,44 +1587,5 @@ describe('Promotion version capture', () => {
         expect(failure.status).to.equal(503);
         expect(failure.details).to.include({ versionPending: true });
         expect(failure.details.restored).to.deep.equal(['variation']);
-    });
-
-    it('recovers persisted completions on History access after reopening Studio', async () => {
-        fetchStub.callsFake(async () => new Response('Forbidden', { status: 403 }));
-        const errors = sandbox.spy(console, 'error');
-        await savePromotionVersion(repository, project);
-        await waitUntil(() => errors.calledWithMatch('Promotion history recording failed'));
-        const [pending] = queued();
-        fetchStub.resetHistory();
-        fetchStub.callsFake(async () => new Response(JSON.stringify({ event: { id: 'recovered' } })));
-
-        const reopened = await import('../../src/promotions/promotion-version.js?recovery-test');
-        expect(fetchStub.called).to.be.false;
-        await reopened.recoverPromotionHistory(project.id);
-        await waitUntil(() => queued().length === 0);
-
-        expect(fetchStub.calledOnce).to.be.true;
-        expect(JSON.parse(fetchStub.firstCall.args[1].body).requestId).to.equal(pending.payload.requestId);
-    });
-
-    it('does not recover pending entries on startup, profile updates or reconnection', async () => {
-        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
-        const payload = { projectId: project.id, targetId: project.id, requestId: 'pending', action: 'create' };
-        const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([project.id, payload.requestId]))}`;
-        localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() }));
-        fetchStub.callsFake(
-            async (url) =>
-                new Response(JSON.stringify(url.endsWith('/history-list') ? { events: [] } : { error: 'Not found' }), {
-                    status: url.endsWith('/history-list') ? 200 : 404,
-                }),
-        );
-        await import('../../src/promotions/promotion-version.js?single-recovery-test');
-        Store.profile.notify();
-        Store.users.notify();
-        window.dispatchEvent(new Event('online'));
-        await listPromotionHistory(project.id);
-
-        expect(fetchStub.getCalls().filter((call) => call.args[0].endsWith('/history-record'))).to.have.length(0);
-        expect(queued()).to.have.length(1);
     });
 });

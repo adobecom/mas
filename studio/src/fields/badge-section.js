@@ -85,7 +85,10 @@ class BadgeSection extends LitElement {
         showColors: { type: Boolean, attribute: 'show-colors' },
         fromBaseline: { type: Object },
         fieldStates: { type: Object },
+        heldColors: { state: true },
     };
+
+    #lastEmitted;
 
     constructor() {
         super();
@@ -99,10 +102,20 @@ class BadgeSection extends LitElement {
         this.showColors = false;
         this.fromBaseline = {};
         this.fieldStates = {};
+        this.heldColors = { bgColor: '', borderColor: '' };
     }
 
     createRenderRoot() {
         return this;
+    }
+
+    willUpdate(changed) {
+        if (!changed.has('value') && !changed.has('showColors')) return;
+        // Our own emitted value (including '' after clearing the text) must not reset colors
+        // picked while the text was empty; only values coming from outside resync them.
+        if (this.value === this.#lastEmitted) return;
+        const { bgColor, borderColor } = this.parsed;
+        this.heldColors = { bgColor, borderColor };
     }
 
     get parsed() {
@@ -115,10 +128,19 @@ class BadgeSection extends LitElement {
         // Inner controls (rte-field, sp-picker, mnemonic) dispatch their own bubbling/composed
         // `change`; stop it so consumers only ever see this section's single serialized `change`.
         sourceEvent?.stopPropagation();
-        const next = { ...this.parsed, ...changes };
+        if ('bgColor' in changes || 'borderColor' in changes) {
+            this.heldColors = {
+                bgColor: changes.bgColor ?? this.heldColors.bgColor,
+                borderColor: changes.borderColor ?? this.heldColors.borderColor,
+            };
+        }
+        const next = { ...this.parsed, ...(this.showColors ? this.heldColors : {}), ...changes };
+        // Colors live only inside `<merch-badge>`, which needs text; keep them in the editor until then.
+        if (this.showColors && !next.text && !('text' in changes)) return;
         const value = this.showColors ? serializeBadgeHtml({ ...next, variant: this.variant }) : next.text || '';
         // Accumulate locally so a burst of synchronous edits (text, then colors) each build on the
         // previous one instead of the stale `value` prop, which only refreshes on the host re-render.
+        this.#lastEmitted = value;
         this.value = value;
         this.dispatchEvent(new CustomEvent('change', { detail: { value }, bubbles: true, composed: true }));
     }
@@ -201,7 +223,8 @@ class BadgeSection extends LitElement {
     }
 
     render() {
-        const { text, bgColor, borderColor, icon } = this.parsed;
+        const { text, icon } = this.parsed;
+        const { bgColor, borderColor } = this.heldColors;
         const isTrial = this.field === 'trialBadge';
         const inputId = isTrial ? 'card-trial-badge' : 'card-badge';
         return html`
@@ -219,7 +242,7 @@ class BadgeSection extends LitElement {
                 ></rte-field>
                 ${this.#statusIndicator('text')}
             </sp-field-group>
-            ${this.showColors && text
+            ${this.showColors
                 ? html`
                       <div class="two-column-grid">
                           ${this.#renderColorPicker(

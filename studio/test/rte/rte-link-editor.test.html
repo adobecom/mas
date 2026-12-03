@@ -357,6 +357,145 @@
                         expect(linkEditor.variant).to.equal('secondary');
                     });
                 });
+
+                describe('RTE link editor Link styling layout', () => {
+                    const labelFor = (editor, id) =>
+                        editor.shadowRoot.querySelector(`sp-field-label[for=${id}]`).textContent.trim();
+                    const save = async (editor) => {
+                        const saved = oneEvent(editor, 'save');
+                        editor.shadowRoot.getElementById('saveButton').click();
+                        return (await saved).detail;
+                    };
+
+                    it('shows the Link styling title for web, checkout and phone links', async function () {
+                        for (const name of ['web', 'checkout', 'phone']) {
+                            const editor = await createFromTemplate(name, this.test.title);
+                            expect(editor.shadowRoot.querySelector('h2[slot=heading]').textContent.trim()).to.equal(
+                                'Link styling',
+                            );
+                        }
+                    });
+
+                    it('Link path is one full-width field and saves any full URL exactly as typed', async function () {
+                        const editor = await createFromTemplate('web', this.test.title);
+                        expect(labelFor(editor, 'linkHref')).to.equal('Link path');
+                        expect(editor.linkHrefElement.closest('.field-row')).to.be.null;
+                        const url = 'https://example.org/some/path?x=1#y';
+                        editor.href = url;
+                        await editor.updateComplete;
+                        expect((await save(editor)).href).to.equal(url);
+                    });
+
+                    it('checkout links show Checkout parameters in place of Link path', async function () {
+                        const editor = await createFromTemplate('checkout', this.test.title);
+                        expect(labelFor(editor, 'checkoutParameters')).to.equal('Checkout parameters');
+                        expect(editor.linkHrefElement).to.not.exist;
+                    });
+
+                    it('Link text and Opens in share a row and Opens in shows Same window, New window, Parent frame, Top frame', async function () {
+                        const editor = await createFromTemplate('web', this.test.title);
+                        const row = editor.linkTextElement.closest('.field-row');
+                        expect(row).to.exist;
+                        expect(editor.linkTargetElement.closest('.field-row')).to.equal(row);
+                        expect(labelFor(editor, 'linkText')).to.equal('Link text');
+                        expect(labelFor(editor, 'linkTarget')).to.equal('Opens in');
+                        const items = [...editor.linkTargetElement.querySelectorAll('sp-menu-item')];
+                        expect(items.map((i) => i.getAttribute('value'))).to.deep.equal(['_self', '_blank', '_parent', '_top']);
+                        expect(items.map((i) => i.textContent.trim())).to.deep.equal([
+                            'Same window',
+                            'New window',
+                            'Parent frame',
+                            'Top frame',
+                        ]);
+                    });
+
+                    it('Style label sits after the fields and shows one variant group', async function () {
+                        const editor = await createFromTemplate('web', this.test.title);
+                        expect(editor.shadowRoot.querySelectorAll('#linkVariant').length).to.equal(1);
+                        expect(labelFor(editor, 'linkVariant')).to.equal('Style');
+                        const panel = editor.shadowRoot.querySelector('sp-tab-panel[value=web] .tab-panel');
+                        expect(panel.contains(editor.shadowRoot.querySelector('#linkVariant'))).to.be.true;
+                        expect(editor.shadowRoot.querySelectorAll('#linkVariant sp-button').length).to.equal(5);
+                    });
+
+                    it('More options is collapsed by default and holds Aria attribute for screenreaders, Analytics ID, Title and CTA reference', async function () {
+                        const editor = await createFromTemplate('ctaRefVariation', this.test.title);
+                        const options = editor.shadowRoot.querySelector('sp-tab-panel[value=web] .more-options');
+                        const toggle = editor.shadowRoot.querySelector('sp-tab-panel[value=web] .more-options-toggle');
+                        expect(options.hasAttribute('hidden')).to.be.true;
+                        expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+                        for (const id of ['linkAriaLabel', 'analyticsId', 'linkTitle', 'ctaRef', 'ctaRefPicker']) {
+                            expect(options.querySelector(`#${id}`), id).to.exist;
+                        }
+                        expect(labelFor(editor, 'linkAriaLabel')).to.equal('Aria attribute for screenreaders');
+                        expect(labelFor(editor, 'analyticsId')).to.equal('Analytics ID');
+                        toggle.click();
+                        await editor.updateComplete;
+                        expect(options.hasAttribute('hidden')).to.be.false;
+                    });
+
+                    it('More options opens when Analytics ID is required and empty', async function () {
+                        const editor = await createFromTemplate('checkoutFilledNoAnalyticsId', this.test.title);
+                        editor.linkAttrs = { 'data-template': 'checkoutUrl', 'data-wcs-osi': 'osi' };
+                        await editor.updateComplete;
+                        expect(editor.shadowRoot.getElementById('saveButton').hasAttribute('disabled')).to.be.true;
+                        expect(editor.shadowRoot.querySelector('.more-options').hasAttribute('hidden')).to.be.false;
+                    });
+
+                    it('phone tab layout: Phone number, then Style, then More options with Aria and Title', async function () {
+                        const editor = await createFromTemplate('phone', this.test.title);
+                        const panel = editor.shadowRoot.querySelector('sp-tab-panel[value=phone] .tab-panel');
+                        const phone = panel.querySelector('#phoneNumber');
+                        expect(phone.getAttribute('placeholder')).to.equal('Phone number');
+                        expect(labelFor(editor, 'phoneNumber')).to.equal('Phone number');
+                        const children = [...panel.children];
+                        const indexOf = (selector) =>
+                            children.findIndex((c) => c.matches(selector) || c.querySelector(selector));
+                        expect(indexOf('#phoneNumber')).to.be.lessThan(indexOf('#linkVariant'));
+                        expect(indexOf('#linkVariant')).to.be.lessThan(indexOf('.more-options'));
+                        const options = panel.querySelector('.more-options');
+                        expect(options.hasAttribute('hidden')).to.be.true;
+                        expect(options.querySelector('#phoneAriaLabel')).to.exist;
+                        expect(options.querySelector('#linkTitle')).to.exist;
+                        expect(editor.shadowRoot.querySelectorAll('#linkVariant').length).to.equal(1);
+                        expect(editor.shadowRoot.querySelectorAll('#linkVariant sp-button').length).to.equal(0);
+                    });
+
+                    it('saved markup is unchanged for a web, a checkout and a phone link', async function () {
+                        const web = await createFromTemplate('web', this.test.title);
+                        web.href = 'https://www.adobe.com';
+                        web.text = 'Buy';
+                        await web.updateComplete;
+                        expect(await save(web)).to.deep.equal({
+                            href: 'https://www.adobe.com',
+                            text: 'Buy',
+                            title: '',
+                            target: '_self',
+                            variant: 'accent',
+                            analyticsId: '',
+                        });
+
+                        const checkout = await createFromTemplate('checkoutFilled', this.test.title);
+                        expect(await save(checkout)).to.deep.equal({
+                            text: 'link text',
+                            title: 'test title',
+                            target: '_blank',
+                            variant: 'outline',
+                            analyticsId: 'buy-now',
+                            checkoutParameters: 'promoid=test&mv=other',
+                        });
+
+                        const phone = await createFromTemplate('phone', this.test.title);
+                        expect(await save(phone)).to.deep.equal({
+                            href: 'tel:8005551234',
+                            text: '800 555 1234',
+                            title: 'call us',
+                            target: '_self',
+                            variant: 'accent',
+                            analyticsId: '',
+                        });
+                    });
+                });
             });
         </script>
 
@@ -400,6 +539,14 @@
 
         <template id="headless">
             <rte-link-editor is-headless-cta></rte-link-editor>
+        </template>
+
+        <template id="web">
+            <rte-link-editor link-type="web"></rte-link-editor>
+        </template>
+
+        <template id="phone">
+            <rte-link-editor link-type="phone" text="800 555 1234" title="call us"></rte-link-editor>
         </template>
 
         <template id="checkoutFilled">

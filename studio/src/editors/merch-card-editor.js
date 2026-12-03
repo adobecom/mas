@@ -150,6 +150,9 @@ export function sectionHasContent(section, readValue) {
     });
 }
 
+const hasStoredValues = (section, readValues) =>
+    section.fields.some((name) => readValues(name).some((value) => `${value ?? ''}`.trim() !== ''));
+
 export function isSectionShown(supported, hasContent, added) {
     return supported && (hasContent || added);
 }
@@ -1308,6 +1311,7 @@ class MerchCardEditor extends LitElement {
     #cachedBaselineGlobalSettings = null;
     #addedSectionsFragmentId;
     #seenSections = new Set();
+    #removedSectionSnapshots = new Map();
     #shownSectionKey = null;
 
     supported(id) {
@@ -1341,7 +1345,18 @@ class MerchCardEditor extends LitElement {
     }
 
     get hiddenSupportedSections() {
-        return OPTIONAL_SECTIONS.filter((section) => this.supported(section.id) && !this.shown(section.id));
+        return OPTIONAL_SECTIONS.filter(
+            (section) => this.supported(section.id) && (!this.shown(section.id) || this.#isRestorableOverride(section)),
+        );
+    }
+
+    /** A variation stays shown after removal because it inherits the parent's content, yet its own values can still be restored. */
+    #isRestorableOverride(section) {
+        return (
+            this.effectiveIsVariation &&
+            this.hasRestorableSection(section.id) &&
+            !hasStoredValues(section, (name) => this.#ownSectionValues(name))
+        );
     }
 
     addSection(id) {
@@ -1378,7 +1393,45 @@ class MerchCardEditor extends LitElement {
         else this.fragmentStore.updateField(name, []);
     }
 
+    /** Own stored values, never the parent's, so a regional variation restores its own overrides. */
+    #ownSectionValues(name) {
+        if (name === 'addonBackground') return [parseAddonBackground(this.fragment.getFieldValue(ADDON, 0)).background];
+        return [...(this.fragment.getField(name)?.values ?? [])];
+    }
+
+    #snapshotSection(id) {
+        if (!this.hasContent(id)) return;
+        const section = getOptionalSection(id);
+        const snapshot = new Map(section.fields.map((name) => [name, this.#ownSectionValues(name)]));
+        // A top-level card can show a section from global settings alone; restoring its empty own values brings them back.
+        // On a variation any stored value is an override that Remove resets to the parent, even one that turns a setting off.
+        if (this.effectiveIsVariation && !hasStoredValues(section, (name) => snapshot.get(name))) return;
+        this.#removedSectionSnapshots.set(id, snapshot);
+    }
+
+    hasRestorableSection(id) {
+        return this.#removedSectionSnapshots.has(id);
+    }
+
+    restoreSection(id) {
+        const snapshot = this.#removedSectionSnapshots.get(id);
+        for (const [name, values] of snapshot) {
+            if (name !== 'addonBackground') this.fragmentStore.updateField(name, values);
+        }
+        const background = snapshot.get('addonBackground')?.[0];
+        if (background) this.#setAddonBackground(background);
+        this.addSection(id);
+    }
+
+    #handleRestoreSection(event, id) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.restoreSection(id);
+        event.target.dispatchEvent(new Event('close', { bubbles: true, composed: true }));
+    }
+
     #handleRemoveSection(id) {
+        this.#snapshotSection(id);
         for (const name of getOptionalSection(id).fields) {
             this.#clearSectionField(name);
         }
@@ -1419,7 +1472,17 @@ class MerchCardEditor extends LitElement {
                         ${hidden.map(
                             (section) => html`
                                 <sp-menu-item value="${section.id}" @click=${(e) => this.#handleAddSection(e, section.id)}>
-                                    ${section.title}
+                                    <div class="add-section-row">
+                                        <span>${section.title}</span>
+                                        ${this.hasRestorableSection(section.id)
+                                            ? html`<sp-link
+                                                  href="#"
+                                                  class="restore-section-link"
+                                                  @click=${(e) => this.#handleRestoreSection(e, section.id)}
+                                                  >Restore content</sp-link
+                                              >`
+                                            : nothing}
+                                    </div>
                                 </sp-menu-item>
                             `,
                         )}
@@ -1454,6 +1517,7 @@ class MerchCardEditor extends LitElement {
             this.#addedSectionsFragmentId = fragmentId;
             this.addedSections = new Set();
             this.#seenSections = new Set();
+            this.#removedSectionSnapshots = new Map();
         }
         if (this.fragmentStore?.get()) {
             this.#syncGroupedPreviewLocale();
@@ -2435,7 +2499,16 @@ class MerchCardEditor extends LitElement {
                     display: none !important;
                 }
 
-                .restore-all-link {
+                .add-section-row {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 16px;
+                    width: 100%;
+                }
+
+                .restore-all-link,
+                .restore-section-link {
                     --mod-link-text-color-primary-default: var(--spectrum-accent-content-color-default);
                     --mod-link-text-color-primary-hover: var(--spectrum-accent-content-color-hover);
                     --mod-link-text-color-primary-active: var(--spectrum-accent-content-color-down);

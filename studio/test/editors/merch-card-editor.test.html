@@ -2322,6 +2322,228 @@
                                 expect(editor.getEffectiveSettingValue('addon')).to.include('{{addon-stock-trial}}');
                             });
 
+                            describe('restore removed section', () => {
+                                const removeSection = async (editor, title) => {
+                                    editor.querySelector(`sp-action-button[aria-label="Remove ${title}"]`).click();
+                                    await editor.updateComplete;
+                                    await delay(50);
+                                };
+                                const restoreLink = (editor, id) =>
+                                    editor.querySelector(
+                                        `.add-section-trigger sp-menu-item[value="${id}"] .restore-section-link`,
+                                    );
+                                const clickRestore = async (editor, id) => {
+                                    restoreLink(editor, id).click();
+                                    await editor.updateComplete;
+                                    await delay(50);
+                                };
+
+                                it('restores a removed callout before Save and marks the card changed', async () => {
+                                    const { editor, fragmentStore } = await setupPlans(
+                                        { callout: ['<p>Kept callout</p>'] },
+                                        'restore-callout',
+                                    );
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Callout text');
+                                    expect(fragmentStore.get().getField('callout').values).to.deep.equal([]);
+                                    expect(restoreLink(editor, 'callout')).to.exist;
+                                    fragmentStore.get().hasChanges = false;
+                                    await clickRestore(editor, 'callout');
+                                    expect(fragmentStore.get().getField('callout').values).to.deep.equal([
+                                        '<p>Kept callout</p>',
+                                    ]);
+                                    expect(fragmentStore.get().hasChanges).to.be.true;
+                                    expect(editor.shownSectionIds).to.include('callout');
+                                });
+
+                                it('restores after Save resets the changed flag', async () => {
+                                    const { editor, fragmentStore } = await setupPlans(
+                                        { callout: ['<p>Kept callout</p>'] },
+                                        'restore-after-save',
+                                    );
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Callout text');
+                                    fragmentStore.get().hasChanges = false;
+                                    fragmentStore.notify();
+                                    await editor.updateComplete;
+                                    await clickRestore(editor, 'callout');
+                                    expect(fragmentStore.get().getField('callout').values).to.deep.equal([
+                                        '<p>Kept callout</p>',
+                                    ]);
+                                    expect(fragmentStore.get().hasChanges).to.be.true;
+                                });
+
+                                it('restores the addon text and background of Quantity selector/Addon', async () => {
+                                    const addon = '<merch-addon background="gradient">{{addon-stock-trial}}</merch-addon>';
+                                    const { editor, fragmentStore } = await setupPlans({ addon: [addon] }, 'restore-addon');
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Quantity selector/Addon');
+                                    await clickRestore(editor, 'quantityAddon');
+                                    expect(fragmentStore.get().getField('addon').values).to.deep.equal([addon]);
+                                });
+
+                                it('restores a Quantity selector/Addon shown only from global settings', async () => {
+                                    const { editor, fragmentStore } = await setupPlans({}, 'restore-settings-only');
+                                    await editor.toggleFields();
+                                    expect(editor.hasContent('quantityAddon')).to.be.true;
+                                    await removeSection(editor, 'Quantity selector/Addon');
+                                    expect(editor.hasContent('quantityAddon')).to.be.false;
+                                    expect(restoreLink(editor, 'quantityAddon')).to.exist;
+                                    await clickRestore(editor, 'quantityAddon');
+                                    expect(editor.hasExplicitSettingOverride('addon')).to.be.false;
+                                    expect(editor.hasExplicitSettingOverride('quantitySelect')).to.be.false;
+                                    expect(editor.hasContent('quantityAddon')).to.be.true;
+                                    expect(editor.shownSectionIds).to.include('quantityAddon');
+                                });
+
+                                it('does not offer restore for an empty section', async () => {
+                                    const { editor } = await setupPlans({}, 'restore-empty');
+                                    await editor.toggleFields();
+                                    editor.addSection('callout');
+                                    await editor.updateComplete;
+                                    await removeSection(editor, 'Callout text');
+                                    expect(restoreLink(editor, 'callout')).to.not.exist;
+                                });
+
+                                it('adds the section empty when the menu item itself is clicked', async () => {
+                                    const { editor, fragmentStore } = await setupPlans(
+                                        { callout: ['<p>Kept callout</p>'] },
+                                        'restore-add-empty',
+                                    );
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Callout text');
+                                    editor.querySelector('.add-section-trigger sp-menu-item[value="callout"]').click();
+                                    await editor.updateComplete;
+                                    expect(fragmentStore.get().getField('callout').values).to.deep.equal([]);
+                                    expect(editor.shownSectionIds).to.include('callout');
+                                });
+
+                                it('keeps the earlier content when an empty section is removed again', async () => {
+                                    const { editor, fragmentStore } = await setupPlans(
+                                        { callout: ['<p>Kept callout</p>'] },
+                                        'restore-repeat',
+                                    );
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Callout text');
+                                    editor.addSection('callout');
+                                    await editor.updateComplete;
+                                    await removeSection(editor, 'Callout text');
+                                    await clickRestore(editor, 'callout');
+                                    expect(fragmentStore.get().getField('callout').values).to.deep.equal([
+                                        '<p>Kept callout</p>',
+                                    ]);
+                                });
+
+                                it('forgets kept values when another card is opened', async () => {
+                                    const { editor } = await setupPlans({ callout: ['<p>Kept callout</p>'] }, 'restore-switch');
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Callout text');
+                                    expect(editor.hasRestorableSection('callout')).to.be.true;
+                                    expect(restoreLink(editor, 'callout')).to.exist;
+                                    const other = await setupPlans({}, 'restore-switch-other');
+                                    editor.fragmentStore = other.fragmentStore;
+                                    await editor.updateComplete;
+                                    expect(editor.hasRestorableSection('callout')).to.be.false;
+                                    expect(restoreLink(editor, 'callout')).to.not.exist;
+                                });
+
+                                it('restores the badge and the addon background of Badge and card decoration', async () => {
+                                    const addon = '<merch-addon background="gradient">{{addon-stock-trial}}</merch-addon>';
+                                    const { editor, fragmentStore } = await setupPlans(
+                                        { addon: [addon], badge: ['Best value'] },
+                                        'restore-badge-background',
+                                    );
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Badge and card decoration');
+                                    expect(fragmentStore.get().getField('badge').values).to.deep.equal([]);
+                                    expect(fragmentStore.get().getField('addon').values[0] ?? '').to.not.include('background=');
+                                    fragmentStore.get().hasChanges = false;
+                                    await clickRestore(editor, 'badge');
+                                    expect(fragmentStore.get().getField('badge').values).to.deep.equal(['Best value']);
+                                    expect(fragmentStore.get().getField('addon').values[0]).to.include('background="gradient"');
+                                    expect(fragmentStore.get().getField('addon').values[0]).to.include('{{addon-stock-trial}}');
+                                    expect(fragmentStore.get().hasChanges).to.be.true;
+                                });
+
+                                it("restores the What's included value", async () => {
+                                    const whatsIncluded = '<merch-whats-included>Kept included</merch-whats-included>';
+                                    const { editor, fragmentStore } = await setupPlans({}, 'restore-whats-included');
+                                    fragmentStore.updateField('whatsIncluded', [whatsIncluded]);
+                                    editor.requestUpdate();
+                                    await editor.updateComplete;
+                                    await editor.toggleFields();
+                                    await removeSection(editor, "What's included");
+                                    expect(fragmentStore.get().getField('whatsIncluded').values).to.deep.equal([]);
+                                    fragmentStore.get().hasChanges = false;
+                                    await clickRestore(editor, 'whatsIncluded');
+                                    expect(fragmentStore.get().getField('whatsIncluded').values).to.deep.equal([whatsIncluded]);
+                                    expect(fragmentStore.get().hasChanges).to.be.true;
+                                });
+
+                                it('restores the quantity selector of Quantity selector/Addon', async () => {
+                                    const quantitySelect =
+                                        '<merch-quantity-select min="2" max="9" step="1"></merch-quantity-select>';
+                                    const { editor, fragmentStore } = await setupPlans(
+                                        { addon: ['{{addon-stock-trial}}'] },
+                                        'restore-quantity-select',
+                                    );
+                                    fragmentStore.updateField('quantitySelect', [quantitySelect]);
+                                    editor.requestUpdate();
+                                    await editor.updateComplete;
+                                    await editor.toggleFields();
+                                    await removeSection(editor, 'Quantity selector/Addon');
+                                    expect(fragmentStore.get().getField('quantitySelect').values).to.not.deep.equal([
+                                        quantitySelect,
+                                    ]);
+                                    await clickRestore(editor, 'quantityAddon');
+                                    expect(fragmentStore.get().getField('quantitySelect').values).to.deep.equal([
+                                        quantitySelect,
+                                    ]);
+                                    expect(fragmentStore.get().getField('addon').values).to.deep.equal([
+                                        '{{addon-stock-trial}}',
+                                    ]);
+                                });
+
+                                it("restores a regional variation's own callout and leaves inherited fields inherited", async () => {
+                                    const { editor, fragmentStore } = await setupTestEnvironment(
+                                        { showOptionalSections: false, callout: ['<p>Own callout</p>'] },
+                                        'restore-variation',
+                                    );
+                                    await editor.toggleFields();
+                                    const ownBadge = () => fragmentStore.get().getField('badge')?.values ?? [];
+                                    expect(ownBadge()).to.deep.equal([]);
+                                    await removeSection(editor, 'Callout text');
+                                    expect(editor.hasRestorableSection('callout')).to.be.true;
+                                    expect(fragmentStore.get().getField('callout')?.values ?? []).to.deep.equal([]);
+                                    expect(restoreLink(editor, 'callout')).to.exist;
+                                    await clickRestore(editor, 'callout');
+                                    expect(fragmentStore.get().getField('callout').values).to.deep.equal([
+                                        '<p>Own callout</p>',
+                                    ]);
+                                    expect(fragmentStore.get().getField('callout').values).to.not.deep.equal([
+                                        '<p>Parent Callout</p>',
+                                    ]);
+                                    expect(ownBadge()).to.deep.equal([]);
+                                });
+
+                                it("restores a regional variation's override that turns the quantity selector off", async () => {
+                                    const { editor, fragmentStore } = await setupTestEnvironment(
+                                        { showOptionalSections: false, quantitySelect: ['<merch-quantity-select/>'] },
+                                        'restore-variation-quantity-off',
+                                    );
+                                    await editor.toggleFields();
+                                    expect(editor.shownSectionIds).to.include('quantityAddon');
+                                    await removeSection(editor, 'Quantity selector/Addon');
+                                    expect(fragmentStore.get().getField('quantitySelect')?.values ?? []).to.deep.equal([]);
+                                    expect(restoreLink(editor, 'quantityAddon')).to.exist;
+                                    await clickRestore(editor, 'quantityAddon');
+                                    expect(fragmentStore.get().getField('quantitySelect').values).to.deep.equal([
+                                        '<merch-quantity-select/>',
+                                    ]);
+                                    expect(restoreLink(editor, 'quantityAddon')).to.not.exist;
+                                });
+                            });
+
                             it('Remove on Quantity selector/Addon on a variation resets the addon to the parent', async () => {
                                 const { editor, fragmentStore } = await setupTestEnvironment(
                                     { showOptionalSections: false, addon: ['{{addon-stock-trial}}'] },

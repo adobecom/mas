@@ -150,6 +150,9 @@ export function sectionHasContent(section, readValue) {
     });
 }
 
+const hasStoredValues = (section, readValues) =>
+    section.fields.some((name) => readValues(name).some((value) => `${value ?? ''}`.trim() !== ''));
+
 export function isSectionShown(supported, hasContent, added) {
     return supported && (hasContent || added);
 }
@@ -1352,7 +1355,7 @@ class MerchCardEditor extends LitElement {
         return (
             this.effectiveIsVariation &&
             this.hasRestorableSection(section.id) &&
-            !sectionHasContent(section, (name) => this.#ownSectionValues(name)[0])
+            !hasStoredValues(section, (name) => this.#ownSectionValues(name))
         );
     }
 
@@ -1401,7 +1404,8 @@ class MerchCardEditor extends LitElement {
         const section = getOptionalSection(id);
         const snapshot = new Map(section.fields.map((name) => [name, this.#ownSectionValues(name)]));
         // A top-level card can show a section from global settings alone; restoring its empty own values brings them back.
-        if (this.effectiveIsVariation && !sectionHasContent(section, (name) => snapshot.get(name)[0])) return;
+        // On a variation any stored value is an override that Remove resets to the parent, even one that turns a setting off.
+        if (this.effectiveIsVariation && !hasStoredValues(section, (name) => snapshot.get(name))) return;
         this.#removedSectionSnapshots.set(id, snapshot);
     }
 

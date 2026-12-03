@@ -2522,6 +2522,23 @@
                                     ]);
                                     expect(ownBadge()).to.deep.equal([]);
                                 });
+
+                                it("restores a regional variation's override that turns the quantity selector off", async () => {
+                                    const { editor, fragmentStore } = await setupTestEnvironment(
+                                        { showOptionalSections: false, quantitySelect: ['<merch-quantity-select/>'] },
+                                        'restore-variation-quantity-off',
+                                    );
+                                    await editor.toggleFields();
+                                    expect(editor.shownSectionIds).to.include('quantityAddon');
+                                    await removeSection(editor, 'Quantity selector/Addon');
+                                    expect(fragmentStore.get().getField('quantitySelect')?.values ?? []).to.deep.equal([]);
+                                    expect(restoreLink(editor, 'quantityAddon')).to.exist;
+                                    await clickRestore(editor, 'quantityAddon');
+                                    expect(fragmentStore.get().getField('quantitySelect').values).to.deep.equal([
+                                        '<merch-quantity-select/>',
+                                    ]);
+                                    expect(restoreLink(editor, 'quantityAddon')).to.not.exist;
+                                });
                             });
 
                             it('Remove on Quantity selector/Addon on a variation resets the addon to the parent', async () => {

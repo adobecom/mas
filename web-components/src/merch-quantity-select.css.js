@@ -24,6 +24,10 @@ export const styles = `
         line-height: var(--qs-line-height, 2);
     }
 
+    :host(:not([closed])) {
+        z-index: var(--qs-open-z-index, 1000);
+    }
+
     .text-field {
         display: flex;
         align-items: center;
@@ -123,6 +127,7 @@ export const styles = `
         visibility: visible;
         background: #ffffff;
         border: var(--border-width) solid var(--border-color);
+        overflow: visible;
     }
 
     .popover.closed {

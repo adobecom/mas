@@ -2584,22 +2584,26 @@ class MerchCardEditor extends LitElement {
                             ></variant-picker>
                             ${this.renderFieldStatusIndicator('variant')}
                         </sp-field-group>
-                        <sp-field-group class="toggle" id="size">
-                            <sp-field-label for="card-size">Card Size</sp-field-label>
-                            <sp-picker
-                                id="card-size"
-                                data-field="size"
-                                data-field-state="${this.getFieldState('size')}"
-                                value="${form.size.values[0] || 'Default'}"
-                                data-default-value="Default"
-                                @change="${this.#handleFragmentUpdate}"
-                            >
-                                ${(this.availableSizes || []).map(
-                                    (size) => html` <sp-menu-item value="${size}">${this.#formatName(size)}</sp-menu-item> `,
-                                )}
-                            </sp-picker>
-                            ${this.renderFieldStatusIndicator('size')}
-                        </sp-field-group>
+                        ${this.currentVariantMapping?.size?.length > 0
+                            ? html`<sp-field-group class="toggle" id="size">
+                                  <sp-field-label for="card-size">Card Size</sp-field-label>
+                                  <sp-picker
+                                      id="card-size"
+                                      data-field="size"
+                                      data-field-state="${this.getFieldState('size')}"
+                                      value="${form.size.values[0] || 'Default'}"
+                                      data-default-value="Default"
+                                      @change="${this.#handleFragmentUpdate}"
+                                  >
+                                      ${(this.availableSizes || []).map(
+                                          (size) => html`
+                                              <sp-menu-item value="${size}">${this.#formatName(size)}</sp-menu-item>
+                                          `,
+                                      )}
+                                  </sp-picker>
+                                  ${this.renderFieldStatusIndicator('size')}
+                              </sp-field-group>`
+                            : nothing}
                         ${this.fragmentTitleTemplate}
                     </div>
                 </div>

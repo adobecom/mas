@@ -3,6 +3,42 @@ import sinon from 'sinon';
 import Events from '../src/events.js';
 import '../src/mas-toolbar.js';
 
+describe('MasToolbar – sticky host', () => {
+    let el;
+
+    beforeEach(async () => {
+        el = document.createElement('mas-toolbar');
+        document.body.appendChild(el);
+        await el.updateComplete;
+    });
+
+    afterEach(() => {
+        el.remove();
+    });
+
+    it('has position:sticky on the host element', () => {
+        expect(getComputedStyle(el).position).to.equal('sticky');
+    });
+
+    it('has a top offset derived from --mas-nav-height', () => {
+        // With the fallback the offset resolves to 56px; changing the custom property must change the offset.
+        const defaultTop = getComputedStyle(el).top;
+        expect(defaultTop).to.not.equal('auto');
+
+        document.documentElement.style.setProperty('--mas-nav-height', '100px');
+        const updatedTop = getComputedStyle(el).top;
+        expect(updatedTop).to.equal('100px');
+
+        document.documentElement.style.removeProperty('--mas-nav-height');
+    });
+
+    it('has a z-index set on the host element', () => {
+        const zIndex = getComputedStyle(el).zIndex;
+        expect(zIndex).to.not.equal('auto');
+        expect(Number(zIndex)).to.be.greaterThan(0);
+    });
+});
+
 describe('MasToolbar – openCreateDialog', () => {
     let el;
     let sandbox;

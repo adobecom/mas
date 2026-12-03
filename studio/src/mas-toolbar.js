@@ -54,6 +54,10 @@ class MasToolbar extends LitElement {
             margin-top: 24px;
             margin-bottom: 10px;
             box-sizing: border-box;
+            position: sticky;
+            top: var(--mas-nav-height, 56px);
+            z-index: 2;
+            background: var(--spectrum-white);
         }
 
         #toolbar {

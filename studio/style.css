@@ -1,7 +1,8 @@
 @import './mas-fragment-render.css';
 
 :root {
-    --mas-nav-height: 50px;
+    --mas-nav-height: 56px;
+    --mas-toolbar-height: 74px;
 }
 
 body {
@@ -429,6 +430,13 @@ mas-content {
 
 #content sp-table-body {
     overflow: visible;
+}
+
+#content sp-table-head {
+    position: sticky;
+    top: calc(var(--mas-nav-height) + var(--mas-toolbar-height));
+    z-index: 1;
+    background-color: var(--spectrum-gray-50);
 }
 
 #content #render,

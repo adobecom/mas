@@ -177,9 +177,32 @@ class RteMnemonicEditor extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         this.#initializeFromIcon();
+        this.addEventListener('keydown', this.#handleKeydown);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.removeEventListener('keydown', this.#handleKeydown);
+    }
+
+    /** Escape closes like Cancel, unless an open picker inside should take it first. */
+    #handleKeydown = (event) => {
+        if (event.key !== 'Escape' || !this.dialog || !this.open || event.defaultPrevented) return;
+        if (this.shadowRoot.querySelector('sp-picker[open]')) return;
+        event.stopPropagation();
+        this.#handleClose();
+    };
+
+    async #focusDialog() {
+        await this.updateComplete;
+        if (this.matches(':focus-within')) return;
+        this.shadowRoot.querySelector('sp-dialog')?.focus({ preventScroll: true });
     }
 
     updated(changedProperties) {
+        if (changedProperties.has('open') && this.open && this.dialog) {
+            this.#focusDialog();
+        }
         if (changedProperties.has('imageUrl')) {
             this.#initializeFromIcon();
         }
@@ -425,7 +448,7 @@ class RteMnemonicEditor extends LitElement {
     get #editor() {
         const isEditing = !!this.imageUrl;
         return html`
-            <sp-dialog>
+            <sp-dialog tabindex="-1">
                 <h2 slot="heading">${isEditing ? 'Edit' : 'Add'} Inline Mnemonic</h2>
 
                 <form @submit=${this.#handleSubmit}>

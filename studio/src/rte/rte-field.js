@@ -883,6 +883,8 @@ class RteField extends LitElement {
             fixCtaKeys: this.#handleFixCtaKeys.bind(this),
             iconSave: this.#handleIconSave.bind(this),
             mnemonicSave: this.#handleMnemonicSave.bind(this),
+            // The closed editor is hidden, so focus would drop to <body> and the next Escape could not reach a popup around this field.
+            editorClose: () => this.editorView?.focus(),
             focusout: this.#handleFocusout.bind(this),
             focus: this.#handleFocus.bind(this),
             doubleClickOn: this.#handleDoubleClickOn.bind(this),
@@ -1361,6 +1363,8 @@ class RteField extends LitElement {
             handleDOMEvents: {
                 focusout: this.#boundHandlers.focusout,
                 focus: this.#boundHandlers.focus,
+                // ProseMirror calls preventDefault on every Escape, so a popup around this field would treat it as handled. Let Escape through untouched.
+                keydown: (view, event) => event.key === 'Escape',
             },
             handleDoubleClickOn: this.#boundHandlers.doubleClickOn,
             nodeViews: {
@@ -1685,16 +1689,8 @@ class RteField extends LitElement {
             return;
         }
 
-        // Handle ESC key at the RteField level
+        // The editors close themselves on Escape; only the offer selector tool is handled here
         if (event.key === 'Escape') {
-            event.stopPropagation(); // Stop propagation here
-            if (this.showLinkEditor) {
-                this.showLinkEditor = false;
-            } else if (this.showIconEditor) {
-                this.showIconEditor = false;
-            } else if (this.showMnemonicEditor) {
-                this.showMnemonicEditor = false;
-            }
             closeOfferSelectorTool();
         }
     }
@@ -2159,12 +2155,17 @@ class RteField extends LitElement {
             .linkAttrs=${attributes}
             @save="${this.#boundHandlers.linkSave}"
             @fix-cta-keys="${this.#boundHandlers.fixCtaKeys}"
+            @close="${this.#boundHandlers.editorClose}"
         ></rte-link-editor>`;
     }
 
     get iconEditor() {
         if (!this.showIconEditor) return nothing;
-        return html`<rte-icon-editor dialog @save="${this.#boundHandlers.iconSave}"></rte-icon-editor>`;
+        return html`<rte-icon-editor
+            dialog
+            @save="${this.#boundHandlers.iconSave}"
+            @close="${this.#boundHandlers.editorClose}"
+        ></rte-icon-editor>`;
     }
 
     get mnemonicEditor() {
@@ -2174,6 +2175,7 @@ class RteField extends LitElement {
             @save="${this.#boundHandlers.mnemonicSave}"
             @close="${() => {
                 this.showMnemonicEditor = false;
+                this.#boundHandlers.editorClose();
             }}"
         ></rte-mnemonic-editor>`;
     }

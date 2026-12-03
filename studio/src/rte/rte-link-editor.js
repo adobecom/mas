@@ -202,6 +202,31 @@ export class RteLinkEditor extends LitElement {
         this.moreOptionsOpen = false;
     }
 
+    connectedCallback() {
+        super.connectedCallback();
+        this.addEventListener('keydown', this.#handleKeydown);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.removeEventListener('keydown', this.#handleKeydown);
+    }
+
+    /** Escape closes like Cancel, unless an open picker inside should take it first. */
+    #handleKeydown = (event) => {
+        if (event.key !== 'Escape' || !this.dialog || !this.open || event.defaultPrevented) return;
+        if (this.shadowRoot.querySelector('sp-picker[open]')) return;
+        event.stopPropagation();
+        this.#handleClose();
+    };
+
+    async updated(changedProperties) {
+        if (!changedProperties.has('open') || !this.open || !this.dialog) return;
+        await this.updateComplete;
+        if (this.matches(':focus-within')) return;
+        this.shadowRoot.querySelector('sp-dialog')?.focus({ preventScroll: true });
+    }
+
     get #checkoutParametersField() {
         if (this.checkoutParameters === undefined) return nothing;
         return html` <sp-field-label for="checkoutParameters">Checkout parameters</sp-field-label>
@@ -462,7 +487,7 @@ export class RteLinkEditor extends LitElement {
     }
 
     get #editor() {
-        return html`<sp-dialog>
+        return html`<sp-dialog tabindex="-1">
             <h2 slot="heading">Link styling</h2>
             <sp-tabs id="linkTypeNav" selected="${this.linkType}" @change=${this.#handleTypeChange}>
                 <sp-tab label="Web" value="web"></sp-tab>

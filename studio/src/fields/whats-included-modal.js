@@ -215,6 +215,24 @@ class MasWhatsIncludedModal extends LitElement {
         this.recentIds = [];
     }
 
+    connectedCallback() {
+        super.connectedCallback();
+        this.addEventListener('keydown', this.#handleKeydown);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.removeEventListener('keydown', this.#handleKeydown);
+    }
+
+    /** Escape closes like Cancel, unless an open picker inside should take it first. */
+    #handleKeydown = (event) => {
+        if (event.key !== 'Escape' || !this.open || event.defaultPrevented) return;
+        if (this.shadowRoot.querySelector('sp-picker[open]')) return;
+        event.stopPropagation();
+        this.#close();
+    };
+
     willUpdate(changedProperties) {
         if (changedProperties.has('open') && this.open) {
             this.draftLabel = this.label ?? '';

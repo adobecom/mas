@@ -273,6 +273,78 @@ describe('mas-whats-included-modal', () => {
         expect(el.open).to.be.false;
     });
 
+    describe('Escape key', () => {
+        const pressEscape = (target) =>
+            target.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+            );
+
+        it('closes without saving typed changes', async () => {
+            const el = await openModal();
+            el.draftLabel = 'Typed label';
+            await el.updateComplete;
+            let saved = false;
+            el.addEventListener('save', () => (saved = true));
+            setTimeout(() => pressEscape(el.shadowRoot.querySelector('h2')));
+            await oneEvent(el, 'modal-close');
+            expect(el.open).to.be.false;
+            expect(saved).to.be.false;
+        });
+
+        it('leaves the popup open while a picker inside is open, then closes on the next Escape', async () => {
+            const el = await openModal();
+            const openPicker = document.createElement('sp-picker');
+            openPicker.setAttribute('open', '');
+            el.shadowRoot.querySelector('sp-dialog').append(openPicker);
+            pressEscape(openPicker);
+            expect(el.open).to.be.true;
+            openPicker.removeAttribute('open');
+            pressEscape(openPicker);
+            expect(el.open).to.be.false;
+        });
+
+        it('closes on Escape typed in a text field inside the popup', async () => {
+            const el = await openModal();
+            const rte = el.shadowRoot.querySelector('rte-field');
+            await rte.updateComplete;
+            rte.editorView.focus();
+            // keyCode 27 is what makes ProseMirror call preventDefault on a real Escape.
+            rte.editorView.dom.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, composed: true, cancelable: true }),
+            );
+            expect(el.open).to.be.false;
+        });
+
+        it('ignores an Escape that was already handled', async () => {
+            const el = await openModal();
+            const heading = el.shadowRoot.querySelector('h2');
+            heading.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+            pressEscape(heading);
+            expect(el.open).to.be.true;
+        });
+
+        it('does not reach listeners behind the popup', async () => {
+            const el = await openModal();
+            const spy = (event) => (reached = event.key === 'Escape');
+            let reached = false;
+            document.addEventListener('keydown', spy);
+            pressEscape(el.shadowRoot.querySelector('h2'));
+            document.removeEventListener('keydown', spy);
+            expect(el.open).to.be.false;
+            expect(reached).to.be.false;
+        });
+
+        it('does nothing when closed', async () => {
+            const el = await openModal();
+            el.open = false;
+            await el.updateComplete;
+            let closed = false;
+            el.addEventListener('modal-close', () => (closed = true));
+            pressEscape(el.shadowRoot.querySelector('h2'));
+            expect(closed).to.be.false;
+        });
+    });
+
     it('does not mutate input arrays', async () => {
         const items = deepFreeze(ITEMS.map((item) => ({ ...item })));
         const el = await openModal(items);

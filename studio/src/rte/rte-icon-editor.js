@@ -38,8 +38,33 @@ export class RteIconEditor extends LitElement {
         this.tooltip = '';
     }
 
+    connectedCallback() {
+        super.connectedCallback();
+        this.addEventListener('keydown', this.#handleKeydown);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.removeEventListener('keydown', this.#handleKeydown);
+    }
+
+    /** Escape closes like Cancel. */
+    #handleKeydown = (event) => {
+        if (event.key !== 'Escape' || !this.dialog || !this.open || event.defaultPrevented) return;
+        if (this.shadowRoot.querySelector('sp-picker[open]')) return;
+        event.stopPropagation();
+        this.#handleClose();
+    };
+
+    async updated(changedProperties) {
+        if (!changedProperties.has('open') || !this.open || !this.dialog) return;
+        await this.updateComplete;
+        if (this.matches(':focus-within')) return;
+        this.shadowRoot.querySelector('sp-dialog')?.focus({ preventScroll: true });
+    }
+
     get #editor() {
-        return html`<sp-dialog close=${this.#handleClose}>
+        return html`<sp-dialog tabindex="-1" close=${this.#handleClose}>
             <h2 slot="heading">Insert Info Icon</h2>
             <sp-field-label for="tooltip">Tooltip</sp-field-label>
             <sp-textfield

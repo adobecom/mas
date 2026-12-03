@@ -442,6 +442,45 @@
                         expect(a.innerText).to.equal('ebodA');
                     });
 
+                    it('leaves the link editor to close itself on Escape', async function () {
+                        rte = await createFromTemplate('rte-link', this.test.title);
+                        rte.selectLink(1);
+                        await delay(100);
+                        await openLinkEditor(rte);
+                        const escape = () => ({ key: 'Escape', bubbles: true, composed: true, cancelable: true });
+
+                        document.dispatchEvent(new KeyboardEvent('keydown', escape()));
+                        expect(rte.linkEditorElement.open).to.be.true;
+
+                        let closed = false;
+                        rte.linkEditorElement.addEventListener('close', () => (closed = true));
+                        rte.linkEditorElement.linkTextElement.dispatchEvent(new KeyboardEvent('keydown', escape()));
+                        expect(closed).to.be.true;
+                        expect(rte.linkEditorElement.open).to.be.false;
+                    });
+
+                    it('returns focus to the field when its link or icon editor closes on Escape', async function () {
+                        rte = await createFromTemplate('rte-link', this.test.title);
+                        rte.selectLink(1);
+                        await delay(100);
+                        const escape = () => ({ key: 'Escape', bubbles: true, composed: true, cancelable: true });
+
+                        await openLinkEditor(rte);
+                        rte.linkEditorElement.linkTextElement.focus();
+                        rte.linkEditorElement.linkTextElement.dispatchEvent(new KeyboardEvent('keydown', escape()));
+                        expect(rte.editorView.hasFocus()).to.be.true;
+
+                        rte.remove();
+                        rte = await createFromTemplate('rte-icon', this.test.title);
+                        await openIconEditor(rte);
+                        rte.iconEditorElement.shadowRoot.querySelector('sp-dialog').focus();
+                        rte.iconEditorElement.shadowRoot
+                            .querySelector('sp-dialog')
+                            .dispatchEvent(new KeyboardEvent('keydown', escape()));
+                        expect(rte.iconEditorElement.open).to.be.false;
+                        expect(rte.editorView.hasFocus()).to.be.true;
+                    });
+
                     it('generates a read-only CTA reference when creating a CTA link', async function () {
                         rte = await createFromTemplate('rte-ctas', this.test.title);
                         await delay(100);

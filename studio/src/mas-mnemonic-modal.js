@@ -320,6 +320,26 @@ class MasMnemonicModal extends LitElement {
         super.connectedCallback();
         this.icons = this.iconLibrary ? ICON_LIBRARY : ADOBE_PRODUCTS;
         this.#initializeFromIcon();
+        this.addEventListener('keydown', this.#handleKeydown);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.removeEventListener('keydown', this.#handleKeydown);
+    }
+
+    /** Escape closes like Cancel, unless an open picker inside should take it first. */
+    #handleKeydown = (event) => {
+        if (event.key !== 'Escape' || !this.open || event.defaultPrevented) return;
+        if (this.shadowRoot.querySelector('sp-picker[open]')) return;
+        event.stopPropagation();
+        this.#handleCancel();
+    };
+
+    async #focusDialog() {
+        await this.updateComplete;
+        if (this.matches(':focus-within')) return;
+        this.shadowRoot.querySelector('sp-dialog')?.focus({ preventScroll: true });
     }
 
     #storeOriginalValues() {
@@ -332,6 +352,7 @@ class MasMnemonicModal extends LitElement {
         if (changedProperties.has('open') && this.open) {
             this.#storeOriginalValues();
             this.#initializeFromIcon();
+            this.#focusDialog();
         }
     }
 
@@ -486,7 +507,7 @@ class MasMnemonicModal extends LitElement {
         return html`
             <div @input=${(e) => e.stopPropagation()} @change=${(e) => e.stopPropagation()}>
                 <sp-underlay ?open=${this.open}></sp-underlay>
-                <sp-dialog class="badge-icon" no-divider>
+                <sp-dialog class="badge-icon" tabindex="-1" no-divider>
                     <h2 slot="heading">Badge icon</h2>
                     <form class=${isUrl ? '' : 'select-tab'} @submit=${(e) => e.preventDefault()}>
                         <sp-action-group
@@ -689,7 +710,11 @@ class MasMnemonicModal extends LitElement {
         return html`
             <div @input=${(e) => e.stopPropagation()} @change=${(e) => e.stopPropagation()}>
                 <sp-underlay ?open=${this.open}></sp-underlay>
-                <sp-dialog class="${this.iconLibrary ? 'icon-library' : 'add-visual'}" ?no-divider=${!this.iconLibrary}>
+                <sp-dialog
+                    class="${this.iconLibrary ? 'icon-library' : 'add-visual'}"
+                    tabindex="-1"
+                    ?no-divider=${!this.iconLibrary}
+                >
                     <h2 slot="heading">
                         ${this.iconLibrary ? `${isEditing ? 'Edit' : 'Add'} Icon` : isEditing ? 'Edit visual' : 'Add visual'}
                     </h2>

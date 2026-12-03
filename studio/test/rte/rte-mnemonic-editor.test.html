@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+    <head>
+        <script>
+            window.__swc = { warn: () => {} };
+        </script>
+        <script type="module">
+            window.process = { env: {} };
+            window.__swc = { warn: () => {} };
+        </script>
+        <title>RTE mnemonic editor custom element</title>
+        <meta name="nofollow-links" content="on" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>
+            main {
+                margin: 32px;
+                display: grid;
+                gap: 32px;
+                grid-template-columns: 1fr 1fr;
+                height: 90vh;
+            }
+            sp-theme {
+                display: contents;
+            }
+        </style>
+    </head>
+    <body>
+        <script type="module">
+            import { runTests } from '@web/test-runner-mocha';
+            import { expect } from '@esm-bundle/chai';
+            import { oneEvent } from '@open-wc/testing-helpers/pure';
+
+            import '../../src/swc.js';
+            import '../../src/rte/rte-field.js';
+            import '../../src/rte/rte-mnemonic-editor.js';
+
+            import { createFromTemplate } from '../utils.js';
+
+            const pressEscape = (target) =>
+                target.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+                );
+
+            runTests(async () => {
+                describe('RTE mnemonic editor Escape key', () => {
+                    it('closes like Cancel without saving', async function () {
+                        const editor = await createFromTemplate('dialogOpen', this.test.title);
+                        let saved = false;
+                        editor.addEventListener('save', () => (saved = true));
+                        editor.altText = 'typed alt text';
+                        await editor.updateComplete;
+                        const listener = oneEvent(editor, 'close');
+                        pressEscape(editor.shadowRoot.getElementById('product-alt'));
+                        await listener;
+                        expect(editor.open).to.be.false;
+                        expect(saved).to.be.false;
+                    });
+
+                    ['size', 'mnemonicPlacement'].forEach((id) => {
+                        it(`leaves the editor open while the ${id} picker is open`, async function () {
+                            const editor = await createFromTemplate('dialogOpen', this.test.title);
+                            const picker = editor.shadowRoot.getElementById(id);
+                            picker.setAttribute('open', '');
+                            pressEscape(picker);
+                            expect(editor.open).to.be.true;
+                            picker.removeAttribute('open');
+                            pressEscape(picker);
+                            expect(editor.open).to.be.false;
+                        });
+                    });
+
+                    it('ignores an Escape that was already handled', async function () {
+                        const editor = await createFromTemplate('dialogOpen', this.test.title);
+                        const field = editor.shadowRoot.getElementById('product-alt');
+                        field.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+                        pressEscape(field);
+                        expect(editor.open).to.be.true;
+                    });
+
+                    it('does not reach listeners behind the editor', async function () {
+                        const editor = await createFromTemplate('dialogOpen', this.test.title);
+                        let reached = false;
+                        const spy = () => (reached = true);
+                        document.addEventListener('keydown', spy);
+                        pressEscape(editor.shadowRoot.getElementById('product-alt'));
+                        document.removeEventListener('keydown', spy);
+                        expect(editor.open).to.be.false;
+                        expect(reached).to.be.false;
+                    });
+
+                    it('does nothing when closed', async function () {
+                        const editor = await createFromTemplate('dialogClosed', this.test.title);
+                        let closed = false;
+                        editor.addEventListener('close', () => (closed = true));
+                        pressEscape(editor.shadowRoot.getElementById('product-alt'));
+                        expect(closed).to.be.false;
+                    });
+                });
+            });
+        </script>
+
+        <main>
+            <sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme>
+        </main>
+
+        <template id="dialogOpen">
+            <rte-mnemonic-editor dialog open></rte-mnemonic-editor>
+        </template>
+
+        <template id="dialogClosed">
+            <rte-mnemonic-editor dialog></rte-mnemonic-editor>
+        </template>
+    </body>
+</html>

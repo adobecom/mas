@@ -1,12 +1,12 @@
 ---
-id: DLV-0002
+id: DLV-0003
 title: Control optional delivery behavior through explicit flags
 status: active
 scope: project
 related: ['DLV-0001', 'adr:Adobe-acom/core/KNOW-0000']
 ---
 
-# DLV-0002. Control optional delivery behavior through explicit flags
+# DLV-0003. Control optional delivery behavior through explicit flags
 
 | Flag | Description |
 | --- | --- |

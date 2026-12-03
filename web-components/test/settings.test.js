@@ -9,6 +9,7 @@ import {
 import { Defaults } from '../src/defaults.js';
 import { Env } from '../src/constants.js';
 import {
+    getAupSelectValue,
     getLocaleSettings,
     getPreviewSurface,
     getSettings,
@@ -260,6 +261,47 @@ describe('getSettings', () => {
                 expect(getSettings({}, mockService).aupSelect).to.be.false;
             });
         }
+
+        describe('getAupSelectValue', () => {
+            let href;
+            const service = (value) => ({
+                getAttribute: (name) => (name === 'aup-select' ? value : null),
+            });
+
+            beforeEach(() => {
+                href = window.location.href;
+                const url = new URL(href);
+                url.searchParams.delete('aup-select');
+                window.history.replaceState({}, '', url.toString());
+            });
+
+            afterEach(() => {
+                window.history.replaceState({}, '', href);
+            });
+
+            it('falls back to the service aup-select attribute', () => {
+                expect(getAupSelectValue(service('on'))).to.equal('on');
+                expect(getAupSelectValue(service('enabled'))).to.equal(
+                    'enabled',
+                );
+            });
+
+            it('prefers the aup-select query parameter over the attribute', () => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('aup-select', 'enabled');
+                window.history.replaceState({}, '', url.toString());
+                expect(getAupSelectValue(service('on'))).to.equal('enabled');
+            });
+
+            it('prefers the aup-select query parameter over metadata', () => {
+                meta.content = 'on';
+                document.head.append(meta);
+                const url = new URL(window.location.href);
+                url.searchParams.set('aup-select', 'enabled');
+                window.history.replaceState({}, '', url.toString());
+                expect(getAupSelectValue(service(null))).to.equal('enabled');
+            });
+        });
     });
 
     it('uses document metadata and storage', () => {

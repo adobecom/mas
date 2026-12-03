@@ -32,6 +32,7 @@ export class RteLinkEditor extends LitElement {
         showCtaReference: { type: Boolean, attribute: 'show-cta-reference' },
         ctaKeyIssues: { type: Object },
         isHeadlessCta: { type: Boolean, attribute: 'is-headless-cta' },
+        moreOptionsOpen: { type: Boolean, state: true },
     };
 
     static styles = css`
@@ -57,26 +58,84 @@ export class RteLinkEditor extends LitElement {
 
         sp-dialog {
             width: 100%;
-            max-width: 750px;
-        }
-
-        sp-dialog {
-            width: 100%;
             max-width: 600px;
-        }
-
-        :host([checkout-parameters]) sp-dialog {
-            max-width: 770px;
         }
 
         .tab-panel {
             display: flex;
             flex-direction: column;
+            gap: 16px;
             margin-top: 8px;
+            /* fill the sp-tab-panel flex box so the Phone tab is as wide as the Web tab */
+            flex: 1 1 auto;
+            min-width: 0;
         }
 
-        sp-textfield {
-            width: 480px;
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .field-row,
+        .more-options {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 16px;
+        }
+
+        .field-row {
+            grid-template-columns: minmax(0, 1fr) 180px;
+        }
+
+        .more-options[hidden] {
+            display: none;
+        }
+
+        .more-options-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 0;
+        }
+
+        .more-options-toggle {
+            align-self: flex-start;
+        }
+
+        sp-textfield,
+        sp-picker {
+            width: 100%;
+            --mod-textfield-height: 32px;
+            --mod-picker-height: 32px;
+            --mod-textfield-border-color: var(--spectrum-gray-300);
+            --mod-textfield-corner-radius: 8px;
+            --mod-picker-border-radius: 8px;
+            --mod-picker-border-color-default: var(--spectrum-gray-300);
+            --mod-picker-background-color-default: var(--spectrum-white);
+            --mod-picker-border-width: 2px;
+        }
+
+        sp-textfield::part(input)::placeholder {
+            color: var(--spectrum-gray-600);
+        }
+
+        sp-button-group {
+            gap: 10px;
+        }
+
+        sp-field-label {
+            font-size: 14px;
+        }
+
+        /* Figma: Style is a section heading, not a field label */
+        sp-field-label[for='linkVariant'] {
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 22px;
+            padding-top: 16px;
+            padding-bottom: 0;
         }
 
         sp-link {
@@ -96,8 +155,6 @@ export class RteLinkEditor extends LitElement {
             display: flex;
             align-items: end;
             gap: 8px;
-            width: 480px;
-            max-width: 100%;
         }
 
         .cta-reference sp-textfield {
@@ -142,11 +199,12 @@ export class RteLinkEditor extends LitElement {
         this.showCtaReference = false;
         this.ctaKeyIssues = { missingCount: 0, duplicateKeys: [], hasIssues: false };
         this.isHeadlessCta = false;
+        this.moreOptionsOpen = false;
     }
 
     get #checkoutParametersField() {
         if (this.checkoutParameters === undefined) return nothing;
-        return html` <sp-field-label for="checkoutParameters">Checkout Parameters</sp-field-label>
+        return html` <sp-field-label for="checkoutParameters">Checkout parameters</sp-field-label>
             <sp-textfield
                 id="checkoutParameters"
                 placeholder="Extra checkout parameters: e.g: promoid=12345&mv=1"
@@ -162,7 +220,7 @@ export class RteLinkEditor extends LitElement {
     get #linkHrefField() {
         if (this.checkoutParameters !== undefined) return nothing;
         return html`
-            <sp-field-label for="linkHref">Link URL</sp-field-label>
+            <sp-field-label for="linkHref">Link path</sp-field-label>
             <sp-textfield
                 id="linkHref"
                 placeholder="https://"
@@ -191,7 +249,7 @@ export class RteLinkEditor extends LitElement {
     get #analyticsIdField() {
         const options = this.#isCheckoutLink ? Object.keys(CHECKOUT_CTA_TEXTS) : [...ANALYTICS_LINK_IDS];
         options.push('');
-        return html` <sp-field-label for="analyticsId">Analytics Id</sp-field-label>
+        return html` <sp-field-label for="analyticsId">Analytics ID</sp-field-label>
             <sp-picker
                 id="analyticsId"
                 invalid=${this.#analyticsIdMissingAndRequired || nothing}
@@ -265,7 +323,7 @@ export class RteLinkEditor extends LitElement {
     get #headlessLinkVariants() {
         const displayVariant = resolveHeadlessDisplayVariant(this.variant);
         return html`
-            <sp-field-label for="linkVariant">Variant</sp-field-label>
+            <sp-field-label for="linkVariant">Style</sp-field-label>
             <sp-button-group id="linkVariant">
                 ${HEADLESS_LINK_VARIANTS.map(({ value, label }) => {
                     return value === 'secondary-link'
@@ -292,7 +350,7 @@ export class RteLinkEditor extends LitElement {
     get #linkVariants() {
         if (this.isHeadlessCta) return this.#headlessLinkVariants;
         return html`
-            <sp-field-label for="linkVariant">Variant</sp-field-label>
+            <sp-field-label for="linkVariant">Style</sp-field-label>
             <sp-button-group id="linkVariant">
                 ${this.linkType === 'web'
                     ? html`<sp-button
@@ -381,85 +439,132 @@ export class RteLinkEditor extends LitElement {
         return this.linkType === 'phone';
     }
 
-    get headingLinkLabel() {
-        return this.isPhone ? 'Phone Link' : this.#isCheckoutLink ? 'Checkout Link' : 'Link';
+    get #moreOptionsExpanded() {
+        return this.moreOptionsOpen || Boolean(this.#analyticsIdMissingAndRequired);
+    }
+
+    #moreOptions(content) {
+        const expanded = this.#moreOptionsExpanded;
+        return html`
+            <sp-action-button
+                quiet
+                class="more-options-toggle"
+                aria-expanded=${expanded ? 'true' : 'false'}
+                @click=${() => (this.moreOptionsOpen = !expanded)}
+            >
+                ${expanded
+                    ? html`<sp-icon-chevron-down slot="icon"></sp-icon-chevron-down>`
+                    : html`<sp-icon-chevron-right slot="icon"></sp-icon-chevron-right>`}
+                More options
+            </sp-action-button>
+            <div class="more-options" ?hidden=${!expanded}>${content}</div>
+        `;
     }
 
     get #editor() {
         return html`<sp-dialog>
-            <h2 slot="heading">Insert/Edit ${this.headingLinkLabel}</h2>
+            <h2 slot="heading">Link styling</h2>
             <sp-tabs id="linkTypeNav" selected="${this.linkType}" @change=${this.#handleTypeChange}>
                 <sp-tab label="Web" value="web"></sp-tab>
                 <sp-tab label="Phone" value="phone"></sp-tab>
                 <sp-tab-panel value="web">
                     <div class="tab-panel">
-                        ${this.#linkHrefField} ${this.#checkoutParametersField}
-                        <sp-field-label for="linkText">Link Text</sp-field-label>
-                        <sp-textfield
-                            id="linkText"
-                            placeholder="Display text"
-                            .value=${this.text}
-                            @input=${(e) => (this.text = e.target.value)}
-                        ></sp-textfield>
-
-                        <sp-field-label for="linkTitle">Title</sp-field-label>
-                        <sp-textfield
-                            id="linkTitle"
-                            placeholder="Link title"
-                            .value=${this.title}
-                            @input=${(e) => (this.title = e.target.value)}
-                        ></sp-textfield>
-
-                        <sp-field-label for="linkAriaLabel">Aria Label</sp-field-label>
-                        <sp-textfield
-                            id="linkAriaLabel"
-                            placeholder="Accessible label for screen readers"
-                            .value=${this.ariaLabel}
-                            @input=${(e) => (this.ariaLabel = e.target.value)}
-                        ></sp-textfield>
-
-                        <sp-field-label for="linkTarget">Target</sp-field-label>
-                        <sp-picker id="linkTarget" .value=${this.target} @change=${(e) => (this.target = e.target.value)}>
-                            <sp-menu>
-                                <sp-menu-item value="_self">Same Window</sp-menu-item>
-                                <sp-menu-item value="_blank">New Window</sp-menu-item>
-                                <sp-menu-item value="_parent">Parent Frame</sp-menu-item>
-                                <sp-menu-item value="_top">Top Frame</sp-menu-item>
-                            </sp-menu>
-                        </sp-picker>
-                        ${this.#analyticsIdField} ${this.#ctaReferenceField}
+                        <div class="field">${this.#linkHrefField}${this.#checkoutParametersField}</div>
+                        <div class="field-row">
+                            <div class="field">
+                                <sp-field-label for="linkText">Link text</sp-field-label>
+                                <sp-textfield
+                                    id="linkText"
+                                    placeholder="Display text"
+                                    .value=${this.text}
+                                    @input=${(e) => (this.text = e.target.value)}
+                                ></sp-textfield>
+                            </div>
+                            <div class="field">
+                                <sp-field-label for="linkTarget">Opens in</sp-field-label>
+                                <sp-picker
+                                    id="linkTarget"
+                                    .value=${this.target}
+                                    @change=${(e) => (this.target = e.target.value)}
+                                >
+                                    <sp-menu>
+                                        <sp-menu-item value="_self">Same window</sp-menu-item>
+                                        <sp-menu-item value="_blank">New window</sp-menu-item>
+                                        <sp-menu-item value="_parent">Parent frame</sp-menu-item>
+                                        <sp-menu-item value="_top">Top frame</sp-menu-item>
+                                    </sp-menu>
+                                </sp-picker>
+                            </div>
+                        </div>
+                        ${this.isPhone ? nothing : this.#linkVariants}
+                        ${this.#moreOptions(html`
+                            <div class="more-options-column">
+                                <div class="field">
+                                    <sp-field-label for="linkAriaLabel">Aria attribute for screenreaders</sp-field-label>
+                                    <sp-textfield
+                                        id="linkAriaLabel"
+                                        placeholder="Accessible label for screen readers"
+                                        .value=${this.ariaLabel}
+                                        @input=${(e) => (this.ariaLabel = e.target.value)}
+                                    ></sp-textfield>
+                                </div>
+                                <div class="field">
+                                    <sp-field-label for="linkTitle">Title</sp-field-label>
+                                    <sp-textfield
+                                        id="linkTitle"
+                                        placeholder="Link title"
+                                        .value=${this.title}
+                                        @input=${(e) => (this.title = e.target.value)}
+                                    ></sp-textfield>
+                                </div>
+                            </div>
+                            <div class="more-options-column">
+                                <div class="field">${this.#analyticsIdField}</div>
+                                <div class="field">${this.#ctaReferenceField}</div>
+                            </div>
+                        `)}
                     </div>
                 </sp-tab-panel>
                 <sp-tab-panel value="phone">
                     <div class="tab-panel">
-                        <sp-field-label for="phoneNumber">Phone Number</sp-field-label>
-                        <sp-textfield
-                            id="phoneNumber"
-                            type="tel"
-                            placeholder="Display text"
-                            .value=${this.text}
-                            @input=${(e) => (this.text = e.target.value)}
-                        ></sp-textfield>
-
-                        <sp-field-label for="linkTitle">Title</sp-field-label>
-                        <sp-textfield
-                            id="linkTitle"
-                            placeholder="Link title"
-                            .value=${this.title}
-                            @input=${(e) => (this.title = e.target.value)}
-                        ></sp-textfield>
-
-                        <sp-field-label for="phoneAriaLabel">Aria Label</sp-field-label>
-                        <sp-textfield
-                            id="phoneAriaLabel"
-                            placeholder="Accessible label for screen readers"
-                            .value=${this.ariaLabel}
-                            @input=${(e) => (this.ariaLabel = e.target.value)}
-                        ></sp-textfield>
+                        <div class="field">
+                            <sp-field-label for="phoneNumber">Phone number</sp-field-label>
+                            <sp-textfield
+                                id="phoneNumber"
+                                type="tel"
+                                placeholder="Phone number"
+                                .value=${this.text}
+                                @input=${(e) => (this.text = e.target.value)}
+                            ></sp-textfield>
+                        </div>
+                        ${this.isPhone ? this.#linkVariants : nothing}
+                        ${this.#moreOptions(html`
+                            <div class="more-options-column">
+                                <div class="field">
+                                    <sp-field-label for="phoneAriaLabel">Aria attribute for screenreaders</sp-field-label>
+                                    <sp-textfield
+                                        id="phoneAriaLabel"
+                                        placeholder="Accessible label for screen readers"
+                                        .value=${this.ariaLabel}
+                                        @input=${(e) => (this.ariaLabel = e.target.value)}
+                                    ></sp-textfield>
+                                </div>
+                            </div>
+                            <div class="more-options-column">
+                                <div class="field">
+                                    <sp-field-label for="linkTitle">Title</sp-field-label>
+                                    <sp-textfield
+                                        id="linkTitle"
+                                        placeholder="Link title"
+                                        .value=${this.title}
+                                        @input=${(e) => (this.title = e.target.value)}
+                                    ></sp-textfield>
+                                </div>
+                            </div>
+                        `)}
                     </div>
                 </sp-tab-panel>
             </sp-tabs>
-            ${this.#linkVariants}
             <sp-button
                 id="cancelButton"
                 slot="button"

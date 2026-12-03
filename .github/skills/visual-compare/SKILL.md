@@ -47,8 +47,9 @@ For each URL and viewport it:
    a `-diff.png`: changed pixels in red and faint ones in yellow, over a faded copy of the
    before page.
 
-Output in `<dir>`: `<page>-<viewport>-before.png`, `-after.png`, `-diff.png` (only when
-pixels differ), `report.md` and `report.json`.
+Output in `<dir>`: `<page>-<hash>-<viewport>-before.png`, `-after.png`, `-diff.png` (only
+when pixels differ), `report.md` and `report.json`. `<hash>` is a short hash of the full after
+URL, so the same page with other query parameters gets its own files.
 
 ## Reading the result
 

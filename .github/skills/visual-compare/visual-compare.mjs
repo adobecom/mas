@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Before/after full-page screenshots (lossless PNG) of pages loading M@S, pixel-compared,
 // with a Markdown report. See SKILL.md next to this file.
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -43,13 +44,16 @@ const beforeUrl = (after) => {
     return url.href;
 };
 
+// Readable site and path, plus a hash of the full URL so the same page with other query
+// parameters (maslibs, filters) or on another branch gets its own files.
 const slug = (url) => {
     const { hostname, pathname } = new URL(url);
     const site = hostname.split('--')[1] ?? hostname;
-    return `${site}${pathname}`
+    const readable = `${site}${pathname}`
         .replace(/\.html$/, '')
         .replace(/[^\w]+/g, '-')
         .replace(/-+$/, '');
+    return `${readable}-${createHash('sha256').update(url).digest('hex').slice(0, 8)}`;
 };
 
 async function capture(browser, url, viewport) {

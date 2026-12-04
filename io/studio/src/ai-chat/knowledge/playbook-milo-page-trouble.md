@@ -2,7 +2,9 @@
 topic: playbook-milo-page-trouble
 keywords: platform, milo, troubleshooting, mas content on a milo page
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # MAS content on a Milo page
 
 ## About MAS content on a Milo page
@@ -12,6 +14,7 @@ Start by pinning down the page: its exact URL and host, its locale prefix, and w
 ## A card or collection is missing on a Milo page
 
 Check in this order.
+
 1. Open the same page on its `.aem.page` host. On `.aem.page` and localhost Milo shows a "Load Error" or "Not Found" box with the fragment id where a card or collection failed. On `www.adobe.com` a failed card just hides itself.
 2. Run the Milo preflight "M@S Unpublished Fragments" check. It fails for any card whose fragment production MAS IO does not return, which is usually an unpublished card.
 3. Check the authored link. It must be a `mas.adobe.com/studio.html` link on a trusted host, with the fragment id in the hash as `fragment=` or `query=`. A link with no fragment id renders nothing and stays a plain link. A collection link whose hash does not start with `content-type=merch-card-collection` is treated as a single card.
@@ -27,6 +30,7 @@ The two hosts also run different MAS code. Production loads the bundles released
 ## Prices are in the wrong country or currency on a Milo page
 
 The country comes from the page's locale prefix, not from the visitor. See the Milo locale and country concept.
+
 - Check the prefix mapping: `/ch_fr` is `fr_CH`, `/la` is `es_DO`, `/africa` is `en_MU`, `/pr` is priced as US, and a country-only prefix missing from Milo's table gets English (Greek `/el` becomes `en_EL`).
 - `?country=` and the visitor's Adobe account country do not change MAS prices unless the page turns on `mas-geo-detection`.
 - With geo detection on, check the market the page resolved. The MEP overlay's M@S panel shows the page market and where it came from.

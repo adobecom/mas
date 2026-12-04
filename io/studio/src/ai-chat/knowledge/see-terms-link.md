@@ -2,7 +2,9 @@
 topic: see-terms-link
 keywords: platform, authoring, the universal see terms link
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # The universal See Terms link
 
 ## How does the See Terms link choose the country and locale?

@@ -2,7 +2,9 @@
 topic: milo-cards-collections
 keywords: platform, milo, authoring, mas cards and collections on milo pages
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # MAS cards and collections on Milo pages
 
 ## What Milo builds for a MAS card link

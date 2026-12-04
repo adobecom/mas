@@ -2,7 +2,9 @@
 topic: playbook-price-trouble
 keywords: platform, pricing, price trouble
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Price trouble
 
 ## Symptom
@@ -26,6 +28,7 @@ Both tiers cache for 15 minutes and update on their own; WCS cache staleness has
 ## Step 3: classify the WCS response
 
 **Offers returned but the payload looks wrong:** check the field that matches the symptom.
+
 - Tax label wrong (shows "tax included" when it should say "tax excluded", or vice versa): check the `taxDisplay` and `taxTerm` fields.
 - Price text/literal wrong: check the `formatString` field.
 - Promo not applying or applying when it shouldn't: check the `promotion` object and whether it has expired.

@@ -2,7 +2,9 @@
 topic: promotions
 keywords: platform, authoring, promotions, promotion, promo, promo code, campaign, project, discount, offer substitution, promo variation, schedule, publish promotion
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Promotions
 
 ## What is a promotion in MAS?

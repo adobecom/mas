@@ -2,7 +2,9 @@
 topic: checkout
 keywords: platform, pricing, checkout and buy flow
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Checkout and buy flow
 
 ## How a CTA resolves its offer

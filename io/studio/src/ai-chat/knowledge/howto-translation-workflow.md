@@ -2,7 +2,9 @@
 topic: howto-translation-workflow
 keywords: authoring, sending a fragment for translation
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Sending a fragment for translation
 
 ## What a translation project is

@@ -2,7 +2,9 @@
 topic: tags
 keywords: platform, authoring, tags
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Tags
 
 ## What a tag is

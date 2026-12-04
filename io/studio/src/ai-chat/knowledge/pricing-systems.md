@@ -2,7 +2,9 @@
 topic: pricing-systems
 keywords: platform, pricing, wcs, aos and mcs
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # WCS, AOS and MCS
 
 ## What is WCS?
@@ -21,4 +23,4 @@ MCS, the Merchandising Content Service (its own service descriptor also just cal
 
 Only WCS. A MAS card's browser code makes exactly one pricing network call, straight to WCS, and never calls AOS or MCS directly. WCS itself calls AOS behind the scenes to resolve the offer selector ID into real offers, but MAS never sees that step happen. The one unrelated exception is MAS Studio's offer selector tool, which refreshes its own product search cache by querying AOS directly; that has nothing to do with how a live card gets its price.
 
-**Who owns WCS?.** 
+**Who owns WCS?.**

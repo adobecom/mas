@@ -2,7 +2,9 @@
 topic: locale-picker
 keywords: authoring, platform, the locale picker in mas studio
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # The locale picker in MAS Studio
 
 ## What does the locale picker change?

@@ -2,7 +2,9 @@
 topic: playbook-translation-project-trouble
 keywords: platform, authoring, translation project trouble
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Translation project trouble
 
 ## About Translation project trouble
@@ -18,6 +20,7 @@ Check the Network tab for the failing request. One possible cause is a project n
 ## Resending a translation project
 
 If CATS-I or Odin reports something went wrong during translation and asks for the project to be resent, Studio's own "sent" lock normally prevents that. The workaround:
+
 1. Open the translation project fragment in the Odin editor.
 2. Clear the `submissionDate` field.
 3. Move the cursor to another field to trigger the editor's autosave (autosave is always on in the Odin editor).
@@ -25,4 +28,4 @@ If CATS-I or Odin reports something went wrong during translation and asks for t
 
 Odin treats this as a new project and appends a new timestamp, but the project title still starts with the same authored text, so resends of the same project differ only by that timestamp and are hard to tell apart. Duplicating the project under a new title would be the cleaner fix long-term, but that is not implemented.
 
-**If the issue isn't on the content or MAS code side.** 
+**If the issue isn't on the content or MAS code side.**

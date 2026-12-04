@@ -2,7 +2,9 @@
 topic: osi
 keywords: platform, offers and the osi
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Offers and the OSI
 
 ## What is an OSI?

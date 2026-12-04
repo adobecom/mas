@@ -2,7 +2,9 @@
 topic: howto-promo-campaign
 keywords: authoring, pricing, running a promo campaign
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Running a promo campaign
 
 ## What a promotion project is

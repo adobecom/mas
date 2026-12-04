@@ -2,7 +2,9 @@
 topic: playbook-settings-trial-ctas
 keywords: platform, settings and trial ctas
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Settings and trial CTAs
 
 ## Symptom: trial CTAs do not hide for a country

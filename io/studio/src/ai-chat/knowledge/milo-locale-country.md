@@ -2,12 +2,15 @@
 topic: milo-locale-country
 keywords: platform, milo, pricing, locale and country for mas content on milo pages
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Locale and country for MAS content on Milo pages
 
 ## How the Milo page prefix becomes the MAS locale and country
 
 Milo, not MAS, decides the locale and country that cards request. Milo's merch code reads only the page's locale prefix (the `/fr` or `/ch_fr` in the URL), not its `ietf` value, and maps it to a MAS locale of the form `language_COUNTRY`:
+
 - A prefix listed in Milo's `GeoMap` table uses that entry: `/ch_fr` becomes `fr_CH`, `/la` becomes `es_DO` and `/africa` becomes `en_MU`.
 - Any other `country_language` prefix is split in two: `/ca_fr` becomes `fr_CA` and `/ae_ar` becomes `ar_AE`.
 - No prefix (the global English site) is `en_US`.

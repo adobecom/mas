@@ -2,7 +2,9 @@
 topic: card-variants
 keywords: platform, authoring, card templates (the variant field), variant, variants, template, templates, card type, which template, catalog, plans, plans-v2, pro, product, segment, mini, slice, suggested, fries, special offers, compare chart, express, ccd, picker
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Card templates (the variant field)
 
 ## Template or variant?

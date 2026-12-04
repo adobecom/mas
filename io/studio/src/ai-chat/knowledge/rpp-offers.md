@@ -2,7 +2,9 @@
 topic: rpp-offers
 keywords: platform, pricing, rpp offers
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # RPP offers
 
 ## What is an RPP offer?

@@ -2,7 +2,9 @@
 topic: collections
 keywords: platform, authoring, collections, collection, merch card collection, variation, locale variation, grouped variation, pzn, personalization, locale default, parent fragment, translation
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Collections
 
 ## What a collection is

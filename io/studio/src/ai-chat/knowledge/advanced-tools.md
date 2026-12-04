@@ -2,7 +2,9 @@
 topic: advanced-tools
 keywords: platform, authoring, advanced tools in mas studio
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Advanced tools in MAS Studio
 
 ## What is on the Advanced tools page?

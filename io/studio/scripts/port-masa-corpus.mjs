@@ -34,7 +34,19 @@ export const EXCLUDE = {
 export const TRIM = {
     'playbooks/price-trouble.md': {
         dropSections: ['Step 4: check AOS'],
-        dropPatterns: [/wcs\.adobe\.(com|io)/i, /wcs-st/i, /aos\.adobe\.io/i, /Akamai/i, /\bCSO\b/, /api_key/i, /This assistant can run/i, /Query WCS directly/i, /Try changing the `country`/i, /WCS lookup/i, /^It lists every offer WCS returns/],
+        dropPatterns: [
+            /wcs\.adobe\.(com|io)/i,
+            /wcs-st/i,
+            /aos\.adobe\.io/i,
+            /Akamai/i,
+            /\bCSO\b/,
+            /api_key/i,
+            /This assistant can run/i,
+            /Query WCS directly/i,
+            /Try changing the `country`/i,
+            /WCS lookup/i,
+            /^It lists every offer WCS returns/,
+        ],
     },
 };
 
@@ -47,20 +59,32 @@ export const REPLACES_STUDIO = {
     'concepts/promotions.md': 'promotions.md',
 };
 
-const MASA_TOOL_NAMES = /\b(io_fragment|odin_fragment_get|wcs_offer|promo_code_lookup|knowledge_search|settings_trace|github_pr_info|nala_results|code_search|code_read|jira_search|jira_issue|wiki_search|wiki_page)\b/;
-const INTERNAL_SENTENCE = [MASA_TOOL_NAMES, /adobeio_events/i, /(^|[\s(])#[a-z][\w-]{3,}/, /wiki\.corp/i, /jira\.corp/i, /corp\.adobe\.com/i, /\bSlack\b/];
+const MASA_TOOL_NAMES =
+    /\b(io_fragment|odin_fragment_get|wcs_offer|promo_code_lookup|knowledge_search|settings_trace|github_pr_info|nala_results|code_search|code_read|jira_search|jira_issue|wiki_search|wiki_page)\b/;
+const INTERNAL_SENTENCE = [
+    MASA_TOOL_NAMES,
+    /adobeio_events/i,
+    /(^|[\s(])#[a-z][\w-]{3,}/,
+    /wiki\.corp/i,
+    /jira\.corp/i,
+    /corp\.adobe\.com/i,
+    /\bSlack\b/,
+];
 
 function walk(dir, prefix = '') {
-    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name), `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`]));
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory() ? walk(join(dir, entry.name), `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`],
+    );
 }
 
 function parseFrontmatter(text) {
     const match = text.match(/^---\n([\s\S]*?)\n---\n/);
     const data = {};
-    if (match) for (const line of match[1].split('\n')) {
-        const pair = line.match(/^(\w+):\s*(.*)$/);
-        if (pair) data[pair[1]] = pair[2].trim().replace(/^"|"$/g, '');
-    }
+    if (match)
+        for (const line of match[1].split('\n')) {
+            const pair = line.match(/^(\w+):\s*(.*)$/);
+            if (pair) data[pair[1]] = pair[2].trim().replace(/^"|"$/g, '');
+        }
     return { data, body: match ? text.slice(match[0].length) : text };
 }
 
@@ -70,8 +94,15 @@ function studioKeywords(path) {
     const studioFile = REPLACES_STUDIO[path];
     if (!studioFile) return [];
     try {
-        const text = execFileSync('git', ['show', `HEAD:io/studio/src/ai-chat/knowledge/${studioFile}`], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-        return (parseFrontmatter(text).data.keywords ?? '').split(',').map((word) => word.trim().toLowerCase()).filter(Boolean);
+        const text = execFileSync('git', ['show', `HEAD:io/studio/src/ai-chat/knowledge/${studioFile}`], {
+            cwd: here,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        });
+        return (parseFrontmatter(text).data.keywords ?? '')
+            .split(',')
+            .map((word) => word.trim().toLowerCase())
+            .filter(Boolean);
     } catch {
         return [];
     }
@@ -108,7 +139,10 @@ function stripInternal(text, removed, file, extraPatterns = []) {
 function cleanBody(body, removed, file) {
     const extra = TRIM[file]?.dropPatterns ?? [];
     const noFootnotes = body.replace(/\[\^[\w.-]+\]/g, '');
-    return stripInternal(noFootnotes, removed, file, extra).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return stripInternal(noFootnotes, removed, file, extra)
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
 }
 
 function splitSections(body) {
@@ -132,14 +166,18 @@ function splitLong(section) {
         } else current = current ? `${current}\n\n${block}` : block;
     }
     if (current) parts.push(current);
-    return parts.map((text, index) => ({ heading: index === 0 ? section.heading : `${section.heading} (part ${index + 1})`, text }));
+    return parts.map((text, index) => ({
+        heading: index === 0 ? section.heading : `${section.heading} (part ${index + 1})`,
+        text,
+    }));
 }
 
 function sized(sections) {
     const out = [];
     for (const section of sections.flatMap(splitLong)) {
         const previous = out.at(-1);
-        if (section.text.length < MIN_SECTION && previous && previous.text.length + section.text.length + 2 <= MAX_SECTION) previous.text += `\n\n**${section.heading}.** ${section.text}`;
+        if (section.text.length < MIN_SECTION && previous && previous.text.length + section.text.length + 2 <= MAX_SECTION)
+            previous.text += `\n\n**${section.heading}.** ${section.text}`;
         else out.push({ ...section });
     }
     return out;
@@ -158,24 +196,42 @@ export function portCorpus(masaDir, outDir = OUT_DIR) {
     const report = { ported: [], dropped: [], removedSentences: [], studioReplaced: [] };
     mkdirSync(outDir, { recursive: true });
     for (const existing of readdirSync(outDir)) {
-        if (existing.endsWith('.md') && readFileSync(join(outDir, existing), 'utf8').includes(GENERATED_MARK)) rmSync(join(outDir, existing));
+        if (existing.endsWith('.md') && readFileSync(join(outDir, existing), 'utf8').includes(GENERATED_MARK))
+            rmSync(join(outDir, existing));
     }
     for (const studioFile of new Set(Object.values(REPLACES_STUDIO))) rmSync(join(outDir, studioFile), { force: true });
-    for (const path of walk(masaDir).filter((file) => file.endsWith('.md')).sort()) {
+    for (const path of walk(masaDir)
+        .filter((file) => file.endsWith('.md'))
+        .sort()) {
         const { data, body } = parseFrontmatter(readFileSync(join(masaDir, path), 'utf8'));
-        const reason = EXCLUDE[path] ?? (data.status !== 'stable' ? `status ${data.status}` : data.audience !== 'any' ? `audience ${data.audience}` : null);
+        const reason =
+            EXCLUDE[path] ??
+            (data.status !== 'stable' ? `status ${data.status}` : data.audience !== 'any' ? `audience ${data.audience}` : null);
         if (reason) {
             report.dropped.push({ file: path, reason });
             continue;
         }
         const title = data.title ?? path;
-        const tags = (data.tags ?? '').replace(/^\[|\]$/g, '').split(',').map((tag) => tag.trim()).filter(Boolean);
+        const tags = (data.tags ?? '')
+            .replace(/^\[|\]$/g, '')
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean);
         const split = splitSections(cleanBody(body, report.removedSentences, path));
         const { lead } = split;
         const sections = split.sections.filter((section) => !(TRIM[path]?.dropSections ?? []).includes(section.heading));
         const name = outputName(path);
         const topic = name.replace(/\.md$/, '');
-        writeFileSync(join(outDir, name), render({ topic, title, keywords: [...new Set([...tags, title.toLowerCase(), ...studioKeywords(path)])], lead, sections }));
+        writeFileSync(
+            join(outDir, name),
+            render({
+                topic,
+                title,
+                keywords: [...new Set([...tags, title.toLowerCase(), ...studioKeywords(path)])],
+                lead,
+                sections,
+            }),
+        );
         report.ported.push({ file: path, as: name, sections: sections.length });
         if (REPLACES_STUDIO[path]) report.studioReplaced.push({ masa: path, studio: REPLACES_STUDIO[path] });
     }
@@ -185,8 +241,12 @@ export function portCorpus(masaDir, outDir = OUT_DIR) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const args = process.argv.slice(2);
     const reportAt = args.includes('--report') ? args[args.indexOf('--report') + 1] : null;
-    const masaDir = args.find((arg) => !arg.startsWith('--') && arg !== reportAt) ?? '/Users/axelcurenobasurto/Web/adobe/mas-agent/knowledge';
+    const masaDir =
+        args.find((arg) => !arg.startsWith('--') && arg !== reportAt) ??
+        '/Users/axelcurenobasurto/Web/adobe/mas-agent/knowledge';
     const report = portCorpus(masaDir);
     if (reportAt) writeFileSync(reportAt, JSON.stringify(report, null, 2));
-    console.log(`ported ${report.ported.length}, dropped ${report.dropped.length}, removed ${report.removedSentences.length} internal sentences, replaced ${new Set(report.studioReplaced.map((r) => r.studio)).size} Studio files`);
+    console.log(
+        `ported ${report.ported.length}, dropped ${report.dropped.length}, removed ${report.removedSentences.length} internal sentences, replaced ${new Set(report.studioReplaced.map((r) => r.studio)).size} Studio files`,
+    );
 }

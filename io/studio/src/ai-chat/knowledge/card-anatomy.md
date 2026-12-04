@@ -2,7 +2,9 @@
 topic: card-anatomy
 keywords: platform, card anatomy, the parts a card can render
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Card anatomy, the parts a card can render
 
 ## What decides what shows up on a card

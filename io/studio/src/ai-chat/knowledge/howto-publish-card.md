@@ -2,7 +2,9 @@
 topic: howto-publish-card
 keywords: authoring, publishing a card
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Publishing a card
 
 ## How do I publish a card?

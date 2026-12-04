@@ -2,7 +2,9 @@
 topic: playbook-studio-validation-errors
 keywords: platform, authoring, pricing, studio validation and price errors on a card
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Studio validation and price errors on a card
 
 ## Symptom
@@ -19,6 +21,7 @@ Reports look like "I'm seeing a reference validation error on this card", "the c
 The `property` names the part of the fragment AEM rejects. `fields.<name>` is a card field, so `fields.ctas` is the CTA field, `fields.prices` the price field, and `fields.variations` the list of variation references. An index such as `values[0]` points at the first entry of a multi-value field, and `<list element>` means the entry itself. Messages seen in Studio include `fields.ctas.values[0].<list element>: is not valid HTML` (AEM refuses the CTA markup) and `path: is required`.
 
 Triage by what the property names:
+
 - **A rich-text field (`fields.ctas`, `fields.prices`, `fields.description` and similar):** AEM rejects the stored markup of that field. The markup edited last is the first suspect, for example a CTA whose checkout link was edited by hand to add `data-extra-options` (such as an `svar` value). Ask the author to reopen that CTA or price in the editor, save it again through the link or price dialog, and check whether the banner clears.
 - **`fields.osi`, or the price icon rather than the banner:** follow the price trouble playbook from the card's OSI.
 

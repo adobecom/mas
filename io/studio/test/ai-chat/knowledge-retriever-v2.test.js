@@ -37,7 +37,9 @@ function chunk(id, text) {
 const COMPLEMENTARY_FIXTURE = [
     chunk('left', 'alpha bravo charlie delta sections explain the first part of the answer in detail here'),
     chunk('right', 'charlie delta echo foxtrot sections explain the second part of the answer in detail here'),
-    ...Array.from({ length: 12 }, (_, i) => chunk(`filler${i}`, `unrelated${i} topic${i} words${i} about something else entirely`)),
+    ...Array.from({ length: 12 }, (_, i) =>
+        chunk(`filler${i}`, `unrelated${i} topic${i} words${i} about something else entirely`),
+    ),
 ];
 const COMPOUND_QUERY = 'alpha bravo charlie delta echo foxtrot';
 
@@ -55,7 +57,10 @@ describe('ai-chat/knowledge retriever v2 (complementary selection)', () => {
 
         it('the default constructor is the v1 behavior', async () => {
             const off = await new LocalKnowledgeRetriever(KNOWLEDGE_CHUNKS).queryWithSources(CONFIG_ARM[2], PROD);
-            const explicit = await new LocalKnowledgeRetriever(KNOWLEDGE_CHUNKS, { complementary: false }).queryWithSources(CONFIG_ARM[2], PROD);
+            const explicit = await new LocalKnowledgeRetriever(KNOWLEDGE_CHUNKS, { complementary: false }).queryWithSources(
+                CONFIG_ARM[2],
+                PROD,
+            );
             expect(explicit).to.deep.equal(off);
         });
     });
@@ -69,7 +74,10 @@ describe('ai-chat/knowledge retriever v2 (complementary selection)', () => {
 
         it('still returns nothing when the chunks together do not cover the question', async () => {
             const retriever = new LocalKnowledgeRetriever(COMPLEMENTARY_FIXTURE, { complementary: true });
-            const { sources } = await retriever.queryWithSources('alpha unrelated0 unrelated1 unrelated2 unrelated3 unrelated4', PROD);
+            const { sources } = await retriever.queryWithSources(
+                'alpha unrelated0 unrelated1 unrelated2 unrelated3 unrelated4',
+                PROD,
+            );
             expect(sources).to.have.length(0);
         });
 
@@ -125,11 +133,13 @@ describe('ai-chat/knowledge retriever v2 (complementary selection)', () => {
     });
 
     describe('trust bar (low-confidence marker)', () => {
-        const flagOf = async (question, options = { complementary: true }) => new LocalKnowledgeRetriever(KNOWLEDGE_CHUNKS, options).queryWithSources(question, PROD);
+        const flagOf = async (question, options = { complementary: true }) =>
+            new LocalKnowledgeRetriever(KNOWLEDGE_CHUNKS, options).queryWithSources(question, PROD);
 
         it('the bar sits between the marginal promo-price retrieval and the weakest good one', async () => {
             const { TRUST_BAR } = await import('../../src/ai-chat/knowledge-retriever.js');
-            const top = async (question) => Math.max(...(await flagOf(question, { complementary: true, trust: 0 })).sources.map((s) => s.score));
+            const top = async (question) =>
+                Math.max(...(await flagOf(question, { complementary: true, trust: 0 })).sources.map((s) => s.score));
             expect(await top(CONFIG_ARM[PROMO_PRICE])).to.be.below(TRUST_BAR);
             expect(await top(CONFIG_ARM[1])).to.be.at.least(TRUST_BAR);
         });

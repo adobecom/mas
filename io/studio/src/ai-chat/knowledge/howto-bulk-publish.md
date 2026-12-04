@@ -2,7 +2,9 @@
 topic: howto-bulk-publish
 keywords: authoring, bulk publishing across locales
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Bulk publishing across locales
 
 ## Does MAS have a bulk publisher for several locales?

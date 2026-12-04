@@ -2,7 +2,9 @@
 topic: limitations
 keywords: platform, authoring, known gaps
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Known gaps
 
 ## Can I see which pages use a card?

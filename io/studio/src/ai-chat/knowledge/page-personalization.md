@@ -2,7 +2,9 @@
 topic: page-personalization
 keywords: platform, authoring, how a personalized card reaches a consumer page
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # How a personalized card reaches a consumer page
 
 ## The two routes a grouped variation can take to a page

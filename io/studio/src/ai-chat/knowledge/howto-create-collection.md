@@ -2,7 +2,9 @@
 topic: howto-create-collection
 keywords: authoring, create a collection
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Create a collection
 
 ## How do I create a collection?

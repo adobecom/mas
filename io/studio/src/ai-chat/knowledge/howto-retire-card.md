@@ -2,7 +2,9 @@
 topic: howto-retire-card
 keywords: authoring, retiring a card
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Retiring a card
 
 ## What do I use to take a card down?

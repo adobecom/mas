@@ -2,7 +2,9 @@
 topic: variations
 keywords: platform, authoring, creating and managing variations, collection, merch card collection, variation, locale variation, grouped variation, pzn, personalization, locale default, parent fragment, translation
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Creating and managing variations
 
 ## What is a variation, from an authoring point of view

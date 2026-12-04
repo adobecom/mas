@@ -177,7 +177,15 @@ export const COMPLEMENT_MIN_GAIN = 0.15;
 export const TRUST_BAR = 0.6;
 
 export class LocalKnowledgeRetriever {
-    constructor(chunks = [], { complementary = false, trust = complementary ? TRUST_BAR : 0, floor = COMPLEMENT_FLOOR, minGain = COMPLEMENT_MIN_GAIN } = {}) {
+    constructor(
+        chunks = [],
+        {
+            complementary = false,
+            trust = complementary ? TRUST_BAR : 0,
+            floor = COMPLEMENT_FLOOR,
+            minGain = COMPLEMENT_MIN_GAIN,
+        } = {},
+    ) {
         this.complementary = complementary;
         this.trust = trust;
         this.floor = floor;
@@ -243,7 +251,8 @@ export class LocalKnowledgeRetriever {
         const weights = new Map(queryTerms.map((term) => [term, this.#idf(term)]));
         const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
         const covered = new Set();
-        const cover = (hit) => queryTerms.filter((term) => hit.chunk.termFrequency.has(term)).forEach((term) => covered.add(term));
+        const cover = (hit) =>
+            queryTerms.filter((term) => hit.chunk.termFrequency.has(term)).forEach((term) => covered.add(term));
         const picked = [...seed];
         picked.forEach(cover);
         const candidates = seed.length ? scored : scored.filter((hit) => hit.coverage >= this.floor);
@@ -251,15 +260,20 @@ export class LocalKnowledgeRetriever {
             let best = null;
             for (const hit of candidates) {
                 if (picked.includes(hit)) continue;
-                const gain = queryTerms.filter((term) => !covered.has(term) && hit.chunk.termFrequency.has(term)).reduce((sum, term) => sum + weights.get(term), 0) / total;
-                if (gain >= this.minGain && (!best || gain > best.gain || (gain === best.gain && hit.rank > best.hit.rank))) best = { hit, gain };
+                const gain =
+                    queryTerms
+                        .filter((term) => !covered.has(term) && hit.chunk.termFrequency.has(term))
+                        .reduce((sum, term) => sum + weights.get(term), 0) / total;
+                if (gain >= this.minGain && (!best || gain > best.gain || (gain === best.gain && hit.rank > best.hit.rank)))
+                    best = { hit, gain };
             }
             if (!best) break;
             picked.push(best.hit);
             cover(best.hit);
         }
         if (seed.length) return picked;
-        const unionCoverage = queryTerms.filter((term) => covered.has(term)).reduce((sum, term) => sum + weights.get(term), 0) / total;
+        const unionCoverage =
+            queryTerms.filter((term) => covered.has(term)).reduce((sum, term) => sum + weights.get(term), 0) / total;
         return unionCoverage >= minScore ? picked : [];
     }
 

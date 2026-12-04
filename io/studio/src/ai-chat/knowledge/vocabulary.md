@@ -2,7 +2,9 @@
 topic: vocabulary
 keywords: authoring, platform, studio words and where they live
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Studio words and where they live
 
 ## What do author words map to in the system?

@@ -2,7 +2,9 @@
 topic: card-price
 keywords: platform, pricing, where a card's price comes from
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Where a card's price comes from
 
 ## Where does the number on a card come from?

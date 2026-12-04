@@ -2,7 +2,9 @@
 topic: placeholders
 keywords: platform, authoring, placeholders, placeholder, dictionary, key, value, rich text, locale string, translation string, token, substitution
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Placeholders
 
 ## What is a placeholder?

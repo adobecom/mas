@@ -2,7 +2,9 @@
 topic: playbook-pzn-variation-not-showing
 keywords: platform, authoring, personalized variation not showing on a page
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Personalized variation not showing on a page
 
 ## Symptom

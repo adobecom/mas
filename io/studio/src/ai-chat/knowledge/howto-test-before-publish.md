@@ -2,7 +2,9 @@
 topic: howto-test-before-publish
 keywords: authoring, platform, testing a card before and after publish
 ---
+
 <!-- ported from the MASA knowledge corpus -->
+
 # Testing a card before and after publish
 
 ## How do I preview a card before publishing it?

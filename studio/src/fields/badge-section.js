@@ -59,6 +59,7 @@ class BadgeSection extends LitElement {
         showColors: { type: Boolean, attribute: 'show-colors' },
         fromBaseline: { type: Object },
         fieldStates: { type: Object },
+        rteSpellcheck: { type: Boolean, attribute: 'rte-spellcheck' },
     };
 
     constructor() {
@@ -68,6 +69,7 @@ class BadgeSection extends LitElement {
         this.colors = [];
         this.borderColors = [];
         this.variant = '';
+        this.rteSpellcheck = false;
         this.osi = '';
         this.showIcon = false;
         this.showColors = false;
@@ -183,6 +185,7 @@ class BadgeSection extends LitElement {
                     <sp-field-label for="${inputId}">${isTrial ? 'Trial Badge' : 'Badge'}</sp-field-label>
                     <rte-field
                         id="${inputId}"
+                        ?enable-spellcheck=${this.rteSpellcheck}
                         inline
                         hide-format-buttons
                         data-field="${this.field}"

@@ -11,14 +11,14 @@ const CARD_ID = /^[0-9a-f-]{36}$/i;
 /** MASA joins the facts about a listed item (variant, locale, status…) with this separator. */
 const DETAIL_SEPARATOR = ' · ';
 
-/** One MASA answer in the conversation thread: live job progress, the finding, or the labelled fallback. */
+/** One MASA answer in the conversation thread: live job progress, the finding, or the unavailable notice. */
 export class MasChatMasaAnswer extends MasaSessionElement {
     static properties = {
         ...MasaSessionElement.properties,
         recordId: { type: String },
         question: { type: String },
         failure: { type: String },
-        fallback: { attribute: false },
+        unavailable: { type: Boolean },
         pending: { type: Boolean, reflect: true },
     };
 
@@ -88,8 +88,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
             color: var(--spectrum-global-color-gray-600, #6e6e6e);
             font-size: var(--spectrum-global-dimension-font-size-75, 12px);
         }
-        .finding,
-        .fallback {
+        .finding {
             min-width: 0;
             overflow-wrap: anywhere;
         }
@@ -180,7 +179,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
         this.recordId = null;
         this.question = '';
         this.failure = null;
-        this.fallback = null;
+        this.unavailable = false;
         this.pending = false;
     }
 
@@ -192,10 +191,9 @@ export class MasChatMasaAnswer extends MasaSessionElement {
         return Boolean(this.record && isRunning(this.record));
     }
 
-    /** What to call the answer while it is on its way: the built-in fallback, the submission or a running job. */
+    /** What to call the answer while it is on its way: the submission or a running job. */
     get workingLabel() {
-        if (this.fallback) return this.fallback.pending ? 'Answer in progress' : null;
-        if (this.failure) return null;
+        if (this.unavailable || this.failure) return null;
         if (this.record) return isRunning(this.record) ? 'MASA is working on it' : null;
         return this.activeController?.busy ? 'MASA is working on it' : null;
     }
@@ -203,7 +201,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
     /** What the one live region says; it stays in place, so each change of state is announced. */
     get announcement() {
         if (this.workingLabel) return this.workingLabel;
-        if (this.fallback || this.failure) return '';
+        if (this.unavailable || this.failure) return '';
         return this.record?.status ?? '';
     }
 
@@ -273,25 +271,10 @@ export class MasChatMasaAnswer extends MasaSessionElement {
         </div>`;
     }
 
-    /**
-     * The labelled built-in answer: the working indicator while it is on its way, then
-     * the answer and "Ask MASA again". A chat message that shows the answer itself
-     * passes empty content, so only the label and the action are added.
-     */
-    get fallbackTemplate() {
-        const { content, pending, reason } = this.fallback;
-        const label =
-            reason === 'unfinished'
-                ? "MASA couldn't finish this answer · answered from Studio's built-in knowledge"
-                : "Answered from Studio's built-in knowledge, MASA unavailable";
-        return html`<p class="placeholder">${label}</p>
-            ${reason === 'unfinished'
-                ? html`<p class="placeholder guidance">Ask again with the card ID or the page URL.</p>`
-                : nothing}
-            ${pending
-                ? this.workingTemplate()
-                : html`${content ? html`<div class="fallback">${unsafeHTML(parseAnswerMarkdown(content))}</div>` : nothing}
-                  ${this.askAgainTemplate}`}`;
+    /** An answer given while MASA is unavailable says so and offers "Ask MASA again". */
+    get unavailableTemplate() {
+        return html`<p class="placeholder">MASA is unavailable right now.</p>
+            ${this.askAgainTemplate}`;
     }
 
     /** Before MASA accepts the job there is no record yet, only the submission in flight. */
@@ -392,7 +375,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
     }
 
     get bodyTemplate() {
-        if (this.fallback) return this.fallbackTemplate;
+        if (this.unavailable) return this.unavailableTemplate;
         if (this.failure)
             return html`<p role="alert">${this.failure}</p>
                 ${this.askAgainTemplate}`;

@@ -3,8 +3,8 @@
 `MerchAtScaleStudio/masa-api` connects Studio Chat to the shared read-only MASA backend using short JSON
 controls. It creates/renews/ends sessions, submits/polls/cancels MASA questions (the `investigation.*`
 operations) and obtains upload/download grants. It is disabled unless `MASA_API_ENABLED=true`, and normal
-`core`/`assistant` deployments exclude it. Where it is not configured, Studio answers from its built-in
-knowledge and labels the answer. Studio keeps every write; Slack uses its own gateway.
+`core`/`assistant` deployments exclude it. Where it is not configured, Studio Chat says MASA is unavailable and offers to ask again.
+Studio keeps every write; Slack uses its own gateway.
 
 ## Identity and configuration
 

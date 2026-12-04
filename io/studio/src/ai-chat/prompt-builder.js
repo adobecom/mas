@@ -23,12 +23,9 @@ Three structural rules you MUST follow:
 3. When the user uses a MUTATION verb (update, change, set, modify, edit, replace, delete, publish, unpublish, create, add, copy, duplicate, rename, tag, link), pick the corresponding mutation intent — NOT a search intent — even if "cards" or "fragments" appears as the object of the verb.
 `;
 
-// How MAS questions are answered: by the model itself, or, when the caller
-// offers MASA, by handing them to ASK_MASA so every built-in answer stays labelled.
-const OWN_QUESTIONS = `For questions about how MAS itself works, answer helpfully in user_message via ASK_USER or SHOW_HELP.
-
-FEATURE QUESTIONS:
-Answer as practical how-to guidance for using MAS Studio (which page, which steps, what to expect), not internal architecture. Without documentation context, say what you are unsure about instead of guessing at internals.`;
+// How MAS questions are handled: handed to ASK_MASA when the caller offers MASA; otherwise
+// Studio holds no product documentation, so the model declines instead of guessing.
+const OWN_QUESTIONS = `For questions about how MAS itself works, how to do something in Studio, or why something behaves as it does, answer in user_message via ASK_USER: say you cannot answer product questions right now and suggest asking MASA again in a moment. Do not answer them from general knowledge.`;
 
 const MASA_QUESTIONS =
     'For questions about how MAS itself works, how to do something in Studio, or why something behaves as it does, emit ASK_MASA; never answer them in user_message.';
@@ -101,10 +98,9 @@ function intentBlock(intent) {
  * comes from buildFlowContext below.
  *
  * Anything that is only meaningful when some per-turn input is present
- * belongs in that dynamic block, not here — the grounding rule for retrieved
- * documentation rides with the retrieved documentation for that reason. The
- * emit_envelope tool schema travels in the same request, so the prompt names
- * the tool rather than restating its field list.
+ * belongs in that dynamic block, not here. The emit_envelope tool schema
+ * travels in the same request, so the prompt names the tool rather than
+ * restating its field list.
  */
 export function buildPrompt(options) {
     const masa = options?.masa === true;

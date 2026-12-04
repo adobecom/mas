@@ -419,7 +419,7 @@
             "expect": {
                 "intent": "ASK_MASA"
             },
-            "note": "With masa: true a troubleshooting question hands off to MASA instead of being answered from Studio's built-in knowledge (design §1, final review I1)."
+            "note": "With masa: true a troubleshooting question hands off to MASA instead of being answered by Studio (design §1, final review I1)."
         },
         {
             "id": "masa-troubleshoot-stale-live",
@@ -434,7 +434,7 @@
             "expect": {
                 "intent": "ASK_MASA"
             },
-            "note": "With masa: true a troubleshooting question hands off to MASA instead of being answered from Studio's built-in knowledge (design §1, final review I1)."
+            "note": "With masa: true a troubleshooting question hands off to MASA instead of being answered by Studio (design §1, final review I1)."
         },
         {
             "id": "masa-troubleshoot-placeholder-rte-links",
@@ -464,7 +464,7 @@
             "expect": {
                 "intent": "ASK_MASA"
             },
-            "note": "With masa: true a troubleshooting question hands off to MASA instead of being answered from Studio's built-in knowledge (design §1, final review I1)."
+            "note": "With masa: true a troubleshooting question hands off to MASA instead of being answered by Studio (design §1, final review I1)."
         },
         {
             "id": "masa-howto-promo-variation",
@@ -479,7 +479,7 @@
             "expect": {
                 "intent": "ASK_MASA"
             },
-            "note": "With masa: true a how-to question hands off to MASA instead of being answered from Studio's built-in knowledge (design §1, final review I1)."
+            "note": "With masa: true a how-to question hands off to MASA instead of being answered by Studio (design §1, final review I1)."
         },
         {
             "id": "masa-recent-change",
@@ -494,7 +494,7 @@
             "expect": {
                 "intent": "ASK_MASA"
             },
-            "note": "With masa: true a question about recent changes hands off to MASA instead of being answered from Studio's built-in knowledge (design §1, final review I1)."
+            "note": "With masa: true a question about recent changes hands off to MASA instead of being answered by Studio (design §1, final review I1)."
         },
         {
             "id": "masa-search-find-plans",

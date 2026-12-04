@@ -102,9 +102,3 @@ test('AI secret retrieval is separate from required core secrets', async () => {
     assert.equal(workflow.includes('run: node scripts/deploy-actions.mjs assistant'), true);
     assert.equal(workflow.includes('run: node scripts/deploy-actions.mjs masa'), false);
 });
-
-test('AI actions deploy only the knowledge export the tests job validated', async () => {
-    const workflow = await readFile(new URL('../../.github/workflows/io-studio-deploy.yaml', import.meta.url), 'utf8');
-    assert.match(workflow, /knowledge_sha256: \$\{\{ steps\.knowledge\.outputs\.sha256 \}\}/);
-    assert.match(workflow, /MAS_AGENT_KNOWLEDGE_SHA256: \$\{\{ needs\.tests\.outputs\.knowledge_sha256 \}\}/);
-});

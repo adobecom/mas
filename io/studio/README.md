@@ -175,28 +175,6 @@ All fetched values — and the Vault token — are masked in the workflow logs.
 
 - Run `aio app test` to run unit tests for ui and actions
 
-### Shared MASA knowledge
-
-The assistant answers from mas-agent's author corpus: maintain product facts and authoring guidance in
-`adobecom/mas-agent/knowledge/`. Intent schemas, guided flows and confirmation rules stay in Studio.
-
-`npm test` (in its pretest hook) and deployment jobs fetch `knowledge-author.json` from mas-agent's
-`knowledge-latest` release into `src/ai-chat/masa-knowledge.js`, which is generated and gitignored. CI mints
-a read token from the reader App (`MAS_AGENT_READER_APP_ID` variable, `MAS_AGENT_READER_APP_KEY` secret).
-Locally, set `MAS_AGENT_KNOWLEDGE_TOKEN` to a token that can read mas-agent, or use
-an export from a mas-agent checkout (`npm run knowledge:export -- --profile author --out <file>`):
-
-```sh
-MAS_AGENT_KNOWLEDGE_FILE=/absolute/path/knowledge-author.json npm test
-```
-
-A failed or invalid fetch keeps the existing module and never writes an empty one. Run
-`npm run fetch:masa-knowledge` before deploying assistant actions locally.
-
-The bundled knowledge updates whenever the assistant actions deploy, which every `io/studio` merge to
-`main` does, using the export its tests validated. If an export breaks coverage, fix it in mas-agent; do
-not reintroduce a Studio corpus.
-
 ## Deploy & Cleanup
 
 From `io/studio`, use `node scripts/deploy-actions.mjs core` for existing Studio services or `node scripts/deploy-actions.mjs assistant` for AI actions. The groups are derived from the manifest and preserve existing action URLs. The normal workspace credentials are required for both groups.

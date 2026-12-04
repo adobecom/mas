@@ -42,8 +42,7 @@ describe('prompt-builder', () => {
 
     it('does not tell the model to answer MAS questions itself when MASA is available', () => {
         const prompt = buildPrompt({ masa: true });
-        expect(prompt).to.not.include('answer helpfully in user_message via ASK_USER or SHOW_HELP');
-        expect(prompt).to.not.include('Answer as practical how-to guidance');
+        expect(prompt).to.not.include('Do not answer them from general knowledge');
         expect(prompt).to.include(
             'For questions about how MAS itself works, how to do something in Studio, or why something behaves as it does, emit ASK_MASA; never answer them in user_message.',
         );
@@ -62,14 +61,10 @@ describe('prompt-builder', () => {
         );
     });
 
-    it('keeps answering MAS questions itself when MASA is not offered', () => {
+    it('declines MAS questions instead of guessing when MASA is not offered', () => {
         const prompt = buildPrompt();
-        expect(prompt).to.include(
-            'For questions about how MAS itself works, answer helpfully in user_message via ASK_USER or SHOW_HELP.',
-        );
-        expect(prompt).to.include(
-            'FEATURE QUESTIONS:\nAnswer as practical how-to guidance for using MAS Studio (which page, which steps, what to expect), not internal architecture.',
-        );
+        expect(prompt).to.include('say you cannot answer product questions right now and suggest asking MASA again');
+        expect(prompt).to.include('Do not answer them from general knowledge.');
         expect(buildPrompt({ masa: false })).to.equal(prompt);
     });
 
@@ -83,12 +78,6 @@ describe('prompt-builder', () => {
         // Intents that do have slots still declare them.
         expect(prompt).to.match(/`get_card`.*\[req: id\]/);
         expect(prompt).to.match(/`list_products`.*\[req: none; opt: searchText/);
-    });
-
-    it('leaves documentation grounding to the turns that actually retrieve it', () => {
-        // The instruction only means something when retrieved context is in
-        // the request, so it rides with that context instead of every turn.
-        expect(buildPrompt({})).to.not.include('ANSWERING QUESTIONS ABOUT MAS FEATURES');
     });
 
     it('lists every registered intent name in the prompt', () => {

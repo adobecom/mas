@@ -13,9 +13,6 @@ import { buildStudioFragmentHref, showToast } from './utils.js';
 import { prepareTextReveal } from './utils/text-reveal.js';
 import Store from './store.js';
 
-/** The message shows the answer text itself; the MASA answer element adds only its label and action. */
-const BUILT_IN_NOTICE = Object.freeze({ content: '' });
-
 const assistantAvatar = html`<div class="message-avatar">${masaAvatar}</div>`;
 
 const EDITOR_ENTITIES = { amp: '&', lt: '<', gt: '>', nbsp: '\u00a0' };
@@ -390,7 +387,7 @@ export class MasChatMessage extends LitElement {
 
     /** A MASA answer sits in the same assistant bubble, mascot included, as any other reply. */
     get masaAnswer() {
-        const { conversationId, question, recordId, fallback, failure } = this.message;
+        const { conversationId, question, recordId, failure } = this.message;
         return html`
             <div class=${this.messageClass}>
                 <div class="message-card">
@@ -400,7 +397,6 @@ export class MasChatMessage extends LitElement {
                             .conversationId=${conversationId}
                             .question=${question}
                             .recordId=${recordId}
-                            .fallback=${fallback}
                             .failure=${failure}
                             ><div slot="working">${typingIndicator}</div></mas-chat-masa-answer
                         >
@@ -411,12 +407,12 @@ export class MasChatMessage extends LitElement {
     }
 
     /** An answer given while MASA is unavailable says so and offers "Ask MASA again". */
-    get builtInNotice() {
-        const { conversationId, question } = this.message.builtIn;
+    get unavailableNotice() {
+        const { conversationId, question } = this.message.masaUnavailable;
         return html`<mas-chat-masa-answer
             .conversationId=${conversationId}
             .question=${question}
-            .fallback=${BUILT_IN_NOTICE}
+            .unavailable=${true}
         ></mas-chat-masa-answer>`;
     }
 
@@ -523,7 +519,7 @@ export class MasChatMessage extends LitElement {
                                               isUser ? linkifyText(decodeEditorEntities(content)) : parseMarkdown(content),
                                           )}
                                       </div>
-                                      ${this.message.builtIn ? this.builtInNotice : nothing}
+                                      ${this.message.masaUnavailable ? this.unavailableNotice : nothing}
                                       ${this.showSuggestions
                                           ? html`<mas-prompt-suggestions></mas-prompt-suggestions>`
                                           : nothing}

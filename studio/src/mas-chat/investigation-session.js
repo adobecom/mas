@@ -203,7 +203,7 @@ export class InvestigationSession extends EventTarget {
         );
         const identityRejected = [401, 403].includes(error.status);
         if (closedSession || identityRejected) this.clearMedia();
-        // tick() stops polling for good once identity is rejected, so settle running asks now: they get the labelled fallback.
+        // tick() stops polling for good once identity is rejected, so settle running asks now: they show the unavailable message.
         if (identityRejected) {
             for (const record of this.records.filter(isRunning))
                 Object.assign(record, { status: 'interrupted', failure: error.code });

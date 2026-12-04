@@ -25,8 +25,6 @@ import { parseAIResponse, extractJSON, flowIdField, isDeadEndGuidedStep, withDea
 import { handleOperation, withResolvedArrangementCode } from './operations-handler.js';
 import { validateAIConfig } from './validation.js';
 import { getVariantConfig } from './variant-configs.js';
-import { LocalKnowledgeRetriever } from './knowledge-retriever.js';
-import { ALL_KNOWLEDGE_CHUNKS, MASA_KNOWLEDGE_REVISION } from './knowledge-chunks.js';
 import { classifyIntent, createClassifierClient } from './intent-classifier.js';
 import { buildPrompt, buildFlowContext } from './prompt-builder.js';
 import { buildRoutingTools, ENVELOPE_TOOL_NAME } from './tool-definitions.js';
@@ -36,8 +34,6 @@ import { getFlowForIntent, getIntent } from './intent-registry.js';
 import { buildFeedbackEntry, appendFeedbackEntry } from './feedback-store.js';
 import { replaceStudioLinksWithFragmentIds } from './studio-links.js';
 import { validateEnvelope, collectObservedIds, collectObservedSelectors } from './envelope-validator.js';
-
-console.log(JSON.stringify({ phase: 'knowledge', revision: MASA_KNOWLEDGE_REVISION, chunks: ALL_KNOWLEDGE_CHUNKS.length }));
 
 /**
  * IMS client_id allowlist for the AI Chat action.
@@ -138,7 +134,7 @@ async function recordChatFeedback(params) {
 
 /**
  * Generate a short (3-5 word) title for a chat session based on the first turn.
- * Intentionally skips RAG / knowledge / variant detection so it stays cheap and fast.
+ * Intentionally skips variant detection so it stays cheap and fast.
  * @param {Object} params - Action params. Expects `userMessage` and optional `assistantMessage`.
  * @returns {Promise<Object>} - { statusCode, headers, body: { title } | { error } }
  */
@@ -285,8 +281,7 @@ export function isReleaseIntent(message, conversationHistory = []) {
  * @returns {Object} - Enriched context
  */
 export function enrichContextWithSurface(context) {
-    // Always return an object: a later stage assigns enrichedContext.ragContext,
-    // and a null here (no context supplied) crashed documentation requests with a 500.
+    // Always return an object: a null context (none supplied) crashed documentation requests with a 500.
     const enrichedContext = { ...(context || {}) };
 
     if (context?.currentPath) {
@@ -326,116 +321,6 @@ async function authorize(headers) {
         }
     }
     return false;
-}
-
-let knowledgeRetriever = null;
-
-/**
- * Knowledge retrieval runs in-process over the bundled corpus — zero
- * external infrastructure, so it is on by default. RAG_ENABLED=false is
- * the opt-out. The retriever tokenizes the corpus once and is shared by
- * every request the action container serves.
- * @param {Object} params - Action parameters
- * @returns {LocalKnowledgeRetriever|null}
- */
-function createKnowledgeClient(params) {
-    if (params.RAG_ENABLED === 'false') {
-        return null;
-    }
-    if (!knowledgeRetriever) knowledgeRetriever = new LocalKnowledgeRetriever(ALL_KNOWLEDGE_CHUNKS);
-    return knowledgeRetriever;
-}
-
-/**
- * Enhance system prompt with RAG knowledge if applicable
- * @param {string} systemPrompt - Base system prompt
- * @param {string} message - User message
- * @param {KnowledgeClient|null} knowledgeClient - Knowledge service client
- * @param {Object} options - Enhancement options
- * @param {boolean} options.isDocumentation - Whether this is a documentation query
- * @returns {Promise<{prompt: string, sources: Array}>} - Enhanced system prompt and sources
- */
-export function isQuestionShaped(message) {
-    if (typeof message !== 'string') return false;
-    const lower = message.toLowerCase().trim();
-    if (!lower) return false;
-    return (
-        lower.endsWith('?') ||
-        /^(what|how|why|where|when|which|who|can|does|do|is|are|should|could|explain|tell me)\b/.test(lower)
-    );
-}
-
-/**
- * Shape test for "could this text be a query against the docs corpus?".
- *
- * Two shapes never are, whatever the keyword classifier decided:
- *   1. Machine-generated markers — the frontend continues a tool call by
- *      sending `[MCS product data retrieved via <tool>]` plus a product list.
- *      Retrieving product documentation for that text is wasted work.
- *   2. Bare acknowledgements — "yes" alone scores full coverage against any
- *      chunk containing it and injects ~400 tokens of unrelated docs.
- *
- * Deliberately shape-only: a bare topic word ("collections") still retrieves,
- * because ungrounded feature answers contradict the docs.
- */
-const ACKNOWLEDGEMENTS = new Set([
-    'yes',
-    'yep',
-    'yeah',
-    'no',
-    'nope',
-    'ok',
-    'okay',
-    'sure',
-    'thanks',
-    'thank you',
-    'done',
-    'next',
-    'back',
-    'stop',
-    'cancel',
-    'continue',
-    'go ahead',
-]);
-
-export function isRetrievableQuery(message) {
-    if (typeof message !== 'string') return false;
-    const trimmed = message.trim();
-    if (!trimmed) return false;
-    // A bracketed marker that owns its whole first line, not a message that
-    // merely opens with a bracket ("[urgent] how do I ...").
-    if (/^\[[^\]\n]*\]\s*(\n|$)/.test(trimmed)) return false;
-    return !ACKNOWLEDGEMENTS.has(trimmed.toLowerCase().replace(/[.!,]+$/, ''));
-}
-
-export async function retrieveRAGContext(message, knowledgeClient, options = {}) {
-    const { isDocumentation = false } = options;
-
-    if (!knowledgeClient || !isRetrievableQuery(message)) {
-        return { ragContext: '', sources: [] };
-    }
-
-    const allSources = [];
-    let ragContext = '';
-
-    if (isDocumentation) {
-        try {
-            const { context, sources } = await knowledgeClient.queryWithSources(message, {
-                topK: 3,
-                minScore: 0.7,
-            });
-
-            if (context) {
-                console.log('[RAG] Retrieved documentation knowledge, sources:', sources.length);
-                ragContext += `${context}\n`;
-                allSources.push(...sources);
-            }
-        } catch (error) {
-            console.warn('[RAG] Failed to retrieve documentation knowledge:', error.message);
-        }
-    }
-
-    return { ragContext, sources: allSources };
 }
 
 /**
@@ -579,7 +464,6 @@ async function main(params) {
             fallbackModelId: params.AI_FOUNDRY_FALLBACK_MODEL_ID,
         });
 
-        const knowledgeClient = createKnowledgeClient(params);
         const enrichedContext = enrichContextWithSurface(context);
 
         const {
@@ -748,23 +632,6 @@ async function main(params) {
 
         if (releaseIntent) {
             console.log('[Backend] Release/NPI intent detected, appending release workflow instructions');
-        }
-
-        // Retrieved knowledge rides in the dynamic (uncached) context block —
-        // appending it to the system prompt would invalidate the prompt cache
-        // on every distinct documentation query.
-        // Question-shaped messages get documentation context even when the
-        // keyword classifier routes them operationally ("How does bulk
-        // publishing work?" contains 'publish'): the native envelope path
-        // classifies the real intent, but retrieval runs before the model
-        // and ungrounded feature answers contradict the docs.
-        // A turn that can hand off to ASK_MASA gets its knowledge from MASA.
-        const retriever = masa && nativeEnvelopeEligible ? null : knowledgeClient;
-        const { ragContext } = await retrieveRAGContext(message, retriever, {
-            isDocumentation: isDocumentation || isQuestionShaped(message),
-        });
-        if (ragContext) {
-            enrichedContext.ragContext = ragContext;
         }
 
         const flowContext = buildFlowContext(params.context?.flow ?? null);

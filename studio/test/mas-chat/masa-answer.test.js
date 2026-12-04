@@ -94,7 +94,7 @@ describe('MASA answer in the thread', () => {
                 .controller=${controller}
                 .recordId=${props.recordId ?? iid}
                 .question=${props.question ?? 'Why is the card different?'}
-                .fallback=${props.fallback ?? null}
+                .unavailable=${props.unavailable ?? false}
                 .failure=${props.failure ?? null}
             ></mas-chat-masa-answer>`,
             { parentNode: spTheme() },
@@ -215,31 +215,9 @@ describe('MASA answer in the thread', () => {
         });
     });
 
-    describe('fallback label', () => {
-        it('says MASA could not finish when the investigation ran out of budget', async () => {
-            const el = await mountAnswer(makeController(), { fallback: { content: '', reason: 'unfinished' } });
-            expect(el.shadowRoot.textContent)
-                .to.contain("MASA couldn't finish this answer · answered from Studio's built-in knowledge")
-                .and.to.contain('Ask MASA again')
-                .and.not.to.contain('MASA unavailable');
-        });
-
-        it('says MASA is unavailable for a fallback saved without a reason', async () => {
-            const el = await mountAnswer(makeController(), { fallback: { content: '' } });
-            expect(el.shadowRoot.textContent).to.contain("Answered from Studio's built-in knowledge, MASA unavailable");
-        });
-
-        it('asks for the card ID or page URL under the could-not-finish label', async () => {
-            const el = await mountAnswer(makeController(), { fallback: { content: '', reason: 'unfinished' } });
-            expect(el.shadowRoot.querySelector('.guidance').textContent).to.equal(
-                'Ask again with the card ID or the page URL.',
-            );
-        });
-
-        it('gives no guidance line when MASA is unavailable', async () => {
-            const el = await mountAnswer(makeController(), { fallback: { content: '' } });
-            expect(el.shadowRoot.querySelector('.guidance')).to.be.null;
-        });
+    it('says MASA is unavailable and offers Ask MASA again', async () => {
+        const el = await mountAnswer(makeController(), { unavailable: true });
+        expect(el.shadowRoot.textContent).to.contain('MASA is unavailable right now.').and.to.contain('Ask MASA again');
     });
 
     it('shows neither evidence nor investigation limits for a completed answer', async () => {
@@ -291,22 +269,6 @@ describe('MASA answer in the thread', () => {
         const el = await mountAnswer(controller);
         expect(el.shadowRoot.querySelector('[aria-live]').textContent).to.equal('MASA is working on it');
         expect(el.shadowRoot.querySelectorAll('.status slot[name="working"]').length).to.equal(1);
-    });
-
-    it('shows the working indicator under the label while the built-in answer is pending', async () => {
-        const el = await mountAnswer(makeController(), { fallback: { pending: true } });
-        expect(el.shadowRoot.textContent).to.contain("Answered from Studio's built-in knowledge, MASA unavailable");
-        expect(el.shadowRoot.querySelector('[aria-live]').textContent).to.equal('Answer in progress');
-        expect(el.shadowRoot.querySelectorAll('.status slot[name="working"]').length).to.equal(1);
-        expect(el.shadowRoot.textContent).not.to.contain('Ask MASA again');
-    });
-
-    it('adds only the label and Ask MASA again when the message shows the answer itself', async () => {
-        const el = await mountAnswer(makeController(), { fallback: { content: '' } });
-        expect(el.shadowRoot.textContent)
-            .to.contain("Answered from Studio's built-in knowledge, MASA unavailable")
-            .and.to.contain('Ask MASA again');
-        expect(el.shadowRoot.querySelectorAll('.fallback').length).to.equal(0);
     });
 
     it('renders a completed finding with card links that open the editor', async () => {
@@ -489,12 +451,6 @@ describe('MASA answer in the thread', () => {
         expect(el.shadowRoot.querySelector('.finding').textContent).to.contain(line);
     });
 
-    it('keeps straight quotes and double hyphens in the fallback answer', async () => {
-        const line = `Set 'data-promotion-code' with --flag`;
-        const el = await mountAnswer(makeController(), { recordId: null, fallback: { content: line } });
-        expect(el.shadowRoot.querySelector('.fallback').textContent).to.contain(line);
-    });
-
     describe('code and tables', () => {
         let style;
 
@@ -555,15 +511,13 @@ describe('MASA answer in the thread', () => {
         });
     });
 
-    it('shows the labelled fallback and asks again', async () => {
+    it('asks again from the failure message', async () => {
         const controller = makeController();
         const el = await mountAnswer(controller, {
             recordId: null,
-            fallback: { content: 'Use the offer selector.' },
+            failure: 'MASA is unavailable right now.',
         });
-        expect(el.shadowRoot.textContent)
-            .to.contain("Answered from Studio's built-in knowledge, MASA unavailable")
-            .and.to.contain('Use the offer selector.');
+        expect(el.shadowRoot.textContent).to.contain('MASA is unavailable right now.');
         const retried = new Promise((resolve) => el.addEventListener('masa-retry', resolve, { once: true }));
         const again = [...el.shadowRoot.querySelectorAll('sp-button')].find((b) => b.textContent.includes('Ask MASA again'));
         again.click();
@@ -633,7 +587,6 @@ describe('MASA answer in the thread', () => {
                     conversationId: 'masa-answer-fixture',
                     question: 'Q',
                     recordId: null,
-                    fallback: { content: 'Built-in answer.' },
                     failure: null,
                     timestamp: 1,
                 }}
@@ -654,7 +607,6 @@ describe('MASA answer in the thread', () => {
         conversationId: 'masa-answer-fixture',
         question: 'Q',
         recordId: null,
-        fallback: { content: 'Built-in answer.' },
         failure: null,
         timestamp: 1,
         ...props,
@@ -681,7 +633,7 @@ describe('MASA answer in the thread', () => {
         const session = getInvestigationSession('masa-answer-running');
         session.records = [record('running')];
         session.attach = () => () => {};
-        const el = await mountMessage(masaMessage({ conversationId: 'masa-answer-running', recordId: iid, fallback: null }));
+        const el = await mountMessage(masaMessage({ conversationId: 'masa-answer-running', recordId: iid }));
         const answer = el.querySelector('mas-chat-masa-answer');
         const [slotted] = answer.shadowRoot.querySelector('.status slot[name="working"]').assignedElements();
         expect(slotted.querySelectorAll(':scope > .typing-indicator > .typing-dot').length).to.equal(3);
@@ -707,9 +659,7 @@ describe('MASA answer in the thread', () => {
             const drawer = document.createElement('div');
             drawer.className = 'mas-feature';
             const el = await fixture(
-                html`<mas-chat-message
-                    .message=${masaMessage({ conversationId, recordId: iid, fallback: null })}
-                ></mas-chat-message>`,
+                html`<mas-chat-message .message=${masaMessage({ conversationId, recordId: iid })}></mas-chat-message>`,
                 { parentNode: drawer },
             );
             await el.querySelector('mas-chat-masa-answer').updateComplete;

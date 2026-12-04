@@ -32,7 +32,6 @@ const askMasaEnvelope = {
     message: '',
     envelope: { intent: 'ASK_MASA', slots: {}, confidence: 0.9 },
 };
-const builtIn = { type: 'message', message: 'Built-in answer about prices.' };
 
 /** Studio chat → the real askMasa → InvestigationSession → MasaClient, with only the network stubbed. */
 describe('MASA questions through the real session', () => {
@@ -69,7 +68,7 @@ describe('MASA questions through the real session', () => {
         conversations.push(chat.currentSessionId);
         sinon.stub(chat, 'callAIChatAction').callsFake(async (params) => {
             if (params.requestType) return {};
-            return params.masa === false ? builtIn : askMasaEnvelope;
+            return askMasaEnvelope;
         });
         sinon.spy(chat, 'askMasaInThread');
         return chat;
@@ -100,7 +99,6 @@ describe('MASA questions through the real session', () => {
                         conversationId: stored.id,
                         question: 'An earlier question',
                         recordId: null,
-                        fallback: null,
                         failure: null,
                         timestamp: 1,
                     },
@@ -146,9 +144,9 @@ describe('MASA questions through the real session', () => {
             await ask(chat);
         });
 
-        it('answers from built-in knowledge', () => {
+        it('says MASA is unavailable', () => {
             const masa = chat.messages.find((message) => message.type === 'masa');
-            expect(masa.fallback).to.deep.equal({ content: builtIn.message });
+            expect(masa.failure).to.equal('MASA is unavailable right now.');
         });
 
         it('still signs out', async () => {

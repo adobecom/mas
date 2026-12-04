@@ -262,7 +262,7 @@ describe('mas-chat images', () => {
         expect(el.isLoading).to.equal(false);
     });
 
-    it('answers a message with images from the built-in assistant, labelled, when MASA fails', async () => {
+    it('shows that MASA is unavailable for a message with images when MASA fails', async () => {
         masa.rejects(new MasaClientError('connection-unavailable', 'down'));
         const session = getInvestigationSession(el.currentSessionId);
         addImageFake(session);
@@ -270,8 +270,8 @@ describe('mas-chat images', () => {
         await el.handleSendMessage({ detail: { message: QUESTION, context: {} } });
         await thread.returnValues[0];
         const message = el.messages.find((item) => item.type === 'masa');
-        expect(message.fallback.content).to.equal('built-in');
-        expect(ai.firstCall.args[0].masa).to.equal(false);
+        expect(message.failure).to.equal('MASA is unavailable right now.');
+        expect(ai.args.some(([params]) => params.masa === false)).to.equal(false);
     });
 
     it('removes the images from the box once MASA accepts the question', async () => {

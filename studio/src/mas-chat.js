@@ -70,8 +70,10 @@ import { getInvestigationSession, isRunning } from './mas-chat/investigation-ses
  */
 const FOLLOW_UP_LOADING_LABEL = 'Still working on your request...';
 
-/** MASA ran out of budget or time, or could not back up an answer: labelled as unfinished, not as unavailable. */
+/** MASA ran out of budget or time, or could not back up an answer: reported as unfinished, not as unavailable. */
 const MASA_UNFINISHED_CODES = ['investigation-budget-exhausted', 'investigation-timeout', 'masa-timeout', 'answer-unavailable'];
+const MASA_UNFINISHED_MESSAGE = "MASA couldn't finish this answer. Ask again with the card ID or the page URL.";
+const MASA_UNAVAILABLE_MESSAGE = 'MASA is unavailable right now.';
 
 /**
  * Intent hints that drive multi-turn guided flows. While one of these is
@@ -417,16 +419,13 @@ export class MasChat extends LitElement {
     }
 
     /**
-     * A MASA message an earlier page left unanswered — its fallback still on
-     * its way, or no record, answer or error at all — cannot settle now, so
-     * it offers to ask again.
+     * A MASA message an earlier page left unanswered — no record, answer or
+     * error at all — cannot settle now, so it offers to ask again.
      */
     restoreMessages(messages) {
-        const unfinished = (message) =>
-            message.fallback?.pending || (!message.recordId && !message.failure && !message.fallback?.content);
         return messages.map((message) =>
-            message.type === 'masa' && !asking.has(message.id) && unfinished(message)
-                ? { ...message, fallback: null, failure: MASA_INTERRUPTED_MESSAGE }
+            message.type === 'masa' && !asking.has(message.id) && !message.recordId && !message.failure
+                ? { ...message, failure: MASA_INTERRUPTED_MESSAGE }
                 : message,
         );
     }
@@ -1055,7 +1054,7 @@ export class MasChat extends LitElement {
                             suggestedTitle: response.suggestedTitle,
                             timestamp: Date.now(),
                             fresh: true,
-                            ...this.builtInLabel(message),
+                            ...this.unavailableLabel(message),
                         },
                     ];
                 }
@@ -1277,24 +1276,24 @@ export class MasChat extends LitElement {
         return `Studio path: ${Store.search?.value?.path ?? ''}\nLocale: ${Store.filters?.value?.locale ?? 'en_US'}\nFragment ID: ${Store.fragmentEditor?.fragmentId?.get() ?? ''}`;
     }
 
-    /** A user_message that neither asks back nor prompts for missing slots answers the user from Studio's knowledge. */
+    /** A user_message that neither asks back nor prompts for missing slots is an answer; while MASA is unavailable it says so. */
     envelopeAnswerLabel(envelope, originalMessage) {
         const answers = envelope.user_message && !envelope.clarification_question && !envelope.missing_slots?.length;
-        return answers ? this.builtInLabel(originalMessage) : {};
+        return answers ? this.unavailableLabel(originalMessage) : {};
     }
 
     /** Once MASA is known to be unavailable, a plain answer says so and offers to ask MASA the question again. */
-    builtInLabel(message) {
+    unavailableLabel(message) {
         if (isMasaAvailable()) return {};
         const question = this.messages.findLast((item) => item.role === 'user' && !item.hidden)?.content ?? message;
-        return { builtIn: { conversationId: this.currentSessionId, question } };
+        return { masaUnavailable: { conversationId: this.currentSessionId, question } };
     }
 
     /**
      * Ask MASA in this conversation without holding up the turn that asked:
      * the caller does not await it, so its turn ends and the message box is
      * freed at once. The "MASA is working on it" message is updated in place
-     * when the answer, or the labelled fallback, lands — even after later
+     * when the answer, or the failure, lands — even after later
      * Studio turns or a switch to another conversation. Never rejects.
      */
     async askMasaInThread(question) {
@@ -1316,7 +1315,6 @@ export class MasChat extends LitElement {
                 conversationId: ask.conversationId,
                 question,
                 recordId: null,
-                fallback: null,
                 failure: null,
                 timestamp: Date.now(),
             },
@@ -1346,8 +1344,8 @@ export class MasChat extends LitElement {
     /**
      * A busy conversation offers to cancel the running question; a cancelled
      * question stays cancelled; an input error is shown on the message; a
-     * refusal hands the turn back to Studio; any other failure is answered by
-     * ai-chat without MASA, under the label.
+     * refusal hands the turn back to Studio; any other failure is shown on the
+     * message, which offers to ask MASA again.
      */
     async settleMasaFailure(ask, error) {
         if (error.code === 'masa-conversation-busy') {
@@ -1374,30 +1372,8 @@ export class MasChat extends LitElement {
             await this.runTurn(ask.question);
             return;
         }
-        const reason = MASA_UNFINISHED_CODES.includes(error.code) ? { reason: 'unfinished' } : {};
-        this.replaceMasaMessage(ask, (message) => ({ ...message, fallback: { pending: true, ...reason } }));
-        try {
-            const response = await this.callAIChatAction(
-                {
-                    message: ask.question,
-                    conversationHistory: ask.history,
-                    context: ask.studioContext,
-                    intentHint: 'documentation',
-                    masa: false,
-                },
-                { detached: true },
-            );
-            const content =
-                response.message || response.user_message || 'I processed your request but have nothing further to add.';
-            this.replaceMasaMessage(ask, (message) => ({ ...message, fallback: { content, ...reason } }));
-        } catch (fallbackError) {
-            logError('MASA fallback answer failed', fallbackError);
-            this.replaceMasaMessage(ask, (message) => ({
-                ...message,
-                fallback: null,
-                failure: `Sorry, I encountered an error: ${fallbackError.message}`,
-            }));
-        }
+        const failure = MASA_UNFINISHED_CODES.includes(error.code) ? MASA_UNFINISHED_MESSAGE : MASA_UNAVAILABLE_MESSAGE;
+        this.replaceMasaMessage(ask, (message) => ({ ...message, failure }));
     }
 
     /** The turn that asked can run again only while this chat still shows it and no newer turn has started. */
@@ -1727,11 +1703,9 @@ export class MasChat extends LitElement {
 
     /**
      * POST one request to ai-chat. Chat turns are offered the MASA hand-off
-     * while MASA is available. A detached request (the MASA fallback) is not
-     * cancelled by a new turn or by closing the drawer, like the MASA job it
-     * stands in for.
+     * while MASA is available.
      */
-    async callAIChatAction(params, { detached = false } = {}) {
+    async callAIChatAction(params) {
         const work = this.captureWork();
         if (!window.adobeIMS) {
             throw new Error('Adobe IMS not loaded');
@@ -1758,13 +1732,11 @@ export class MasChat extends LitElement {
                     'x-api-key': window.adobeIMS?.adobeIdData?.client_id || '',
                 },
                 body: JSON.stringify(request),
-                signal: detached
-                    ? composeChatRequestSignal(CHAT_REQUEST_TIMEOUT_MS)
-                    : composeChatRequestSignal(
-                          CHAT_REQUEST_TIMEOUT_MS,
-                          this.abortController?.signal,
-                          params?.requestType ? null : this.#turn?.controller.signal,
-                      ),
+                signal: composeChatRequestSignal(
+                    CHAT_REQUEST_TIMEOUT_MS,
+                    this.abortController?.signal,
+                    params?.requestType ? null : this.#turn?.controller.signal,
+                ),
             });
         } catch (error) {
             if (isChatRequestTimeout(error)) {

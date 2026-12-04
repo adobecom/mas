@@ -18,9 +18,9 @@ describe('ai-chat/documentation-prompt', () => {
         expect(prompt).to.include('Do not promise operations absent from');
     });
 
-    it('requires retrieved documentation and does not carry a second support guide', () => {
+    it('holds no product documentation and does not carry a second support guide', () => {
         const prompt = buildDocumentationPrompt();
-        expect(prompt).to.include('If no relevant documentation is supplied');
+        expect(prompt).to.include('Studio holds no product documentation');
         expect(prompt).to.include('Do not invent support channels');
         expect(prompt).to.not.include('#merch-at-scale');
         expect(prompt).to.not.include('#project-odin-stakeholders');

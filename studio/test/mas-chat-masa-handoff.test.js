@@ -30,7 +30,8 @@ const cardEnvelope = {
 const OSI = 'A1xn6EL4pK93bWjM8flffQpfEL-bnvtoQKQAvkx574M';
 const OSI_SEARCH = `find cards with osi ${OSI}`;
 const builtIn = { type: 'message', message: 'Built-in answer about prices.' };
-const LABEL = "Answered from Studio's built-in knowledge, MASA unavailable";
+const LABEL = 'MASA is unavailable right now.';
+const UNFINISHED = "MASA couldn't finish this answer. Ask again with the card ID or the page URL.";
 const HOW_TO = 'How do I publish a card?';
 const howToAnswer = 'Publish from the editor toolbar.';
 
@@ -133,7 +134,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         });
 
         for (const [when, offMasa] of [
-            ['for a built-in answer', () => el.callAIChatAction({ message: 'hi', conversationHistory: history, masa: false })],
+            ['for a plain answer', () => el.callAIChatAction({ message: 'hi', conversationHistory: history, masa: false })],
             [
                 'once MASA is remembered unavailable',
                 () => {
@@ -153,20 +154,6 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         }
     });
 
-    it('does not let a new turn cancel a detached request', async () => {
-        ai.restore();
-        const signals = [];
-        sinon.stub(window, 'fetch').callsFake(async (url, init) => {
-            signals.push(init.signal);
-            return new Response(JSON.stringify({ type: 'message', message: 'ok' }), { status: 200 });
-        });
-        el.beginTurn();
-        await el.callAIChatAction({ message: 'turn' });
-        await el.callAIChatAction({ message: 'fallback', masa: false }, { detached: true });
-        el.beginTurn();
-        expect(signals.map((signal) => signal.aborted)).to.deep.equal([true, false]);
-    });
-
     it('runs the deterministic search router before offering MASA', async () => {
         const execute = sinon.stub(el, 'executeOperation').resolves();
         await send('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', {});
@@ -183,7 +170,6 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             conversationId: el.currentSessionId,
             question: QUESTION,
             recordId: null,
-            fallback: null,
             failure: null,
         });
         expect(masa.calledOnce).to.be.true;
@@ -210,7 +196,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         await send('get the photoshop card');
         expect(execute.calledOnce).to.be.true;
         expect(execute.firstCall.args[0]).to.include({ operationName: 'get_card' });
-        expect(masaMessages()[0]).to.include({ recordId: null, fallback: null, failure: null });
+        expect(masaMessages()[0]).to.include({ recordId: null, failure: null });
     });
 
     describe('a card search the router recognises', () => {
@@ -260,13 +246,16 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             });
         });
 
-        it('answers the turn in Studio under the built-in label', async () => {
+        it('answers the turn in Studio under the unavailable notice', async () => {
             masa.rejects(NOT_ADMITTED);
             await send(QUESTION);
             await thread.firstCall.returnValue;
             expect(masaMessages()).to.have.length(0);
             expect(el.messages.at(-1)).to.include({ role: 'assistant', content: builtIn.message });
-            expect(el.messages.at(-1).builtIn).to.deep.equal({ conversationId: el.currentSessionId, question: QUESTION });
+            expect(el.messages.at(-1).masaUnavailable).to.deep.equal({
+                conversationId: el.currentSessionId,
+                question: QUESTION,
+            });
             expect(el.messages.filter((message) => message.role === 'user')).to.have.length(1);
         });
 
@@ -294,18 +283,18 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             expect(masaMessages()).to.have.length(0);
         });
 
-        it('keeps the labelled fallback when a newer turn has started', async () => {
+        it('keeps the unavailable message when a newer turn has started', async () => {
             const answer = deferred();
             masa.returns(answer.promise);
             await send(QUESTION);
             el.beginTurn();
             answer.reject(NOT_ADMITTED);
             await thread.firstCall.returnValue;
-            expect(masaMessages()[0].fallback).to.deep.equal({ content: builtIn.message });
-            expect(chatCalls().at(-1).args[0]).to.include({ intentHint: 'documentation', masa: false });
+            expect(masaMessages()[0].failure).to.equal(LABEL);
+            expect(chatCalls()).to.have.length(1);
         });
 
-        it('keeps the labelled fallback when the chat shows another conversation', async () => {
+        it('keeps the unavailable message when the chat shows another conversation', async () => {
             const answer = deferred();
             masa.returns(answer.promise);
             await send(QUESTION);
@@ -313,16 +302,16 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             el.currentSessionId = sessionManager.createSession().id;
             answer.reject(NOT_ADMITTED);
             await thread.firstCall.returnValue;
-            expect(chatCalls().at(-1).args[0]).to.include({ intentHint: 'documentation', masa: false });
-            expect(sessionManager.getSession(asked).messages.find((message) => message.type === 'masa').fallback).to.deep.equal(
-                { content: builtIn.message },
+            expect(chatCalls()).to.have.length(1);
+            expect(sessionManager.getSession(asked).messages.find((message) => message.type === 'masa').failure).to.equal(
+                LABEL,
             );
         });
 
         it('asks MASA once more at most when the Studio turn hands off again', async () => {
             ai.callsFake(async (params) => {
                 if (params.requestType) return {};
-                return params.masa === false ? builtIn : askMasaEnvelope;
+                return askMasaEnvelope;
             });
             masa.rejects(NOT_ADMITTED);
             await send(QUESTION);
@@ -330,26 +319,17 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             await thread.secondCall.returnValue;
             expect(masa.callCount).to.equal(2);
             expect(masaMessages()).to.have.length(1);
-            expect(masaMessages()[0].fallback).to.deep.equal({ content: builtIn.message });
+            expect(masaMessages()[0].failure).to.equal(LABEL);
         });
     });
 
-    it('falls back with a label when MASA cannot answer', async () => {
+    it('shows that MASA is unavailable instead of asking ai-chat when MASA cannot answer', async () => {
         masa.rejects(new MasaClientError('connection-unavailable', 'Offline'));
         await send(QUESTION);
         await thread.firstCall.returnValue;
-        expect(chatCalls()).to.have.length(2);
-        expect(chatCalls()[1].args[0]).to.include({ message: QUESTION, masa: false });
-        expect(chatCalls()[1].args[1]).to.deep.equal({ detached: true });
-        expect(masaMessages()[0].fallback).to.deep.equal({ content: builtIn.message });
+        expect(chatCalls()).to.have.length(1);
+        expect(masaMessages()[0].failure).to.equal(LABEL);
         expect(isMasaAvailable()).to.equal(false);
-    });
-
-    it('asks ai-chat for a documentation answer when MASA cannot answer', async () => {
-        masa.rejects(new MasaClientError('connection-unavailable', 'Offline'));
-        await send(QUESTION);
-        await thread.firstCall.returnValue;
-        expect(chatCalls()[1].args[0]).to.include({ intentHint: 'documentation', masa: false });
     });
 
     for (const code of ['investigation-budget-exhausted', 'investigation-timeout', 'answer-unavailable']) {
@@ -357,11 +337,11 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             masa.rejects(new MasaClientError(code, 'Ran out'));
             await send(QUESTION);
             await thread.firstCall.returnValue;
-            expect(masaMessages()[0].fallback).to.deep.equal({ content: builtIn.message, reason: 'unfinished' });
+            expect(masaMessages()[0].failure).to.equal(UNFINISHED);
             el.saveCurrentSession();
             sessionManager.flushSession(el.currentSessionId);
             const saved = sessionManager.getSession(el.currentSessionId).messages.find((message) => message.type === 'masa');
-            expect(saved.fallback.reason).to.equal('unfinished');
+            expect(saved.failure).to.equal(UNFINISHED);
             expect(isMasaAvailable()).to.equal(true);
         });
     }
@@ -372,9 +352,9 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         await thread.firstCall.returnValue;
         const answer = await lastAnswerElement(el);
         expect(answer.shadowRoot.textContent)
-            .to.contain("MASA couldn't finish this answer · answered from Studio's built-in knowledge")
+            .to.contain("MASA couldn't finish this answer")
             .and.to.contain('Ask MASA again')
-            .and.not.to.contain('MASA unavailable');
+            .and.not.to.contain('MASA is unavailable');
     });
 
     it('shows the guidance line after an unanswerable investigation and keeps MASA available', async () => {
@@ -382,9 +362,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         await send(QUESTION);
         await thread.firstCall.returnValue;
         const answer = await lastAnswerElement(el);
-        expect(answer.shadowRoot.querySelector('.guidance').textContent).to.equal(
-            'Ask again with the card ID or the page URL.',
-        );
+        expect(answer.shadowRoot.textContent).to.contain('Ask again with the card ID or the page URL.');
         expect(isMasaAvailable()).to.equal(true);
     });
 
@@ -394,7 +372,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         await thread.firstCall.returnValue;
         const answer = await lastAnswerElement(el);
         expect(answer.shadowRoot.textContent).to.contain(LABEL);
-        expect(answer.shadowRoot.querySelector('.guidance')).to.be.null;
+        expect(answer.shadowRoot.textContent).not.to.contain('Ask again with the card ID');
     });
 
     it('keeps the unavailable label when the connection is down', async () => {
@@ -405,7 +383,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         expect(answer.shadowRoot.textContent).to.contain(LABEL);
     });
 
-    it('places a late fallback under its MASA message', async () => {
+    it('places a late failure under its MASA message', async () => {
         const answer = deferred();
         masa.returns(answer.promise);
         sinon.stub(el, 'executeOperation').resolves();
@@ -415,12 +393,12 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         answer.reject(new MasaClientError('masa-timeout', 'Timed out'));
         await thread.firstCall.returnValue;
         const index = el.messages.findIndex((message) => message.type === 'masa');
-        expect(el.messages[index].fallback).to.deep.equal({ content: builtIn.message, reason: 'unfinished' });
+        expect(el.messages[index].failure).to.equal(UNFINISHED);
         expect(index).to.be.below(el.messages.length - 2);
         expect(el.messages.filter((message) => message.content === builtIn.message)).to.have.length(0);
     });
 
-    for (const outcome of ['record id', 'fallback']) {
+    for (const outcome of ['record id', 'failure']) {
         it(`keeps a late answer in the original conversation (${outcome})`, async () => {
             const answer = deferred();
             let reportRecord;
@@ -443,11 +421,11 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             expect(el.messages).to.deep.equal([{ role: 'user', content: 'another chat' }]);
             const saved = sessionManager.getSession(originalId).messages.find((message) => message.type === 'masa');
             if (outcome === 'record id') expect(saved.recordId).to.equal(iid);
-            else expect(saved.fallback).to.deep.equal({ content: builtIn.message });
+            else expect(saved.failure).to.equal(LABEL);
         });
     }
 
-    for (const outcome of ['record id', 'fallback']) {
+    for (const outcome of ['record id', 'failure']) {
         it(`shows a late answer in a chat reopened on the same conversation (${outcome})`, async () => {
             const answer = deferred();
             let reportRecord;
@@ -469,33 +447,13 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             }
             await thread.firstCall.returnValue;
             const expectAnswer = (message) =>
-                outcome === 'record id'
-                    ? expect(message.recordId).to.equal(iid)
-                    : expect(message.fallback).to.deep.equal({ content: builtIn.message });
+                outcome === 'record id' ? expect(message.recordId).to.equal(iid) : expect(message.failure).to.equal(LABEL);
             expectAnswer(reopened.messages.find((message) => message.type === 'masa'));
             reopened.saveCurrentSession();
             sessionManager.flushSession(conversationId);
             expectAnswer(sessionManager.getSession(conversationId).messages.find((message) => message.type === 'masa'));
         });
     }
-
-    it('shows the typing indicator under the label while the built-in answer is on its way', async () => {
-        const started = deferred();
-        ai.callsFake(async (params) => {
-            if (params.requestType) return {};
-            if (params.masa !== false) return askMasaEnvelope;
-            started.resolve();
-            return new Promise(() => {});
-        });
-        masa.rejects(new MasaClientError('connection-unavailable', 'Offline'));
-        await send(QUESTION);
-        await started.promise;
-        expect(masaMessages()[0].fallback).to.deep.equal({ pending: true });
-        const answer = await lastAnswerElement(el);
-        expect(answer.shadowRoot.textContent).to.contain(LABEL);
-        const [slotted] = answer.shadowRoot.querySelector('slot[name="working"]').assignedElements();
-        expect(slotted.querySelectorAll('.typing-indicator .typing-dot').length).to.equal(3);
-    });
 
     it('offers to ask MASA again for an answer a reload interrupted', async () => {
         const stored = sessionManager.createSession();
@@ -511,46 +469,16 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         sessionManager.updateSession(stored.id, {
             messages: [
                 { role: 'user', content: QUESTION },
-                { ...unsettled, id: 'during-fallback', fallback: { pending: true } },
-                { ...unsettled, id: 'during-submission', fallback: null },
+                { ...unsettled, id: 'during-submission' },
             ],
         });
         const reloaded = await mountChat();
         const restored = reloaded.messages.filter((message) => message.type === 'masa');
-        expect(restored.map((message) => message.fallback)).to.deep.equal([null, null]);
         expect(restored.every((message) => typeof message.failure === 'string' && message.failure)).to.equal(true);
         await reloaded.updateComplete;
         const answers = [...reloaded.querySelectorAll('mas-chat-masa-answer')];
         await Promise.all(answers.map((answer) => answer.updateComplete));
-        expect(answers.map((answer) => answer.shadowRoot.textContent.includes('Ask MASA again'))).to.deep.equal([true, true]);
-    });
-
-    it('offers to ask MASA again when a reload cut off the fallback for a failed job', async () => {
-        const stored = sessionManager.createSession();
-        sessionManager.updateSession(stored.id, {
-            messages: [
-                { role: 'user', content: QUESTION },
-                {
-                    id: 'after-record',
-                    role: 'assistant',
-                    type: 'masa',
-                    conversationId: stored.id,
-                    question: QUESTION,
-                    recordId: iid,
-                    fallback: { pending: true },
-                    failure: null,
-                    timestamp: 1,
-                },
-            ],
-            investigations: [{ id: iid, sessionId: 'ses_1', question: QUESTION, text: '', status: 'failed', files: [] }],
-        });
-        const reloaded = await mountChat();
-        const restored = reloaded.messages.find((message) => message.type === 'masa');
-        expect(restored).to.include({ recordId: iid, fallback: null });
-        expect(restored.failure).to.be.a('string').that.is.not.empty;
-        const answer = await lastAnswerElement(reloaded);
-        expect(answer.shadowRoot.textContent).to.contain('Ask MASA again');
-        expect(answer.shadowRoot.querySelectorAll('sp-progress-circle').length).to.equal(0);
+        expect(answers.map((answer) => answer.shadowRoot.textContent.includes('Ask MASA again'))).to.deep.equal([true]);
     });
 
     for (const [kind, reply] of [
@@ -569,7 +497,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
             ai.callsFake(async (params) => (params.requestType ? {} : reply));
             await send(HOW_TO);
             expect(el.messages.at(-1)).to.include({ role: 'assistant', content: howToAnswer });
-            expect(el.messages.at(-1).builtIn).to.deep.equal({ conversationId: el.currentSessionId, question: HOW_TO });
+            expect(el.messages.at(-1).masaUnavailable).to.deep.equal({ conversationId: el.currentSessionId, question: HOW_TO });
             const notice = await lastAnswerElement(el);
             expect(notice.shadowRoot.textContent).to.contain(LABEL).and.to.contain('Ask MASA again');
         });
@@ -589,7 +517,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         sinon.stub(el, 'executeOperation').resolves();
         await send('that one');
         await send('show photoshop cards');
-        expect(el.messages.filter((message) => message.builtIn)).to.have.length(0);
+        expect(el.messages.filter((message) => message.masaUnavailable)).to.have.length(0);
         await el.updateComplete;
         expect(el.querySelectorAll('mas-chat-masa-answer').length).to.equal(0);
     });
@@ -604,7 +532,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         ai.callsFake(async (params) => (params.requestType ? {} : prompt));
         await send(HOW_TO);
         expect(el.messages.at(-1)).to.include({ role: 'assistant', content: 'Which surface?' });
-        expect(el.messages.at(-1).builtIn).to.equal(undefined);
+        expect(el.messages.at(-1).masaUnavailable).to.equal(undefined);
     });
 
     it('asks MASA the previous question again from a labelled answer', async () => {
@@ -618,7 +546,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         expect(masaMessages().at(-1)).to.include({ question: HOW_TO });
     });
 
-    it('shows the busy message instead of falling back', async () => {
+    it('shows the busy message instead of an unavailable notice', async () => {
         masa.rejects(new MasaClientError('masa-conversation-busy', BUSY));
         await send(QUESTION);
         await thread.firstCall.returnValue;
@@ -644,7 +572,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
     });
 
     for (const code of ['invalid-question', 'question-too-large']) {
-        it(`shows input errors without falling back (${code})`, async () => {
+        it(`shows input errors without the unavailable notice (${code})`, async () => {
             masa.rejects(new MasaClientError(code, 'Shorten the question and try again.'));
             await send(QUESTION);
             await thread.firstCall.returnValue;
@@ -654,7 +582,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         });
     }
 
-    it('does not fall back after the question is cancelled', async () => {
+    it('does not show a failure after the question is cancelled', async () => {
         masa.callsFake(async ({ conversationId, onRecord }) => {
             getInvestigationSession(conversationId).records.push({
                 id: iid,
@@ -670,7 +598,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         await send(QUESTION);
         await thread.firstCall.returnValue;
         expect(chatCalls()).to.have.length(1);
-        expect(masaMessages()[0]).to.include({ recordId: iid, fallback: null, failure: null });
+        expect(masaMessages()[0]).to.include({ recordId: iid, failure: null });
     });
 
     it('asks MASA again on masa-retry', async () => {
@@ -684,8 +612,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
                 conversationId: el.currentSessionId,
                 question: QUESTION,
                 recordId: null,
-                fallback: { content: builtIn.message },
-                failure: null,
+                failure: LABEL,
                 timestamp: 1,
             },
         ];
@@ -695,7 +622,7 @@ describe('MasChat hands questions to MASA in one conversation', () => {
         [...answer.shadowRoot.querySelectorAll('sp-button')].find((button) => button.textContent === 'Ask MASA again').click();
         expect(isMasaAvailable()).to.equal(true);
         expect(masaMessages()).to.have.length(2);
-        expect(masaMessages()[1]).to.include({ question: QUESTION, fallback: null });
+        expect(masaMessages()[1]).to.include({ question: QUESTION, failure: null });
         expect(masa.firstCall.args[0]).to.include({ question: QUESTION });
     });
 
@@ -722,7 +649,6 @@ describe('MasChat hands questions to MASA in one conversation', () => {
                 conversationId: el.currentSessionId,
                 question: QUESTION,
                 recordId,
-                fallback: null,
                 failure: null,
                 timestamp: 1,
             },

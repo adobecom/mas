@@ -5,7 +5,7 @@ import { createSwrCache } from '../utils/swr-cache.js';
 import { getDefaultLocaleCode, resolveCommerceCountries } from '../locales.js';
 import { computeRegionLocale } from './defaultLanguage.js';
 import { computeWcsCaches, createWcsContext, tokenKey, wcsCacheKey } from './wcs.js';
-import { adaptReferencesTree, getValidatedPzn, resolveActiveFragment } from './customize.js';
+import { adaptReferencesTree, resolveActiveFragment, transformer as customizeTransformer } from './customize.js';
 import { transformer as promotionsTransformer } from './promotions.js';
 import { transformBody } from '../utils/odinSchemaTransform.js';
 const TRANSFORMER_NAME = 'offer';
@@ -253,7 +253,6 @@ function collectTargets(context) {
         ...context,
         isRegionLocale: context.regionLocale !== context.defaultLocale,
         references: body.references,
-        pzn: getValidatedPzn(context),
     };
     const resolve = ({ id, path, model, fields }, tree = []) => {
         const { fragment, referencesTree } = resolveActiveFragment({ id, path, model, fields }, variationContext);
@@ -303,7 +302,8 @@ async function init(initContext) {
     const { country, wcsCountry, wcsPrefetch: prefetched } = await promises.requestInfos;
     const context = { ...initContext, ...fragmentInfos, country, wcsCountry };
     const { promoProjects } = await promotionsTransformer.process(context);
-    const targets = collectTargets({ ...context, promoProjects });
+    const personalization = (await promises.customize) ?? customizeTransformer.init(context);
+    const targets = collectTargets({ ...context, promoProjects, ...personalization });
     if (!targets.length) {
         logDebug(() => 'no offer & template to look baselines up with', initContext);
         return null;

@@ -12,6 +12,7 @@ import {
 } from '../utils/common.js';
 import { logDebug, logError } from '../utils/log.js';
 import { normalizeExplicitEmptyInFields } from '../utils/explicit-empty.js';
+import { preparePromoProjects } from './promotions.js';
 
 // Per-variant fields whose array values must be concatenated (parent + child) rather than overwritten.
 const MERGE_CONFIG = {
@@ -36,7 +37,7 @@ async function resolveFragmentInit(context, requestInfos) {
 }
 
 function deepMerge(...objects) {
-    return _deepMerge(true, ...objects);
+    return _deepMerge(true, objects);
 }
 
 /**
@@ -53,7 +54,7 @@ function mergeLayer(fragment, layer) {
     return deepMerge({ ...fragment, fields }, layer);
 }
 
-function _deepMerge(topLevel, ...objects) {
+function _deepMerge(topLevel, objects, keyOrder) {
     const result = {};
     if (topLevel) {
         MERGE_CONFIG.DO_NOT_MERGE_KEYS.map((key) => {
@@ -62,13 +63,16 @@ function _deepMerge(topLevel, ...objects) {
             }
         });
     }
+    for (const key of Object.keys(keyOrder ?? {})) {
+        if (!Object.hasOwn(result, key)) result[key] = undefined;
+    }
     for (const obj of objects) {
         for (const key in obj) {
             if (topLevel && MERGE_CONFIG.DO_NOT_MERGE_KEYS.includes(key)) {
                 continue;
             }
             if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
-                result[key] = _deepMerge(false, result[key] || {}, obj[key]);
+                result[key] = _deepMerge(false, [result[key] || {}, obj[key]], keyOrder?.[key]);
             } else {
                 if (!Array.isArray(obj[key]) || obj[key].length > 0) {
                     // Preserve left value when right is undefined; only overwrite for '' (explicit clear) or other defined values
@@ -82,13 +86,9 @@ function _deepMerge(topLevel, ...objects) {
     // Some variants carry partial array fields across variations (e.g. compare-chart `features`);
     // concatenate parent + child into the freshly-built result instead of mutating `child`
     // (a shared reference reused by sibling merges).
-    // Every layer counts, in order (e.g. baselines then the fragment); a layer repeated to keep its id & path first only
-    // counts at its last position.
-    // effective variant: a partial layer (e.g. a segment baseline) inherits it from another one
     const arraysToMerge = MERGE_CONFIG[result.fields?.variant]?.arraysToMerge;
-    const layers = objects.filter((obj, index) => objects.lastIndexOf(obj) === index);
     arraysToMerge?.forEach((field) => {
-        const values = layers.flatMap((obj) => obj?.fields?.[field]?.value || []);
+        const values = objects.flatMap((obj) => obj?.fields?.[field]?.value || []);
         if (result.fields?.[field] && values.length) {
             result.fields[field].value = values;
         }
@@ -113,25 +113,19 @@ function parsePznTokens(pzn) {
     if (pzn == null || pzn === '') {
         return [];
     }
-    const s = typeof pzn === 'string' ? pzn : String(pzn);
-    return s
+    return String(pzn)
         .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
+        .map((token) => token.trim());
 }
 
-export function getValidatedPzn(context) {
+function init(context) {
     const { pzn } = context;
-    if (
-        pzn &&
-        String(pzn)
-            .split(',')
-            .some((token) => !VALID_PARAMETER_VALUE_REGEX.test(token.trim()))
-    ) {
+    const tokens = parsePznTokens(pzn);
+    if (pzn && tokens.some((token) => !VALID_PARAMETER_VALUE_REGEX.test(token))) {
         logError(`Invalid pzn value '${pzn}', ignoring...`, context);
-        return undefined;
+        return { pzn: undefined, pznTokens: [] };
     }
-    return pzn;
+    return { pzn, pznTokens: tokens.filter(Boolean) };
 }
 
 const PZN_TAG_RE = /(?:^|[/:])pzn\/(.+)$/i;
@@ -157,31 +151,27 @@ function countMatchedPznTokens(tags, tokens) {
  * @param {string[]|undefined} pznTags
  * @param {{ regionLocale: string, country?: string, pzn?: string }} ctx
  */
-function personalizationMatchScore(pznTags, { regionLocale, country, pzn }) {
-    if (!Array.isArray(pznTags) || pznTags.length === 0) {
-        return 0;
-    }
-    const tags = pznTags.filter(Boolean);
-    if (tags.length === 0) {
-        return 0;
-    }
-    const tokens = parsePznTokens(pzn);
+function variationMatchScore(pznTags, { regionLocale, country, pznTokens }) {
+    const tags = Array.isArray(pznTags) ? pznTags.filter(Boolean) : [];
     const audienceTags = tags.filter((tag) => PZN_TAG_RE.test(tag) && !hasGeoTag([tag]));
-    const matchedTokens = countMatchedPznTokens(audienceTags, tokens);
+    const matchedTokens = countMatchedPznTokens(audienceTags, pznTokens);
     const geo = matchesGeo(tags, { regionLocale, country });
-    if ((audienceTags.length && matchedTokens === 0) || (hasGeoTag(tags) && !geo)) {
-        return 0;
-    }
-    return matchedTokens * 100 + geoMatchScore(geo) * 10;
+    const eligible = !(audienceTags.length && matchedTokens === 0) && !(hasGeoTag(tags) && !geo);
+    const geoScore = geoMatchScore(geo);
+    return {
+        personalization: eligible ? matchedTokens * 100 + geoScore * 10 : 0,
+        promotion: eligible ? geoScore : -1,
+        matchedTokens,
+    };
 }
 
 function findPersonalizationVariation(variations, customizeContext) {
-    const { country, pzn, references, regionLocale, surface, defaultLocale } = customizeContext;
+    const { references, regionLocale, surface, defaultLocale } = customizeContext;
     const pattern = new RegExp(`/content/dam/mas/${surface}/${defaultLocale}/([^/]+)${PZN_FOLDER}.+`);
     const personalizationVariations = extractVariationBasedOnPath(variations, references, pattern);
     if (personalizationVariations.length === 0) {
         logDebug(() => `No personalization variation found for region locale ${regionLocale}`, customizeContext);
-        return null;
+        return { variation: null, matchedTokens: 0 };
     }
     logDebug(
         () =>
@@ -190,75 +180,43 @@ function findPersonalizationVariation(variations, customizeContext) {
     );
     let best = null;
     let bestScore = 0;
+    let matchedTokens = 0;
     for (const variation of personalizationVariations) {
-        const score = personalizationMatchScore(variation.fields?.pznTags, { regionLocale, country, pzn });
+        const match = variationMatchScore(variation.fields?.pznTags, customizeContext);
+        const score = match.personalization;
         logDebug(() => `variation ${variation.id} scored ${score}`, customizeContext);
         if (score > bestScore) {
             bestScore = score;
             best = variation;
+            matchedTokens = match.matchedTokens;
         }
     }
     if (bestScore > 0) {
         logDebug(() => `picking ${best.id} scored ${bestScore}`, customizeContext);
-        return best;
+        return { variation: best, matchedTokens };
     }
-    return null;
+    return { variation: null, matchedTokens: 0 };
 }
 
-function findPznVariationForPromotion(root, customizeContext) {
-    const variations = root.fields?.variations;
-    const tokens = parsePznTokens(customizeContext.pzn);
-    if (
-        !tokens.length ||
-        !variations?.length ||
-        (customizeContext.isRegionLocale && findRegionalVariation(variations, customizeContext))
-    ) {
-        return null;
-    }
-    const variation = findPersonalizationVariation(variations, customizeContext);
-    return variation && countMatchedPznTokens(variation.fields.pznTags, tokens) ? variation : null;
-}
-
-// Upper bound for probing suffixed promo variation paths (`-2`, `-3`, ...) per fragment.
-// Kept in sync by hand with the same constant + `-N` suffix convention in
-// studio/src/promotions/promotion-variations.js (separate runtime, no shared import).
-const MAX_PROMO_VARIATIONS_PER_FRAGMENT = 50;
-
-// Collects same fragment geo promos to select the best match.
-function collectPromoVariationCandidates(variationsByPath, fragmentPath) {
-    const candidates = [];
-    if (variationsByPath[fragmentPath]) candidates.push(variationsByPath[fragmentPath]);
-    for (let index = 2; index <= MAX_PROMO_VARIATIONS_PER_FRAGMENT; index += 1) {
-        const candidate = variationsByPath[`${fragmentPath}-${index}`];
-        if (candidate) candidates.push(candidate);
-    }
-    return candidates;
+function resolveVariationCandidates(root, customizeContext) {
+    const variations = root.fields?.variations ?? [];
+    const regional = customizeContext.isRegionLocale ? findRegionalVariation(variations, customizeContext) : null;
+    const { variation: personalization, matchedTokens } = findPersonalizationVariation(variations, customizeContext);
+    return { regional, personalization, promotionPzn: !regional && matchedTokens ? personalization : null };
 }
 
 /**
  * Picks the best geo match among audience-eligible candidates for a fragment.
  * Eligible candidates without a geo tag act as fallbacks.
  */
-function selectBestPromoVariation(candidates, { regionLocale, country, pzn }) {
-    const pznTokens = parsePznTokens(pzn);
+function selectBestPromoVariation(variations, paths = [], customizeContext) {
     let fallback = null;
     let best = null;
     let bestScore = 0;
-    for (const candidate of candidates) {
-        const pznTags = candidate.fields?.pznTags;
-        if (!Array.isArray(pznTags) || pznTags.length === 0) {
-            fallback ??= candidate;
-            continue;
-        }
-        const audienceTags = pznTags.filter((tag) => PZN_TAG_RE.test(tag) && !hasGeoTag([tag]));
-        if (audienceTags.length && !countMatchedPznTokens(audienceTags, pznTokens)) continue;
-        if (!hasGeoTag(pznTags)) {
-            fallback ??= candidate;
-            continue;
-        }
-        const geo = matchesGeo(pznTags, { regionLocale, country });
-        if (!geo) continue;
-        const score = geoMatchScore(geo);
+    for (const path of paths) {
+        const candidate = variations[path];
+        const { promotion: score } = variationMatchScore(candidate.fields?.pznTags, customizeContext);
+        if (score === 0) fallback ??= candidate;
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
@@ -285,67 +243,60 @@ function isPromoVariationIgnored(root, selectedPromoProject) {
 }
 
 // Selects the best default+region promo variation for `fragmentPath`, merging both when both exist.
-function resolvePromoVariationForPath(project, fragmentPath, { regionLocale, country, pzn }) {
-    const defaultVar = selectBestPromoVariation(collectPromoVariationCandidates(project.defaultVariations, fragmentPath), {
-        regionLocale,
-        country,
-        pzn,
-    });
-    const regionVar = selectBestPromoVariation(collectPromoVariationCandidates(project.regionVariations, fragmentPath), {
-        regionLocale,
-        country,
-        pzn,
-    });
+function resolvePromoVariationForPath(project, fragmentPath, customizeContext) {
+    const defaultVar = selectBestPromoVariation(
+        project.defaultVariations,
+        project.defaultVariationCandidates[fragmentPath],
+        customizeContext,
+    );
+    const regionVar = selectBestPromoVariation(
+        project.regionVariations,
+        project.regionVariationCandidates[fragmentPath],
+        customizeContext,
+    );
     return defaultVar && regionVar ? mergeLayer(defaultVar, regionVar) : defaultVar || regionVar;
 }
 
 // A matching audience PZN uses its own promo variation when available, otherwise it suppresses
 // the default promo. Geo-only and regional precedence stay unchanged. Offers flagged to ignore
-// promo variations retain regional or grouped content without merging promo content.
-function findPromoVariation(root, customizeContext, selectedPromoProject) {
+// promo variations retain regional or pzn content without merging promo content.
+function findPromoVariation(root, customizeContext, selectedPromoProject, candidates) {
     if (!selectedPromoProject || isPromoVariationIgnored(root, selectedPromoProject)) {
         return {};
     }
     const { project, label } = selectedPromoProject;
-    const { regionLocale, country, pzn } = customizeContext;
     const { fragmentPath } = PATH_TOKENS.exec(root.path).groups;
     // Paths of pzn variations added to this promo project (e.g. set(['PA-123/pzn/edu'])).
-    const groupedVariationPaths = selectedPromoProject.groupedVariationPaths;
+    const pznVariationPaths = selectedPromoProject.pznVariationPaths;
     // The added pzn variations' own fragments (path -> fragment), carrying their pznTags.
-    const groupedVariationReferences = selectedPromoProject.groupedVariationReferences;
+    const pznVariationReferences = selectedPromoProject.pznVariationReferences;
     // First find root's own pzn variation from root.fields.variations, then check if that same
-    // path was also added to the promo project's grouped variations — don't scan the project's
-    // grouped variations directly, or a different fragment's variation with the same tag could
+    // path was also added to the promo project's pzn variations — don't scan the project's
+    // pzn variations directly, or a different fragment's variation with the same tag could
     // be matched and merged onto this one instead.
-    const rootVariations = root?.fields?.variations;
-    const rawMatch = rootVariations?.length ? findPersonalizationVariation(rootVariations, customizeContext) : null;
+    const rawMatch = candidates.personalization;
     const rawMatchPath = rawMatch && PATH_TOKENS.exec(rawMatch.path).groups.fragmentPath;
-    if (groupedVariationReferences?.size) {
+    if (pznVariationReferences?.size) {
         const personalizationVariation =
-            groupedVariationReferences.get(fragmentPath) ??
-            (rawMatchPath ? groupedVariationReferences.get(rawMatchPath) : null);
+            pznVariationReferences.get(fragmentPath) ?? (rawMatchPath ? pznVariationReferences.get(rawMatchPath) : null);
         if (personalizationVariation) {
-            const { fragmentPath: groupedFragmentPath } = PATH_TOKENS.exec(personalizationVariation.path).groups;
-            const promoPersonalizationVariation = resolvePromoVariationForPath(project, groupedFragmentPath, {
-                regionLocale,
-                country,
-                pzn,
-            });
+            const { fragmentPath: pznFragmentPath } = PATH_TOKENS.exec(personalizationVariation.path).groups;
+            const promoPersonalizationVariation = resolvePromoVariationForPath(project, pznFragmentPath, customizeContext);
             if (promoPersonalizationVariation) {
                 logDebug(
                     () =>
-                        `Merging promo variation ${promoPersonalizationVariation.id} for grouped variation ${personalizationVariation.id}`,
+                        `Merging promo variation ${promoPersonalizationVariation.id} for pzn variation ${personalizationVariation.id}`,
                     customizeContext,
                 );
                 return { variation: promoPersonalizationVariation, label };
             }
         }
     }
-    if (findPznVariationForPromotion(root, customizeContext)) return {};
-    const variation = resolvePromoVariationForPath(project, fragmentPath, { regionLocale, country, pzn });
+    if (candidates.promotionPzn) return {};
+    const variation = resolvePromoVariationForPath(project, fragmentPath, customizeContext);
     if (!variation) {
-        if (rawMatchPath && groupedVariationPaths?.size && !groupedVariationPaths.has(rawMatchPath)) {
-            return { variation: {}, label };
+        if (rawMatchPath && pznVariationPaths?.size && !pznVariationPaths.has(rawMatchPath)) {
+            return { suppress: true };
         }
         return {};
     }
@@ -353,12 +304,12 @@ function findPromoVariation(root, customizeContext, selectedPromoProject) {
     return { variation, label };
 }
 
-function findPromoMapsForFragment(root, customizeContext) {
+function findPromoMapsForFragment(root, customizeContext, candidates) {
     const promoProjects = customizeContext.promoProjects;
     if (!promoProjects?.length) return [];
     const match = PATH_TOKENS.exec(root.path);
     if (!match?.groups) return [];
-    const pznVariation = findPznVariationForPromotion(root, customizeContext);
+    const pznVariation = candidates.promotionPzn;
     const { fragmentPath } = pznVariation ? PATH_TOKENS.exec(pznVariation.path).groups : match.groups;
     return promoProjects.filter(({ fragmentPaths }) => fragmentPaths.has(fragmentPath));
 }
@@ -390,8 +341,8 @@ function hasExplicitMapping(osis, customizeContext, { project, label, promoMap, 
  * @returns the selected `{ project, promoMap, substituteMap, fragmentPaths }` entry, or null
  *          when no promo project targets the fragment.
  */
-function selectPromoProjectForFragment(root, customizeContext) {
-    const promoEntries = findPromoMapsForFragment(root, customizeContext);
+function selectPromoProjectForFragment(root, customizeContext, candidates) {
+    const promoEntries = findPromoMapsForFragment(root, customizeContext, candidates);
     if (!promoEntries.length) return null;
 
     const seasonalEntries = [];
@@ -428,41 +379,14 @@ function selectPromoProjectForFragment(root, customizeContext) {
     return selected;
 }
 
-function mergeVariations(root, customizeContext, selectedPromoProject) {
-    const { variation, label } = findPromoVariation(root, customizeContext, selectedPromoProject);
-    if (variation) {
-        const merged = mergeLayer(root, variation);
-        merged.variationId = variation.id;
-        if (Object.keys(variation).length) {
-            merged.promoVariationProject = label;
-        }
-        return merged;
-    }
-    const variations = root?.fields?.variations;
-    if (!variations?.length) {
-        logDebug(() => `No variations to merge for fragment ${root.id}`, customizeContext);
-        return root;
-    }
-    logDebug(() => `found variations ${JSON.stringify(variations)} in ${root.id}`, customizeContext);
-    const { isRegionLocale } = customizeContext;
-    const regionalVariation = isRegionLocale ? findRegionalVariation(variations, customizeContext) : null;
-    if (regionalVariation) {
-        logDebug(() => `Merging regional variation ${regionalVariation.id} for fragment ${root.id}`, customizeContext);
-        const merged = mergeLayer(root, regionalVariation);
-        merged.variationId = regionalVariation.id;
-        return merged;
-    }
-    const personalizationVariation = findPersonalizationVariation(variations, customizeContext);
-    if (personalizationVariation) {
-        logDebug(
-            () => `Merging personalization variation ${personalizationVariation.id} for fragment ${root.id}`,
-            customizeContext,
-        );
-        const merged = mergeLayer(root, personalizationVariation);
-        merged.variationId = personalizationVariation.id;
-        return merged;
-    }
-    return root;
+function mergeVariations(root, customizeContext, selectedPromoProject, candidates) {
+    const promo = findPromoVariation(root, customizeContext, selectedPromoProject, candidates);
+    const variation = promo.variation ?? (promo.suppress ? null : (candidates.regional ?? candidates.personalization));
+    if (!variation) return root;
+    const merged = mergeLayer(root, variation);
+    merged.variationId = variation.id;
+    if (promo.variation) merged.promoVariationProject = promo.label;
+    return merged;
 }
 
 /**
@@ -591,7 +515,9 @@ function applyBaselines(fragment, { baselines }) {
     if (!layers.length) return fragment;
     const preparedLayers = withoutLowerIcons(layers, fragment).map(prepareBaseline);
     const card = withoutInheritedEmptyFields(fragment, preparedLayers);
-    const merged = deepMerge(card, ...preparedLayers, card);
+    const merged = _deepMerge(true, [...preparedLayers, card], card);
+    merged.id = card.id;
+    merged.path = card.path;
     if (offerBaseline) merged.offerBaselineId = offerBaseline.id;
     if (fragmentBaseline) merged.fragmentBaselineId = fragmentBaseline.id;
     if (fragmentSegmentBaseline) merged.fragmentSegmentBaselineId = fragmentSegmentBaseline.id;
@@ -605,17 +531,37 @@ function applyMask(fragment, maskFragment) {
     return merged;
 }
 
-export function resolveActiveFragment(
-    root,
-    customizeContext,
-    selectedPromoProject = selectPromoProjectForFragment(root, customizeContext),
-) {
-    const { references, referencesTree, ...fragment } = mergeVariations(root, customizeContext, selectedPromoProject);
+export function resolveActiveFragment(root, customizeContext, selectedPromoProject) {
+    if (!customizeContext.referenceLayers) {
+        const references = customizeContext.references ?? {};
+        customizeContext.references = { ...references };
+        customizeContext.referenceLayers = [references];
+    }
+    const selectionContext = {
+        ...customizeContext,
+        pznTokens: customizeContext.pznTokens ?? parsePznTokens(customizeContext.pzn).filter(Boolean),
+    };
+    const candidates = resolveVariationCandidates(root, selectionContext);
+    if (selectedPromoProject === undefined) {
+        selectedPromoProject = selectPromoProjectForFragment(root, selectionContext, candidates);
+    }
+    if (selectedPromoProject && !selectedPromoProject.project.defaultVariationCandidates) {
+        [selectedPromoProject] = preparePromoProjects([selectedPromoProject]);
+    }
+    const { references, referencesTree, ...fragment } = mergeVariations(
+        root,
+        selectionContext,
+        selectedPromoProject,
+        candidates,
+    );
     if (references) {
-        customizeContext.references = { ...references, ...customizeContext.references };
+        customizeContext.referenceLayers.push(references);
+        for (const [id, reference] of Object.entries(references)) {
+            if (!Object.hasOwn(customizeContext.references, id)) customizeContext.references[id] = reference;
+        }
     }
     fragment.fields = normalizeExplicitEmptyInFields(fragment.fields);
-    return { fragment, referencesTree };
+    return { fragment, referencesTree, selectedPromoProject };
 }
 
 /**
@@ -627,12 +573,11 @@ export function resolveActiveFragment(
  */
 function customizeTree(fragment, referencesTree = [], customizeContext) {
     const root = applyBaselines(fragment, customizeContext);
-    const selectedPromoProject = selectPromoProjectForFragment(root, customizeContext);
-    const { fragment: mergedRoot, referencesTree: variationReferencesTree } = resolveActiveFragment(
-        root,
-        customizeContext,
+    const {
+        fragment: mergedRoot,
+        referencesTree: variationReferencesTree,
         selectedPromoProject,
-    );
+    } = resolveActiveFragment(root, customizeContext);
     let customizedRoot = mergedRoot;
     if (customizeContext.maskFragment && customizedRoot.model?.id === CARD_MODEL_ID) {
         customizedRoot = applyMask(customizedRoot, customizeContext.maskFragment);
@@ -671,13 +616,7 @@ function customizeTree(fragment, referencesTree = [], customizeContext) {
             const child = customizeContext.references[reference.identifier]?.value;
             if (child) {
                 //start customization of the child fragment
-                const { references: customizedReferences, referencesTree: childAdaptedTree } = customizeTree(
-                    child,
-                    reference.referencesTree,
-                    customizeContext,
-                );
-                //we collect update references and merge in current references
-                customizeContext.references = { ...customizeContext.references, ...customizedReferences };
+                const { referencesTree: childAdaptedTree } = customizeTree(child, reference.referencesTree, customizeContext);
                 customizeContext.customizedTrees.set(reference.identifier, childAdaptedTree);
                 //propagate adapted child tree up so the parent's tree stays in sync with the customized child fields
                 if (childAdaptedTree !== reference.referencesTree) {
@@ -695,13 +634,10 @@ function customizeTree(fragment, referencesTree = [], customizeContext) {
     if (refs && root.id != null) {
         const existingRef = refs[root.id];
         if (existingRef) {
-            customizeContext.references = {
-                ...refs,
-                [root.id]: {
-                    ...existingRef,
-                    type: 'content-fragment',
-                    value: skimFragmentFromReferences(customizedRoot),
-                },
+            refs[root.id] = {
+                ...existingRef,
+                type: 'content-fragment',
+                value: skimFragmentFromReferences(customizedRoot),
             };
         }
     }
@@ -713,7 +649,7 @@ async function customize(context) {
     const { surface } = requestInfos;
     const fragmentInit = await resolveFragmentInit(context, requestInfos);
     const { body, defaultLocale, status, message, regionLocale: regionLocaleFromInit } = fragmentInit;
-    const promoProjects = context.promoProjects ?? [];
+    const promoProjects = preparePromoProjects(context.promoProjects ?? []);
 
     if (status != 200) {
         return { ...context, status, message };
@@ -730,7 +666,7 @@ async function customize(context) {
         regionLocale,
         references,
         surface,
-        pzn: getValidatedPzn(context),
+        ...((await context.promises.customize) ?? init(context)),
         // Accumulates each in-scope fragment's promo scope by fragment id, consumed by the wcs transformer.
         promoScopeById: {},
         // adapted references tree of each customized card / collection, by id
@@ -751,11 +687,16 @@ async function customize(context) {
                 return entry.referencesTree ? { ...entry, referencesTree: collectReferences(entry.referencesTree) } : entry;
             });
     const activeTree = collectReferences(customizedReferenceTree);
-    customizedFragment.references = Object.fromEntries(
-        Object.entries(customizedReferences ?? {}).filter(
-            ([id, ref]) => ref.type !== 'content-fragment' || activeReferences.has(id),
-        ),
-    );
+    const orderedReferences = {};
+    for (const layer of customizeContext.referenceLayers.toReversed()) {
+        for (const id of Object.keys(layer)) {
+            const reference = customizedReferences[id];
+            if (!Object.hasOwn(orderedReferences, id) && (reference.type !== 'content-fragment' || activeReferences.has(id))) {
+                orderedReferences[id] = reference;
+            }
+        }
+    }
+    customizedFragment.references = orderedReferences;
     customizedFragment.referencesTree = activeTree;
     return {
         ...context,
@@ -768,6 +709,7 @@ async function customize(context) {
 
 export const transformer = {
     name: 'customize',
+    init,
     process: customize,
 };
 export { deepMerge, MERGE_CONFIG };

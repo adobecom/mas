@@ -13,6 +13,12 @@ Contracts:
 - API (request parameters, api keys, surface resolution, response types): [DLV-0002](../../../../docs/decisions/delivery/DLV-0002-define-the-fragment-api-contract.md)
 - caches, from the CDN to the stored responses: [DLV-0001](../../../../docs/decisions/delivery/DLV-0001-layer-caches-from-edge-to-origins.md)
 - content layout: [CONT-0001](../../../../docs/decisions/content/CONT-0001-organize-content-by-surface-and-locale.md), variations: [CONT-0006](../../../../docs/decisions/content/CONT-0006-select-one-fragment-variation.md), promotions: [CONT-0003](../../../../docs/decisions/content/CONT-0003-model-promotions-as-projects-and-variations.md), baselines: [CONT-0005](../../../../docs/decisions/content/CONT-0005-layer-merch-content-through-baselines.md)
+- promotion/PZN combinations and explicit audience membership: [CONT-0007](../../../../docs/decisions/content/CONT-0007-combine-promotions-with-pzn-variations.md)
+
+`customize.init` prepares request PZN tokens once, shared with the offer baseline pre-resolution.
+Promotion variation candidates are indexed by base path when their locale folder is loaded, preserving numeric suffix order.
+The customization walk owns one references map per pass and materializes its final order once, preserving response hashes.
+Baseline merging preserves the card's key order recursively without merging its values twice, keeping serialized hashes stable.
 
 ## offer baselines
 

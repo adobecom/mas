@@ -1774,7 +1774,7 @@ async function processWithPromoProjects(context, promoProjects) {
     return result;
 }
 
-describe('customize active grouped references', function () {
+describe('customize active pzn references', function () {
     let body;
 
     beforeEach(function () {
@@ -1869,7 +1869,7 @@ describe('customize active grouped references', function () {
         ['AR', 'ACTIVE'],
         ['CA', null],
     ]) {
-        it(`only prices the effective card for ${country}, excluding inactive grouped branches`, async function () {
+        it(`only prices the effective card for ${country}, excluding inactive pzn branches`, async function () {
             const result = await process({
                 ...FAKE_CONTEXT,
                 debugLogs: false,
@@ -1896,7 +1896,7 @@ describe('customize active grouped references', function () {
         });
     }
 
-    it('keeps the selected promo price without pricing the unused grouped variations', async function () {
+    it('keeps the selected promo price without pricing the unused pzn variations', async function () {
         const result = await processWithPromos(
             { ...FAKE_CONTEXT, debugLogs: false, fragmentPath: 'root', locale: 'en_US', country: 'AR', body },
             {
@@ -2758,7 +2758,7 @@ describe('customize PZN-only promotion rules', function () {
         {
             name: 'rule 1: excluded SMB keeps its content without promo mapping',
             pzn: 'SMB',
-            expectedVariation: 'grouped',
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: undefined,
             expectedOsi: 'OSI-TEST',
@@ -2766,8 +2766,8 @@ describe('customize PZN-only promotion rules', function () {
         {
             name: 'rule 2: included SMB keeps its content instead of the default promo',
             pzn: 'SMB',
-            groupedIncluded: true,
-            expectedVariation: 'grouped',
+            pznIncluded: true,
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
@@ -2775,9 +2775,9 @@ describe('customize PZN-only promotion rules', function () {
         {
             name: 'rule 3: included SMB uses its own promo instead of the default promo',
             pzn: 'SMB',
-            groupedIncluded: true,
-            groupedPromo: true,
-            expectedVariation: 'grouped-promo',
+            pznIncluded: true,
+            pznPromo: true,
+            expectedVariation: 'pzn-promo',
             expectedBadge: 'SMB promo badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
@@ -2787,8 +2787,8 @@ describe('customize PZN-only promotion rules', function () {
             name: 'included SMB receives mapping even when the default is excluded',
             pzn: 'SMB',
             rootIncluded: false,
-            groupedIncluded: true,
-            expectedVariation: 'grouped',
+            pznIncluded: true,
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
@@ -2823,7 +2823,7 @@ describe('customize PZN-only promotion rules', function () {
         {
             name: 'comma-separated case-insensitive PZN tokens still require explicit membership',
             pzn: 'EDU, smb',
-            expectedVariation: 'grouped',
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: undefined,
             expectedOsi: 'OSI-TEST',
@@ -2833,7 +2833,7 @@ describe('customize PZN-only promotion rules', function () {
             pzn: 'SMB',
             country: 'GR',
             tags: ['mas:pzn/SMB', 'mas:locale/en_GR'],
-            expectedVariation: 'grouped',
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: undefined,
             expectedOsi: 'OSI-TEST',
@@ -2850,7 +2850,7 @@ describe('customize PZN-only promotion rules', function () {
             expectedVariationProject: 'promo-project',
         },
         {
-            name: 'geo-only grouped locale tags keep the default promo without explicit membership',
+            name: 'geo-only pzn locale tags keep the default promo without explicit membership',
             locale: 'en_GR',
             tags: ['mas:locale/en_GR'],
             expectedVariation: 'root-promo',
@@ -2860,33 +2860,33 @@ describe('customize PZN-only promotion rules', function () {
             expectedVariationProject: 'promo-project',
         },
         {
-            name: 'geo-only grouped country tags keep promo mapping from the default',
+            name: 'geo-only pzn country tags keep promo mapping from the default',
             country: 'GR',
             tags: ['mas:pzn/country/GR'],
             rootPromo: false,
-            expectedVariation: 'grouped',
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
         },
         {
-            name: 'geo-only grouped variations retain their own included promo',
+            name: 'geo-only pzn variations retain their own included promo',
             country: 'GR',
             tags: ['mas:locale/en_GR'],
-            groupedIncluded: true,
-            groupedPromo: true,
-            expectedVariation: 'grouped-promo',
+            pznIncluded: true,
+            pznPromo: true,
+            expectedVariation: 'pzn-promo',
             expectedBadge: 'SMB promo badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
             expectedVariationProject: 'promo-project',
         },
         {
-            name: 'geo-only grouped exclusion remains unchanged when another card and its grouped variation are included',
+            name: 'geo-only pzn exclusion remains unchanged when another card and its pzn variation are included',
             country: 'GR',
             tags: ['mas:locale/en_GR'],
             rootPromo: false,
-            otherGroupedIncluded: true,
+            otherPZNIncluded: true,
             expectedBadge: 'Default badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
@@ -2919,7 +2919,7 @@ describe('customize PZN-only promotion rules', function () {
             pzn: 'SMB',
             regional: true,
             rootIncluded: false,
-            groupedIncluded: true,
+            pznIncluded: true,
             rootPromo: false,
             expectedVariation: 'regional',
             expectedBadge: 'Regional badge',
@@ -2931,9 +2931,9 @@ describe('customize PZN-only promotion rules', function () {
             locale: 'en_KW',
             pzn: 'SMB',
             regional: true,
-            groupedIncluded: true,
-            groupedPromo: true,
-            expectedVariation: 'grouped-promo',
+            pznIncluded: true,
+            pznPromo: true,
+            expectedVariation: 'pzn-promo',
             expectedBadge: 'SMB promo badge',
             expectedCode: 'PROMO-CODE',
             expectedOsi: 'OSI-PROMO',
@@ -2943,7 +2943,7 @@ describe('customize PZN-only promotion rules', function () {
             name: 'a regional locale without a regional variation still requires SMB membership',
             locale: 'en_KW',
             pzn: 'SMB',
-            expectedVariation: 'grouped',
+            expectedVariation: 'pzn',
             expectedBadge: 'SMB badge',
             expectedCode: undefined,
             expectedOsi: 'OSI-TEST',
@@ -2952,16 +2952,16 @@ describe('customize PZN-only promotion rules', function () {
 
     function buildScenarioProject(scenario) {
         const { locale = 'en_US', tags = ['mas:pzn/SMB'], rootIncluded = true, rootPromo = true } = scenario;
-        const grouped = {
-            id: 'grouped',
-            path: '/content/dam/mas/sandbox/en_US/card/pzn/grouped',
+        const pzn = {
+            id: 'pzn',
+            path: '/content/dam/mas/sandbox/en_US/card/pzn/pzn',
             fields: { pznTags: tags, badge: 'SMB badge' },
         };
         const body = {
             id: 'card',
             path: '/content/dam/mas/sandbox/en_US/card',
-            fields: { badge: 'Default badge', osi: 'OSI-TEST', variations: scenario.variations ?? ['grouped'] },
-            references: { grouped: { type: 'content-fragment', value: grouped } },
+            fields: { badge: 'Default badge', osi: 'OSI-TEST', variations: scenario.variations ?? ['pzn'] },
+            references: { pzn: { type: 'content-fragment', value: pzn } },
             referencesTree: [],
         };
         if (scenario.regional) {
@@ -2975,20 +2975,16 @@ describe('customize PZN-only promotion rules', function () {
                 },
             };
         }
-        const groupedPaths = [
-            ...(scenario.groupedIncluded ? ['card/pzn/grouped'] : []),
-            ...(scenario.otherGroupedIncluded ? ['other/pzn/grouped'] : []),
+        const pznPaths = [
+            ...(scenario.pznIncluded ? ['card/pzn/pzn'] : []),
+            ...(scenario.otherPZNIncluded ? ['other/pzn/pzn'] : []),
         ];
-        const fragmentPaths = [
-            ...(rootIncluded ? ['card'] : []),
-            ...(scenario.otherGroupedIncluded ? ['other'] : []),
-            ...groupedPaths,
-        ];
-        const groupedVariationReferences = new Map(scenario.groupedIncluded ? [['card/pzn/grouped', grouped]] : []);
-        if (scenario.otherGroupedIncluded) {
-            groupedVariationReferences.set('other/pzn/grouped', {
-                id: 'other-grouped',
-                path: '/content/dam/mas/sandbox/en_US/other/pzn/grouped',
+        const fragmentPaths = [...(rootIncluded ? ['card'] : []), ...(scenario.otherPZNIncluded ? ['other'] : []), ...pznPaths];
+        const pznVariationReferences = new Map(scenario.pznIncluded ? [['card/pzn/pzn', pzn]] : []);
+        if (scenario.otherPZNIncluded) {
+            pznVariationReferences.set('other/pzn/pzn', {
+                id: 'other-pzn',
+                path: '/content/dam/mas/sandbox/en_US/other/pzn/pzn',
                 fields: { pznTags: ['mas:locale/en_GR'] },
             });
         }
@@ -3000,10 +2996,10 @@ describe('customize PZN-only promotion rules', function () {
                 fields: { badge: 'Default promo badge' },
             };
         }
-        if (scenario.groupedPromo) {
-            defaultVariations['card/pzn/grouped'] = {
-                id: 'grouped-promo',
-                path: '/content/dam/mas/sandbox/en_US/promotions/bf/card/pzn/grouped',
+        if (scenario.pznPromo) {
+            defaultVariations['card/pzn/pzn'] = {
+                id: 'pzn-promo',
+                path: '/content/dam/mas/sandbox/en_US/promotions/bf/card/pzn/pzn',
                 fields: { badge: 'SMB promo badge' },
             };
         }
@@ -3021,8 +3017,8 @@ describe('customize PZN-only promotion rules', function () {
                 {
                     project: { id: 'promo-project', fragmentPaths, defaultVariations, regionVariations: {} },
                     fragmentPaths: new Set(fragmentPaths),
-                    groupedVariationPaths: new Set(groupedPaths),
-                    groupedVariationReferences,
+                    pznVariationPaths: new Set(pznPaths),
+                    pznVariationReferences,
                     promoMap: { '*': 'PROMO-CODE' },
                     substituteMap: { 'OSI-TEST': 'OSI-PROMO' },
                 },
@@ -3082,9 +3078,9 @@ describe('customize country-scoped PZN variations', function () {
     }
 
     function buildPromoProject(context) {
-        const grouped = Object.values(context.body.references).map(({ value }) => value);
-        const groupedPaths = grouped.map(({ id }) => `geo-audience-card/pzn/${id}`);
-        const fragmentPaths = ['geo-audience-card', ...groupedPaths];
+        const pzn = Object.values(context.body.references).map(({ value }) => value);
+        const pznPaths = pzn.map(({ id }) => `geo-audience-card/pzn/${id}`);
+        const fragmentPaths = ['geo-audience-card', ...pznPaths];
         return [
             {
                 project: {
@@ -3097,11 +3093,11 @@ describe('customize country-scoped PZN variations', function () {
                             fields: { cardTitle: 'Ordinary promo' },
                         },
                         ...Object.fromEntries(
-                            grouped.map((variation, index) => [
-                                groupedPaths[index],
+                            pzn.map((variation, index) => [
+                                pznPaths[index],
                                 {
                                     id: `${variation.id}-promo`,
-                                    path: `/content/dam/mas/sandbox/en_US/promotions/bf/${groupedPaths[index]}`,
+                                    path: `/content/dam/mas/sandbox/en_US/promotions/bf/${pznPaths[index]}`,
                                     fields: {
                                         cardTitle: `${variation.fields.cardTitle} promo`,
                                         pznTags: [...variation.fields.pznTags],
@@ -3113,8 +3109,8 @@ describe('customize country-scoped PZN variations', function () {
                     regionVariations: {},
                 },
                 fragmentPaths: new Set(fragmentPaths),
-                groupedVariationPaths: new Set(groupedPaths),
-                groupedVariationReferences: new Map(grouped.map((variation, index) => [groupedPaths[index], variation])),
+                pznVariationPaths: new Set(pznPaths),
+                pznVariationReferences: new Map(pzn.map((variation, index) => [pznPaths[index], variation])),
                 promoMap: { '*': 'BF' },
             },
         ];
@@ -3124,13 +3120,13 @@ describe('customize country-scoped PZN variations', function () {
         ['US', 'us-smb'],
         ['MX', 'mx-smb'],
     ]) {
-        it(`selects the ${country} SMB grouped variation when both country and audience match`, async function () {
+        it(`selects the ${country} SMB pzn variation when both country and audience match`, async function () {
             const result = await process(buildContext(country));
             expect(result.body.variationId).to.equal(variationId);
             expect(result.body.fields.cardTitle).to.equal(`${country} SMB`);
         });
 
-        it(`selects the ${country} SMB promo from its enrolled grouped variation`, async function () {
+        it(`selects the ${country} SMB promo from its enrolled pzn variation`, async function () {
             const context = buildContext(country);
             const result = await processWithPromoProjects(context, buildPromoProject(context));
             expect(result.body.variationId).to.equal(`${variationId}-promo`);
@@ -3161,7 +3157,7 @@ describe('customize country-scoped PZN variations', function () {
         expect(result.body.fields.cardTitle).to.equal('Ordinary promo');
     });
 
-    it('allows either intended country on a multi-country SMB grouped variation', async function () {
+    it('allows either intended country on a multi-country SMB pzn variation', async function () {
         const context = buildContext('BR', 'pzn-smb', ['MX']);
         context.body.references['mx-smb'].value.fields.pznTags.push('mas:pzn/country/BR');
         const result = await process(context);
@@ -3169,7 +3165,7 @@ describe('customize country-scoped PZN variations', function () {
     });
 });
 
-describe('customize grouped variation scoped to a promo project (no promo variation present)', function () {
+describe('customize pzn variation scoped to a promo project (no promo variation present)', function () {
     const PZN_VARIATION_ID = 'pzn-var-edu';
 
     function buildBodyWithPzn() {
@@ -3200,7 +3196,7 @@ describe('customize grouped variation scoped to a promo project (no promo variat
         };
     }
 
-    function buildPromoProjectsEntry(groupedVariationPaths) {
+    function buildPromoProjectsEntry(pznVariationPaths) {
         const project = {
             id: 'promo-proj-id',
             path: '/content/dam/mas/promotions/black-friday',
@@ -3212,13 +3208,13 @@ describe('customize grouped variation scoped to a promo project (no promo variat
             {
                 project,
                 promoMap: { '*': 'PROMO-CODE' },
-                fragmentPaths: new Set([...project.fragmentPaths, ...groupedVariationPaths]),
-                groupedVariationPaths: new Set(groupedVariationPaths),
+                fragmentPaths: new Set([...project.fragmentPaths, ...pznVariationPaths]),
+                pznVariationPaths: new Set(pznVariationPaths),
             },
         ];
     }
 
-    it('renders the curated grouped variation and still applies promo code/OSI', async function () {
+    it('renders the curated pzn variation and still applies promo code/OSI', async function () {
         const result = await processWithPromoProjects(
             {
                 ...FAKE_CONTEXT,
@@ -3238,7 +3234,7 @@ describe('customize grouped variation scoped to a promo project (no promo variat
         expect(result.body.promoProject).to.equal('promo-proj-id');
     });
 
-    it('renders the matching PZN without promotion when only unrelated grouped variations are included', async function () {
+    it('renders the matching PZN without promotion when only unrelated pzn variations are included', async function () {
         const result = await processWithPromoProjects(
             {
                 ...FAKE_CONTEXT,
@@ -3275,7 +3271,7 @@ describe('customize grouped variation scoped to a promo project (no promo variat
         expect(result.body.promoVariationProject).to.be.undefined;
     });
 
-    it('falls back to unscoped personalization when the project has curated no grouped variations', async function () {
+    it('falls back to unscoped personalization when the project has curated no pzn variations', async function () {
         const result = await processWithPromoProjects(
             {
                 ...FAKE_CONTEXT,
@@ -3296,12 +3292,12 @@ describe('customize grouped variation scoped to a promo project (no promo variat
     });
 });
 
-describe('customize grouped variation scoped to a promo project (promo variation present for the grouped variation)', function () {
+describe('customize pzn variation scoped to a promo project (promo variation present for the pzn variation)', function () {
     const PZN_VARIATION_ID = 'pzn-var-edu';
-    const GROUPED_PROMO_VARIATION = {
-        id: 'grouped-promo-var-id',
+    const PZN_PROMO_VARIATION = {
+        id: 'pzn-promo-var-id',
         path: '/content/dam/mas/sandbox/en_US/promotions/black-friday/PA-123/pzn/edu',
-        fields: { badge: 'GROUPED PROMO badge', pznTags: ['mas:pzn/edu'] },
+        fields: { badge: 'PZN PROMO badge', pznTags: ['mas:pzn/edu'] },
     };
     const ROOT_PROMO_VARIATION = {
         id: 'root-promo-var-id',
@@ -3337,7 +3333,7 @@ describe('customize grouped variation scoped to a promo project (promo variation
         };
     }
 
-    function buildPromoProjectsEntry(groupedVariationPaths, defaultVariations) {
+    function buildPromoProjectsEntry(pznVariationPaths, defaultVariations) {
         const project = {
             id: 'promo-proj-id',
             path: '/content/dam/mas/promotions/black-friday',
@@ -3345,24 +3341,24 @@ describe('customize grouped variation scoped to a promo project (promo variation
             defaultVariations,
             regionVariations: {},
         };
-        const groupedVariationReferences = new Map(
-            groupedVariationPaths.map((path) => [
+        const pznVariationReferences = new Map(
+            pznVariationPaths.map((path) => [
                 path,
-                { id: `grouped-${path}`, path: `/content/dam/mas/sandbox/en_US/${path}`, fields: { pznTags: ['mas:pzn/edu'] } },
+                { id: `pzn-${path}`, path: `/content/dam/mas/sandbox/en_US/${path}`, fields: { pznTags: ['mas:pzn/edu'] } },
             ]),
         );
         return [
             {
                 project,
                 promoMap: { '*': 'PROMO-CODE' },
-                fragmentPaths: new Set([...project.fragmentPaths, ...groupedVariationPaths]),
-                groupedVariationPaths: new Set(groupedVariationPaths),
-                groupedVariationReferences,
+                fragmentPaths: new Set([...project.fragmentPaths, ...pznVariationPaths]),
+                pznVariationPaths: new Set(pznVariationPaths),
+                pznVariationReferences,
             },
         ];
     }
 
-    it('renders the promo variation created from the grouped variation, same as a promo variation created from the default fragment', async function () {
+    it('renders the promo variation created from the pzn variation, same as a promo variation created from the default fragment', async function () {
         const result = await processWithPromoProjects(
             {
                 ...FAKE_CONTEXT,
@@ -3372,17 +3368,17 @@ describe('customize grouped variation scoped to a promo project (promo variation
                 pzn: 'EDU',
                 body: buildBodyWithPzn(),
             },
-            buildPromoProjectsEntry(['PA-123/pzn/edu'], { 'PA-123/pzn/edu': GROUPED_PROMO_VARIATION }),
+            buildPromoProjectsEntry(['PA-123/pzn/edu'], { 'PA-123/pzn/edu': PZN_PROMO_VARIATION }),
         );
 
         expect(result.status).to.equal(200);
-        expect(result.body.variationId).to.equal('grouped-promo-var-id');
-        expect(result.body.fields.badge).to.equal('GROUPED PROMO badge');
+        expect(result.body.variationId).to.equal('pzn-promo-var-id');
+        expect(result.body.fields.badge).to.equal('PZN PROMO badge');
         expect(result.body.fields.promoCode).to.equal('PROMO-CODE');
         expect(result.body.promoProject).to.equal('promo-proj-id');
     });
 
-    it('prefers the grouped-variation-specific promo variation over the root-level one when both exist and pzn matches', async function () {
+    it('prefers the pzn-variation-specific promo variation over the root-level one when both exist and pzn matches', async function () {
         const result = await processWithPromoProjects(
             {
                 ...FAKE_CONTEXT,
@@ -3394,16 +3390,16 @@ describe('customize grouped variation scoped to a promo project (promo variation
             },
             buildPromoProjectsEntry(['PA-123/pzn/edu'], {
                 'pzn-test-fragment': ROOT_PROMO_VARIATION,
-                'PA-123/pzn/edu': GROUPED_PROMO_VARIATION,
+                'PA-123/pzn/edu': PZN_PROMO_VARIATION,
             }),
         );
 
         expect(result.status).to.equal(200);
-        expect(result.body.variationId).to.equal('grouped-promo-var-id');
-        expect(result.body.fields.badge).to.equal('GROUPED PROMO badge');
+        expect(result.body.variationId).to.equal('pzn-promo-var-id');
+        expect(result.body.fields.badge).to.equal('PZN PROMO badge');
     });
 
-    it('falls back to the root-level promo variation when pzn does not match the grouped variation', async function () {
+    it('falls back to the root-level promo variation when pzn does not match the pzn variation', async function () {
         const result = await processWithPromoProjects(
             {
                 ...FAKE_CONTEXT,
@@ -3415,7 +3411,7 @@ describe('customize grouped variation scoped to a promo project (promo variation
             },
             buildPromoProjectsEntry(['PA-123/pzn/edu'], {
                 'pzn-test-fragment': ROOT_PROMO_VARIATION,
-                'PA-123/pzn/edu': GROUPED_PROMO_VARIATION,
+                'PA-123/pzn/edu': PZN_PROMO_VARIATION,
             }),
         );
 
@@ -3424,7 +3420,7 @@ describe('customize grouped variation scoped to a promo project (promo variation
         expect(result.body.fields.badge).to.equal('ROOT PROMO badge');
     });
 
-    it('prefers the grouped-variation promo over a matching regional-locale variation when both match', async function () {
+    it('prefers the pzn-variation promo over a matching regional-locale variation when both match', async function () {
         const regionalVariationId = 'kw-regional-variation';
         const bodyWithRegionalAndPzn = {
             path: '/content/dam/mas/sandbox/en_US/pzn-test-fragment',
@@ -3472,27 +3468,27 @@ describe('customize grouped variation scoped to a promo project (promo variation
                 pzn: 'EDU',
                 body: bodyWithRegionalAndPzn,
             },
-            buildPromoProjectsEntry(['PA-123/pzn/edu'], { 'PA-123/pzn/edu': GROUPED_PROMO_VARIATION }),
+            buildPromoProjectsEntry(['PA-123/pzn/edu'], { 'PA-123/pzn/edu': PZN_PROMO_VARIATION }),
         );
 
         expect(result.status).to.equal(200);
-        expect(result.body.variationId).to.equal('grouped-promo-var-id');
-        expect(result.body.fields.badge).to.equal('GROUPED PROMO badge');
+        expect(result.body.variationId).to.equal('pzn-promo-var-id');
+        expect(result.body.fields.badge).to.equal('PZN PROMO badge');
     });
 
-    it('merges the grouped-variation region promo over the grouped-variation default promo when both exist', async function () {
-        const groupedDefaultVar = {
-            id: 'grouped-default-var-id',
+    it('merges the pzn-variation region promo over the pzn-variation default promo when both exist', async function () {
+        const pznDefaultVar = {
+            id: 'pzn-default-var-id',
             path: '/content/dam/mas/sandbox/en_US/promotions/black-friday/PA-123/pzn/edu',
-            fields: { badge: 'GROUPED DEFAULT badge', pznTags: ['mas:pzn/edu'] },
+            fields: { badge: 'PZN DEFAULT badge', pznTags: ['mas:pzn/edu'] },
         };
-        const groupedRegionVar = {
-            id: 'grouped-region-var-id',
+        const pznRegionVar = {
+            id: 'pzn-region-var-id',
             path: '/content/dam/mas/sandbox/fr_BE/promotions/black-friday/PA-123/pzn/edu',
-            fields: { badge: 'GROUPED REGION badge', pznTags: ['mas:pzn/edu'] },
+            fields: { badge: 'PZN REGION badge', pznTags: ['mas:pzn/edu'] },
         };
-        const promoProjectsEntry = buildPromoProjectsEntry(['PA-123/pzn/edu'], { 'PA-123/pzn/edu': groupedDefaultVar });
-        promoProjectsEntry[0].project.regionVariations = { 'PA-123/pzn/edu': groupedRegionVar };
+        const promoProjectsEntry = buildPromoProjectsEntry(['PA-123/pzn/edu'], { 'PA-123/pzn/edu': pznDefaultVar });
+        promoProjectsEntry[0].project.regionVariations = { 'PA-123/pzn/edu': pznRegionVar };
 
         const result = await processWithPromoProjects(
             {
@@ -3507,11 +3503,11 @@ describe('customize grouped variation scoped to a promo project (promo variation
         );
 
         expect(result.status).to.equal(200);
-        expect(result.body.variationId).to.equal('grouped-default-var-id');
-        expect(result.body.fields.badge).to.equal('GROUPED REGION badge');
+        expect(result.body.variationId).to.equal('pzn-default-var-id');
+        expect(result.body.fields.badge).to.equal('PZN REGION badge');
     });
 
-    it('uses the grouped variation matching the requested fragment, not a sibling with an identical pzn tag', async function () {
+    it('uses the pzn variation matching the requested fragment, not a sibling with an identical pzn tag', async function () {
         const SIBLING_A_PATH = 'PA-999/pzn/edu-variant-a';
         const SIBLING_B_PATH = 'PA-999/pzn/edu-variant-b';
         const SIBLING_A_PROMO = {
@@ -3526,7 +3522,7 @@ describe('customize grouped variation scoped to a promo project (promo variation
         };
         // Map insertion order puts sibling A's entry first, so a project-wide score tie without
         // root-scoping would pick sibling A's promo variation even though root is sibling B's fragment.
-        const groupedVariationReferences = new Map([
+        const pznVariationReferences = new Map([
             [
                 SIBLING_A_PATH,
                 {
@@ -3555,8 +3551,8 @@ describe('customize grouped variation scoped to a promo project (promo variation
                 project,
                 promoMap: { '*': 'PROMO-CODE' },
                 fragmentPaths: new Set([SIBLING_A_PATH, SIBLING_B_PATH]),
-                groupedVariationPaths: new Set([SIBLING_A_PATH, SIBLING_B_PATH]),
-                groupedVariationReferences,
+                pznVariationPaths: new Set([SIBLING_A_PATH, SIBLING_B_PATH]),
+                pznVariationReferences,
             },
         ];
         const root = {
@@ -3577,32 +3573,32 @@ describe('customize grouped variation scoped to a promo project (promo variation
         expect(result.body.fields.badge).to.equal('SIBLING B PROMO badge');
     });
 
-    it("requesting a default fragment (Firefly) does not pick another card's (Photoshop) grouped variation with an identical pzn tag", async function () {
+    it("requesting a default fragment (Firefly) does not pick another card's (Photoshop) pzn variation with an identical pzn tag", async function () {
         const FIREFLY_PATH = 'firefly-default-fragment';
         const PHOTOSHOP_PATH = 'photoshop-default-fragment';
-        const FIREFLY_GROUPED_PATH = 'PA-111/pzn/edu';
-        const PHOTOSHOP_GROUPED_PATH = 'PA-222/pzn/edu';
+        const FIREFLY_PZN_PATH = 'PA-111/pzn/edu';
+        const PHOTOSHOP_PZN_PATH = 'PA-222/pzn/edu';
         const PHOTOSHOP_PROMO = {
             id: 'photoshop-promo-var-id',
-            path: `/content/dam/mas/sandbox/en_US/promotions/black-friday/${PHOTOSHOP_GROUPED_PATH}`,
+            path: `/content/dam/mas/sandbox/en_US/promotions/black-friday/${PHOTOSHOP_PZN_PATH}`,
             fields: { badge: 'PHOTOSHOP PROMO badge' },
         };
-        // Photoshop's grouped variation is inserted first, so a project-wide score tie
+        // Photoshop's pzn variation is inserted first, so a project-wide score tie
         // (both tagged EDU) would be won by Photoshop's entry without parent scoping.
-        const groupedVariationReferences = new Map([
+        const pznVariationReferences = new Map([
             [
-                PHOTOSHOP_GROUPED_PATH,
+                PHOTOSHOP_PZN_PATH,
                 {
-                    id: 'photoshop-grouped-fragment',
-                    path: `/content/dam/mas/sandbox/en_US/${PHOTOSHOP_GROUPED_PATH}`,
+                    id: 'photoshop-pzn-fragment',
+                    path: `/content/dam/mas/sandbox/en_US/${PHOTOSHOP_PZN_PATH}`,
                     fields: { pznTags: ['mas:pzn/edu'] },
                 },
             ],
             [
-                FIREFLY_GROUPED_PATH,
+                FIREFLY_PZN_PATH,
                 {
-                    id: 'firefly-grouped-fragment',
-                    path: `/content/dam/mas/sandbox/en_US/${FIREFLY_GROUPED_PATH}`,
+                    id: 'firefly-pzn-fragment',
+                    path: `/content/dam/mas/sandbox/en_US/${FIREFLY_PZN_PATH}`,
                     fields: { pznTags: ['mas:pzn/edu'] },
                 },
             ],
@@ -3610,7 +3606,7 @@ describe('customize grouped variation scoped to a promo project (promo variation
         const project = {
             id: 'promo-proj-id',
             path: '/content/dam/mas/promotions/black-friday',
-            defaultVariations: { [PHOTOSHOP_GROUPED_PATH]: PHOTOSHOP_PROMO },
+            defaultVariations: { [PHOTOSHOP_PZN_PATH]: PHOTOSHOP_PROMO },
             regionVariations: {},
         };
         const promoProjectsEntry = [
@@ -3618,8 +3614,8 @@ describe('customize grouped variation scoped to a promo project (promo variation
                 project,
                 promoMap: { '*': 'PROMO-CODE' },
                 fragmentPaths: new Set([FIREFLY_PATH, PHOTOSHOP_PATH]),
-                groupedVariationPaths: new Set([FIREFLY_GROUPED_PATH, PHOTOSHOP_GROUPED_PATH]),
-                groupedVariationReferences,
+                pznVariationPaths: new Set([FIREFLY_PZN_PATH, PHOTOSHOP_PZN_PATH]),
+                pznVariationReferences,
             },
         ];
         const firefly = {
@@ -3692,8 +3688,8 @@ describe('customize ignore promo variations per offer & geo', function () {
                 project,
                 promoMap: { '*': 'PROMO-CODE' },
                 fragmentPaths: new Set(project.fragmentPaths),
-                groupedVariationPaths: new Set(['PA-123/pzn/edu']),
-                groupedVariationReferences: new Map([['PA-123/pzn/edu', buildBody().references[PZN_VARIATION_ID].value]]),
+                pznVariationPaths: new Set(['PA-123/pzn/edu']),
+                pznVariationReferences: new Map([['PA-123/pzn/edu', buildBody().references[PZN_VARIATION_ID].value]]),
                 ignoreVariationOsis,
             },
         ];

@@ -20,8 +20,10 @@ const placeholdersSkeletonRow = () =>
         <sp-table-cell class="key"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="value"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="status"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
+        <sp-table-cell class="published-by"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="locale"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="updated-by"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
+        <sp-table-cell class="last-modified-date"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="updated-at"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
         <sp-table-cell class="action"></sp-table-cell>
     </sp-table-row>`;
@@ -399,10 +401,11 @@ class MasPlaceholders extends LitElement {
                 style: 'min-width: 300px;',
             },
             { key: 'status', label: 'Status', sortable: true, priority: true },
+            { key: 'publishedBy', label: 'Published by' },
             { key: 'locale', label: 'Locale', sortable: true, align: 'right' },
             {
                 key: 'updatedBy',
-                label: 'Updated by',
+                label: 'Modified by',
                 sortable: true,
                 align: 'right',
             },

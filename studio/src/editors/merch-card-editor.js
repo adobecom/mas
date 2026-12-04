@@ -1434,7 +1434,6 @@ class MerchCardEditor extends LitElement {
         event.preventDefault();
         event.stopPropagation();
         this.restoreSection(id);
-        event.target.dispatchEvent(new Event('close', { bubbles: true, composed: true }));
     }
 
     #handleRemoveSection(id) {
@@ -1448,7 +1447,6 @@ class MerchCardEditor extends LitElement {
     #handleAddSection(event, id) {
         this.addSection(id);
         if (id === WHAT_IS_INCLUDED) this.#openWhatsIncludedPopup([{ icon: '', alt: '', link: '' }], 0);
-        event.target.dispatchEvent(new Event('close', { bubbles: true, composed: true }));
     }
 
     #sectionHeaderTemplate(id, extra = nothing) {
@@ -1475,25 +1473,31 @@ class MerchCardEditor extends LitElement {
                     Add section
                 </sp-action-button>
                 <sp-popover slot="click-content">
-                    <sp-menu>
-                        ${hidden.map(
-                            (section) => html`
-                                <sp-menu-item value="${section.id}" @click=${(e) => this.#handleAddSection(e, section.id)}>
-                                    <div class="add-section-row">
-                                        <span>${section.title}</span>
-                                        ${this.hasRestorableSection(section.id)
-                                            ? html`<sp-link
-                                                  href="#"
-                                                  class="restore-section-link"
-                                                  @click=${(e) => this.#handleRestoreSection(e, section.id)}
-                                                  >Restore content</sp-link
-                                              >`
-                                            : nothing}
-                                    </div>
-                                </sp-menu-item>
-                            `,
-                        )}
-                    </sp-menu>
+                    <div class="add-section-list">
+                        ${OPTIONAL_SECTIONS.filter((section) => this.supported(section.id)).map((section) => {
+                            const onCard = this.shown(section.id);
+                            const restorable = hidden.includes(section) && this.hasRestorableSection(section.id);
+                            return html`
+                                <div class="add-section-row" data-section="${section.id}">
+                                    <sp-checkbox
+                                        value="${section.id}"
+                                        .checked=${onCard}
+                                        ?disabled=${onCard}
+                                        @change=${(e) => this.#handleAddSection(e, section.id)}
+                                        >${section.title}</sp-checkbox
+                                    >
+                                    ${restorable
+                                        ? html`<sp-link
+                                              href="#"
+                                              class="restore-section-link"
+                                              @click=${(e) => this.#handleRestoreSection(e, section.id)}
+                                              >Restore content</sp-link
+                                          >`
+                                        : nothing}
+                                </div>
+                            `;
+                        })}
+                    </div>
                 </sp-popover>
             </overlay-trigger>
         `;
@@ -2504,6 +2508,18 @@ class MerchCardEditor extends LitElement {
                 #meta-data-body[hidden],
                 #meta-data-body > [hidden] {
                     display: none !important;
+                }
+
+                .add-section-list {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    padding: 8px 12px;
+                    min-width: 280px;
+                }
+
+                .add-section-row sp-checkbox {
+                    flex: 1;
                 }
 
                 .add-section-row {

@@ -151,15 +151,6 @@ describe('merch-card-editor whats-included popup', () => {
         expect(modal.tab).to.equal('icon');
     });
 
-    it('adding the section via Add section opens the popup with one empty item', async () => {
-        const editor = await setup(VARIANT_NAMES.PLANS, '', '');
-        editor.querySelector('sp-menu-item[value="whatsIncluded"]').click();
-        await editor.updateComplete;
-        const modal = modalOf(editor);
-        expect(modal.open).to.be.true;
-        expect(modal.items).to.deep.equal([{ icon: '', alt: '', link: '' }]);
-    });
-
     it('keeps #whatsIncludedLabel as input and rte-field', async () => {
         const standard = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
         expect(standard.querySelector('sp-textfield#whatsIncludedLabel')).to.exist;

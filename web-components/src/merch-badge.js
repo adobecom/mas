@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, unsafeCSS } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { styles } from './merch-badge.css.js';
+import { redirectDexterToMiloDam } from './utils.js';
 
 const renderIcon = (iconName) => {
     if (!iconName) return nothing;
@@ -8,7 +9,7 @@ const renderIcon = (iconName) => {
         return html`${unsafeHTML(
             `<${iconName} class="badge-icon"></${iconName}>`,
         )}`;
-    return html`<img src="${iconName}" class="badge-icon" />`;
+    return html`<img src="${redirectDexterToMiloDam(iconName)}" class="badge-icon" />`;
 };
 export default class MerchBadge extends LitElement {
     static properties = {

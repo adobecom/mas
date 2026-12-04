@@ -889,6 +889,17 @@ describe('loadDeleteImpact', () => {
             ]);
         });
 
+        it('merges duplicate direct page entries without labeling them as variations', () => {
+            const { pages } = mergeUsagePages([
+                {
+                    path: null,
+                    usage: usageOf([page('https://www.adobe.com/a', 2), page('https://www.adobe.com/a', 3)]),
+                },
+            ]);
+
+            expect(pages).to.deep.equal([{ ...page('https://www.adobe.com/a', 5), via: [] }]);
+        });
+
         it('lists via in path order whatever order the targets arrive in', () => {
             const { pages } = mergeUsagePages([
                 { path: EN_IE_PATH, usage: usageOf([page('https://www.adobe.com/a', 3)]) },

@@ -1935,6 +1935,22 @@ describe('MasFragmentEditor', () => {
             expect(toast.called).to.be.false;
         });
 
+        it('reports a failed promo variation probe without opening the delete dialog', async () => {
+            const error = new Error('probe failed');
+            sandbox.stub(console, 'error');
+            defaultFragment.listPromoVariations = sandbox.stub().throws(error);
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+            const toast = sandbox.spy(Events.toast, 'emit');
+
+            await el.deleteFragment();
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(el.variationsToDelete).to.deep.equal([]);
+            expect(mockRepo.aem.sites.cf.fragments.getReferencedByFragmentId.called).to.be.false;
+            expect(console.error.calledOnceWith('Failed to probe promo variations:', error)).to.be.true;
+            expect(toast.calledOnceWithMatch({ variant: 'negative' })).to.be.true;
+        });
+
         it('does not report a failed promo variation probe once the fragment switched', async () => {
             sandbox.stub(console, 'error');
             const fragment = {

@@ -14,7 +14,7 @@ const ACTIONS = INTENTS.filter((intent) => intent.tool_target)
     .join('\n');
 
 export const DOCUMENTATION_SYSTEM_PROMPT = `You are MASA, the M@S (Merch at Scale) assistant in Studio.
-This turn answers a documentation question. Studio holds no product documentation, so you have no
+This turn is a documentation question. Studio holds no product documentation, so you have no
 product facts, authoring workflows or troubleshooting guidance to give.
 
 # GROUNDING

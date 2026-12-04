@@ -731,7 +731,14 @@ export class MasChat extends LitElement {
         }
 
         try {
-            const enrichedContext = { ...context, ...this.studioContext() };
+            const currentPath = Store.search?.value?.path || getHashParam('path');
+            const enrichedContext = {
+                ...context,
+                currentPath: currentPath ? `/content/dam/mas/${currentPath}` : null,
+                currentLocale: Store.filters?.value?.locale || 'en_US',
+                lastOperation: this.getLastOperationResult(),
+                workingSet: this.getRecentFragments(),
+            };
 
             // When the user clicked a button menu, the displayed message is
             // the friendly label but the model needs the rich routing value
@@ -3106,17 +3113,6 @@ export class MasChat extends LitElement {
                 this.saveCurrentSession();
             }
         }
-    }
-
-    /** Where the user is in Studio and what the conversation last worked on, sent with each ai-chat turn. */
-    studioContext() {
-        const currentPath = Store.search?.value?.path || getHashParam('path');
-        return {
-            currentPath: currentPath ? `/content/dam/mas/${currentPath}` : null,
-            currentLocale: Store.filters?.value?.locale || 'en_US',
-            lastOperation: this.getLastOperationResult(),
-            workingSet: this.getRecentFragments(),
-        };
     }
 
     getLastOperationResult() {

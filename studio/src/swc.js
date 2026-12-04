@@ -96,6 +96,7 @@ import '@spectrum-web-components/icons-workflow/icons/sp-icon-publish-remove.js'
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-publish.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-refresh.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-remove.js';
+import '@spectrum-web-components/icons-workflow/icons/sp-icon-remove-circle.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-review-link.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-ribbon.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-save-floppy.js';

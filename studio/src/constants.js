@@ -201,6 +201,7 @@ export const TEMPLATE_REQUIRED_FIELDS = {
     marquee: TITLE_DESCRIPTION_PRICES_CTAS,
     faq: ['description', 'prices'],
     'banner-blade': ['cardTitle', 'description', 'ctas'],
+    candy: TITLE_DESCRIPTION_PRICES_CTAS,
     plans: ['cardTitle', 'prices', 'ctas'],
     'plans-students': ['cardTitle', 'prices', 'ctas'],
     'plans-education': ['cardTitle', 'prices', 'ctas'],

@@ -1,5 +1,7 @@
 # SETUP
 
+The `masa-api` adapter deploys separately; see its [contract and deployment guide](MASA_API.md).
+
 ## Setup your workspace
 
 - install aio cli running `npm install -g @adobe/aio-cli`

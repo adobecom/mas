@@ -37,6 +37,8 @@ On a rebuild, `io/www` calls two other APIs, each with its own cache:
 
 The browser lifetime comes from `io/www`, which sends `Cache-Control: public, max-age=300, …`, configurable through `networkConfig.cacheMaxAge` in State. The CDN caps it to its own remaining lifetime.
 
+WCS API-key denials (`403`, [DLV-0002](./DLV-0002-define-the-fragment-api-contract.md#api-keys)) use `Cache-Control: no-store` and are not stored in the shared response cache.
+
 Layers 3 and 4 live in `io/www`. They behave as follows:
 
 - **Request key**: built by `getRequestMetadataKey` from the fragment id (or `.offer`), the locale, the country and each personalization parameter present, e.g. `req-<id>-fr_FR-LU.p-edu.m-catalog`. Values are escaped so that two parameter sets never share a key.
@@ -47,7 +49,7 @@ Layers 3 and 4 live in `io/www`. They behave as follows:
     - A response is served as is while `refreshedAt` is less than 5 minutes old.
     - Before going further, the container re-reads both entries, in case another container just refreshed them.
     - Up to 1 hour old, the previous response is served as is (`stale`, with a 30 s CDN `max-age`, `networkConfig.staleCacheMaxAge`), and a non-blocking invocation of the action with the same parameters and `refresh` set to the id of the triggering request rebuilds and stores it (`refresh`, logged with the `refresh-<that id>` request id; the trigger logs the activation id). A container triggers at most one refresh per key a minute, and none while it rebuilds that key; `refresh` is ignored on web requests. A failed refresh leaves the previous response, so the next request triggers another one.
-    - Older (or never stored) responses are rebuilt while the request waits (`miss`); concurrent requests of the same container wait for the same rebuild (`joined`).
+    - Older (or never stored) responses are rebuilt while the request waits (`miss`); concurrent requests with the same request key and API key in the same container wait for the same rebuild (`joined`).
     - A degraded rebuild (a 200 missing data after an Odin or WCS failure: settings, dictionary, promotions, baselines, offers, offer mapping, WCS 5xx) is not stored: it is served, and the next request rebuilds again.
     - Every rebuild rewrites `req-`, to update `refreshedAt`. `res-` is only rewritten when the hash changed, or when its previous write failed (the response then only lived in memory).
 - **Memory**, one shared LRU (least recently used) cache per container, bounded by 75% of the V8 heap:

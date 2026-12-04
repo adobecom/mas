@@ -11,6 +11,7 @@ import { getOfferSelection, getOfferSelectionSuffix } from '../utils/offer-selec
 import { odinReferences, odinUrl, REFERENCES } from '../utils/paths.js';
 import { createSwrCache, NOT_MODIFIED } from '../utils/swr-cache.js';
 import { log, logDebug, logError } from '../utils/log.js';
+import { ApiKeyNotOnboardedError, denyApiKey } from '../utils/configuration.js';
 
 // Locale-independent: the offer-mapping index lives at `<surface>/offer-mapping/index` with no locale
 // segment (geo scoping is expressed by each entry's `geos`, not by the path).
@@ -357,6 +358,7 @@ async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
     }
     const load = async () => {
         const response = await fetch(url.toString(), wcsContext.context, `wcs-req-${idx}`);
+        if (response.status === 403 && !wcsContext.context.preview) throw denyApiKey(wcsContext.context);
         // an unknown offer (4xx) is an authoring issue, which a rebuild would not fix
         if (response.status >= 500 || response.status === 429) markDegraded(wcsContext.context, `wcs ${osi}`);
         return response.status === 200 ? response.body : null;
@@ -385,29 +387,26 @@ function wcsCacheKey({ osi, promotionCode }, { country, language }) {
 
 async function computeCache(tokens, wcsContext) {
     const cache = {};
-    let idx = 0;
-    const promises = tokens.map(({ osi, promotionCode, optional }) => {
-        const lookup = new Promise(async (resolve, reject) => {
-            const response = await fetchArtifact(osi, promotionCode, wcsContext, idx++);
-            if (response) {
-                const { resolvedOffers } = response;
-                resolve({
-                    cacheKey: wcsCacheKey({ osi, promotionCode }, wcsContext),
-                    resolvedOffers,
-                });
-            } else {
-                reject('failed wcs request');
-            }
-        });
-        return optional ? withDeadline(lookup, OPTIONAL_WCS_TIMEOUT) : lookup;
-    });
-    const responses = await Promise.allSettled(promises);
-    responses.forEach((response) => {
-        if (response.status === 'fulfilled') {
-            const { cacheKey, resolvedOffers } = response.value;
-            cache[cacheKey] = resolvedOffers;
+    const load = async ({ osi, promotionCode, optional }, idx) => {
+        try {
+            const lookup = fetchArtifact(osi, promotionCode, wcsContext, idx);
+            const response = await (optional ? withDeadline(lookup, OPTIONAL_WCS_TIMEOUT) : lookup);
+            if (!response) return;
+            return {
+                cacheKey: wcsCacheKey({ osi, promotionCode }, wcsContext),
+                resolvedOffers: response.resolvedOffers,
+            };
+        } catch (error) {
+            if (error instanceof ApiKeyNotOnboardedError) throw error;
+            logError(`Error computing WCS cache: ${error.message}`, wcsContext.context);
         }
-    });
+    };
+    const responses = await Promise.all(tokens.map(load));
+    for (const response of responses) {
+        if (!response) continue;
+        const { cacheKey, resolvedOffers } = response;
+        cache[cacheKey] = resolvedOffers;
+    }
     return cache;
 }
 
@@ -448,20 +447,15 @@ async function computeWcsCaches(tokens, context, prefetched = {}) {
         const envKey = `${config.env}${getOfferSelectionSuffix(wcsContext.serveLatest)}`;
         const known = prefetched[envKey] ?? {};
         const missing = tokens.filter((token) => !(wcsCacheKey(token, wcsContext) in known));
-        try {
-            const fetched = await computeCache(missing, wcsContext);
-            // token order (not fetch order) keeps the response, hence its ETag, stable whatever was prefetched
-            const cache = {};
-            for (const token of tokens) {
-                const key = wcsCacheKey(token, wcsContext);
-                const offers = known[key] ?? fetched[key];
-                if (offers) cache[key] = offers;
-            }
-            caches[envKey] = { ...cache, ...known };
-            /* c8 ignore next 3*/
-        } catch (error) {
-            logError(`Error computing WCS cache for ${config.env}: ${error.message}`, context);
+        const fetched = await computeCache(missing, wcsContext);
+        // token order (not fetch order) keeps the response, hence its ETag, stable whatever was prefetched
+        const cache = {};
+        for (const token of tokens) {
+            const key = wcsCacheKey(token, wcsContext);
+            const offers = known[key] ?? fetched[key];
+            if (offers) cache[key] = offers;
         }
+        caches[envKey] = { ...cache, ...known };
     }
     return caches;
 }

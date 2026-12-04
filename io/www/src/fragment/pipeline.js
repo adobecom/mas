@@ -9,6 +9,7 @@ import {
     storeRequestMetadata,
 } from './utils/cache.js';
 import {
+    ApiKeyNotOnboardedError,
     getApiKeyDefaults,
     loadConfiguration,
     withoutConfiguration,
@@ -157,6 +158,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
         const validationResponse = validateApiKey(context);
         if (validationResponse.statusCode !== 200) {
             returnValue = validationResponse;
+            if (returnValue.statusCode === 403) returnValue.body = JSON.stringify({ message: returnValue.message });
         } else {
             const initTime = measureTiming(context, 'init', 'start').duration;
             let timeout = context.networkConfig?.mainTimeout || 5000;
@@ -167,7 +169,9 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
         }
     } catch (error) {
         logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
-        if (error.isTimeout) {
+        if (error instanceof ApiKeyNotOnboardedError) {
+            returnValue = { statusCode: 403, body: JSON.stringify({ message: error.message }) };
+        } else if (error.isTimeout) {
             returnValue = {
                 statusCode: 504,
                 headers: RESPONSE_HEADERS,
@@ -196,7 +200,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
     returnValue.headers = {
         ...returnValue.headers,
         ...RESPONSE_HEADERS,
-        'Cache-Control': cacheControl,
+        'Cache-Control': returnValue.statusCode === 403 ? 'no-store' : cacheControl,
     };
     if (!returnValue.encoded) returnValue.body = encode(returnValue.body);
     delete returnValue.encoded;
@@ -219,7 +223,7 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
     return returnValue;
 }
 
-// in-progress rebuilds by request key
+const getRebuildKey = (context, requestKey) => JSON.stringify([requestKey, context.api_key]);
 const rebuilds = new Map();
 // times of the refreshes triggered by this container, by request key, oldest first
 const refreshes = new Map();
@@ -253,7 +257,7 @@ async function triggerRefresh(params, requestId, openwhiskFactory, deadline) {
 
 /** Triggers a refresh of `requestKey` unless one is in progress or was triggered recently; resolves to a log note. */
 async function refreshInBackground(context, requestKey, refresh) {
-    if (rebuilds.has(requestKey)) return ', rebuild in progress';
+    if (rebuilds.has(getRebuildKey(context, requestKey))) return ', rebuild in progress';
     const now = Date.now();
     for (const [key, triggeredAt] of refreshes) {
         if (now - triggeredAt < REFRESH_INTERVAL) break;
@@ -336,6 +340,7 @@ async function mainProcess(context, refresh) {
     // and the write below always agree on the same key, regardless of how context.country changes
     // mid-pipeline.
     const { requestKey, fromState, ...cached } = await getRequestMetadata(context);
+    const rebuildKey = getRebuildKey(context, requestKey);
     let { cachedMetadata, cachedResponse } = cached;
     const storedResponse = (body, cache, note = '') => {
         const { hash, lastModified, refreshedAt } = cachedMetadata;
@@ -345,7 +350,7 @@ async function mainProcess(context, refresh) {
     const storedBody = getStoredResponse(cachedMetadata, cachedResponse);
     if (storedBody) return storedResponse(storedBody, 'hit');
     // The memory copies can be up to a minute old: before rebuilding, check whether another container refreshed State.
-    if (cachedMetadata && !fromState && !rebuilds.has(requestKey)) {
+    if (cachedMetadata && !fromState && !rebuilds.has(rebuildKey)) {
         const reread = await rereadRequestMetadata(context, requestKey);
         cachedMetadata = reread.cachedMetadata ?? cachedMetadata;
         cachedResponse = reread.cachedResponse ?? cachedResponse;
@@ -358,14 +363,14 @@ async function mainProcess(context, refresh) {
     if (staleBody) return storedResponse(staleBody, 'stale', await refreshInBackground(context, requestKey, refresh));
     // Concurrent requests for the same key in this container wait for the rebuild already in progress.
     // `instant` requests neither register nor join rebuilds: theirs is for another date.
-    let rebuild = context.instant ? undefined : rebuilds.get(requestKey);
+    let rebuild = context.instant ? undefined : rebuilds.get(rebuildKey);
     let cache = 'joined';
     if (!rebuild) {
         cache = context.refresh ? 'refresh' : 'miss';
         rebuild = buildResponse(context, requestKey, cachedMetadata, cachedResponse);
         if (!context.instant) {
-            rebuilds.set(requestKey, rebuild);
-            rebuild.finally(() => rebuilds.delete(requestKey)).catch(() => {});
+            rebuilds.set(rebuildKey, rebuild);
+            rebuild.finally(() => rebuilds.delete(rebuildKey)).catch(() => {});
         }
     }
     const built = await rebuild;
@@ -405,6 +410,7 @@ async function buildResponse(context, requestKey, cachedMetadata, cachedResponse
     }
     context.status = 200;
     context.promises = initPromises;
+    Promise.allSettled(Object.values(initPromises));
 
     for (const transformer of PIPELINE) {
         logDebug(() => `starting transformer ${transformer.name}`, context);

@@ -32,6 +32,7 @@ export const VARIANT_NAMES = {
     MARQUEE: 'marquee',
     FAQ: 'faq',
     BANNER_BLADE: 'banner-blade',
+    CANDY: 'candy',
 };
 //TODO make that feed (excepts ALL maybe) dynamically served from milo
 
@@ -174,6 +175,11 @@ export const VARIANTS = [
         label: 'Banner/Blade',
         value: VARIANT_NAMES.BANNER_BLADE,
         surfaces: [SURFACES.NALA, SURFACES.SANDBOX, SURFACES.ACOM_CC, SURFACES.ACOM, SURFACES.ACOM_DC],
+    },
+    {
+        label: 'Candy',
+        value: VARIANT_NAMES.CANDY,
+        surfaces: [SURFACES.NALA, SURFACES.SANDBOX],
     },
 ];
 

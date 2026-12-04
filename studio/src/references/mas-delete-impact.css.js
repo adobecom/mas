@@ -100,6 +100,12 @@ export const styles = [
             font-size: var(--spectrum-font-size-75, 12px);
         }
 
+        .impact-footnote {
+            margin-top: var(--spectrum-spacing-100);
+            font-size: var(--spectrum-font-size-75);
+            color: var(--spectrum-gray-700);
+        }
+
         .impact-warning {
             margin-bottom: var(--spectrum-spacing-300);
             color: var(--spectrum-notice-color-900);

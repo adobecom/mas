@@ -11,6 +11,8 @@
  */
 
 import { REGION_GROUPS } from '../locales.js';
+import { getReferencesCacheGeneration } from './references-repository.js';
+import { createReferenceCache } from './reference-cache.js';
 
 const IMS_ORG_ID = '3B962FB55F5F922E0A495C88';
 
@@ -39,6 +41,33 @@ const COUNTRY_REGIONS = new Map(REGION_GROUPS.flatMap(({ name, countries }) => c
 const COUNTRY_DISPLAY_ALIASES = { GB: 'uk' };
 
 /**
+ * Requests per region, from the stored region totals when present, else from the countries.
+ * `counted` also includes the countries outside REGION_GROUPS, which vote for no region.
+ *
+ * @param {Object} countries country code -> request count
+ * @param {Object} [regions] region name -> request count
+ * @returns {{ counted: number, byRegion: Map<string, number> }}
+ */
+function tallyRegions(countries, regions) {
+    const storedRegions = regions && typeof regions === 'object' ? Object.entries(regions) : [];
+    const entries = storedRegions.length
+        ? storedRegions
+        : Object.entries(countries ?? {}).map(([country, requests]) => [
+              COUNTRY_REGIONS.get(String(country).toUpperCase()),
+              requests,
+          ]);
+    let counted = 0;
+    const byRegion = new Map();
+    for (const [region, requests] of entries) {
+        const count = Number(requests) || 0;
+        if (count <= 0) continue;
+        counted += count;
+        if (region) byRegion.set(region, (byRegion.get(region) ?? 0) + count);
+    }
+    return { counted, byRegion };
+}
+
+/**
  * Region a page belongs to, or Global when no one region dominates its traffic.
  *
  * The action now sends per-region totals summed over every country a page was served from, so a
@@ -56,28 +85,8 @@ const COUNTRY_DISPLAY_ALIASES = { GB: 'uk' };
  * @returns {string} region name, or GLOBAL_REGION
  */
 export function resolveRegion(countries, pageTotal = 0, regions = null) {
-    let total = 0;
-    const byRegion = new Map();
-
-    const storedRegions = regions && typeof regions === 'object' ? Object.entries(regions) : [];
-    if (storedRegions.length) {
-        for (const [region, requests] of storedRegions) {
-            const count = Number(requests) || 0;
-            if (count <= 0) continue;
-            total += count;
-            byRegion.set(region, (byRegion.get(region) ?? 0) + count);
-        }
-    } else {
-        for (const [country, requests] of Object.entries(countries ?? {})) {
-            const count = Number(requests) || 0;
-            if (count <= 0) continue;
-            total += count;
-            const region = COUNTRY_REGIONS.get(String(country).toUpperCase());
-            if (region) byRegion.set(region, (byRegion.get(region) ?? 0) + count);
-        }
-    }
-
-    total = Math.max(total, Number(pageTotal) || 0);
+    const { counted, byRegion } = tallyRegions(countries, regions);
+    const total = Math.max(counted, Number(pageTotal) || 0);
     if (!total) return GLOBAL_REGION;
 
     let leader = null;
@@ -152,7 +161,10 @@ function isTrustedUrl(url) {
  * rollup query applies the same host rule, so this only matters for pages stored before it did.
  *
  * @param {Array} raw pages from the action
- * @returns {Array<{ url: string, locale: string, requests: number, countries: Array<string>, region: string }>} rows
+ * The raw counts are kept as `requestsByCountry` and `requestsByRegion`, so pages requested through
+ * several fragments can be merged before their countries and region are resolved again.
+ *
+ * @returns {Array<{ url: string, locale: string, requests: number, countries: Array<string>, region: string, requestsByCountry: Object, requestsByRegion: Object }>} rows
  */
 function normalizePages(raw) {
     if (!Array.isArray(raw)) return [];
@@ -164,6 +176,12 @@ function normalizePages(raw) {
             requests: Number(page.requests) || 0,
             countries: formatCountries(page.countries),
             region: resolveRegion(page.countries, page.requests, page.regions),
+            requestsByCountry: Object.fromEntries(
+                Object.entries(page.countries ?? {})
+                    .map(([country, requests]) => [country, Number(requests) || 0])
+                    .filter(([, requests]) => requests > 0),
+            ),
+            requestsByRegion: Object.fromEntries(tallyRegions(page.countries, page.regions).byRegion),
         }));
 }
 
@@ -204,16 +222,13 @@ export function canFetchFragmentUsage() {
 }
 
 /**
- * Fetches usage for one fragment.
- * @param {string} fragmentId fragment id
- * @param {{ signal?: AbortSignal, fetchImpl?: typeof fetch, ioBaseUrl?: string, token?: string }} [options]
- * @returns {Promise<{ available: boolean, updatedAt?: string|null, pages?: Array }>}
+ * POSTs to the fragment-usage action. Every failure resolves to null.
+ * @param {Object} body request body
+ * @param {{ signal?: AbortSignal, fetchImpl?: typeof fetch, ioBaseUrl?: string, token?: string }} options
+ * @returns {Promise<Object|null>} the response payload
  */
-export async function fetchFragmentUsage(fragmentId, options = {}) {
-    const { signal, fetchImpl = fetch, ioBaseUrl = resolveIoBaseUrl(), token = resolveToken() } = options;
-
-    if (!fragmentId || !ioBaseUrl || !token) return { available: false };
-
+async function postUsageRequest(body, { signal, fetchImpl = fetch, ioBaseUrl = resolveIoBaseUrl(), token = resolveToken() }) {
+    if (!ioBaseUrl || !token) return null;
     try {
         const response = await fetchImpl(`${ioBaseUrl}/fragment-usage`, {
             method: 'POST',
@@ -222,14 +237,86 @@ export async function fetchFragmentUsage(fragmentId, options = {}) {
                 Authorization: `Bearer ${token}`,
                 'x-gw-ims-org-id': IMS_ORG_ID,
             },
-            body: JSON.stringify({ fragmentId }),
+            body: JSON.stringify(body),
             signal,
         });
-
-        if (!response.ok) return { available: false };
-
-        return parseUsageResponse(await response.json());
+        if (!response.ok) return null;
+        return await response.json();
     } catch {
-        return { available: false };
+        return null;
     }
+}
+
+/** Most ids the fragment-usage action accepts in one `fragmentIds` request (`MAX_BATCH_FRAGMENT_IDS`). */
+export const USAGE_BATCH_LIMIT = 10;
+
+const usageCache = createReferenceCache();
+
+/**
+ * Usage for each id, normalised, or null when the request failed.
+ * @param {Array<string>} fragmentIds distinct ids, at most USAGE_BATCH_LIMIT
+ * @param {Object} options postUsageRequest options
+ * @returns {Promise<Object<string, Object>|null>}
+ */
+async function requestUsage(fragmentIds, options) {
+    if (fragmentIds.length === 1) {
+        const [fragmentId] = fragmentIds;
+        const payload = await postUsageRequest({ fragmentId }, options);
+        return payload?.available === true ? { [fragmentId]: parseUsageResponse(payload) } : null;
+    }
+    const payload = await postUsageRequest({ fragmentIds }, options);
+    if (payload?.available !== true || !payload.items) return null;
+    return Object.fromEntries(
+        fragmentIds.map((fragmentId) => [fragmentId, parseUsageResponse({ available: true, ...payload.items[fragmentId] })]),
+    );
+}
+
+/**
+ * Waits for the shared requests covering `fragmentIds`. `signal` only stops this caller waiting; a
+ * request is aborted once every caller waiting on it has stopped, or after 30 seconds.
+ * @returns {Promise<Map<string, Object>|null>} fragment id -> batch items, or null once aborted
+ */
+async function waitForUsage(fragmentIds, { signal, ioBaseUrl = resolveIoBaseUrl(), token = resolveToken(), ...options }) {
+    if (signal?.aborted) return null;
+    try {
+        return await usageCache.get(fragmentIds, {
+            scope: [ioBaseUrl, token, getReferencesCacheGeneration()],
+            signal,
+            batchSize: USAGE_BATCH_LIMIT,
+            load: (ids, controller) => requestUsage(ids, { ...options, ioBaseUrl, token, signal: controller.signal }),
+        });
+    } catch (error) {
+        if (signal?.aborted || error.name === 'TimeoutError') return null;
+        throw error;
+    }
+}
+
+/**
+ * Fetches usage for one fragment. The lookup is shared by environment, credentials and fragment id for `REFERENCES_CACHE_TTL_MS`
+ * with `fetchFragmentsUsage`, so the related pages box and the delete dialog request it once.
+ * @param {string} fragmentId fragment id
+ * @param {{ signal?: AbortSignal, fetchImpl?: typeof fetch, ioBaseUrl?: string, token?: string }} [options]
+ * @returns {Promise<{ available: boolean, updatedAt?: string|null, pages?: Array }>}
+ */
+export async function fetchFragmentUsage(fragmentId, options = {}) {
+    if (!fragmentId) return { available: false };
+    const requestsById = await waitForUsage([fragmentId], options);
+    return requestsById?.get(fragmentId)?.[fragmentId] ?? { available: false };
+}
+
+/**
+ * Fetches usage for several fragments, reusing cached lookups and requesting the rest in batches of
+ * at most USAGE_BATCH_LIMIT ids.
+ * @param {Array<string>} fragmentIds fragment ids
+ * @param {{ signal?: AbortSignal, fetchImpl?: typeof fetch, ioBaseUrl?: string, token?: string }} [options]
+ * @returns {Promise<{ available: boolean, items?: Object<string, { updatedAt: string|null, pages: Array }> }>}
+ */
+export async function fetchFragmentsUsage(fragmentIds, options = {}) {
+    if (!fragmentIds.length) return { available: false };
+    const requestsById = await waitForUsage(fragmentIds, options);
+    if (!requestsById || [...requestsById.values()].some((items) => !items)) return { available: false };
+    const items = Object.fromEntries(
+        Array.from(requestsById, ([fragmentId, batchItems]) => [fragmentId, batchItems[fragmentId]]),
+    );
+    return { available: true, items };
 }

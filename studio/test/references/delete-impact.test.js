@@ -1,7 +1,13 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, PROMOTION_MODEL_PATH } from '../../src/constants.js';
-import { loadDeleteImpact, withDeadline } from '../../src/references/delete-impact.js';
+import {
+    hasDeleteImpactFailures,
+    loadDeleteImpact,
+    mergeUsagePages,
+    withDeadline,
+} from '../../src/references/delete-impact.js';
+import { clearReferencesCache, getReferencingItems } from '../../src/references/references-repository.js';
 import Store from '../../src/store.js';
 
 const ROOT = '/content/dam/mas/acom';
@@ -14,6 +20,25 @@ const collection = (locale, name, id = `${name}-${locale}`) => ({
     id,
     title: name,
     model: { path: COLLECTION_MODEL_PATH },
+});
+
+describe('hasDeleteImpactFailures', () => {
+    const complete = { failedTargets: [], promotionLookupFailed: false, parentLookupFailed: false, usage: null };
+
+    it('is false for a complete impact', () => {
+        expect(hasDeleteImpactFailures(complete)).to.be.false;
+    });
+
+    for (const [label, change] of [
+        ['a target could not be checked', { failedTargets: [CARD_PATH] }],
+        ['the promotion lookup failed', { promotionLookupFailed: true }],
+        ['the parent lookup failed', { parentLookupFailed: true }],
+        ['live page data is unavailable', { usage: { available: false } }],
+    ]) {
+        it(`is true when ${label}`, () => {
+            expect(hasDeleteImpactFailures({ ...complete, ...change })).to.be.true;
+        });
+    }
 });
 
 describe('loadDeleteImpact', () => {
@@ -62,6 +87,7 @@ describe('loadDeleteImpact', () => {
     });
 
     afterEach(() => {
+        clearReferencesCache();
         sandbox.restore();
     });
 
@@ -76,6 +102,25 @@ describe('loadDeleteImpact', () => {
             }),
         ).to.be.true;
         expect(impact).to.include({ checked: 3, total: 3 });
+        expect(impact.failedTargets).to.deep.equal([]);
+    });
+
+    it('looks up the card without waiting for a variation to resolve by path', async () => {
+        let cardLookedUp;
+        const cardLookup = new Promise((resolve) => {
+            cardLookedUp = resolve;
+        });
+        fragments.getReferencedByFragmentId.callsFake(async (id) => {
+            if (id === 'card-id') cardLookedUp();
+            return { items: [] };
+        });
+        fragments.getByPath.callsFake(async () => {
+            await cardLookup;
+            return { id: 'ie-id' };
+        });
+
+        const impact = await load([EN_IE_PATH], { timeoutMs: 200 });
+
         expect(impact.failedTargets).to.deep.equal([]);
     });
 
@@ -532,13 +577,13 @@ describe('loadDeleteImpact', () => {
             expect(impact.checked).to.equal(3);
         });
 
-        it('gives every page of a paginated reference lookup its own deadline', async () => {
+        it('bounds every page of a paginated reference lookup with one deadline', async () => {
             fragments.getReferencedByFragmentId = sandbox
                 .stub()
                 .callsFake(
                     (id, { cursor }) =>
                         new Promise((resolve) =>
-                            setTimeout(() => resolve(cursor ? { items: [] } : { items: [], cursor: 'next' }), 200),
+                            setTimeout(() => resolve(cursor ? { items: [] } : { items: [], cursor: 'next' }), 100),
                         ),
                 );
 
@@ -549,6 +594,17 @@ describe('loadDeleteImpact', () => {
             expect(fragments.getReferencedByFragmentId.callCount).to.equal(2);
             expect(impact.failedTargets).to.deep.equal([]);
         });
+    });
+
+    it("reuses the card's lookup from the details panel instead of repeating it", async () => {
+        byId['card-id'] = [collection('en_US', 'plans')];
+        const aem = { sites: { cf: { fragments } } };
+        await getReferencingItems(aem, fragment);
+
+        const impact = await loadDeleteImpact({ aem }, fragment, [], { abortController: new AbortController() });
+
+        expect(fragments.getReferencedByFragmentId.callCount).to.equal(1);
+        expect(bucket(impact, 'collections').rows).to.have.length(1);
     });
 
     it('stops quietly when cancelled, skipping the remaining targets without reporting them as failed', async () => {
@@ -691,6 +747,219 @@ describe('loadDeleteImpact', () => {
                 finishLoading();
                 await loadPromotions.firstCall.returnValue;
             }
+        });
+    });
+
+    describe('live pages', () => {
+        const page = (url, requests, region = 'Global', locale = 'en_US') => ({ url, locale, requests, countries: [], region });
+        const sentPage = (url, requests, region, locale = 'en_US', requestsByRegion = { [region]: requests }) => ({
+            ...page(url, requests, region, locale),
+            requestsByRegion,
+        });
+        const usageOf = (pages, updatedAt = '2026-12-01T10:00:00.000Z') => ({ available: true, updatedAt, pages });
+
+        it('is skipped without an IO backend', async () => {
+            const impact = await load([EN_CA_PATH]);
+
+            expect(impact.usage).to.equal(null);
+        });
+
+        it('requests the card and every variation with a known id in one call, merging their pages', async () => {
+            const fetchUsage = sandbox.stub().resolves({
+                available: true,
+                items: {
+                    'card-id': usageOf([page('https://www.adobe.com/plans', 10, 'Global')]),
+                    'ca-id': usageOf(
+                        [sentPage('https://www.adobe.com/plans', 30, 'LATAM/Americas'), page('https://www.adobe.com/ca', 5)],
+                        '2026-12-01T11:00:00.000Z',
+                    ),
+                    'ie-id': usageOf([sentPage('https://www.adobe.com/ie', 7, 'EMEA', 'en_IE')]),
+                },
+            });
+
+            const impact = await load([EN_CA_PATH, EN_IE_PATH], { fetchUsage });
+
+            expect(fetchUsage.callCount).to.equal(1);
+            expect(fetchUsage.firstCall.args[0]).to.have.members(['card-id', 'ca-id', 'ie-id']);
+            expect(impact.usage).to.deep.equal({
+                available: true,
+                updatedAt: '2026-12-01T11:00:00.000Z',
+                pages: [
+                    { ...page('https://www.adobe.com/plans', 40, 'Global'), via: [] },
+                    { ...page('https://www.adobe.com/ie', 7, 'EMEA', 'en_IE'), via: [EN_IE_PATH] },
+                    { ...page('https://www.adobe.com/ca', 5), via: [EN_CA_PATH] },
+                ],
+            });
+        });
+
+        it('leaves out a variation it cannot resolve to an id', async () => {
+            const fetchUsage = sandbox.stub().resolves({ available: true, items: { 'card-id': usageOf([]) } });
+            fragmentsByPath = {};
+
+            await load([EN_IE_PATH], { fetchUsage });
+
+            expect(fetchUsage.firstCall.args[0]).to.deep.equal(['card-id']);
+        });
+
+        it('reports unavailable usage without failing a target', async () => {
+            const fetchUsage = sandbox.stub().resolves({ available: false });
+
+            const impact = await load([], { fetchUsage });
+
+            expect(impact.usage).to.deep.equal({ available: false });
+            expect(impact.failedTargets).to.deep.equal([]);
+        });
+
+        it('reports a usage lookup that does not answer in time as unavailable', async () => {
+            const fetchUsage = sandbox.stub().returns(new Promise(() => {}));
+
+            const impact = await load([], { fetchUsage, timeoutMs: 20 });
+
+            expect(impact.usage).to.deep.equal({ available: false });
+        });
+
+        it('requests live pages without waiting for the reference lookups', async () => {
+            let answerUsage;
+            const usageRequested = new Promise((resolve) => {
+                answerUsage = resolve;
+            });
+            fragments.getReferencedByFragmentId.callsFake(async () => {
+                await usageRequested;
+                return { items: [] };
+            });
+            const fetchUsage = sandbox.stub().callsFake(async () => {
+                answerUsage();
+                return { available: true, items: { 'card-id': usageOf([]), 'ca-id': usageOf([]), 'ie-id': usageOf([]) } };
+            });
+
+            const impact = await load([EN_CA_PATH, EN_IE_PATH], { fetchUsage, timeoutMs: 200 });
+
+            expect(fetchUsage.firstCall.args[0]).to.have.members(['card-id', 'ca-id', 'ie-id']);
+            expect(impact.failedTargets).to.deep.equal([]);
+        });
+
+        it('requests live pages without queuing behind the AEM request limit', async () => {
+            const variations = ['de_DE', 'fr_FR', 'it_IT', 'es_ES', 'ja_JP', 'ko_KR'].map(
+                (locale) => `${ROOT}/${locale}/my-card`,
+            );
+            const card = { ...fragment, references: variations.map((path) => ({ path, id: `${path}-id` })) };
+            const held = Promise.withResolvers();
+            fragments.getReferencedByFragmentId.callsFake(async () => {
+                await held.promise;
+                return { items: [] };
+            });
+            const fetchUsage = sandbox.stub().resolves({ available: false });
+
+            const loading = loadDeleteImpact({ aem: { sites: { cf: { fragments } } } }, card, variations, {
+                abortController: new AbortController(),
+                fetchUsage,
+            });
+            await waitUntil(() => fetchUsage.called, 'live pages waited for a free AEM request slot');
+            held.resolve();
+            const impact = await loading;
+
+            expect(fetchUsage.firstCall.args[0]).to.have.length(variations.length + 1);
+            expect(impact.failedTargets).to.deep.equal([]);
+        });
+
+        it('aborts the live page request when cancelled, without reporting it unavailable', async () => {
+            const abortController = new AbortController();
+            const fetchUsage = sandbox.stub().returns(new Promise(() => {}));
+
+            const loading = load([EN_CA_PATH], { abortController, fetchUsage });
+            await waitUntil(() => fetchUsage.called);
+            abortController.abort();
+            const impact = await loading;
+
+            expect(fetchUsage.firstCall.args[1].signal.aborted).to.be.true;
+            expect(impact.usage).to.equal(null);
+            expect(console.error.called).to.be.false;
+        });
+
+        it('lists a page requested through several variations once, via each of them', () => {
+            const { pages } = mergeUsagePages([
+                { path: EN_CA_PATH, usage: usageOf([page('https://www.adobe.com/a', 2)]) },
+                { path: EN_IE_PATH, usage: usageOf([page('https://www.adobe.com/a', 3)]) },
+                { path: null, usage: usageOf([page('https://www.adobe.com/a', 1, 'Global', 'fr_FR')]) },
+            ]);
+
+            expect(pages).to.deep.equal([
+                { ...page('https://www.adobe.com/a', 5), via: [EN_CA_PATH, EN_IE_PATH] },
+                { ...page('https://www.adobe.com/a', 1, 'Global', 'fr_FR'), via: [] },
+            ]);
+        });
+
+        it('lists via in path order whatever order the targets arrive in', () => {
+            const { pages } = mergeUsagePages([
+                { path: EN_IE_PATH, usage: usageOf([page('https://www.adobe.com/a', 3)]) },
+                { path: EN_CA_PATH, usage: usageOf([page('https://www.adobe.com/a', 3)]) },
+            ]);
+
+            expect(pages[0].via).to.deep.equal([EN_CA_PATH, EN_IE_PATH]);
+        });
+
+        it('files a merged page under Global when no region dominates its summed requests', () => {
+            const { pages } = mergeUsagePages([
+                { path: EN_CA_PATH, usage: usageOf([sentPage('https://www.adobe.com/a', 30, 'EMEA')]) },
+                { path: EN_IE_PATH, usage: usageOf([sentPage('https://www.adobe.com/a', 25, 'APAC')]) },
+            ]);
+
+            expect(pages[0]).to.include({ requests: 55, region: 'Global' });
+        });
+
+        it('keeps the region of a merged page that every target files under it', () => {
+            const { pages } = mergeUsagePages([
+                { path: EN_CA_PATH, usage: usageOf([sentPage('https://www.adobe.com/a', 30, 'EMEA')]) },
+                { path: EN_IE_PATH, usage: usageOf([sentPage('https://www.adobe.com/a', 25, 'EMEA')]) },
+            ]);
+
+            expect(pages[0]).to.include({ requests: 55, region: 'EMEA' });
+        });
+
+        it('counts the regional requests of a target filed under Global toward the merged region', () => {
+            const { pages } = mergeUsagePages([
+                {
+                    path: EN_CA_PATH,
+                    usage: usageOf([sentPage('https://www.adobe.com/a', 50, 'Global', 'en_US', { EMEA: 35, APAC: 15 })]),
+                },
+                { path: EN_IE_PATH, usage: usageOf([sentPage('https://www.adobe.com/a', 50, 'EMEA')]) },
+            ]);
+
+            expect(pages[0]).to.include({ requests: 100, region: 'EMEA' });
+        });
+
+        it('does not credit a borderline regional target with its requests from other regions', () => {
+            const { pages } = mergeUsagePages([
+                {
+                    path: EN_CA_PATH,
+                    usage: usageOf([sentPage('https://www.adobe.com/a', 100, 'EMEA', 'en_US', { EMEA: 80, APAC: 20 })]),
+                },
+                {
+                    path: EN_IE_PATH,
+                    usage: usageOf([sentPage('https://www.adobe.com/a', 20, 'Global', 'en_US', { APAC: 20 })]),
+                },
+            ]);
+
+            expect(pages[0]).to.include({ requests: 120, region: 'Global' });
+        });
+
+        it('lists the countries of every target a merged page was requested through', () => {
+            const { pages } = mergeUsagePages([
+                {
+                    path: EN_CA_PATH,
+                    usage: usageOf([
+                        { ...page('https://www.adobe.com/a', 5), countries: ['us'], requestsByCountry: { US: 5 } },
+                    ]),
+                },
+                {
+                    path: EN_IE_PATH,
+                    usage: usageOf([
+                        { ...page('https://www.adobe.com/a', 9), countries: ['de'], requestsByCountry: { DE: 9 } },
+                    ]),
+                },
+            ]);
+
+            expect(pages[0].countries).to.deep.equal(['de', 'us']);
         });
     });
 

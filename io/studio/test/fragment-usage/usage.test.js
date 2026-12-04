@@ -6,9 +6,10 @@ const sinonChai = require('sinon-chai');
 
 chai.use(sinonChai);
 
-const { toEpochHour, PAGE_RETENTION_HOURS } = require('../../src/fragment-usage/pages');
+const { toEpochHour, HOUR_MS, MAX_PAGES_RETURNED, PAGE_RETENTION_HOURS } = require('../../src/fragment-usage/pages');
 
 const VALID_ID = '5c6e5bdb-161b-4d8d-a3c7-3ea3f843cfb4';
+const OTHER_ID = '2be045ca-0449-4331-86a1-f1d547810a3c';
 const AUTH = { authorization: 'Bearer valid-token' };
 
 /** The package input every io/studio action receives: Studio's IMS client. */
@@ -21,13 +22,20 @@ const INPUTS = { allowedClientId: 'mas-studio' };
 function loadAction({ valid = true, record = null, readError = null } = {}) {
     const readUsage = readError ? sinon.stub().rejects(readError) : sinon.stub().resolves(record);
     const isAllowed = sinon.stub().callsFake(async (token, clientId) => valid && Boolean(token && clientId));
+    const state = {};
+    const stateInit = sinon.stub().resolves(state);
     const action = proxyquire('../../src/fragment-usage/usage', {
         '@adobe/aio-sdk': { Core: { Logger: () => ({ info() {}, warn() {}, error() {} }) } },
+        '@adobe/aio-lib-state': { init: stateInit },
         '../../utils.js': { ...require('../../utils.js'), isAllowed },
         './state': { readUsage },
     });
-    return { action, readUsage, isAllowed };
+    return { action, readUsage, isAllowed, state, stateInit };
 }
+
+const { MAX_BATCH_FRAGMENT_IDS } = loadAction().action;
+
+const uuid = (index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
 
 describe('fragment-usage usage action', () => {
     describe('authorization', () => {
@@ -194,6 +202,120 @@ describe('fragment-usage usage action', () => {
                 GRAFANA_SERVICE_TOKEN: 'glsa_secret',
             });
             expect(JSON.stringify(response)).to.not.contain('glsa_secret');
+        });
+    });
+
+    describe('batch request', () => {
+        it('returns the same usage per id as the single-id request', async () => {
+            const nowHour = toEpochHour(Date.now());
+            const record = {
+                updatedAt: 'now',
+                pages: { [nowHour - 1]: { 'https://www.adobe.com/a': { requests: 5, countries: { US: 5 } } } },
+            };
+            const { action } = loadAction({ record });
+            const single = await action.main({ ...INPUTS, fragmentId: VALID_ID, __ow_headers: AUTH });
+            const batch = await action.main({ ...INPUTS, fragmentIds: [VALID_ID], __ow_headers: AUTH });
+
+            expect(batch.statusCode).to.equal(200);
+            expect(batch.body.available).to.equal(true);
+            expect(batch.body.items[VALID_ID]).to.deep.equal({ updatedAt: single.body.updatedAt, pages: single.body.pages });
+        });
+
+        it('reads each distinct id once, sharing one State client', async () => {
+            const { action, readUsage, state, stateInit } = loadAction();
+            const { body } = await action.main({
+                ...INPUTS,
+                fragmentIds: [VALID_ID, OTHER_ID, VALID_ID],
+                __ow_headers: AUTH,
+            });
+
+            expect(Object.keys(body.items)).to.deep.equal([VALID_ID, OTHER_ID]);
+            expect(body.items[OTHER_ID]).to.deep.equal({ updatedAt: null, pages: [] });
+            expect(stateInit).to.have.been.calledOnce;
+            expect(readUsage).to.have.been.calledTwice;
+            expect(readUsage).to.have.been.calledWith(VALID_ID, state);
+            expect(readUsage).to.have.been.calledWith(OTHER_ID, state);
+        });
+
+        it(`accepts ${MAX_BATCH_FRAGMENT_IDS} ids`, async () => {
+            const { action, readUsage } = loadAction();
+            const fragmentIds = Array.from({ length: MAX_BATCH_FRAGMENT_IDS }, (_, index) => uuid(index));
+            const response = await action.main({ ...INPUTS, fragmentIds, __ow_headers: AUTH });
+
+            expect(response.statusCode).to.equal(200);
+            expect(readUsage).to.have.callCount(MAX_BATCH_FRAGMENT_IDS);
+        });
+
+        it('keeps a full batch of the busiest fragments under the 1 MB web action response limit', async () => {
+            const countries = Object.fromEntries(
+                ['US', 'CA', 'MX', 'BR', 'JP', 'KR', 'AU', 'IN', 'GB', 'DE', 'FR', 'IT', 'ES', 'NL'].map((country) => [
+                    country,
+                    9_999_999,
+                ]),
+            );
+            const regions = { 'LATAM/Americas': 99_999_999, JAPAC: 99_999_999, EMEA: 99_999_999 };
+            const byPage = {};
+            for (let index = 0; index < MAX_PAGES_RETURNED; index += 1) {
+                const url = `https://www.adobe.com/${'x'.repeat(170)}/${index}`;
+                byPage[`${url}#en_US`] = { url, locale: 'en_US', requests: 9_999_999, countries, regions };
+            }
+            const record = { updatedAt: new Date().toISOString(), pages: { [toEpochHour(Date.now())]: byPage } };
+            const { action } = loadAction({ record });
+            const fragmentIds = Array.from({ length: MAX_BATCH_FRAGMENT_IDS }, (_, index) => uuid(index));
+            const response = await action.main({ ...INPUTS, fragmentIds, __ow_headers: AUTH });
+
+            expect(response.body.items[uuid(0)].pages).to.have.length(MAX_PAGES_RETURNED);
+            expect(Buffer.byteLength(JSON.stringify(response.body))).to.be.below(1024 * 1024);
+        });
+
+        it('prunes every item against the hour the request arrived', async () => {
+            const clock = sinon.useFakeTimers({ now: (toEpochHour(Date.now()) + 1) * HOUR_MS - 1, toFake: ['Date'] });
+            try {
+                const oldestKept = toEpochHour(Date.now()) - PAGE_RETENTION_HOURS + 1;
+                const record = { updatedAt: 'now', pages: { [oldestKept]: { 'https://www.adobe.com/a': { requests: 1 } } } };
+                const { action, readUsage } = loadAction({ record });
+                readUsage.callsFake(async () => {
+                    clock.tick(HOUR_MS);
+                    return record;
+                });
+                const { body } = await action.main({ ...INPUTS, fragmentIds: [VALID_ID, OTHER_ID], __ow_headers: AUTH });
+
+                expect(body.items[VALID_ID].pages).to.have.length(1);
+                expect(body.items[OTHER_ID].pages).to.have.length(1);
+            } finally {
+                clock.restore();
+            }
+        });
+
+        for (const [label, fragmentIds] of [
+            ['an empty list', []],
+            [
+                `${MAX_BATCH_FRAGMENT_IDS + 1} ids`,
+                Array.from({ length: MAX_BATCH_FRAGMENT_IDS + 1 }, (_, index) => uuid(index)),
+            ],
+            ['a non-uuid', [VALID_ID, 'abc']],
+            ['a nested list', [[VALID_ID]]],
+            ['a string', VALID_ID],
+        ]) {
+            it(`rejects ${label}`, async () => {
+                const { action, readUsage } = loadAction();
+                const response = await action.main({ ...INPUTS, fragmentIds, __ow_headers: AUTH });
+                expect(response.statusCode).to.equal(400);
+                expect(readUsage).to.not.have.been.called;
+            });
+        }
+
+        it('rejects a batch without a token', async () => {
+            const { action, readUsage } = loadAction();
+            const response = await action.main({ ...INPUTS, fragmentIds: [VALID_ID], __ow_headers: {} });
+            expect(response.statusCode).to.equal(401);
+            expect(readUsage).to.not.have.been.called;
+        });
+
+        it('returns 500 when a read fails', async () => {
+            const { action } = loadAction({ readError: new Error('state down') });
+            const response = await action.main({ ...INPUTS, fragmentIds: [VALID_ID], __ow_headers: AUTH });
+            expect(response.statusCode).to.equal(500);
         });
     });
 

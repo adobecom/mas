@@ -8,6 +8,7 @@ import router from './router.js';
 import { extractLocaleFromPath, debounce } from './utils.js';
 import { getDefaultLocaleCode } from '../../io/www/src/fragment/locales.js';
 import { clearPersistedPromotionsLists } from './promotions/promotions-repository.js';
+import { clearReferencesCache } from './references/references-repository.js';
 import './mas-nav-folder-picker.js';
 import './mas-locale-picker.js';
 
@@ -100,6 +101,7 @@ class MasTopNav extends LitElement {
             signOutLink.addEventListener('click', (e) => {
                 e.preventDefault();
                 clearPersistedPromotionsLists();
+                clearReferencesCache();
                 window.adobeIMS.signOut();
             });
             studioContentEl?.addEventListener('click', () => {
@@ -134,6 +136,7 @@ class MasTopNav extends LitElement {
 
     willUpdate(changedProperties) {
         if (changedProperties.has('aemEnv')) {
+            clearReferencesCache();
             this.profileTemplatePromise = null;
         }
     }

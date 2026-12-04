@@ -7,6 +7,7 @@ import router from './router.js';
 import { AEM, filterByTags, buildFragmentSavePayload } from './aem/aem.js';
 import { Fragment } from './aem/fragment.js';
 import Events from './events.js';
+import { clearReferencesCache } from './references/references-repository.js';
 import {
     debounce,
     looseEquals,
@@ -1567,6 +1568,7 @@ export class MasRepository extends LitElement {
             );
             if (!savedFragment) throw new Error('Invalid fragment.');
 
+            clearReferencesCache();
             fragmentStore.refreshFrom(savedFragment);
             this.writePromotionThrough(savedFragment);
             await initFragmentCache();
@@ -1975,6 +1977,7 @@ export class MasRepository extends LitElement {
                 if (fragmentWithEtag) await this.aem.sites.cf.fragments.delete(fragmentWithEtag);
             }
 
+            clearReferencesCache();
             if (endToast) showToast('Fragment successfully deleted.', 'positive');
 
             if (fragment?.id) {
@@ -2041,6 +2044,7 @@ export class MasRepository extends LitElement {
             VARIATIONS_CONCURRENCY_LIMIT,
         );
         clearPromoVariationProbeCache();
+        clearReferencesCache();
         return failedVariations;
     }
 
@@ -2096,6 +2100,7 @@ export class MasRepository extends LitElement {
             }
         }
 
+        clearReferencesCache();
         if (success) {
             if (failedVariations.length > 0) {
                 showToast(`Fragment deleted but ${failedVariations.length} variation(s) failed to delete`, 'warning');

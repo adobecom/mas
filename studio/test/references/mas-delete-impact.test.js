@@ -560,4 +560,84 @@ describe('mas-delete-impact', () => {
             'Parent lookup unavailable. The impact list may be incomplete.',
         ]);
     });
+
+    describe('live pages', () => {
+        const page = (path, requests, extra = {}) => ({
+            url: `https://www.adobe.com/${path}`,
+            locale: 'en_US',
+            requests,
+            countries: ['us'],
+            region: 'LATAM/Americas',
+            via: [],
+            ...extra,
+        });
+        const usage = (pages, updatedAt = '2026-12-01T10:00:00.000Z') => ({ available: true, updatedAt, pages });
+
+        it('lists each page in a Live pages tab with its locale, region, requests and the variation it came through', async () => {
+            const el = await mount({
+                variationsToDelete: [EN_CA_PATH],
+                value: impact([], { usage: usage([page('plans', 1200), page('ca/plans', 7, { via: [EN_CA_PATH] })]) }),
+            });
+
+            expect(enabledTabs(el)).to.deep.equal(['variations', 'livePages']);
+            await selectTab(el, 'livePages');
+            const link = el.shadowRoot.querySelector('a.impact-row-link');
+            expect(link.getAttribute('href')).to.equal('https://www.adobe.com/plans');
+            expect(link.target).to.equal('_blank');
+            expect(link.relList.contains('noopener')).to.be.true;
+            expect(link.relList.contains('noreferrer')).to.be.true;
+            expect(link.textContent.trim()).to.equal('www.adobe.com/plans');
+            expect(rowTexts(el)).to.deep.equal([
+                `www.adobe.com/plans en_US LATAM/Americas ${(1200).toLocaleString()}`,
+                'www.adobe.com/ca/plans via en_CA variation en_US LATAM/Americas 7',
+            ]);
+            expect(text(el, 'sp-tab-panel[value="livePages"] .impact-footnote')).to.equal(
+                `From CDN traffic. Updated ${new Date('2026-12-01T10:00:00.000Z').toLocaleString()}.`,
+            );
+        });
+
+        it('names same-URL page links apart by locale', async () => {
+            const el = await mount({
+                value: impact([], { usage: usage([page('plans', 5), page('plans', 3, { locale: 'fr_FR' })]) }),
+            });
+
+            const labels = [...el.shadowRoot.querySelectorAll('a.impact-row-link')].map((a) => a.getAttribute('aria-label'));
+            expect(labels).to.deep.equal([
+                'www.adobe.com/plans, en_US (opens in new tab)',
+                'www.adobe.com/plans, fr_FR (opens in new tab)',
+            ]);
+        });
+
+        it('counts the live pages in the summary', async () => {
+            const el = await mount({ value: impact([], { usage: usage([page('a', 3), page('b', 1)]) }) });
+
+            expect(text(el, '.impact-summary')).to.equal(
+                "This deletes the card. 2 live pages showed it in the last 7 days. This can't be undone.",
+            );
+        });
+
+        it('shows no impact when no page requested the card', async () => {
+            const el = await mount({ value: impact([], { usage: usage([]) }) });
+
+            expect(text(el, '.impact-summary')).to.equal("Nothing else uses this card. This can't be undone.");
+            expect(el.shadowRoot.querySelector('.impact-box')).to.be.null;
+        });
+
+        it('hides the empty Live pages tab when variations are deleted', async () => {
+            const el = await mount({
+                variationsToDelete: [EN_CA_PATH],
+                value: impact([], { usage: usage([]) }),
+            });
+
+            expect(enabledTabs(el)).to.deep.equal(['variations']);
+            expect(el.shadowRoot.querySelector('sp-tab[value="livePages"]')).to.be.null;
+        });
+
+        it('warns when live page data is unavailable', async () => {
+            const el = await mount({ value: impact([], { usage: { available: false } }) });
+
+            expect(text(el, '.impact-warning')).to.equal('Live page data unavailable.');
+            expect(text(el, '.impact-summary')).to.not.include('Nothing else uses');
+        });
+    });
 });

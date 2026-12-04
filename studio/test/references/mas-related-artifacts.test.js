@@ -6,6 +6,7 @@ import Store from '../../src/store.js';
 import { MasRepository } from '../../src/mas-repository.js';
 import { AEM } from '../../src/aem/aem.js';
 import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH } from '../../src/constants.js';
+import { clearReferencesCache } from '../../src/references/references-repository.js';
 
 const card = (id, tags = []) => ({ id, path: `/content/dam/mas/acom/en_US/${id}`, model: { path: CARD_MODEL_PATH }, tags });
 const promoTag = (name) => [{ id: `mas:promotion/${name}` }];
@@ -70,6 +71,7 @@ describe('mas-related-artifacts', function () {
     });
 
     afterEach(async () => {
+        clearReferencesCache();
         sandbox.restore();
         // A modal left open makes the rest of the page inert for the next test.
         const overlay = dialogOf(document.querySelector('mas-related-artifacts'))?.shadowRoot.querySelector('sp-overlay');
@@ -164,6 +166,16 @@ describe('mas-related-artifacts', function () {
     });
 
     describe('loading lifecycle', () => {
+        it('reuses a lookup made within the cache lifetime when the fragment is opened again', async () => {
+            const el = await mount(card('card-a'));
+            await settled(el);
+            el.fragment = card('card-b');
+            await settled(el);
+            el.fragment = card('card-a');
+            await settled(el);
+            expect(getReferencedByFragmentId.args.map(([id]) => id)).to.deep.equal(['card-a', 'card-b']);
+        });
+
         it('does not request references again when the same fragment re-renders', async () => {
             const el = await mount(card('card-a'));
             await settled(el);
@@ -198,6 +210,7 @@ describe('mas-related-artifacts', function () {
             getReferencedByFragmentId.returns(deferred().promise);
             const el = await mount(card('card-a'));
             el.remove();
+            await aTimeout(0);
             expect(getReferencedByFragmentId.firstCall.args[1].abortController.signal.aborted).to.equal(true);
         });
 
@@ -304,6 +317,7 @@ describe('mas-related-artifacts', function () {
             const el = await mount(card('card-a'));
             await settled(el);
             el.fragment = card('card-a', promoTag('augdemo'));
+            clearReferencesCache();
             el.saveCount = 1;
             await settled(el);
             expect(getReferencedByFragmentId.callCount).to.equal(2);
@@ -318,6 +332,7 @@ describe('mas-related-artifacts', function () {
             });
             const el = await mount(card('card-a'));
             el.fragment = card('card-a', promoTag('augdemo'));
+            clearReferencesCache();
             el.saveCount = 1;
             await el.updateComplete;
 

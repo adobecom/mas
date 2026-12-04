@@ -8,6 +8,7 @@ import { PAGE_NAMES, PICKERS, WCS_LANDSCAPE_DRAFT, WCS_LANDSCAPE_PUBLISHED } fro
 import { delay } from './utils.js';
 import '../src/swc.js';
 import '../src/mas-top-nav.js';
+import { getReferencingItems } from '../src/references/references-repository.js';
 
 const ALL_PICKERS = [PICKERS.FOLDER, PICKERS.LOCALE, PICKERS.LANDSCAPE];
 
@@ -68,6 +69,29 @@ describe('MasTopNav', () => {
         Store.bulkEditProjects.projectId.value = originalBulkEditProjectId;
         delete window.adobeIMS;
     });
+
+    for (const action of ['sign out', 'environment change']) {
+        it(`invalidates reference lookups on ${action}`, async () => {
+            const el = await fixture(html`<mas-top-nav></mas-top-nav>`);
+            const profile = await el.profileBuilder();
+            const card = { id: 'card', path: '/content/dam/mas/acom/en_US/card' };
+            const reference = { path: '/content/dam/mas/acom/en_US/collection' };
+            const load = sandbox.stub().resolves({ items: [reference] });
+            const aem = { sites: { cf: { fragments: { getReferencedByFragmentId: load } } } };
+            await getReferencingItems(aem, card);
+
+            if (action === 'sign out') {
+                profile.querySelector('.signout-link').click();
+                expect(window.adobeIMS.signOut.calledOnce).to.equal(true);
+            } else {
+                el.aemEnv = 'stage';
+                await el.updateComplete;
+            }
+            load.resolves({ items: [] });
+
+            expect(await getReferencingItems(aem, card)).to.deep.equal([]);
+        });
+    }
 
     describe('isFragmentEditorPage getter', () => {
         it('should return true when on fragment editor page', async () => {

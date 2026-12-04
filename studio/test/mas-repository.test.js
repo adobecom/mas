@@ -14,6 +14,7 @@ import {
     BASELINE_NAME,
 } from '../src/constants.js';
 import Events from '../src/events.js';
+import { getReferencesCacheGeneration } from '../src/references/references-repository.js';
 import Store from '../src/store.js';
 import { makeSearchStub } from './helpers/aem-tag-fetch.js';
 import { waitUntil } from '@open-wc/testing-helpers/pure';
@@ -4754,6 +4755,22 @@ describe('MasRepository dictionary helpers', () => {
             expect(fragmentDeletedEmitStub.calledOnceWith(fragment)).to.be.true;
         });
 
+        it('clears the references cache once the fragment is deleted', async () => {
+            const repository = createRepository();
+            repository.aem = createAemMock({ fragments: { forceDelete: sandbox.stub().resolves() } });
+            repository.operation = { set: sandbox.stub() };
+            sandbox.stub(repository, 'refreshVariationParentInList').resolves();
+            const generation = getReferencesCacheGeneration();
+
+            await repository.deleteFragment(createFragment({ id: null, path: '/content/dam/mas/sandbox/en_US/card' }), {
+                force: true,
+                startToast: false,
+                endToast: false,
+            });
+
+            expect(getReferencesCacheGeneration()).to.equal(generation + 1);
+        });
+
         it('refreshVariationParentInList refreshes parent store when variation path is only in variations field', async () => {
             const repository = createRepository();
             const variationPath = '/content/dam/mas/sandbox/en_US/pac/pzn/grouped-one';
@@ -5441,6 +5458,15 @@ describe('MasRepository dictionary helpers', () => {
             const repository = setup([]);
             await repository.saveFragment(createParentStore('new-osi'), { withToast: false });
             expect(repository.aem.sites.cf.fragments.save.callCount).to.equal(1);
+        });
+
+        it('clears the references cache once the fragment is saved', async () => {
+            const repository = setup([]);
+            const generation = getReferencesCacheGeneration();
+
+            await repository.saveFragment(createParentStore('old-osi'), { withToast: false });
+
+            expect(getReferencesCacheGeneration()).to.equal(generation + 1);
         });
 
         it('does not touch variations when the parent OSI is unchanged', async () => {

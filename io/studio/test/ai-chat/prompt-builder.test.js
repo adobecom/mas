@@ -64,7 +64,9 @@ describe('prompt-builder', () => {
     it('declines MAS questions instead of guessing when MASA is not offered', () => {
         const prompt = buildPrompt();
         expect(prompt).to.include('say you cannot answer product questions right now and suggest asking MASA again');
+        expect(prompt).to.include('leaving clarification_question empty');
         expect(prompt).to.include('Do not answer them from general knowledge.');
+        expect(prompt).to.include('are actions, not questions: handle them with the matching intent as usual.');
         expect(buildPrompt({ masa: false })).to.equal(prompt);
     });
 

@@ -25,7 +25,9 @@ Three structural rules you MUST follow:
 
 // How MAS questions are handled: handed to ASK_MASA when the caller offers MASA; otherwise
 // Studio holds no product documentation, so the model declines instead of guessing.
-const OWN_QUESTIONS = `For questions about how MAS itself works, how to do something in Studio, or why something behaves as it does, answer in user_message via ASK_USER: say you cannot answer product questions right now and suggest asking MASA again in a moment. Do not answer them from general knowledge.`;
+const OWN_QUESTIONS = `For questions about how MAS itself works, how a feature is used, or why something behaves as it does, answer in user_message via ASK_USER, leaving clarification_question empty: say you cannot answer product questions right now and suggest asking MASA again in a moment. Do not answer them from general knowledge.
+
+Requests to find, list, show or count cards, offers or products, and requests to create or change content, are actions, not questions: handle them with the matching intent as usual.`;
 
 const MASA_QUESTIONS =
     'For questions about how MAS itself works, how to do something in Studio, or why something behaves as it does, emit ASK_MASA; never answer them in user_message.';

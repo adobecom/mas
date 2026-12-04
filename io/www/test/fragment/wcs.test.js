@@ -14,6 +14,11 @@ import {
 } from '../../src/fragment/transformers/wcs.js';
 import { createResponse } from './mocks/MockFetch.js';
 import FRAGMENT from './mocks/fragment.json' with { type: 'json' };
+import {
+    ApiKeyNotOnboardedError,
+    resetCache as resetConfiguration,
+    validateApiKey,
+} from '../../src/fragment/utils/configuration.js';
 
 const CONFIGURATION = () => [
     {
@@ -21,6 +26,72 @@ const CONFIGURATION = () => [
         env: 'prod',
     },
 ];
+
+describe('WCS onboarding failures', () => {
+    let fetchStub;
+    const context = () => ({
+        api_key: 'AdobeExpressWeb',
+        locale: 'en_US',
+        wcsConfiguration: [
+            ...CONFIGURATION(),
+            { env: 'stage', wcsURL: 'https://www.stage.adobe.com/web_commerce_artifact_stage' },
+        ],
+    });
+
+    beforeEach(() => {
+        resetConfiguration();
+        fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() => createResponse(403, { detail: 'Forbidden' }));
+    });
+
+    afterEach(() => {
+        fetchStub.restore();
+        resetConfiguration();
+    });
+
+    for (const optional of [false, true]) {
+        it(`propagates 403 for an ${optional ? 'optional' : 'required'} lookup without trying another WCS environment`, async () => {
+            const error = await computeWcsCaches([{ osi: 'test-osi', optional }], context()).catch((error) => error);
+
+            expect(error).to.be.instanceOf(ApiKeyNotOnboardedError);
+            expect(fetchStub.callCount).to.equal(1);
+            expect(validateApiKey(context()).statusCode).to.equal(403);
+        });
+    }
+
+    it('preserves preview behavior without denying the API key', async () => {
+        const caches = await computeWcsCaches([{ osi: 'test-osi' }], {
+            ...context(),
+            preview: true,
+            DEFAULT_HEADERS: { Accept: 'application/json' },
+        });
+
+        expect(caches).to.deep.equal({ prod: {}, 'stage-legacy': {} });
+        expect(validateApiKey(context()).statusCode).to.equal(200);
+    });
+
+    it('propagates 403 immediately rather than waiting for another lookup to time out', async () => {
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const rejected = sinon.spy();
+        fetchStub.withArgs(sinon.match((url) => url.includes('offer_selector_ids=slow'))).returns(new Promise(() => {}));
+        const pending = computeWcsCaches([{ osi: 'rejected' }, { osi: 'slow' }], {
+            ...context(),
+            networkConfig: { fetchTimeout: 1000, retries: 1, retryDelay: 0 },
+        }).catch((error) => {
+            rejected(error);
+            return error;
+        });
+
+        try {
+            await clock.tickAsync(0);
+            expect(rejected.calledOnce).to.be.true;
+            expect(rejected.firstCall.args[0]).to.be.instanceOf(ApiKeyNotOnboardedError);
+        } finally {
+            await clock.runAllAsync();
+            await pending;
+            clock.restore();
+        }
+    });
+});
 
 describe('Orion WCS prefill', () => {
     let fetchStub;

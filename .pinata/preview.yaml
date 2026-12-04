@@ -167,9 +167,11 @@ auth_profiles:
         token_env: AEM_SITE_TOKEN_DA_DC
         header: 'authorization: token {token}'
     ims:
+        # The user and its password both come from the engine environment, so they
+        # rotate together in one secret (langgraph-secrets ims_user_mas / ims_pass_mas).
         account:
-            username: pinata+masautomation@adobetest.com
-            password_env: IMS_PASS
+            username_env: IMS_USER_MAS
+            password_env: IMS_PASS_MAS
         idp_hosts: [auth.services.adobe.com, ims-na1.adobelogin.com]
         # studio.html loads imslib and calls adobeIMS.signIn() from its onReady,
         # so this script IS the login: when it does not load, no SUSI form ever

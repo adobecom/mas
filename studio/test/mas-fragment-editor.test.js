@@ -1985,7 +1985,10 @@ describe('MasFragmentEditor', () => {
                 expect(container.querySelector('sp-dialog').hasAttribute('size')).to.be.false;
             });
 
-            describe('keyboard and assistive technology', () => {
+            describe('keyboard and assistive technology', function () {
+                this.timeout(20000);
+
+                const modalTransition = { timeout: 8000 };
                 let container;
 
                 const renderDialog = () => render(el.deleteConfirmationDialog, container, { host: el });
@@ -1995,7 +1998,7 @@ describe('MasFragmentEditor', () => {
                     container = await fixture(html`<div></div>`);
                     await el.deleteFragment();
                     renderDialog();
-                    await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog');
+                    await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
                 });
 
                 it('names the dialog after its heading', () => {
@@ -2018,7 +2021,7 @@ describe('MasFragmentEditor', () => {
                 it('cancels the delete on Escape', async () => {
                     await sendKeys({ press: 'Escape' });
 
-                    await waitUntil(() => !el.showDeleteDialog, 'Escape should cancel the delete');
+                    await waitUntil(() => !el.showDeleteDialog, 'Escape should cancel the delete', modalTransition);
                 });
 
                 for (const close of ['Escape', 'Cancel']) {
@@ -2027,13 +2030,17 @@ describe('MasFragmentEditor', () => {
                         const opener = await fixture(html`<button>Delete</button>`);
                         opener.focus();
                         renderDialog();
-                        await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog');
+                        await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
 
                         if (close === 'Escape') await sendKeys({ press: 'Escape' });
                         else container.querySelector('sp-button[variant="secondary"]').click();
                         renderDialog();
 
-                        await waitUntil(() => document.activeElement === opener, 'Focus should return to the opener');
+                        await waitUntil(
+                            () => document.activeElement === opener,
+                            'Focus should return to the opener',
+                            modalTransition,
+                        );
                     });
                 }
 

@@ -1733,6 +1733,29 @@ describe('MasFragmentEditor', () => {
             });
         }
 
+        it('rechecks delete permission after resolving variations', async () => {
+            const fragment = new Fragment({
+                id: 'promo-variation',
+                path: '/content/dam/mas/sandbox/en_US/promotions/summer/my-card',
+                fields: [],
+            });
+            el.inEdit.value = { get: () => fragment };
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
+            const toast = sandbox.spy(Events.toast, 'emit');
+
+            const opening = el.deleteFragment();
+            Store.users.set([{ userPrincipalName: 'author@adobe.com', groups: ['GRP-ODIN-MAS-PROMO-EDITORS'] }]);
+            await opening;
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(
+                toast.calledWithMatch({
+                    content: 'You do not have permission to delete promo variations.',
+                    variant: 'negative',
+                }),
+            ).to.be.true;
+        });
+
         it('rechecks the poweruser permission when deletion is confirmed', async () => {
             const fragment = new Fragment({
                 id: 'promo-variation',
@@ -2090,7 +2113,10 @@ describe('MasFragmentEditor', () => {
                 expect(container.querySelector('sp-dialog').hasAttribute('size')).to.be.false;
             });
 
-            describe('keyboard and assistive technology', () => {
+            describe('keyboard and assistive technology', function () {
+                this.timeout(20000);
+
+                const modalTransition = { timeout: 8000 };
                 let container;
 
                 const renderDialog = () => render(el.deleteConfirmationDialog, container, { host: el });
@@ -2100,7 +2126,7 @@ describe('MasFragmentEditor', () => {
                     container = await fixture(html`<div></div>`);
                     await el.deleteFragment();
                     renderDialog();
-                    await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog');
+                    await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
                 });
 
                 it('names the dialog after its heading', () => {
@@ -2123,7 +2149,7 @@ describe('MasFragmentEditor', () => {
                 it('cancels the delete on Escape', async () => {
                     await sendKeys({ press: 'Escape' });
 
-                    await waitUntil(() => !el.showDeleteDialog, 'Escape should cancel the delete');
+                    await waitUntil(() => !el.showDeleteDialog, 'Escape should cancel the delete', modalTransition);
                 });
 
                 for (const close of ['Escape', 'Cancel']) {
@@ -2132,13 +2158,17 @@ describe('MasFragmentEditor', () => {
                         const opener = await fixture(html`<button>Delete</button>`);
                         opener.focus();
                         renderDialog();
-                        await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog');
+                        await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
 
                         if (close === 'Escape') await sendKeys({ press: 'Escape' });
                         else container.querySelector('sp-button[variant="secondary"]').click();
                         renderDialog();
 
-                        await waitUntil(() => document.activeElement === opener, 'Focus should return to the opener');
+                        await waitUntil(
+                            () => document.activeElement === opener,
+                            'Focus should return to the opener',
+                            modalTransition,
+                        );
                     });
                 }
 

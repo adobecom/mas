@@ -534,6 +534,20 @@ describe('pipeline corner cases', () => {
         expect(Object.keys(state.store)).to.include('req-some-en-us-fragment-en_US');
     });
 
+    // SNYK-JS-PARSE5-22742152: a field with consecutive low surrogates made the parser throw, which was a 503
+    it('serves a rich text field with consecutive low surrogates for every type', async () => {
+        const fragment = structuredClone(FRAGMENT_RESPONSE_EN);
+        fragment.fields.description.value = '<p>a\uDC00\uDC00b</p>';
+        fetchStub
+            .withArgs('https://odin.adobe.com/adobe/contentFragments/some-en-us-fragment?references=all-hydrated')
+            .returns(createResponse(200, fragment));
+        for (const type of ['html', 'json', 'text']) {
+            const result = await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', type, state: new MockState() });
+            expect(result.statusCode, type).to.equal(200);
+            expect(JSON.stringify(result.body.fields.description), type).to.include('a\\udc00\\udc00b');
+        }
+    });
+
     it('should 400 when api_key param is missing', async () => {
         const result = await action({
             id: 'some-en-us-fragment',

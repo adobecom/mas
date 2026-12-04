@@ -9,7 +9,10 @@ const renderIcon = (iconName) => {
         return html`${unsafeHTML(
             `<${iconName} class="badge-icon"></${iconName}>`,
         )}`;
-    return html`<img src="${redirectDexterToMiloDam(iconName)}" class="badge-icon" />`;
+    return html`<img
+        src="${redirectDexterToMiloDam(iconName)}"
+        class="badge-icon"
+    />`;
 };
 export default class MerchBadge extends LitElement {
     static properties = {

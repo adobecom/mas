@@ -2,7 +2,7 @@ import sessionManager from '../services/chat-session-manager.js';
 import { MasaClient, MasaClientError } from './masa-client.js';
 
 export const MAX_IMAGES = 3;
-export const MAX_IMAGE_BYTES = 5000000;
+const MAX_IMAGE_BYTES = 5000000;
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const UPLOAD_BLOCKED_MESSAGE = 'MASA cannot take images right now. Attach the image again in a moment.';
 export const isRunning = (record) => ['queued', 'running'].includes(record.status);
@@ -640,7 +640,7 @@ export async function endAllInvestigations() {
  * per-user session cap. A lease known only from storage (after a reload)
  * counts; one that fails to end is skipped. Resolves with the number ended.
  */
-export async function endIdleSessions(exceptConversationId) {
+async function endIdleSessions(exceptConversationId) {
     let ended = 0;
     for (const { id } of sessionManager.listSessions()) {
         if (id === exceptConversationId) continue;

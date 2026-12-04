@@ -11,14 +11,13 @@ const CARD_ID = /^[0-9a-f-]{36}$/i;
 /** MASA joins the facts about a listed item (variant, locale, status…) with this separator. */
 const DETAIL_SEPARATOR = ' · ';
 
-/** One MASA answer in the conversation thread: live job progress, the finding, or the unavailable notice. */
+/** One MASA answer in the conversation thread: live job progress, the finding, or the failure. */
 export class MasChatMasaAnswer extends MasaSessionElement {
     static properties = {
         ...MasaSessionElement.properties,
         recordId: { type: String },
         question: { type: String },
         failure: { type: String },
-        unavailable: { type: Boolean },
         pending: { type: Boolean, reflect: true },
     };
 
@@ -179,7 +178,6 @@ export class MasChatMasaAnswer extends MasaSessionElement {
         this.recordId = null;
         this.question = '';
         this.failure = null;
-        this.unavailable = false;
         this.pending = false;
     }
 
@@ -193,7 +191,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
 
     /** What to call the answer while it is on its way: the submission or a running job. */
     get workingLabel() {
-        if (this.unavailable || this.failure) return null;
+        if (this.failure) return null;
         if (this.record) return isRunning(this.record) ? 'MASA is working on it' : null;
         return this.activeController?.busy ? 'MASA is working on it' : null;
     }
@@ -201,7 +199,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
     /** What the one live region says; it stays in place, so each change of state is announced. */
     get announcement() {
         if (this.workingLabel) return this.workingLabel;
-        if (this.unavailable || this.failure) return '';
+        if (this.failure) return '';
         return this.record?.status ?? '';
     }
 
@@ -269,17 +267,6 @@ export class MasChatMasaAnswer extends MasaSessionElement {
             <slot name="working"></slot>
             ${status ? html`<span class="typing-status">${status}</span>` : nothing} ${action}
         </div>`;
-    }
-
-    /** An answer given while MASA is unavailable says so and offers "Ask MASA again". */
-    get unavailableTemplate() {
-        return html`<p class="placeholder">MASA is unavailable right now.</p>
-            ${this.askAgainTemplate}`;
-    }
-
-    /** Before MASA accepts the job there is no record yet, only the submission in flight. */
-    get submittingTemplate() {
-        return this.workingTemplate();
     }
 
     /** A completed answer is just its finding; every other state says where the job stands. */
@@ -375,13 +362,12 @@ export class MasChatMasaAnswer extends MasaSessionElement {
     }
 
     get bodyTemplate() {
-        if (this.unavailable) return this.unavailableTemplate;
         if (this.failure)
             return html`<p role="alert">${this.failure}</p>
                 ${this.askAgainTemplate}`;
         const record = this.record;
         if (record) return this.renderRecord(record);
-        if (this.activeController?.busy) return this.submittingTemplate;
+        if (this.activeController?.busy) return this.workingTemplate();
         return nothing;
     }
 

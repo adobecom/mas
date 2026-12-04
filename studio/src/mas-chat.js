@@ -56,6 +56,7 @@ import {
 import { typingIndicator } from './mas-chat/typing-indicator.js';
 import {
     isMasaAvailable,
+    MASA_UNAVAILABLE_MESSAGE,
     rememberFailure,
     resetMasaAvailability,
     isUserInputError,
@@ -73,7 +74,6 @@ const FOLLOW_UP_LOADING_LABEL = 'Still working on your request...';
 /** MASA ran out of budget or time, or could not back up an answer: reported as unfinished, not as unavailable. */
 const MASA_UNFINISHED_CODES = ['investigation-budget-exhausted', 'investigation-timeout', 'masa-timeout', 'answer-unavailable'];
 const MASA_UNFINISHED_MESSAGE = "MASA couldn't finish this answer. Ask again with the card ID or the page URL.";
-const MASA_UNAVAILABLE_MESSAGE = 'MASA is unavailable right now.';
 
 /**
  * Intent hints that drive multi-turn guided flows. While one of these is
@@ -1321,7 +1321,6 @@ export class MasChat extends LitElement {
         ];
         asking.add(ask.id);
         try {
-            ask.studioContext = this.studioContext();
             ask.session = getInvestigationSession(ask.conversationId);
             const { context } = buildMasaContext({ page: this.masaPageContext, messages: earlier });
             await this.askMasa({

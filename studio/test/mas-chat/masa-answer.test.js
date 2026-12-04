@@ -216,7 +216,7 @@ describe('MASA answer in the thread', () => {
     });
 
     it('says MASA is unavailable and offers Ask MASA again', async () => {
-        const el = await mountAnswer(makeController(), { unavailable: true });
+        const el = await mountAnswer(makeController(), { failure: 'MASA is unavailable right now.' });
         expect(el.shadowRoot.textContent).to.contain('MASA is unavailable right now.').and.to.contain('Ask MASA again');
     });
 

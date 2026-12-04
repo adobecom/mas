@@ -12,6 +12,7 @@ import { typingIndicator } from './mas-chat/typing-indicator.js';
 import { buildStudioFragmentHref, showToast } from './utils.js';
 import { prepareTextReveal } from './utils/text-reveal.js';
 import Store from './store.js';
+import { MASA_UNAVAILABLE_MESSAGE } from './mas-chat/masa-availability.js';
 
 const assistantAvatar = html`<div class="message-avatar">${masaAvatar}</div>`;
 
@@ -412,7 +413,7 @@ export class MasChatMessage extends LitElement {
         return html`<mas-chat-masa-answer
             .conversationId=${conversationId}
             .question=${question}
-            .unavailable=${true}
+            .failure=${MASA_UNAVAILABLE_MESSAGE}
         ></mas-chat-masa-answer>`;
     }
 

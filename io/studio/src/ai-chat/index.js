@@ -677,7 +677,7 @@ async function main(params) {
             toolOptions = { thinking, tools: buildGuidedTools(), toolChoice: GUIDED_TOOL_CHOICE };
         }
 
-        const maxTokens = isDocumentation ? 2048 : isCardCreation ? 2048 : 1024;
+        const maxTokens = isCardCreation ? 2048 : 1024;
 
         let response = await foundryClient.sendWithContext(
             conversationHistory,

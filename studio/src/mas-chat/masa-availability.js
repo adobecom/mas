@@ -11,6 +11,9 @@ const UNAVAILABLE_CODES = new Set(['connection-unavailable', ...REFUSAL_CODES]);
 
 const USER_INPUT_CODES = new Set(['invalid-question', 'question-too-large', 'invalid-image']);
 
+/** What a chat message says when MASA is unavailable. */
+export const MASA_UNAVAILABLE_MESSAGE = 'MASA is unavailable right now.';
+
 let unavailable = false;
 
 /** True until a remembered MASA failure is seen on this page. */
@@ -25,7 +28,7 @@ export function rememberFailure(error) {
     return true;
 }
 
-/** MASA answered that it takes no questions here: it accepted nothing, so Studio can answer the turn itself. */
+/** MASA answered that it takes no questions here: it accepted nothing, so the turn goes back to Studio. */
 export function isRefusal(error) {
     return REFUSAL_CODES.includes(error.code);
 }
@@ -35,7 +38,7 @@ export function resetMasaAvailability() {
     unavailable = false;
 }
 
-/** Input errors are shown as an editable error and never mark MASA unavailable; any other failure does. */
+/** Input errors are shown as an editable error and never mark MASA unavailable; only the unavailable codes do. */
 export function isUserInputError(error) {
     return USER_INPUT_CODES.has(error.code);
 }

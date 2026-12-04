@@ -307,6 +307,7 @@ export default class StudioPage {
         await expect(this.deleteCardButton).not.toHaveAttribute('disabled');
         await this.deleteCardButton.click();
         await expect(this.confirmationDialog).toBeVisible();
+        await expect(this.confirmationDialog.locator(this.deleteDialog)).not.toHaveAttribute('disabled', { timeout: 30000 });
         const [response] = await Promise.all([
             this.page.waitForResponse(
                 (response) =>

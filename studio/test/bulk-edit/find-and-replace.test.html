@@ -1082,7 +1082,7 @@
                                 await dialog.updateComplete;
                                 const warning = dialog.shadowRoot.querySelector('sp-dialog');
                                 expect(warning.querySelector('[slot="heading"]').textContent).to.include('Revert changes?');
-                                expect(warning.textContent).to.include('The saved history versions will be restored in 3');
+                                expect(warning.textContent).to.include('The project-saved content will be restored in 3');
                                 expect(warning.querySelector('.warning-panel')).to.exist;
                                 expect(warning.querySelectorAll('.warning-fragment').length).to.equal(3);
                                 expect(warning.textContent).to.include('fragments were edited after');

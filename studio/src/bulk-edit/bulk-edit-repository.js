@@ -209,7 +209,7 @@ export async function readBulkEditPublication(project, repository, signal) {
     throw new Error('Bulk Publish did not finish in time. Check the project status before retrying.');
 }
 
-/** Records the selected fragments' latest existing history versions without creating new versions. */
+/** Records existing versions, or current content for unversioned fragments, without creating AEM versions. */
 export async function saveBulkEditFragmentVersions(selectedFragments, repository, signal) {
     const versions = new Map();
     for (const { id, path } of selectedFragments.values()) {
@@ -217,23 +217,54 @@ export async function saveBulkEditFragmentVersions(selectedFragments, repository
         const { items } = await repository.aem.sites.cf.fragments.getVersions(id, { limit: 1, sort: 'created:desc' });
         signal.throwIfAborted();
         const versionId = items[0]?.id;
-        if (!versionId) throw new Error(`Fragment ${id} has no existing history version. The project was not saved.`);
-        versions.set(id, { id, path, versionId });
+        if (versionId) {
+            versions.set(id, { id, path, versionId });
+            continue;
+        }
+        const fragment = await repository.aem.sites.cf.fragments.getById(id, { signal }, { references: null });
+        signal.throwIfAborted();
+        if (fragment.id !== id || fragment.path !== path || !fragment.fields) {
+            throw new Error(`Fragment ${id} could not be verified for Undo. The project was not saved.`);
+        }
+        const { title, description, fields } = fragment;
+        versions.set(id, { id, path, snapshot: structuredClone({ title, description, fields }) });
     }
     return versions;
 }
 
-/** Resolves only the versions recorded when this project was saved, never the latest history entry. */
+/** Resolves only baselines recorded when this project was saved, never the latest history entry. */
 export function getBulkEditUndoTargets(selectedFragments, fragmentVersions) {
     const targets = [];
     for (const { id, path } of selectedFragments.values()) {
         const version = fragmentVersions.get(id);
-        if (!version?.versionId || version.path !== path) {
+        if ((!version?.versionId && !version?.snapshot) || version.path !== path) {
             throw new Error(`Fragment ${id} has no version saved with this project. No fragments were restored.`);
         }
-        targets.push({ id, path, versionId: version.versionId, restored: false });
+        targets.push({
+            id,
+            path,
+            ...(version.versionId ? { versionId: version.versionId } : { snapshot: version.snapshot }),
+            restored: false,
+        });
     }
     return targets;
+}
+
+/** Restores a project-saved baseline using an existing version or the unversioned content snapshot. */
+export async function restoreBulkEditFragment(target, repository, signal) {
+    signal.throwIfAborted();
+    const fragments = repository.aem.sites.cf.fragments;
+    if (target.versionId) {
+        await fragments.restoreVersion(target.id, target.versionId);
+        return;
+    }
+    if (!target.snapshot) throw new Error(`Fragment ${target.id} has no saved Undo snapshot.`);
+    const current = await fragments.getById(target.id, { signal }, { references: null });
+    signal.throwIfAborted();
+    if (current.path !== target.path || current.id !== target.id || !current.etag) {
+        throw new Error(`Fragment ${target.id} could not be verified for Undo. Nothing was restored.`);
+    }
+    await fragments.save({ ...current, ...structuredClone(target.snapshot) }, { refetchEtag: false });
 }
 
 /** Reads fresh fragment metadata to identify edits after the completed Apply job. */
@@ -363,7 +394,7 @@ export function buildBulkEditConfigurationFields({
         { name: 'replaceTerm', type: 'text', values: [replaceText] },
         { name: 'fieldNames', type: 'text', multiple: true, values: [...searchFields] },
         { name: 'fragments', type: 'content-fragment', multiple: true, values: selection.map(({ path }) => path) },
-        // Keep identities, not stale copies of authored fragment content.
+        // Selection stores identities; Undo baselines are persisted separately below.
         {
             name: 'items',
             type: 'text',

@@ -45,6 +45,7 @@ import {
     getBulkEditUndoTargets,
     getBulkEditModifiedFragments,
     saveBulkEditFragmentVersions,
+    restoreBulkEditFragment,
 } from './bulk-edit-repository.js';
 import { SAVE_SVG, DELETE_SVG } from '../bulk-publish/bulk-publish-icons.js';
 import '../bulk-publish/mas-bulk-publish-delete-dialog.js';
@@ -970,7 +971,7 @@ class MasBulkEditEditor extends LitElement {
             this.selectedFragments.size > 0 &&
             [...this.selectedFragments.values()].every(({ id, path }) => {
                 const version = this.fragmentVersions.get(id);
-                return !!version?.versionId && version.path === path;
+                return !!(version?.versionId || version?.snapshot) && version.path === path;
             })
         );
     }
@@ -1202,7 +1203,7 @@ class MasBulkEditEditor extends LitElement {
                 variant: 'warning',
                 content: html`
                     <p class="warning-summary">
-                        The saved history versions will be restored in ${this.selectedFragments.size}
+                        The project-saved content will be restored in ${this.selectedFragments.size}
                         ${this.selectedFragments.size === 1 ? 'fragment' : 'fragments'}. Changes will be applied immediately.
                     </p>
                     ${this.modifiedFragmentsWarning}
@@ -1246,7 +1247,7 @@ class MasBulkEditEditor extends LitElement {
                               <p>
                                   ${this.publishConfirming
                                       ? 'Their newer edits will also be published.'
-                                      : 'Their newer edits will be overwritten by the saved history versions.'}
+                                      : 'Their newer edits will be overwritten by the project-saved content.'}
                               </p>
                           </div>
                       </div>
@@ -1302,7 +1303,12 @@ class MasBulkEditEditor extends LitElement {
             const progress = new Map((execution.undoTargets ?? []).map((target) => [target.id, target]));
             for (const target of targets) {
                 const previous = progress.get(target.id);
-                if (previous?.versionId === target.versionId && previous.path === target.path)
+                if (
+                    previous?.path === target.path &&
+                    (target.versionId
+                        ? previous.versionId === target.versionId
+                        : JSON.stringify(previous.snapshot) === JSON.stringify(target.snapshot))
+                )
                     target.restored = previous.restored;
             }
             signal.throwIfAborted();
@@ -1311,7 +1317,7 @@ class MasBulkEditEditor extends LitElement {
             for (const target of targets) {
                 if (target.restored) continue;
                 signal.throwIfAborted();
-                await this.repository.aem.sites.cf.fragments.restoreVersion(target.id, target.versionId);
+                await restoreBulkEditFragment(target, this.repository, signal);
                 signal.throwIfAborted();
                 const undoTargets = execution.undoTargets.map((item) =>
                     item.id === target.id ? { ...item, restored: true } : item,
@@ -1335,7 +1341,7 @@ class MasBulkEditEditor extends LitElement {
             this.selectedFragments = fragments;
             await this.persistExecution(null);
             showToast(
-                'Selected fragments restored to the versions saved with this project. The project is editable again.',
+                'Selected fragments restored to the baselines saved with this project. The project is editable again.',
                 'positive',
             );
         } catch (error) {
@@ -1369,7 +1375,7 @@ class MasBulkEditEditor extends LitElement {
                 ${this.execution.error ||
                 (phase === 'undoing'
                     ? this.undoing
-                        ? 'Restoring saved history versions. Editing and publishing remain locked until every selected fragment is restored.'
+                        ? 'Restoring project-saved content. Editing and publishing remain locked until every selected fragment is restored.'
                         : 'Undo is incomplete. Use Undo to continue restoring the recorded versions. Editing and publishing remain locked.'
                     : phase === 'applied'
                       ? 'Replacements are saved in authored content, but not published. Publish is now available.'
@@ -1658,9 +1664,9 @@ class MasBulkEditEditor extends LitElement {
                         >
                     </div>
                     <sp-help-text class="replace-help">
-                        Typing only previews changes. Saving records existing history versions for Undo without creating new
-                        versions. Save the project before applying. Apply to preview writes authored content but does not
-                        publish it, and locks this project.
+                        Typing only previews changes. Saving records existing history versions or snapshots unversioned content
+                        for Undo without creating new AEM versions. Save the project before applying. Apply to preview writes
+                        authored content but does not publish it, and locks this project.
                     </sp-help-text>
                 </section>
             </div>

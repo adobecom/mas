@@ -20,6 +20,8 @@ import {
     getBulkEditUndoTargets,
     getBulkEditModifiedFragments,
     saveBulkEditFragmentVersions,
+    restoreBulkEditFragment,
+    buildBulkEditConfigurationFields,
 } from '../../src/bulk-edit/bulk-edit-repository.js';
 
 describe('Bulk Edit API requests', () => {
@@ -178,17 +180,86 @@ describe('Bulk Edit API requests', () => {
         ).to.throw('No fragments were restored');
     });
 
-    it('refuses to save a baseline when a fragment has no existing history version', async () => {
-        const repository = { aem: { sites: { cf: { fragments: { getVersions: sandbox.stub().resolves({ items: [] }) } } } } };
+    it('persists fresh unversioned content through project serialization and restores it with a matching ETag', async () => {
+        const selected = new Map([['unversioned', { id: 'unversioned', path: '/unversioned', title: 'Stale selection' }]]);
+        const original = {
+            id: 'unversioned',
+            path: '/unversioned',
+            title: 'Original',
+            description: 'Metadata',
+            fields: [{ name: 'description', type: 'text', values: ['School offer'] }],
+        };
+        const getById = sandbox.stub().resolves(original);
+        const save = sandbox.stub().resolves();
+        const createVersion = sandbox.stub();
+        const fragments = { getVersions: sandbox.stub().resolves({ items: [] }), getById, save, createVersion };
+        const repository = { aem: { sites: { cf: { fragments } } } };
+        const signal = new AbortController().signal;
+        const versions = await saveBulkEditFragmentVersions(selected, repository, signal);
+        original.fields[0].values[0] = 'Later mutation';
+        const fields = buildBulkEditConfigurationFields({
+            findText: 'School',
+            replaceText: 'Campus',
+            searchFields: ['productDescription'],
+            selectedFragments: selected,
+            fragmentVersions: versions,
+        });
+        const persisted = JSON.parse(fields.find(({ name }) => name === 'items').values[0]);
+        const reopened = new Map(persisted.fragmentVersions.map((baseline) => [baseline.id, baseline]));
+        const [target] = getBulkEditUndoTargets(selected, reopened);
+        expect(target.snapshot.title).to.equal('Original');
+        expect(target.snapshot.fields[0].values).to.deep.equal(['School offer']);
+        getById.resolves({ ...original, title: 'Changed', etag: '"fresh-etag"' });
+        await restoreBulkEditFragment(target, repository, signal);
+        expect(save.firstCall.args).to.deep.equal([
+            { ...original, ...target.snapshot, etag: '"fresh-etag"' },
+            { refetchEtag: false },
+        ]);
+        expect(createVersion.called).to.be.false;
+    });
+
+    it('blocks snapshot restoration if the fragment moved or its current revision is unavailable', async () => {
+        const save = sandbox.stub();
+        const getById = sandbox.stub();
+        const repository = { aem: { sites: { cf: { fragments: { getById, save } } } } };
+        const target = { id: 'fragment', path: '/original', snapshot: { fields: [] } };
+        for (const current of [
+            { id: 'fragment', path: '/moved', etag: '"etag"' },
+            { id: 'fragment', path: '/original' },
+        ]) {
+            getById.resolves(current);
+            try {
+                await restoreBulkEditFragment(target, repository, new AbortController().signal);
+                expect.fail('Expected unverified fragment failure');
+            } catch (error) {
+                expect(error.message).to.include('could not be verified for Undo');
+            }
+        }
+        expect(save.called).to.be.false;
+    });
+
+    it('does not save a snapshot when reading the unversioned fragment fails', async () => {
+        const repository = {
+            aem: {
+                sites: {
+                    cf: {
+                        fragments: {
+                            getVersions: sandbox.stub().resolves({ items: [] }),
+                            getById: sandbox.stub().rejects(new Error('Read failed')),
+                        },
+                    },
+                },
+            },
+        };
         try {
             await saveBulkEditFragmentVersions(
                 new Map([['missing', { id: 'missing', path: '/missing' }]]),
                 repository,
                 new AbortController().signal,
             );
-            expect.fail('Expected missing history version failure');
+            expect.fail('Expected snapshot read failure');
         } catch (error) {
-            expect(error.message).to.include('missing has no existing history version. The project was not saved');
+            expect(error.message).to.equal('Read failed');
         }
     });
 

@@ -220,7 +220,7 @@ describe('mas-bulk-edit-editor', () => {
             await dialog.updateComplete;
             expect(Store.confirmDialogOptions.get().title).to.equal('Revert changes?');
             expect(Store.confirmDialogOptions.get().confirmLabel).to.equal('Revert changes');
-            expect(dialog.shadowRoot.textContent).to.include('The saved history versions will be restored in 1');
+            expect(dialog.shadowRoot.textContent).to.include('The project-saved content will be restored in 1');
             expect(dialog.shadowRoot.textContent).to.include('Changes will be applied immediately.');
             expect(dialog.shadowRoot.textContent).to.include('No fragments were modified after Apply to preview.');
             expect(dialog.shadowRoot.querySelector('.warning-panel')).to.be.null;
@@ -420,25 +420,41 @@ describe('mas-bulk-edit-editor', () => {
             expect(el.canApply).to.be.false;
         });
 
-        it('reports missing history without creating a version or committing the project', async () => {
+        it('saves an unversioned content snapshot without creating an AEM version and enables Apply', async () => {
             const el = await savedApplyEditor();
-            const toast = sinon.stub(Events.toast, 'emit');
             el.repository.aem.sites.cf.fragments.getVersions.resolves({ items: [] });
+            const fragment = {
+                id: 'chosen',
+                path: '/content/dam/mas/acom/en_US/chosen',
+                title: 'Unversioned fragment',
+                fields: [{ name: 'description', values: ['School offer'] }],
+            };
+            el.repository.aem.sites.cf.fragments.getById = sinon.stub().resolves(fragment);
             el.replaceText = 'college';
             await el.updateComplete;
             await el.save();
-            expect(el.repository.saveFragment.called).to.be.false;
+            expect(el.repository.saveFragment.calledOnce).to.be.true;
             expect(el.repository.aem.sites.cf.fragments.createVersion.called).to.be.false;
-            expect(el.fragmentVersions.get('chosen').versionId).to.equal('chosen-saved-version');
-            expect(
-                toast.calledWithMatch({
-                    variant: 'negative',
-                    content:
-                        'Failed to save the project: Fragment chosen has no existing history version. The project was not saved.',
-                }),
-            ).to.be.true;
-            expect(el.hasChanges).to.be.true;
-            expect(el.canApply).to.be.false;
+            expect(el.fragmentVersions.get('chosen').snapshot.fields).to.deep.equal(fragment.fields);
+            expect(el.hasChanges).to.be.false;
+            expect(el.canApply).to.be.true;
+        });
+
+        it('restores an unversioned snapshot without calling version restoration and unlocks the project', async () => {
+            const { el, getById, restoreVersion } = await undoEditor();
+            const snapshot = { title: 'Saved content', fields: [{ name: 'description', values: ['School offer'] }] };
+            const path = '/content/dam/mas/acom/en_US/chosen';
+            el.fragmentVersions = new Map([['chosen', { id: 'chosen', path, snapshot }]]);
+            getById.resolves({ id: 'chosen', path, etag: '"fresh"', fields: [] });
+            const save = sinon.stub().resolves();
+            el.repository.aem.sites.cf.fragments.save = save;
+            await el.undo();
+            expect(save.firstCall.args).to.deep.equal([
+                { id: 'chosen', path, etag: '"fresh"', ...snapshot },
+                { refetchEtag: false },
+            ]);
+            expect(restoreVersion.called).to.be.false;
+            expect(el.editLocked).to.be.false;
         });
 
         it('does not replace the active baseline when project saving fails after history lookup', async () => {

@@ -1407,6 +1407,15 @@ export const SHADOW_CSS = `
         margin: unset;
     }
 
+    /* Accordion: standard pro card with What's included always open. */
+    :host([variant='pro'][size='accordion']) .whats-included-toggle {
+        display: none;
+    }
+
+    :host([variant='pro'][size='accordion']) .features-zone[hidden] {
+        display: flex;
+    }
+
     @media screen and ${TABLET_UP} {
         :host([variant='pro'][size='edu']) {
             flex-direction: row;

@@ -48,7 +48,7 @@ export const PRO_AEM_FRAGMENT_MAPPING = {
     title: { tag: 'h3', slot: 'heading-xs' },
     description: { tag: 'div', slot: 'body-xs' },
     mnemonics: { size: 's' },
-    size: ['wide', 'edu'],
+    size: ['wide', 'edu', 'accordion'],
     prices: { tag: 'p', slot: 'heading-m' },
     promoText: { tag: 'p', slot: 'promo-text' },
     perUnitLabel: { tag: 'span', slot: 'per-unit-label' },
@@ -561,7 +561,7 @@ export class Pro extends VariantLayout {
         const expanded = !this.expanded;
         for (const card of this.#rowCards()) {
             const layout = card.variantLayout;
-            if (!(layout instanceof Pro)) continue;
+            if (!(layout instanceof Pro) || card.size === 'accordion') continue;
             layout.expanded = expanded;
             card._proExpanded = expanded;
             card.requestUpdate();
@@ -799,6 +799,7 @@ export class Pro extends VariantLayout {
 
     renderLayout() {
         const expanded = !!this.expanded;
+        const accordion = this.card.size === 'accordion';
         return html`
             <div class="top-card">
                 <div class="mnemonic">
@@ -841,7 +842,12 @@ export class Pro extends VariantLayout {
                 </footer>
                 ${this.secureLabel}
             </div>
-            ${this.hasWhatsIncluded
+            ${this.hasWhatsIncluded && accordion
+                ? html`<div class="features-zone">
+                      <slot name="whats-included"></slot>
+                  </div>`
+                : nothing}
+            ${this.hasWhatsIncluded && !accordion
                 ? html`
                       <button
                           class="whats-included-toggle"

@@ -68,6 +68,7 @@ test.describe('M@S Studio ACOM Pro card test suite', () => {
             const eduOption = page.getByRole('option', { name: data.size, exact: true });
             await expect(wideOption).toBeVisible();
             await expect(eduOption).toBeVisible();
+            await expect(page.getByRole('option', { name: 'Accordion', exact: true })).toBeVisible();
             await editor.selectPickerOption(editor.size, data.size);
             await expect(editor.size).toHaveAttribute('value', data.size.toLowerCase());
         });

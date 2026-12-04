@@ -125,11 +125,11 @@ describe('merch-card-editor pro appearance mapping', () => {
         });
     });
 
-    it('exposes wide and edu through the existing size field', () => {
-        expect(mapping.size).to.deep.equal(['wide', 'edu']);
+    it('exposes wide, edu and accordion through the existing size field', () => {
+        expect(mapping.size).to.deep.equal(['wide', 'edu', 'accordion']);
     });
 
-    it('renders only Light and Dark for Theme and Default, Wide, and Edu for Size', async () => {
+    it('renders only Light and Dark for Theme and Default, Wide, Edu, and Accordion for Size', async () => {
         const { editor } = makeAppearanceEditor();
         await finishRendering(editor);
 
@@ -144,11 +144,13 @@ describe('merch-card-editor pro appearance mapping', () => {
             'Default',
             'wide',
             'edu',
+            'accordion',
         ]);
         expect([...sizePicker.querySelectorAll('sp-menu-item')].map((item) => item.textContent.trim())).to.deep.equal([
             'Default',
             'Wide',
             'Edu',
+            'Accordion',
         ]);
     });
 
@@ -170,6 +172,10 @@ describe('merch-card-editor pro appearance mapping', () => {
         sizePicker.value = 'edu';
         sizePicker.dispatchEvent(new Event('change'));
         expect(store.get().getFieldValue('size')).to.equal('edu');
+
+        sizePicker.value = 'accordion';
+        sizePicker.dispatchEvent(new Event('change'));
+        expect(store.get().getFieldValue('size')).to.equal('accordion');
     });
 
     it('displays an unknown stored theme value without masking it as Light', async () => {

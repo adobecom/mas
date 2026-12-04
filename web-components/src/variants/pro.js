@@ -48,7 +48,7 @@ export const PRO_AEM_FRAGMENT_MAPPING = {
     title: { tag: 'h3', slot: 'heading-xs' },
     description: { tag: 'div', slot: 'body-xs' },
     mnemonics: { size: 's' },
-    size: ['wide', 'edu'],
+    size: ['wide', 'edu', 'accordion'],
     prices: { tag: 'p', slot: 'heading-m' },
     promoText: { tag: 'p', slot: 'promo-text' },
     perUnitLabel: { tag: 'span', slot: 'per-unit-label' },

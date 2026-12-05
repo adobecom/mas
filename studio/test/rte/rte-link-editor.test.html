@@ -250,6 +250,29 @@
                         expect(detail.analyticsId).to.equal('learn-more');
                     });
 
+                    it('lists the check-eligibility option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        const option = linkEditor.linkAnalyticsIdElement.querySelector(
+                            'sp-menu-item[value="check-eligibility"]',
+                        );
+                        expect(option).to.exist;
+                        expect(option.textContent.trim()).to.equal('check-eligibility');
+                    });
+
+                    it('saves the check-eligibility option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        await pickAnalyticsId(linkEditor, 'check-eligibility');
+                        setTimeout(() => saveButton(linkEditor).click());
+                        const { detail } = await oneEvent(linkEditor, 'save');
+                        expect(detail.analyticsId).to.equal('check-eligibility');
+                    });
+
+                    it('shows check-eligibility selected for an existing link', async function () {
+                        const linkEditor = await createFromTemplate('checkEligibilityId', this.test.title);
+                        expect(linkEditor.linkAnalyticsIdElement.value).to.equal('check-eligibility');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                    });
+
                     it('prefills the analytics ID from the link text', async function () {
                         const linkEditor = await createFromTemplate('freeTrialText', this.test.title);
                         expect(linkEditor.analyticsId).to.equal('free-trial');
@@ -400,6 +423,14 @@
 
         <template id="freeTrialTextWithId">
             <rte-link-editor text="Free trial" data-analytics-id="see-terms"></rte-link-editor>
+        </template>
+
+        <template id="checkEligibilityId">
+            <rte-link-editor
+                href="https://www.adobe.com"
+                text="link text"
+                data-analytics-id="check-eligibility"
+            ></rte-link-editor>
         </template>
 
         <template id="nonEnglishText">

@@ -124,6 +124,12 @@ runTests(async () => {
             expect(Store.placeholders.search.get()).to.equal('test');
         });
 
+        it('should show the search placeholder text', async function () {
+            const searchInput = element.shadowRoot.querySelector('sp-search');
+
+            expect(searchInput.getAttribute('placeholder')).to.equal('Search placeholders by key or value');
+        });
+
         // Save placeholder use case: open creation modal
         it('should open creation modal when Create New Placeholder is clicked', async function () {
             expect(element.shadowRoot.querySelector('mas-placeholders-creation-modal')).to.not.exist;

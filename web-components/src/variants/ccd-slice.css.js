@@ -42,7 +42,7 @@ export const SHADOW_CSS = `
         width: 100%;
         max-height: 154px;
         height: 154px;
-        border-radius: 4px;
+        border-radius: 8px;
         display: flex;
         flex-flow: wrap;
     }

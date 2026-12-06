@@ -121,6 +121,7 @@ describe('merch-card-editor pro appearance mapping', () => {
             specialValues: {
                 Light: 'light',
                 Dark: 'dark',
+                Teal: 'teal',
             },
         });
     });
@@ -129,7 +130,7 @@ describe('merch-card-editor pro appearance mapping', () => {
         expect(mapping.size).to.deep.equal(['wide', 'edu']);
     });
 
-    it('renders only Light and Dark for Theme and Default, Wide, and Edu for Size', async () => {
+    it('renders Light, Dark, and Teal for Theme and Default, Wide, and Edu for Size', async () => {
         const { editor } = makeAppearanceEditor();
         await finishRendering(editor);
 
@@ -139,7 +140,11 @@ describe('merch-card-editor pro appearance mapping', () => {
 
         expect(themeGroup.querySelector('sp-field-label').textContent.trim()).to.equal('Theme');
         expect(themePicker.value).to.equal('Light');
-        expect([...themePicker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal(['Light', 'Dark']);
+        expect([...themePicker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal([
+            'Light',
+            'Dark',
+            'Teal',
+        ]);
         expect([...sizePicker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal([
             'Default',
             'wide',
@@ -160,6 +165,10 @@ describe('merch-card-editor pro appearance mapping', () => {
         themePicker.value = 'Dark';
         themePicker.dispatchEvent(new Event('change'));
         expect(store.get().getFieldValue('backgroundColor')).to.equal('dark');
+
+        themePicker.value = 'Teal';
+        themePicker.dispatchEvent(new Event('change'));
+        expect(store.get().getFieldValue('backgroundColor')).to.equal('teal');
 
         themePicker.value = 'Light';
         themePicker.dispatchEvent(new Event('change'));

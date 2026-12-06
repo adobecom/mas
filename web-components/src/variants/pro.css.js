@@ -920,6 +920,15 @@ export const SHADOW_CSS = `
         --consonant-merch-card-pro-control-hover-bg: #ffffff14;
     }
 
+    /* teal theme (MWPW-218397) — light surface, text tokens stay black */
+    :host([variant='pro'][background-color='teal']) {
+        --consonant-merch-card-pro-bg-default: #98ccd1;
+        --consonant-merch-card-pro-bg-subtle: #98ccd1;
+        --consonant-merch-card-pro-frame-bg: #98ccd1;
+        --consonant-merch-card-pro-control-bg: #fff;
+        --consonant-merch-card-pro-control-hover-bg: #f8f8f8;
+    }
+
     :host([variant='pro']) .top-card {
         background: var(--consonant-merch-card-pro-bg-default, #fff);
         border-radius: 12px;

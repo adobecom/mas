@@ -5,6 +5,18 @@ import { build, transform } from 'esbuild';
 
 const outfolder = './dist';
 const commerceEntry = resolve('./src/commerce.js');
+// Keep web-components/src/templates/README.md in sync.
+const TEMPLATE_BUNDLES = [
+    'dc',
+    'catalog',
+    'cc',
+    'firefly',
+    'express',
+    'ah',
+    'ccd',
+    'bc',
+    'aup',
+];
 
 // Note: minifyIdentifiers can differ between macOS arm64 and Linux x64.
 // Always run this build on Linux (ubuntu-latest) before committing dist files.
@@ -51,6 +63,18 @@ await build({
 Promise.all([
     build({
         ...defaults,
+        entryPoints: TEMPLATE_BUNDLES.map(
+            (name) => `./src/templates/${name}.js`,
+        ),
+        outdir: `${outfolder}/templates`,
+        plugins: [
+            minifyCss(),
+            rewriteImportsToLibsFolder('../lit-all.min.js'),
+            externalCommerce('../commerce.js'),
+        ],
+    }),
+    build({
+        ...defaults,
         stdin: { contents: '' },
         inject: ['./src/merch-offer.js', './src/merch-offer-select.js'],
         plugins: [minifyCss(), rewriteImportsToLibsFolder()],
@@ -73,19 +97,7 @@ Promise.all([
         entryPoints: ['./src/mas-field.js'],
         outfile: `${outfolder}/mas-field.js`,
     }),
-    buildLitComponent('merch-card', [
-        {
-            name: 'external-commerce',
-            setup(build) {
-                build.onResolve({ filter: /commerce\.js$/ }, (args) => {
-                    if (resolve(args.resolveDir, args.path) === commerceEntry) {
-                        return { path: './commerce.js', external: true };
-                    }
-                    return undefined;
-                });
-            },
-        },
-    ]),
+    buildLitComponent('merch-card', [externalCommerce()]),
     buildLitComponent('merch-card-collection'),
     buildLitComponent('merch-icon'),
     buildLitComponent('merch-quantity-select'),
@@ -114,13 +126,27 @@ async function buildLitComponent(name, plugins = []) {
     }
 }
 
-function rewriteImportsToLibsFolder() {
+function externalCommerce(commercePath = './commerce.js') {
+    return {
+        name: 'external-commerce',
+        setup(build) {
+            build.onResolve({ filter: /commerce\.js$/ }, (args) => {
+                if (resolve(args.resolveDir, args.path) === commerceEntry) {
+                    return { path: commercePath, external: true };
+                }
+                return undefined;
+            });
+        },
+    };
+}
+
+function rewriteImportsToLibsFolder(litPath = './lit-all.min.js') {
     return {
         name: 'rewrite-imports-to-libs-folder',
         setup(build) {
             build.onResolve({ filter: /^lit(\/.*)?$/ }, () => {
                 return {
-                    path: './lit-all.min.js',
+                    path: litPath,
                     external: true,
                 };
             });

@@ -68,6 +68,21 @@ const CARD_ARRANGEMENT_PROPERTIES = [
     'types',
 ];
 
+/**
+ * Template names the collection's cards render with. Unlike normalizeVariant(),
+ * this keeps `pro` distinct from `plans` so pro collections do not wait for a
+ * plans template that their bundle omits. Skips empty variation variants.
+ */
+export function getCardTemplateNames(cards) {
+    const names = cards
+        .map(({ fields }) =>
+            // TODO(MWPW-200587): remove after content migration
+            fields?.variant === 'bizpro' ? 'pro' : fields?.variant,
+        )
+        .filter(Boolean);
+    return [...new Set(names)];
+}
+
 const categoryFilter = (elements, { filter }) =>
     elements.filter(
         (element) =>
@@ -590,6 +605,17 @@ export class MerchCardCollection extends LitElement {
             }
 
             const { cards, hierarchy } = this.data;
+
+            const missing = getCardTemplateNames(cards).filter(
+                (name) => !this.#merchCardElement?.getTemplate?.(name),
+            );
+            if (missing.length && this.#merchCardElement?.whenTemplate) {
+                await Promise.allSettled(
+                    missing.map((name) =>
+                        this.#merchCardElement.whenTemplate(name),
+                    ),
+                );
+            }
 
             const rootDefaultChild =
                 hierarchy.length === 0 && event.detail.fields?.defaultchild

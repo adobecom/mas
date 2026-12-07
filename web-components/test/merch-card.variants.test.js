@@ -1,5 +1,5 @@
-// MWPW-194513 regression: dist/merch-card.js (loaded by Milo's
-// merch-card-autoblock without mas.js) must register the fries variant.
+// Standalone src/merch-card.js (loaded by Milo without mas.js) registers only
+// the headless family; non-headless templates are registered by templates/<bundle>.js.
 // Importing only ../src/merch-card.js below is intentional.
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
@@ -12,6 +12,10 @@ import {
     TEMPLATE_LOAD_TIMEOUT,
 } from '../src/constants.js';
 import { VariantLayout } from '../src/variants/variant-layout.js';
+import { HEADLESS_AEM_FRAGMENT_MAPPING } from '../src/variants/headless.js';
+import { MARQUEE_AEM_FRAGMENT_MAPPING } from '../src/variants/marquee.js';
+import { FAQ_AEM_FRAGMENT_MAPPING } from '../src/variants/faq.js';
+import { BANNER_BLADE_AEM_FRAGMENT_MAPPING } from '../src/variants/banner-blade.js';
 import { FRIES_AEM_FRAGMENT_MAPPING } from '../src/variants/fries.js';
 import { IMAGE_AEM_FRAGMENT_MAPPING } from '../src/variants/image.js';
 import { PRODUCT_C2_AEM_FRAGMENT_MAPPING } from '../src/variants/product-c2.js';
@@ -27,37 +31,46 @@ describe('merch-card variants registry (leaf bundle)', () => {
         expect(MerchCard.whenTemplate).to.be.a('function');
     });
 
-    it('registers fries via core variants', () => {
-        expect(MerchCard.getFragmentMapping('fries')).to.equal(
-            FRIES_AEM_FRAGMENT_MAPPING,
+    it('registers only the headless family in standalone merch-card.js', () => {
+        expect(MerchCard.getFragmentMapping('headless')).to.equal(
+            HEADLESS_AEM_FRAGMENT_MAPPING,
         );
-    });
-
-    it('registers product-c2 via core variants', () => {
-        expect(MerchCard.getFragmentMapping('product-c2')).to.equal(
-            PRODUCT_C2_AEM_FRAGMENT_MAPPING,
+        expect(MerchCard.getFragmentMapping('marquee')).to.equal(
+            MARQUEE_AEM_FRAGMENT_MAPPING,
         );
-    });
-
-    it('registers image with its fragment mapping and shadow style', () => {
-        expect(MerchCard.getFragmentMapping('image')).to.equal(
-            IMAGE_AEM_FRAGMENT_MAPPING,
+        expect(MerchCard.getFragmentMapping('faq')).to.equal(
+            FAQ_AEM_FRAGMENT_MAPPING,
         );
-        expect(getTemplate('image')?.style).to.be.a('string').and.not.be.empty;
+        expect(MerchCard.getFragmentMapping('banner-blade')).to.equal(
+            BANNER_BLADE_AEM_FRAGMENT_MAPPING,
+        );
+        for (const name of ['headless', 'marquee', 'faq', 'banner-blade']) {
+            expect(getTemplate(name)?.style, name).to.be.a('string').and.not.be
+                .empty;
+        }
+        for (const name of [
+            'plans',
+            'catalog',
+            'pro',
+            'fries',
+            'product-c2',
+            'image',
+            'simplified-pricing-express',
+        ]) {
+            expect(getTemplate(name), name).to.be.undefined;
+        }
     });
 
-    it('registers plans and catalog (sanity)', () => {
-        expect(MerchCard.getFragmentMapping('plans')).to.exist;
-        expect(MerchCard.getFragmentMapping('catalog')).to.exist;
-    });
-
-    it('tolerates Phase 1 dual registration from surface template bundles without replacing classes or duplicating CSS', async () => {
-        const proBefore = getTemplate('pro');
-        const catalogBefore = getTemplate('catalog');
+    it('registers non-headless templates via surface bundles without replacing overlapping classes or duplicating CSS', async () => {
         const stylesBefore = document.head.querySelectorAll('style').length;
 
+        await import('../src/templates/dc.js');
+        const proFromDc = getTemplate('pro');
+        const compareFromDc = getTemplate('compare-chart-column');
+        expect(proFromDc).to.exist;
+        expect(compareFromDc).to.exist;
+
         await Promise.all([
-            import('../src/templates/dc.js'),
             import('../src/templates/catalog.js'),
             import('../src/templates/cc.js'),
             import('../src/templates/firefly.js'),
@@ -68,8 +81,20 @@ describe('merch-card variants registry (leaf bundle)', () => {
             import('../src/templates/aup.js'),
         ]);
 
-        expect(getTemplate('pro')).to.equal(proBefore);
-        expect(getTemplate('catalog')).to.equal(catalogBefore);
+        expect(MerchCard.getFragmentMapping('fries')).to.equal(
+            FRIES_AEM_FRAGMENT_MAPPING,
+        );
+        expect(MerchCard.getFragmentMapping('product-c2')).to.equal(
+            PRODUCT_C2_AEM_FRAGMENT_MAPPING,
+        );
+        expect(MerchCard.getFragmentMapping('image')).to.equal(
+            IMAGE_AEM_FRAGMENT_MAPPING,
+        );
+        expect(getTemplate('image')?.style).to.be.a('string').and.not.be.empty;
+        expect(MerchCard.getFragmentMapping('plans')).to.exist;
+        expect(MerchCard.getFragmentMapping('catalog')).to.exist;
+        expect(getTemplate('pro')).to.equal(proFromDc);
+        expect(getTemplate('compare-chart-column')).to.equal(compareFromDc);
         expect(document.head.querySelectorAll('style').length).to.equal(
             stylesBefore,
         );

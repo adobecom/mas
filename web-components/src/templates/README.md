@@ -27,23 +27,18 @@ preloads/loads `templates/<bundle>.js` in parallel with `merch-card.js`.
 - Template bundles can execute either before or after `merch-card.js` (`register.js` registers synchronously when
   `merch-card` is already defined, or via `customElements.whenDefined('merch-card')` otherwise).
 - Registration is idempotent (first registration of a name wins) and page CSS is deduplicated per document, so multiple
-  bundles containing the same template or Phase 1 dual registration with `merch-card.js` produce no errors or duplicate
-  stylesheets.
+  bundles containing the same template produce no errors or duplicate stylesheets.
 - `MerchCard.whenTemplate` is the static capability signal (`typeof customElements.get('merch-card')?.whenTemplate === 'function'`)
   indicating template-bundle support. Cards, hydration, and collections wait for templates via `whenTemplate(name)`. A
   template that is never registered rejects after `TEMPLATE_LOAD_TIMEOUT` (5 seconds foreground time) with a diagnostic
   naming the template and current pathname.
 
-### Rollout status
+### Standalone vs monolithic bundles
 
-- **Phase 1 (MWPW-215945, additive):** `dist/templates/*.js` and the registry are published while standalone
-  `dist/merch-card.js` still registers all core templates so existing pages keep working with zero 404s before Milo
-  deploys.
-- **Phase 2 (MWPW-218231, Milo):** Milo preloads and loads the matching `templates/<bundle>.js` in parallel with
-  `merch-card.js`.
-- **Phase 3 (MWPW-218232, MAS):** Non-headless templates are removed from standalone `dist/merch-card.js` (keeping the
-  headless family: `headless`, `marquee`, `faq`, `banner-blade`). Monolithic `dist/mas.js` (Studio, CCD, Adobe Home,
-  Brand Concierge, Commerce) continues including every template.
+- Standalone `dist/merch-card.js` registers only the headless family (`headless`, `marquee`, `faq`, `banner-blade`);
+  non-headless templates are loaded on demand via `dist/templates/<bundle>.js` by Milo (`MWPW-218231`).
+- Monolithic `dist/mas.js` (Studio, CCD, Adobe Home, Brand Concierge, Commerce) continues registering all 30 templates
+  (the 26 core templates in `src/variants/variants.js` plus the 4 CCD/Adobe Home templates).
 
 ## Bundles
 

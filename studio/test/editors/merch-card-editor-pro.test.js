@@ -5,6 +5,7 @@ import { Fragment } from '../../src/aem/fragment.js';
 import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
 import { VARIANT_NAMES } from '../../src/editors/variant-picker.js';
 import '../../../web-components/src/merch-card.js';
+import '../../../web-components/src/variants/variants.js';
 import { getFragmentMapping } from '../../src/utils.js';
 
 /**

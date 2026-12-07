@@ -10,7 +10,17 @@ import {
     whenTemplate,
     getFragmentMapping,
     getCollectionOptions,
-} from './variants/variants.js';
+} from './template-registry.js';
+import {
+    Headless,
+    HEADLESS_AEM_FRAGMENT_MAPPING,
+} from './variants/headless.js';
+import { Marquee, MARQUEE_AEM_FRAGMENT_MAPPING } from './variants/marquee.js';
+import { Faq, FAQ_AEM_FRAGMENT_MAPPING } from './variants/faq.js';
+import {
+    BannerBlade,
+    BANNER_BLADE_AEM_FRAGMENT_MAPPING,
+} from './variants/banner-blade.js';
 
 import { CSS as GLOBAL_CSS } from './global.css.js';
 import './merch-badge.js';
@@ -52,6 +62,27 @@ import {
 const globalStyles = document.createElement('style');
 globalStyles.innerHTML = GLOBAL_CSS;
 document.head.appendChild(globalStyles);
+
+// Headless-family templates stay in standalone merch-card.js because global nav uses them across adobe.com.
+registerVariant(
+    'headless',
+    Headless,
+    HEADLESS_AEM_FRAGMENT_MAPPING,
+    Headless.variantStyle,
+);
+registerVariant(
+    'marquee',
+    Marquee,
+    MARQUEE_AEM_FRAGMENT_MAPPING,
+    Marquee.variantStyle,
+);
+registerVariant('faq', Faq, FAQ_AEM_FRAGMENT_MAPPING, Faq.variantStyle);
+registerVariant(
+    'banner-blade',
+    BannerBlade,
+    BANNER_BLADE_AEM_FRAGMENT_MAPPING,
+    BannerBlade.variantStyle,
+);
 
 const MERCH_CARD = 'merch-card';
 

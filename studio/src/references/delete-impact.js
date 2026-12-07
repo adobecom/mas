@@ -132,7 +132,11 @@ async function resolveReferrerGroup(aem, group, fragmentTokens, openLocale, dead
             const fragment = await deadline((controller) =>
                 aem.sites.cf.fragments.getByPath(reference.path, { references: 'none', signal: controller.signal }),
             );
-            Object.assign(reference, { id: fragment.id, title: fragment.title ?? reference.title });
+            Object.assign(reference, {
+                id: fragment.id,
+                title: fragment.title ?? reference.title,
+                fields: fragment.fields ?? reference.fields,
+            });
             model = fragment.model ?? model;
         } catch (error) {
             if (error.status !== 404) failure = error;

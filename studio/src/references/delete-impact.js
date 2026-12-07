@@ -267,7 +267,8 @@ async function lookUpVariation(aem, path, knownReference, deadline) {
  * Lists the promotion projects the fragment and the promo variations deleted with it belong to.
  * `referencedBy` never returns them: a project's `fragments` field holds the default card, so the
  * fragment's `mas:promotion/` tag, or the promotions folder of a deleted promo variation, is the only
- * link. A failed lookup is reported rather than thrown, so it does not discard the references found.
+ * link. Stale promotion lists are revalidated before use. A failed lookup is reported rather than
+ * thrown, so it does not discard the references found.
  *
  * @returns {Promise<{ referrers: Array<{ item: Object, via?: string }>, failed: boolean }>}
  */
@@ -282,7 +283,9 @@ async function findPromotionProjects(repository, fragment, variationsToDelete, d
         promotionTags,
         () =>
             deadline(() =>
-                promotionsRepository.getPromotionProjectsForProbe(() => repository.loadPromotions({ rethrow: true })),
+                promotionsRepository.getPromotionProjectsForProbe(() => repository.loadPromotions({ rethrow: true }), {
+                    fresh: true,
+                }),
             ),
         { signal },
     );

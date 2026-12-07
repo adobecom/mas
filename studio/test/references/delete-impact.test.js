@@ -1,6 +1,7 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, PROMOTION_MODEL_PATH } from '../../src/constants.js';
+import { PROMOTIONS_LIST_MAX_AGE } from '../../src/promotions/promotions-repository.js';
 import { loadDeleteImpact, withDeadline } from '../../src/references/delete-impact.js';
 import Store from '../../src/store.js';
 
@@ -595,11 +596,13 @@ describe('loadDeleteImpact', () => {
             sandbox.stub().callsFake(async () => {
                 Store.promotions.list.data.set([{ get: () => project }]);
                 Store.promotions.list.data.setMeta('listFetched', true);
+                Store.promotions.list.data.setMeta('fetchedAt', Date.now());
             });
 
         afterEach(() => {
             Store.promotions.list.data.set([]);
             Store.promotions.list.data.removeMeta('listFetched');
+            Store.promotions.list.data.removeMeta('fetchedAt');
         });
 
         it('lists the promotion project the variation is tagged with', async () => {
@@ -629,6 +632,36 @@ describe('loadDeleteImpact', () => {
         });
 
         it('reports a failed promotion lookup without discarding the references', async () => {
+            byId['card-id'] = [collection('en_US', 'plans')];
+
+            const impact = await loadPromoVariation(sandbox.stub().rejects(new Error('500')));
+
+            expect(impact.promotionLookupFailed).to.be.true;
+            expect(bucket(impact, 'promoProjects')).to.be.undefined;
+            expect(bucket(impact, 'collections').rows).to.have.lengthOf(1);
+        });
+
+        it('awaits revalidation of a stale promotion list before reporting impact', async () => {
+            Store.promotions.list.data.set([]);
+            Store.promotions.list.data.setMeta('listFetched', true);
+            Store.promotions.list.data.setMeta('fetchedAt', Date.now() - PROMOTIONS_LIST_MAX_AGE - 1);
+            const refresh = stubLoadPromotions();
+            const loadPromotions = sandbox.stub().callsFake(async () => {
+                await Promise.resolve();
+                await refresh();
+            });
+
+            const impact = await loadPromoVariation(loadPromotions);
+
+            expect(loadPromotions.calledOnceWithExactly({ rethrow: true })).to.be.true;
+            expect(bucket(impact, 'promoProjects').rows[0].link).to.include('promotionId=bf-id');
+            expect(impact.promotionLookupFailed).to.be.false;
+        });
+
+        it('reports failed revalidation instead of returning a stale promotion list', async () => {
+            Store.promotions.list.data.set([{ get: () => project }]);
+            Store.promotions.list.data.setMeta('listFetched', true);
+            Store.promotions.list.data.setMeta('fetchedAt', Date.now() - PROMOTIONS_LIST_MAX_AGE - 1);
             byId['card-id'] = [collection('en_US', 'plans')];
 
             const impact = await loadPromoVariation(sandbox.stub().rejects(new Error('500')));

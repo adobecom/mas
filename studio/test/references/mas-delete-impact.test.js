@@ -97,11 +97,22 @@ describe('mas-delete-impact', () => {
             });
 
             expect(text(el, '.impact-summary')).to.equal(
-                "This deletes the card and 1 variation, and removes them from 2 collections. This can't be undone.",
+                "This deletes the card and 1 variation, and affects 2 collections. Direct references are removed. References to deleted variations may remain broken. This can't be undone.",
             );
             const counts = [...el.shadowRoot.querySelectorAll('.impact-summary strong')].map((s) => s.textContent.trim());
             expect(counts).to.deep.equal(['1 variation', '2 collections']);
             expect(enabledTabs(el)).to.deep.equal(['variations', 'collections']);
+        });
+
+        it('warns that references only to cascaded variations may remain broken', async () => {
+            const el = await mount({
+                variationsToDelete: [EN_CA_PATH],
+                value: impact([{ key: 'collections', label: 'Collections', rows: [row('a', { via: [EN_CA_PATH] })] }]),
+            });
+
+            expect(text(el, '.impact-summary')).to.equal(
+                "This deletes the card and 1 variation, and affects 1 collection. Direct references are removed. References to deleted variations may remain broken. This can't be undone.",
+            );
         });
 
         it('lists only the variations when no Studio item uses them', async () => {

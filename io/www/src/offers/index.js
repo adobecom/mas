@@ -2,7 +2,7 @@ import stateLib from '@adobe/aio-lib-state';
 import { createHash } from 'crypto';
 import zlib from 'zlib';
 import { fetch, getFromState, getJsonFromState, VALID_PARAMETER_VALUE_REGEX } from '../fragment/utils/common.js';
-import { loadConfiguration, validateApiKey } from '../fragment/utils/configuration.js';
+import { loadConfiguration, validateApiKey, withoutConfiguration } from '../fragment/utils/configuration.js';
 import { log, logError } from '../fragment/utils/log.js';
 import { MAS_ROOT, odinFolder } from '../fragment/utils/paths.js';
 import { createSwrCache } from '../fragment/utils/swr-cache.js';
@@ -241,7 +241,7 @@ async function readProductArrangementBaselines(context, locale, productArrangeme
  */
 async function serve(params) {
     // offers have no preview: `preview` would move offersCache to localStorage
-    const context = { ...(await loadConfiguration(params, Date.now())), preview: false };
+    const context = { ...(await loadConfiguration(withoutConfiguration(params), Date.now())), preview: false };
     const validation = validateApiKey(context);
     if (validation.statusCode !== 200) return webResponse(validation.statusCode, { message: validation.message });
     const { locale, pa } = context;

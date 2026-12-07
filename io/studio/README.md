@@ -58,6 +58,12 @@ Ask a colleague for secret values and add them to your `.env` file:
 
 With these steps, your local `.aio` and `.env` are ready for local dev. To make them available to CI/CD, store them in Vault — see **Seed your Vault secrets** below.
 
+## Bulk Publish reference publication
+
+`POST /bulk-publish` accepts an optional `publishReferences` boolean, defaulting to `true` for existing manual workflows. Promotion-driven requests set it to `false` so AEM receives an empty `filterReferencesByStatus` list. This does not change `includeCards` or `includeVariations`, which control target expansion and snapshots.
+
+Deploy both the `bulk-publish` dispatcher and `bulk-publish-worker` to the workspace configured by Studio's `io-base-url` before validating the promotion flow. An older dispatcher or worker does not honor the new flag. Index replication behavior is unchanged.
+
 ## Bulk Publish access for test identities
 
 Studio resolves Bulk Publish access for `@adobetest.com` identities through `GET /bulk-publish-access` instead of LDAP membership. Other identities and all other tools retain their existing LDAP authorization.
@@ -76,6 +82,7 @@ Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets
 - auto-deploy the I/O studio actions to the personal I/O runtime workspace of the person who opened the PR (`github.event.pull_request.user.login`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path
 - run a health-check against the deployed workspace
 - on merge, auto-deploy to stage (with health-check) then prod, reading each environment's secrets from its own Vault path
+- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A PR deploy reports the PR branch and head commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
 
 There is no QA fallback: if your personal Vault path is missing, the PR run fails at preflight.
 
@@ -189,6 +196,8 @@ If you need to force re-deploy:
 - `aio app deploy --force-deploy --no-publish`
   To deploy specific action
 - `aio app deploy --force-deploy -a ost-products-read`
+
+After deploying history actions, run `node scripts/history-migration.mjs --apply --namespace <configured-runtime-namespace>` from `io/studio` to retire legacy cleanup and migrate entries.
 
 ## Config
 

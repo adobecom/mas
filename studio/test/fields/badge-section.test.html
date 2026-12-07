@@ -1,6 +1,7 @@
 <!doctype html>
 <html>
     <head>
+        <link rel="stylesheet" href="../../style.css" />
         <script>
             window.__swc = { warn: () => {} };
         </script>
@@ -374,6 +375,25 @@
                         expect(values).to.include('Default');
                         expect(values).to.include('Transparent');
                         expect(picker.querySelectorAll('.color-swatch').length).to.equal(BADGE_COLORS.length);
+                    });
+
+                    it('resolves swatches for variant-only colours before any card CSS loads', async () => {
+                        const colors = [
+                            'fuchsia',
+                            'spectrum-yellow-300-special-offers',
+                            'spectrum-green-900-special-offers',
+                            'spectrum-gray-300-special-offers',
+                        ];
+                        const el = await mount(
+                            html`<badge-section show-colors .value=${'Badge'} .colors=${colors}></badge-section>`,
+                        );
+                        await el.updateComplete;
+
+                        const swatches = [...el.querySelectorAll('.color-swatch')];
+                        expect(swatches.length).to.equal(colors.length);
+                        for (const swatch of swatches) {
+                            expect(getComputedStyle(swatch).getPropertyValue('--swatch-bg').trim()).to.match(/^#[0-9a-f]{6}$/);
+                        }
                     });
 
                     it('does not show a status indicator when nothing is inherited', async () => {

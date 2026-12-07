@@ -93,7 +93,6 @@ async function createSnapshot({
 }) {
     const timestamp = Date.now();
     const snapshotId = `snap-${projectId}-${timestamp}`;
-    const label = `Pre-publish - ${projectTitle}`;
     const visited = new Set(paths);
 
     logger.info(JSON.stringify({ event: 'snapshot-start', projectId, count: paths.length, includeCards, includeVariations }));

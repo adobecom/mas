@@ -1,6 +1,12 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { Router, promoHashIsSearchSync, translationHashIsSearchSync, orderHashParamEntries } from '../src/router.js';
+import {
+    Router,
+    promoHashIsSearchSync,
+    translationHashIsSearchSync,
+    baselineCardsHashIsLandscapeSync,
+    orderHashParamEntries,
+} from '../src/router.js';
 import Store from '../src/store.js';
 import { PAGE_NAMES, COLLECTION_MODEL_PATH, COMPARE_CHART_FIELD } from '../src/constants.js';
 import { FragmentStore } from '../src/reactivity/fragment-store.js';
@@ -976,6 +982,42 @@ describe('Router', () => {
         });
     });
 
+    describe('hashchange discard cancellation', () => {
+        it('skips the prompt for the restored hash and prompts again on the next hashchange', async () => {
+            const listeners = {};
+            sandbox.stub(window, 'addEventListener').callsFake((type, listener) => {
+                listeners[type] = listener;
+            });
+            mockLocation.hash = '#page=content&path=acom';
+            router.start();
+            const originalHash = router.previousHash;
+            const promptDiscardChanges = sandbox.stub();
+            promptDiscardChanges.onFirstCall().resolves(false);
+            promptDiscardChanges.onSecondCall().resolves(true);
+            sandbox
+                .stub(router, 'getActiveEditor')
+                .returns({ editor: { promptDiscardChanges }, shouldCheckUnsavedChanges: true });
+
+            mockLocation.hash = '#page=content&path=nala';
+            const preventDefault = sandbox.stub();
+            await listeners.hashchange({ preventDefault });
+
+            expect(preventDefault.calledOnce).to.be.true;
+            expect(mockLocation.hash).to.equal(originalHash);
+
+            await listeners.hashchange({ preventDefault: () => {} });
+
+            expect(promptDiscardChanges.calledOnce).to.be.true;
+            expect(Store.search.get().path).to.equal('acom');
+
+            mockLocation.hash = '#page=content&path=sandbox';
+            await listeners.hashchange({ preventDefault: () => {} });
+
+            expect(promptDiscardChanges.calledTwice).to.be.true;
+            expect(Store.search.get().path).to.equal('sandbox');
+        });
+    });
+
     describe('settings route and editor branches', () => {
         it('should return settings editor metadata on settings page', () => {
             Store.page.value = PAGE_NAMES.SETTINGS;
@@ -1071,6 +1113,36 @@ describe('Router', () => {
             await router.navigateToPage(PAGE_NAMES.BULK_EDIT_EDITOR, { bulkEditProjectId: 'be-1' })();
             expect(Store.page.get()).to.equal(PAGE_NAMES.BULK_EDIT_EDITOR);
             expect(Store.bulkEditProjects.projectId.get()).to.equal('be-1');
+        });
+    });
+
+    describe('baseline cards page', () => {
+        afterEach(() => {
+            document.querySelectorAll('mas-baseline-cards').forEach((el) => el.remove());
+        });
+
+        it('should check the unsaved changes of the baseline cards page', () => {
+            Store.page.value = PAGE_NAMES.BASELINE_CARDS;
+            const page = document.createElement('mas-baseline-cards');
+            Object.defineProperty(page, 'hasChanges', { value: true });
+            document.body.appendChild(page);
+
+            const result = router.getActiveEditor();
+            expect(result.editor).to.equal(page);
+            expect(result.hasChanges).to.equal(true);
+            expect(result.shouldCheckUnsavedChanges).to.equal(true);
+        });
+
+        it('should not check unsaved changes when the baseline cards page has none', () => {
+            Store.page.value = PAGE_NAMES.BASELINE_CARDS;
+            const page = document.createElement('mas-baseline-cards');
+            Object.defineProperty(page, 'hasChanges', { value: false });
+            document.body.appendChild(page);
+
+            const result = router.getActiveEditor();
+            expect(result.editor).to.equal(page);
+            expect(result.hasChanges).to.equal(false);
+            expect(result.shouldCheckUnsavedChanges).to.equal(false);
         });
     });
 
@@ -1230,6 +1302,24 @@ describe('Router', () => {
             const prev = '#page=translation-editor&translationProjectId=p1&path=sandbox';
             const next = '#page=translation-editor&translationProjectId=p2&path=sandbox&query=x';
             expect(translationHashIsSearchSync(prev, next)).to.be.false;
+        });
+    });
+
+    describe('baselineCardsHashIsLandscapeSync', () => {
+        const page = `page=${PAGE_NAMES.BASELINE_CARDS}`;
+
+        it('returns true when only the landscape changes on the baseline cards page', () => {
+            expect(baselineCardsHashIsLandscapeSync(`#${page}&path=acom`, `#commerce.landscape=DRAFT&${page}&path=acom`)).to.be
+                .true;
+        });
+
+        it('returns false when the surface changes on the baseline cards page', () => {
+            expect(baselineCardsHashIsLandscapeSync(`#${page}&path=acom`, `#${page}&path=nala`)).to.be.false;
+        });
+
+        it('returns false when leaving the baseline cards page', () => {
+            expect(baselineCardsHashIsLandscapeSync(`#${page}&path=acom`, '#commerce.landscape=DRAFT&page=content&path=acom'))
+                .to.be.false;
         });
     });
 

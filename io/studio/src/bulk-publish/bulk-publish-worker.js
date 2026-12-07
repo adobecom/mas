@@ -1,7 +1,7 @@
 const { Core } = require('@adobe/aio-sdk');
 const { publishResolved, publishDictionaryIndexes, clearStagedTagsAfterPublish } = require('./publish-core.js');
 const { resolvePaths } = require('./resolver.js');
-const { buildResult } = require('./summary.js');
+const { buildResult, FAILURES_CAP } = require('./summary.js');
 const { createSnapshot, recordSnapshot } = require('./snapshot.js');
 const {
     PROJECT_STATUS,
@@ -202,7 +202,11 @@ async function runWorker(input, deps = {}) {
         logger.error(JSON.stringify({ event: 'worker-staged-clear-error', projectId, error: error.message || String(error) }));
     }
 
-    const result = { ...buildResult({ details, startedAt, finishedAt: now().toISOString() }), stagedClearFailures };
+    const result = {
+        ...buildResult({ details, startedAt, finishedAt: now().toISOString() }),
+        stagedClearFailures: stagedClearFailures.slice(0, FAILURES_CAP),
+        stagedClearFailuresTruncated: stagedClearFailures.length > FAILURES_CAP,
+    };
     const status = terminalStatus(result);
     const finalSnapshots = removePendingMarker(snapshotEntries);
 

@@ -12,6 +12,7 @@ const STAGED_TAG = 'mas:studio/internal/staged';
 const COLLECTION_MODEL_PATH = '/conf/mas/settings/dam/cfm/models/collection';
 const STAGED_CLEAR_CONCURRENCY = 5;
 const STAGED_CLEAR_FAILED = 'staged-clear-failed';
+const STAGED_CLEAR_CONFLICT = 'staged-clear-conflict';
 const STAGED_REPUBLISH_FAILED = 'staged-republish-failed';
 const MAX_CHUNK_SIZE = 50;
 const LOCALE_REGEX = /^\/content\/dam\/mas\/[\w-_]+\/(?<locale>[\w-_]+)\//;
@@ -124,13 +125,16 @@ function isCollection(fragment) {
     return fragment.model?.path === COLLECTION_MODEL_PATH || fragment.model?.id === COLLECTION_MODEL_ID;
 }
 
+const toTagIds = (tags) => (tags || []).map((tag) => tag.id ?? tag);
+
 async function clearFragmentStagedTag(fragment, odinEndpoint, authToken) {
-    const tagIds = (fragment.tags || []).map((tag) => tag.id ?? tag);
-    if (!tagIds.includes(STAGED_TAG)) return false;
-    const remaining = tagIds.filter((tag) => tag !== STAGED_TAG);
+    if (!toTagIds(fragment.tags).includes(STAGED_TAG)) return false;
     const uri = `/adobe/sites/cf/fragments/${fragment.id}/tags`;
     const current = await fetchOdin(odinEndpoint, uri, authToken);
     const etag = current.headers?.get('etag');
+    const liveTags = toTagIds((await current.json()).tags);
+    if (!liveTags.includes(STAGED_TAG)) return false;
+    const remaining = liveTags.filter((tag) => tag !== STAGED_TAG);
     if (remaining.length) {
         await fetchOdin(odinEndpoint, uri, authToken, { method: 'PUT', body: JSON.stringify({ tags: remaining }), etag });
     } else {
@@ -165,10 +169,13 @@ async function inStep(step, action) {
 async function clearStagedTag(path, odinEndpoint, authToken) {
     const { fragment, status } = await fetchFragmentByPath(odinEndpoint, path, authToken);
     if (!fragment) throw new Error(`fetch ${status}`);
+    if (fragment.status !== FRAGMENT_STATUS_PUBLISHED) {
+        return { conflict: `edited after publishing (status ${fragment.status})` };
+    }
     const clearedField =
         !isCollection(fragment) && (await inStep('tags field', () => clearCardStagedTag(fragment, odinEndpoint, authToken)));
     const clearedTags = await inStep('fragment tags', () => clearFragmentStagedTag(fragment, odinEndpoint, authToken));
-    return clearedField || clearedTags;
+    return { cleared: clearedField || clearedTags };
 }
 
 async function republishCleared(paths, odinEndpoint, authToken, logger) {
@@ -187,7 +194,8 @@ async function republishCleared(paths, odinEndpoint, authToken, logger) {
 /**
  * Removes the staged tag from every fragment that was published successfully, then publishes the cleared
  * fragments again (without references) so the live copy loses the tag too. Runs after publishing so a failed
- * publish keeps its tag; clearing or republishing failures are reported but never change the publish outcome.
+ * publish keeps its tag; fragments edited since publishing are reported as conflicts and left untouched, so a newer
+ * draft is never published. Clearing or republishing failures never change the publish outcome.
  * @returns {Promise<Array<{ path: string, reason: string, error: string }>>} clearing and republishing failures
  */
 async function clearStagedTagsAfterPublish(details, odinEndpoint, authToken, logger) {
@@ -196,7 +204,9 @@ async function clearStagedTagsAfterPublish(details, odinEndpoint, authToken, log
         .map((detail) => detail.path);
     const results = await processBatchWithConcurrency(paths, STAGED_CLEAR_CONCURRENCY, async (path) => {
         try {
-            return { path, cleared: await clearStagedTag(path, odinEndpoint, authToken) };
+            const { cleared, conflict } = await clearStagedTag(path, odinEndpoint, authToken);
+            if (conflict) return { path, reason: STAGED_CLEAR_CONFLICT, error: conflict };
+            return { path, cleared };
         } catch (error) {
             return { path, reason: STAGED_CLEAR_FAILED, error: error.message || String(error) };
         }

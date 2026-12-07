@@ -222,12 +222,17 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
     let core;
     let stubs;
     let publishChunkStub;
+    let liveTags;
 
     beforeEach(() => {
+        liveTags = null;
         stubs = {
             fetchFragmentByPath: sinon.stub(),
             patchToOdin: sinon.stub().resolves({ success: true }),
-            fetchOdin: sinon.stub().resolves({ headers: { get: () => 'tag-etag' } }),
+            fetchOdin: sinon.stub().callsFake(async () => ({
+                headers: { get: () => 'tag-etag' },
+                json: async () => ({ tags: liveTags }),
+            })),
         };
         publishChunkStub = sinon.stub().callsFake(async ({ chunk }) => chunk.map((path) => ({ path, status: 'published' })));
         core = proxyquire('../../src/bulk-publish/publish-core.js', {
@@ -248,6 +253,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
     const card = (tags) => ({
         id: 'id-1',
         etag: 'e1',
+        status: 'PUBLISHED',
         fields: [
             { name: 'x', values: [] },
             { name: 'tags', values: tags },
@@ -256,6 +262,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
     const collection = (tags) => ({
         id: 'col-1',
         model: { path: '/conf/mas/settings/dam/cfm/models/collection' },
+        status: 'PUBLISHED',
         tags,
         fields: [],
     });
@@ -282,6 +289,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
 
     it('clears the staged tag from a published collection', async () => {
         stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }, { id: 'mas:a' }]), status: 200 });
+        liveTags = [{ id: STAGED }, { id: 'mas:a' }];
 
         await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
 
@@ -296,6 +304,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             fragment: { ...card(['mas:a']), tags: [{ id: 'mas:a' }, { id: STAGED }] },
             status: 200,
         });
+        liveTags = [{ id: 'mas:a' }, { id: STAGED }];
 
         await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
 
@@ -310,6 +319,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             fragment: { ...card(['mas:a', STAGED]), tags: [{ id: 'mas:a' }, { id: STAGED }] },
             status: 200,
         });
+        liveTags = [{ id: 'mas:a' }, { id: STAGED }];
 
         await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
 
@@ -319,6 +329,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
 
     it('deletes the collection tags when the staged tag was the only one', async () => {
         stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }]), status: 200 });
+        liveTags = [{ id: STAGED }];
 
         await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
 
@@ -373,6 +384,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             fragment: { ...card(['mas:a', STAGED]), tags: [{ id: 'mas:a' }, { id: STAGED }] },
             status: 200,
         });
+        liveTags = [{ id: 'mas:a' }, { id: STAGED }];
         stubs.fetchOdin
             .withArgs(sinon.match.any, sinon.match.any, sinon.match.any, sinon.match({ method: 'PUT' }))
             .rejects(new Error('412 Precondition Failed'));
@@ -426,5 +438,45 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         );
 
         expect(failures).to.deep.equal([{ path: CARD, reason: 'staged-republish-failed', error: 'error-referenced' }]);
+    });
+
+    it('keeps tags added after the fragment was read, using the live tags and their etag', async () => {
+        stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }]), status: 200 });
+        liveTags = [{ id: STAGED }, { id: 'mas:new' }];
+
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+
+        const put = stubs.fetchOdin.getCalls().find((c) => c.args[3]?.method === 'PUT');
+        expect(JSON.parse(put.args[3].body)).to.deep.equal({ tags: ['mas:new'] });
+        expect(put.args[3].etag).to.equal('tag-etag');
+        expect(stubs.fetchOdin.getCalls().some((c) => c.args[3]?.method === 'DELETE')).to.be.false;
+    });
+
+    it('does not save the fragment tags when the live tags no longer have the staged tag', async () => {
+        stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }]), status: 200 });
+        liveTags = [{ id: 'mas:a' }];
+
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+
+        expect(stubs.fetchOdin.getCalls().some((c) => ['PUT', 'DELETE'].includes(c.args[3]?.method))).to.be.false;
+        expect(publishChunkStub).to.not.have.been.called;
+    });
+
+    it('reports a conflict and leaves a fragment edited after publishing untouched', async () => {
+        stubs.fetchFragmentByPath.resolves({ fragment: { ...card([STAGED]), status: 'MODIFIED' }, status: 200 });
+
+        const failures = await core.clearStagedTagsAfterPublish(
+            [{ path: CARD, status: 'published' }],
+            'https://odin',
+            't',
+            logger,
+        );
+
+        expect(failures).to.deep.equal([
+            { path: CARD, reason: 'staged-clear-conflict', error: 'edited after publishing (status MODIFIED)' },
+        ]);
+        expect(stubs.patchToOdin).to.not.have.been.called;
+        expect(stubs.fetchOdin).to.not.have.been.called;
+        expect(publishChunkStub).to.not.have.been.called;
     });
 });

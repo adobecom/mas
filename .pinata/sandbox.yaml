@@ -45,3 +45,11 @@ egress:
     # Studio sign-in (auth_profiles.ims.idp_hosts)
     - host: auth.services.adobe.com
     - host: ims-na1.adobelogin.com
+    # after the login form, Adobe's sign-in sends the page through these two before it returns to Studio.
+    # Blocked, the page ends on an error and Studio never appears.
+    - host: adobeid-na1.services.adobe.com
+    - host: sso.behance.net
+    # what the signed-in Studio (stage) loads its data from
+    - host: 14257-masstudio-stage.adobeioruntime.net
+    - host: cc-collab-stage.adobe.io
+    - host: odinpreview.corp.adobe.com

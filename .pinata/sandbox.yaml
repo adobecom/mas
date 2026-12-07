@@ -12,7 +12,8 @@ tools:
 
 # Exact host names, port 443. A host missing here does not fail loudly: the page is photographed without
 # what it would have loaded. Measured by loading every public surface of preview.yaml in a sandbox
-# (4 December 2026); the two sign-in hosts are from preview.yaml and were not measured.
+# (4 December 2026); the two sign-in hosts are from preview.yaml and were not measured, and the stage price
+# host is from running the web-components tests in a sandbox.
 egress:
     # install
     - host: registry.npmjs.org
@@ -30,6 +31,9 @@ egress:
     - host: main--federal--adobecom.aem.page
     - host: milo.adobe.com
     - host: www.adobe.com
+    # stage prices: Studio's preview runs against stage, and a web-components test asks for them unmocked.
+    # A host missing here leaves the request unanswered, so that test page never finishes.
+    - host: www.stage.adobe.com
     - host: commerce.adobe.com
     - host: geo2.adobe.com
     - host: adobeid-na1-stg1.services.adobe.com

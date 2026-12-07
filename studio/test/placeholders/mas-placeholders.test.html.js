@@ -191,6 +191,35 @@ runTests(async () => {
             expect(rte.hasAttribute('link'), 'link action still enabled').to.be.true;
         });
 
+        it('allows entering a value for a placeholder with an empty value field', async function () {
+            const placeholder = new Placeholder({
+                fields: [
+                    { name: 'key', values: ['coll-search-text'] },
+                    { name: 'value', values: [] },
+                    { name: 'richTextValue', values: [] },
+                ],
+            });
+            const item = document.createElement('mas-placeholders-item');
+            item.placeholderStore = new FragmentStore(placeholder);
+            item.editing = true;
+            parent.appendChild(item);
+            await elementUpdated(item);
+
+            const field = item.querySelector('.value sp-textfield');
+            await elementUpdated(field);
+            const input = field.shadowRoot.querySelector('input');
+            expect(input, 'empty placeholder has an editable input').to.exist;
+            expect(input.value).to.equal('');
+            expect(item.querySelector('[aria-label="Save changes"]').disabled).to.be.true;
+
+            input.value = 'Search';
+            input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+            await elementUpdated(item);
+
+            expect(placeholder.value).to.equal('Search');
+            expect(item.querySelector('[aria-label="Save changes"]').disabled).to.be.false;
+        });
+
         it('normalizes the key on inline edit so it matches the coll-tag-filter dictionary lookup', function () {
             const placeholder = new Placeholder({
                 fields: [

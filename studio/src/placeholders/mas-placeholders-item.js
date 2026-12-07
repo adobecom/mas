@@ -256,7 +256,7 @@ class MasPlaceholdersItem extends LitElement {
                               `
                             : html`<sp-textfield
                                   placeholder="Value"
-                                  .value=${this.placeholder.value}
+                                  .value=${this.placeholder.value ?? ''}
                                   @input=${this.handleValueChange}
                                   @click=${this.preventSelection}
                                   ?disabled=${this.disabled}

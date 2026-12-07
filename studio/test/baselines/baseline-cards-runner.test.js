@@ -1,7 +1,14 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { findExistingItems, ITEM_STATUS, runBaselineCardsPlan } from '../../src/baselines/baseline-cards-runner.js';
+import {
+    findExistingItems,
+    getItemIdentity,
+    ITEM_STATUS,
+    reuse,
+    runBaselineCardsPlan,
+} from '../../src/baselines/baseline-cards-runner.js';
 import Store from '../../src/store.js';
+import { FragmentStore } from '../../src/reactivity/fragment-store.js';
 import { TAG_MERCH_CARD, TAG_MERCH_CARD_COLLECTION, TAG_MODEL_ID_MAPPING } from '../../src/constants.js';
 
 const CARDS_FOLDER = '/content/dam/mas/sandbox/en_US/cards';
@@ -44,11 +51,15 @@ const collection = (plan) => ({
     name: `${plan}-collection`,
     title: `CC: Mini Compare: Illustrator: ${plan.toUpperCase()}`,
     cards: [`${CARDS_FOLDER}/${plan}-card`],
-    fields: [{ name: 'cards', type: 'content-fragment', multiple: true, values: [`${CARDS_FOLDER}/${plan}-card`] }],
+    fields: [
+        { name: 'cards', type: 'content-fragment', multiple: true, values: [`${CARDS_FOLDER}/${plan}-card`] },
+        { name: 'enableBaselines', type: 'boolean', multiple: false, values: [true] },
+    ],
 });
 
 const ITEMS = [baseline, card('abm'), card('puf'), collection('abm'), collection('puf')];
 const PATHS = ITEMS.map(({ path }) => path);
+const BASELINE_TAGS = ['mas:product_code/ilst', 'mas:market_segments/com', 'mas:product_arrangement_code/ilst_direct_team'];
 
 const notFoundError = () => Object.assign(new Error('Fragment not found'), { status: 404 });
 
@@ -156,6 +167,35 @@ describe('baseline-cards-runner', () => {
             expect(repository.aem.saveValidTags.called).to.be.false;
         });
 
+        it('starts no other item once its signal is aborted', async () => {
+            const repository = createRepository();
+            const abortController = new AbortController();
+
+            const results = await runBaselineCardsPlan(repository, ITEMS, {
+                signal: abortController.signal,
+                onStatus: (item, { status }) => {
+                    if (status === ITEM_STATUS.CREATED) abortController.abort();
+                },
+            });
+
+            expect(repository.createFragment.args.map(([{ name }]) => name)).to.deep.equal(['baseline']);
+            expect(Object.values(finalStatuses(results))).to.deep.equal([
+                ITEM_STATUS.CREATED,
+                ITEM_STATUS.PENDING,
+                ITEM_STATUS.PENDING,
+                ITEM_STATUS.PENDING,
+                ITEM_STATUS.PENDING,
+            ]);
+        });
+
+        it('creates a collection holding a free card, an existing fragment that is not an item', async () => {
+            const freeCollection = { ...collection('abm'), cards: [`${CARDS_FOLDER}/free-card`, card('abm').path] };
+
+            const results = await runBaselineCardsPlan(createRepository(), [baseline, card('abm'), freeCollection]);
+
+            expect(results.get(freeCollection.path).status).to.equal(ITEM_STATUS.CREATED);
+        });
+
         it('creates cards & collections with their model, fields & tags, without toasts', async () => {
             const repository = createRepository();
 
@@ -202,7 +242,10 @@ describe('baseline-cards-runner', () => {
 
             expect(repository.createFragment.called).to.be.false;
             expect(statuses.every(([, status]) => status === ITEM_STATUS.EXISTS)).to.be.true;
-            expect(results.get(baseline.path).fragment).to.deep.equal(existingFragment(baseline));
+            expect(results.get(baseline.path).fragment).to.deep.equal({
+                ...existingFragment(baseline),
+                tags: BASELINE_TAGS.map((id) => ({ id })),
+            });
         });
 
         it('saves the missing tags of a reused baseline as tag ids', async () => {
@@ -211,12 +254,36 @@ describe('baseline-cards-runner', () => {
 
             await run(repository, { existing });
 
-            expect(repository.aem.saveValidTags.args).to.deep.equal([
-                [
-                    `existing-${baseline.path}`,
-                    ['mas:product_code/ilst', 'mas:market_segments/com', 'mas:product_arrangement_code/ilst_direct_team'],
-                ],
-            ]);
+            expect(repository.aem.saveValidTags.args).to.deep.equal([[`existing-${baseline.path}`, BASELINE_TAGS]]);
+        });
+
+        it('reports the saved tags of a reused baseline, on its fragment & its store in the baselines list', async () => {
+            const repository = createRepository([baseline.path]);
+            const existing = await findExistingItems(repository.aem.sites.cf.fragments, ITEMS);
+            const store = new FragmentStore({ id: `existing-${baseline.path}`, tags: [] });
+            Store.baselines.list.data.set([store]);
+            const onListChange = sinon.spy();
+            Store.baselines.list.data.subscribe(onListChange);
+            const onStoreChange = sinon.spy();
+            store.subscribe(onStoreChange);
+            const reported = [];
+
+            try {
+                await runBaselineCardsPlan(repository, ITEMS, {
+                    existing,
+                    onStatus: ({ path }, result) => path === baseline.path && reported.push(result),
+                });
+            } finally {
+                Store.baselines.list.data.unsubscribe(onListChange);
+                store.unsubscribe(onStoreChange);
+            }
+
+            const tags = BASELINE_TAGS.map((id) => ({ id }));
+            expect(reported.at(-1)).to.include({ status: ITEM_STATUS.EXISTS });
+            expect(reported.at(-1).fragment.tags).to.deep.equal(tags);
+            expect(store.get().tags).to.deep.equal(tags);
+            expect(onListChange.callCount).to.equal(2);
+            expect(onStoreChange.callCount).to.equal(2);
         });
 
         it('saves the missing tags of a reused card, so a restart repairs a card whose tags failed to save', async () => {
@@ -242,6 +309,90 @@ describe('baseline-cards-runner', () => {
                 error: 'Failed to save tags: 500',
             });
             expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+        });
+
+        it('creates a baseline whose PA code has no tag, without that tag', async () => {
+            const repository = createRepository();
+            repository.aem.tags.exists
+                .withArgs('/content/cq:tags/mas/product_arrangement_code/ilst_direct_team')
+                .resolves(false);
+
+            const { results } = await run(repository);
+
+            expect(results.get(baseline.path).status).to.equal(ITEM_STATUS.CREATED);
+            expect(repository.aem.saveValidTags.called).to.be.false;
+            expect(repository.aem.tags.exists.callCount).to.equal(3);
+            expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.CREATED);
+        });
+
+        it('saves the tags a created baseline misses without checking the taxonomy again', async () => {
+            const repository = createRepository();
+            const createFragment = repository.createFragment;
+            repository.createFragment = sinon
+                .stub()
+                .callsFake(async (fragment) => ({ ...(await createFragment(fragment)), tags: [] }));
+
+            const { results } = await run(repository);
+
+            expect(results.get(baseline.path).status).to.equal(ITEM_STATUS.CREATED);
+            expect(repository.aem.tags.exists.callCount).to.equal(3);
+            expect(repository.aem.saveValidTags.firstCall.args).to.deep.equal([
+                'baseline',
+                ['mas:product_code/ilst', 'mas:market_segments/com', 'mas:product_arrangement_code/ilst_direct_team'],
+            ]);
+        });
+
+        it('reuses a baseline missing a tag absent from the taxonomy without saving its tags', async () => {
+            const repository = createRepository();
+            repository.aem.sites.cf.fragments.getByPath.withArgs(baseline.path).resolves({
+                ...existingFragment(baseline),
+                tags: [{ id: 'mas:product_code/ilst' }, { id: 'mas:market_segments/com' }],
+            });
+            repository.aem.tags.exists
+                .withArgs('/content/cq:tags/mas/product_arrangement_code/ilst_direct_team')
+                .resolves(false);
+            const existing = await findExistingItems(repository.aem.sites.cf.fragments, ITEMS);
+
+            const { results } = await run(repository, { existing });
+
+            expect(results.get(baseline.path).status).to.equal(ITEM_STATUS.EXISTS);
+            expect(repository.aem.saveValidTags.called).to.be.false;
+            expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.CREATED);
+        });
+
+        it('reuses a baseline carrying all its tags without checking the taxonomy', async () => {
+            const repository = createRepository();
+            repository.aem.sites.cf.fragments.getByPath.withArgs(baseline.path).resolves({
+                ...existingFragment(baseline),
+                tags: [
+                    { id: 'mas:product_code/ilst' },
+                    { id: 'mas:market_segments/com' },
+                    { id: 'mas:product_arrangement_code/ilst_direct_team' },
+                ],
+            });
+            const existing = await findExistingItems(repository.aem.sites.cf.fragments, ITEMS);
+
+            const { results } = await run(repository, { existing });
+
+            expect(results.get(baseline.path).status).to.equal(ITEM_STATUS.EXISTS);
+            expect(repository.aem.tags.exists.called).to.be.false;
+            expect(repository.aem.saveValidTags.called).to.be.false;
+        });
+
+        it('fails a reused baseline whose tags cannot be checked, blocking its cards', async () => {
+            const repository = createRepository([baseline.path]);
+            repository.aem.tags.exists.rejects(new Error('Failed to check tag: 500'));
+            const existing = await findExistingItems(repository.aem.sites.cf.fragments, ITEMS);
+
+            const { results } = await run(repository, { existing });
+
+            expect(results.get(baseline.path)).to.include({
+                status: ITEM_STATUS.FAILED,
+                error: 'Failed to check tag: 500',
+            });
+            expect(results.get(baseline.path).fragment.id).to.equal(`existing-${baseline.path}`);
+            expect(repository.aem.saveValidTags.called).to.be.false;
+            expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
         });
 
         it('fails a reused baseline when only some of its missing tags are saved, blocking its cards', async () => {
@@ -390,32 +541,123 @@ describe('baseline-cards-runner', () => {
             expect(statuses[1]).to.deep.equal(['abm-card', ITEM_STATUS.CONFLICT]);
             expect(results.get(card('abm').path)).to.deep.equal({
                 status: ITEM_STATUS.CONFLICT,
+                fragment: otherCard,
                 error: 'A different fragment already exists at its path.',
+                differences: [
+                    { label: 'Offer (OSI)', existing: ['other-osi'], planned: ['abm-osi'] },
+                    { label: 'Variant', existing: [], planned: ['mini-compare-chart'] },
+                    { label: 'Baselines enabled', existing: [], planned: [true] },
+                ],
             });
             expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
             expect(repository.createFragment.calledWith(sinon.match({ name: 'abm-card' }))).to.be.false;
             expect(repository.aem.saveValidTags.called).to.be.false;
         });
 
-        for (const [name, values] of [
-            ['variant', ['catalog']],
-            ['enableBaselines', [false]],
-        ]) {
-            it(`reports an existing card with another ${name} as a conflict, leaving it untouched`, async () => {
-                const repository = createRepository();
-                const fields = card('abm').fields.map((field) => (field.name === name ? { ...field, values } : field));
-                repository.aem.sites.cf.fragments.getByPath
-                    .withArgs(card('abm').path)
-                    .resolves(existingFragment(card('abm'), fields));
-                const existing = await findExistingItems(repository.aem.sites.cf.fragments, ITEMS);
+        it('reports an existing card with another variant as a conflict, leaving it untouched', async () => {
+            const repository = createRepository();
+            const fields = card('abm').fields.map((field) =>
+                field.name === 'variant' ? { ...field, values: ['catalog'] } : field,
+            );
+            repository.aem.sites.cf.fragments.getByPath
+                .withArgs(card('abm').path)
+                .resolves(existingFragment(card('abm'), fields));
+            const existing = await findExistingItems(repository.aem.sites.cf.fragments, ITEMS);
 
-                const { results } = await run(repository, { existing });
+            const { results } = await run(repository, { existing });
 
-                expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.CONFLICT);
-                expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
-                expect(repository.aem.saveValidTags.called).to.be.false;
+            expect(results.get(card('abm').path)).to.deep.include({
+                status: ITEM_STATUS.CONFLICT,
+                differences: [{ label: 'Variant', existing: ['catalog'], planned: ['mini-compare-chart'] }],
             });
-        }
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+            expect(repository.aem.saveValidTags.called).to.be.false;
+        });
+
+        it('enables baselines on an existing card that only misses them, saving its latest version', async () => {
+            const repository = createRepository();
+            const { fragments } = repository.aem.sites.cf;
+            const fields = card('abm').fields.map((field) =>
+                field.name === 'enableBaselines' ? { ...field, values: [false] } : field,
+            );
+            const disabledCard = { ...existingFragment(card('abm'), fields), tags: [{ id: 'mas:plan_type/abm' }] };
+            fragments.getByPath.withArgs(card('abm').path).resolves(disabledCard);
+            fragments.getWithEtag = sinon.stub().resolves({ ...disabledCard, tags: undefined, etag: '"latest"' });
+            fragments.save = sinon.stub().callsFake(async (fragment) => ({ ...fragment, etag: '"saved"' }));
+            const existing = await findExistingItems(fragments, ITEMS);
+
+            const { results, statuses } = await run(repository, { existing });
+
+            expect(statuses[1]).to.deep.equal(['abm-card', ITEM_STATUS.ENABLE_BASELINES]);
+            expect(statuses).to.deep.include(['abm-card', ITEM_STATUS.ENABLING_BASELINES]);
+            expect(fragments.getWithEtag.calledOnceWithExactly(disabledCard.id)).to.be.true;
+            const [saved, options] = fragments.save.firstCall.args;
+            expect(options).to.deep.equal({ refetchEtag: false });
+            expect(saved.etag).to.equal('"latest"');
+            expect(saved.fields.find(({ name }) => name === 'enableBaselines').values).to.deep.equal([true]);
+            expect(saved.fields.filter(({ name }) => name !== 'enableBaselines')).to.deep.equal(
+                fields.filter(({ name }) => name !== 'enableBaselines'),
+            );
+            expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.BASELINES_ENABLED);
+            expect(saved.tags).to.deep.equal([{ id: 'mas:plan_type/abm' }]);
+            expect(results.get(card('abm').path).fragment.tags).to.deep.equal([{ id: 'mas:plan_type/abm' }]);
+            expect(repository.aem.saveValidTags.calledWith(disabledCard.id)).to.be.false;
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.CREATED);
+            expect(repository.createFragment.calledWith(sinon.match({ name: 'abm-card' }))).to.be.false;
+        });
+
+        it('adds enableBaselines to an existing collection without it', async () => {
+            const repository = createRepository();
+            const { fragments } = repository.aem.sites.cf;
+            const fields = collection('abm').fields.filter(({ name }) => name !== 'enableBaselines');
+            const disabledCollection = existingFragment(collection('abm'), fields);
+            fragments.getByPath.withArgs(collection('abm').path).resolves(disabledCollection);
+            fragments.getWithEtag = sinon.stub().resolves(disabledCollection);
+            fragments.save = sinon.stub().callsFake(async (fragment) => fragment);
+            const existing = await findExistingItems(fragments, ITEMS);
+
+            const { results } = await run(repository, { existing });
+
+            expect(fragments.save.firstCall.args[0].fields).to.deep.equal(collection('abm').fields);
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BASELINES_ENABLED);
+            expect(repository.createFragment.calledWith(sinon.match({ name: 'abm-collection' }))).to.be.false;
+        });
+
+        it('reports a conflict without saving when the latest version of a card missing baselines differs further', async () => {
+            const repository = createRepository();
+            const { fragments } = repository.aem.sites.cf;
+            const fields = card('abm').fields.filter(({ name }) => name !== 'enableBaselines');
+            fragments.getByPath.withArgs(card('abm').path).resolves(existingFragment(card('abm'), fields));
+            const changed = fields.map((field) => (field.name === 'osi' ? { ...field, values: ['other-osi'] } : field));
+            fragments.getWithEtag = sinon.stub().resolves(existingFragment(card('abm'), changed));
+            fragments.save = sinon.stub();
+            const existing = await findExistingItems(fragments, ITEMS);
+
+            const { results } = await run(repository, { existing });
+
+            expect(fragments.save.called).to.be.false;
+            expect(results.get(card('abm').path).status).to.equal(ITEM_STATUS.CONFLICT);
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+        });
+
+        it('fails a card whose baselines could not be enabled and blocks its collection', async () => {
+            const repository = createRepository();
+            const { fragments } = repository.aem.sites.cf;
+            const fields = card('abm').fields.filter(({ name }) => name !== 'enableBaselines');
+            const disabledCard = existingFragment(card('abm'), fields);
+            fragments.getByPath.withArgs(card('abm').path).resolves(disabledCard);
+            fragments.getWithEtag = sinon.stub().resolves(disabledCard);
+            fragments.save = sinon.stub().rejects(new Error('Fragment was modified by another user.'));
+            const existing = await findExistingItems(fragments, ITEMS);
+
+            const { results } = await run(repository, { existing });
+
+            expect(results.get(card('abm').path)).to.deep.equal({
+                status: ITEM_STATUS.FAILED,
+                error: 'Fragment was modified by another user.',
+            });
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+        });
 
         it('reports an existing baseline of another template as a conflict and blocks its cards', async () => {
             const repository = createRepository();
@@ -447,7 +689,7 @@ describe('baseline-cards-runner', () => {
 
             const { results } = await run(repository);
 
-            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.CONFLICT);
+            expect(results.get(collection('abm').path)).to.include({ status: ITEM_STATUS.CONFLICT, fragment: otherCollection });
             expect(results.get(collection('puf').path).status).to.equal(ITEM_STATUS.CREATED);
             expect(repository.aem.saveValidTags.called).to.be.false;
         });
@@ -466,6 +708,63 @@ describe('baseline-cards-runner', () => {
             const results = await runBaselineCardsPlan(repository, items, { existing });
 
             expect(results.get(plannedCollection.path).status).to.equal(ITEM_STATUS.CONFLICT);
+        });
+    });
+
+    describe('reuse', () => {
+        const freeTrialCta = (osi) => `<a data-analytics-id="free-trial" data-wcs-osi="${osi}">Free trial</a>`;
+        const withFields = (item, fields) => ({ ...item, fields: [...item.fields, ...fields] });
+        const planCard = withFields(card('abm'), [{ name: 'ctas', values: [freeTrialCta('abm-trial-osi')] }]);
+        const labelledCollection = withFields(collection('abm'), [{ name: 'label', values: ['CC Pro'] }]);
+        const withValues = (item, name, values) =>
+            existingFragment(
+                item,
+                item.fields.map((field) => (field.name === name ? { ...field, values } : field)),
+            );
+
+        for (const [item, name, values] of [
+            [planCard, 'ctas', [freeTrialCta('other-trial-osi')]],
+            [labelledCollection, 'label', ['CC: Pro']],
+        ]) {
+            it(`reports an existing ${item.type} with another ${name} as a conflict, with another identity`, () => {
+                const fragment = withValues(item, name, values);
+
+                expect(reuse(item, fragment).status).to.equal(ITEM_STATUS.CONFLICT);
+                expect(getItemIdentity({ ...item, fields: fragment.fields })).to.not.equal(getItemIdentity(item));
+            });
+        }
+
+        it('reuses an existing card whose CTAs only differ in markup', () => {
+            const fragment = existingFragment(planCard, [
+                ...card('abm').fields,
+                {
+                    name: 'ctas',
+                    values: ['<a class="con-button" data-wcs-osi="abm-trial-osi" data-analytics-id="free-trial">Try</a>'],
+                },
+            ]);
+
+            expect(reuse(planCard, fragment).status).to.equal(ITEM_STATUS.EXISTS);
+        });
+
+        it('reports an existing fragment of another model as a conflict, naming only its model', () => {
+            const fragment = { ...existingFragment(card('abm')), model: { id: 'other', title: 'Dictionary Entry' } };
+
+            expect(reuse(card('abm'), fragment).differences).to.deep.equal([
+                { label: 'Model', existing: ['Dictionary Entry'], planned: ['Card'] },
+            ]);
+        });
+
+        it('lists every differing value of a conflict, baselines included', () => {
+            const fields = [
+                { name: 'variant', values: ['mini-compare-chart'] },
+                { name: 'osi', values: ['other-osi'] },
+                { name: 'enableBaselines', values: [false] },
+            ];
+
+            expect(reuse(card('abm'), existingFragment(card('abm'), fields)).differences).to.deep.equal([
+                { label: 'Offer (OSI)', existing: ['other-osi'], planned: ['abm-osi'] },
+                { label: 'Baselines enabled', existing: [false], planned: [true] },
+            ]);
         });
     });
 });

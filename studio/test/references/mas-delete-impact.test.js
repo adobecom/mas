@@ -97,21 +97,26 @@ describe('mas-delete-impact', () => {
             });
 
             expect(text(el, '.impact-summary')).to.equal(
-                "This deletes the card and 1 variation, and affects 2 collections. Direct references are removed. References to deleted variations may remain broken. This can't be undone.",
+                "This deletes the card and 1 variation. Used in 2 collections. This can't be undone.",
             );
             const counts = [...el.shadowRoot.querySelectorAll('.impact-summary strong')].map((s) => s.textContent.trim());
             expect(counts).to.deep.equal(['1 variation', '2 collections']);
             expect(enabledTabs(el)).to.deep.equal(['variations', 'collections']);
         });
 
-        it('warns that references only to cascaded variations may remain broken', async () => {
+        it('uses neutral copy for a compare chart referenced only through a cascaded variation', async () => {
             const el = await mount({
+                fragment: {
+                    ...card,
+                    model: { path: COLLECTION_MODEL_PATH },
+                    fields: [{ name: 'compareChart', values: ['<table></table>'] }],
+                },
                 variationsToDelete: [EN_CA_PATH],
                 value: impact([{ key: 'collections', label: 'Collections', rows: [row('a', { via: [EN_CA_PATH] })] }]),
             });
 
             expect(text(el, '.impact-summary')).to.equal(
-                "This deletes the card and 1 variation, and affects 1 collection. Direct references are removed. References to deleted variations may remain broken. This can't be undone.",
+                "This deletes the compare chart and 1 variation. Used in 1 collection. This can't be undone.",
             );
         });
 
@@ -125,9 +130,7 @@ describe('mas-delete-impact', () => {
         it('lists only the Studio items when nothing is deleted with the card', async () => {
             const el = await mount({ value: impact([{ key: 'collections', label: 'Collections', rows: [row('a')] }]) });
 
-            expect(text(el, '.impact-summary')).to.equal(
-                "This deletes the card and removes it from 1 collection. This can't be undone.",
-            );
+            expect(text(el, '.impact-summary')).to.equal("This deletes the card. Used in 1 collection. This can't be undone.");
             expect(enabledTabs(el)).to.deep.equal(['collections']);
         });
 
@@ -141,7 +144,7 @@ describe('mas-delete-impact', () => {
             });
 
             expect(text(el, '.impact-summary')).to.equal(
-                "This deletes the card and removes it from 2 collections, 1 promo project, and 1 translation project. This can't be undone.",
+                "This deletes the card. Used in 2 collections, 1 promo project, and 1 translation project. This can't be undone.",
             );
             const counts = [...el.shadowRoot.querySelectorAll('.impact-summary strong')].map((s) => s.textContent.trim());
             expect(counts).to.deep.equal(['2 collections', '1 promo project', '1 translation project']);

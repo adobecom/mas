@@ -7,13 +7,15 @@ import { showToast } from '../utils.js';
 import { canAccessSettings } from '../groups.js';
 import './mas-settings-table.js';
 import '../mas-quick-actions.js';
-import '../mas-locale-picker.js';
 import '../aem/aem-tag-picker-field.js';
-import '../promotions/mas-promo-variation-geos.js';
+import '../common/components/mas-grouped-selector.js';
+import '../common/components/mas-region-picker.js';
 import '../common/fields/tree-picker-field.js';
 import '../common/fields/quantity-select.js';
 import { ensureNamespaceTags } from '../aem/tag-cache.js';
-import { toAttribute } from '../aem/tag-path-utils.js';
+import { ReactiveStore } from '../reactivity/reactive-store.js';
+import { isLocaleTagId, isPznCountryTagPath, tagRefToTagId } from '../common/utils/personalization-utils.js';
+import { getEligibleCountries, getSelectedCountries, setCountriesInGeos } from '../promotions/promotion-countries.js';
 import { createQuantitySelectValue } from '../common/fields/quantity-select.js';
 import { getVariantTreeData } from '../editors/variant-picker.js';
 import { SETTING_NAME_DEFINITIONS } from '../../../io/www/src/fragment/transformers/settings.js';
@@ -25,7 +27,16 @@ import {
 } from './settings-store.js';
 
 const MAS_TAG_NAMESPACE = '/content/cq:tags/mas';
-const isGeoTagPath = (path) => /\/pzn\/country\/[^/]+$/i.test(path) || /\/locale\/(?:[^/]+\/)?[^/]+_[^/]+$/i.test(path);
+const localeToCountry = (locale) => locale.split('_').pop().toUpperCase();
+
+/**
+ * Countries targeted by an override. Overrides are country-only now, but older ones may still carry
+ * `locales` or locale geo tags (e.g. `mas:locale/US/en_US`): those count as their country.
+ */
+const getOverrideCountries = ({ locales = [], geos = [] } = {}) => {
+    const legacyLocales = geos.filter((geo) => isLocaleTagId(tagRefToTagId(geo))).map((geo) => geo.split('/').pop());
+    return [...new Set([...getSelectedCountries(geos), ...[...locales, ...legacyLocales].map(localeToCountry)])];
+};
 
 const getSettingDefaultValue = (definition) => {
     if (definition.editor === 'boolean') return true;
@@ -107,22 +118,16 @@ class MasSettings extends LitElement {
         .settings-dialog-layout sp-textfield,
         .settings-dialog-layout sp-picker,
         .settings-dialog-layout sp-combobox,
-        .settings-dialog-layout mas-locale-picker,
         .settings-dialog-layout tree-picker-field,
         .settings-dialog-layout quantity-select-field,
         .settings-dialog-layout aem-tag-picker-field,
         .settings-form-card sp-textfield,
         .settings-form-card sp-picker,
         .settings-form-card sp-combobox,
-        .settings-form-card mas-locale-picker,
         .settings-form-card tree-picker-field,
         .settings-form-card quantity-select-field,
         .settings-form-card aem-tag-picker-field {
             width: 100%;
-        }
-
-        mas-locale-picker {
-            z-index: 2;
         }
 
         .addon-toggle-row {
@@ -203,11 +208,14 @@ class MasSettings extends LitElement {
         aem: { type: Object, attribute: false },
         dialog: { state: true },
         form: { state: true },
-        geoOptions: { state: true },
         showDiscardDialog: { state: true },
     };
 
     #pendingDiscardPromise = null;
+    #countryTags = Promise.resolve([]);
+    #countriesStore = new ReactiveStore([]);
+    #countryItemsSurface = null;
+    #countryItems = [];
 
     reactiveController = new ReactiveController(this, [
         Store.search,
@@ -230,7 +238,6 @@ class MasSettings extends LitElement {
         this.loadedSurface = '';
         this.dialog = null;
         this.form = this.#getDefaultForm();
-        this.geoOptions = [];
         this.formBaseline = this.#getDefaultForm();
         this.formRouteId = null;
         this.discardPromiseResolver = null;
@@ -306,7 +313,7 @@ class MasSettings extends LitElement {
         if (!Store.settings.aem) {
             Store.settings.initAem(this.bucket, this.baseUrl);
         }
-        void this.#loadGeoOptions();
+        this.#loadCountryTags();
         this.loadedSurface = surface;
         Store.settings.ensureSurfaceLoaded(surface).then(() => {
             if (this.surface !== surface) {
@@ -315,14 +322,48 @@ class MasSettings extends LitElement {
         });
     }
 
-    async #loadGeoOptions() {
+    #loadCountryTags() {
         const aem = Store.settings.aem;
         if (!aem?.tags?.list) return;
-        const tags = await ensureNamespaceTags(MAS_TAG_NAMESPACE, (namespace) => aem.tags.list(namespace));
-        this.geoOptions = [...tags.keys()]
-            .filter(isGeoTagPath)
-            .map((path) => toAttribute(path))
-            .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+        this.#countryTags = ensureNamespaceTags(MAS_TAG_NAMESPACE, (namespace) => aem.tags.list(namespace)).then((tags) =>
+            [...tags.keys()].filter(isPznCountryTagPath),
+        );
+    }
+
+    get countryItems() {
+        if (this.surface !== this.#countryItemsSurface) {
+            this.#countryItemsSurface = this.surface;
+            this.#countryItems = getEligibleCountries([this.surface]).map((country) => ({ value: country, country }));
+        }
+        return this.#countryItems;
+    }
+
+    /**
+     * Resolves countries to AEM country tags, dropping any legacy locale geos. Tag ids are looked up
+     * because their casing/format varies (e.g. `mas:pzn/country/US`, `mas:pzn/country/fr_FR`).
+     */
+    async #toCountryGeos(countries) {
+        const countryGeos = this.form.geos.filter((geo) => getSelectedCountries([geo]).length > 0);
+        return setCountriesInGeos(countryGeos, countries, await this.#countryTags);
+    }
+
+    #openCountriesSelection = () => {
+        this.#countriesStore.set(getOverrideCountries(this.form));
+    };
+
+    #confirmCountriesSelection = ({ detail }) => {
+        detail.pending = this.#applyCountriesSelection();
+    };
+
+    async #applyCountriesSelection() {
+        try {
+            const geos = await this.#toCountryGeos(this.#countriesStore.value);
+            this.form = { ...this.form, locales: [], geos };
+            return true;
+        } catch (error) {
+            showToast(error.message, 'negative');
+            return false;
+        }
     }
 
     #getDefaultForm() {
@@ -573,7 +614,7 @@ class MasSettings extends LitElement {
 
         if (action === 'delete-override') {
             const override = row.overrides.find((item) => item.id === overrideId);
-            const localeLabel = override.locales?.join(', ');
+            const localeLabel = getOverrideCountries(override).join(', ');
             return {
                 title: 'Delete this setting override?',
                 body: [
@@ -589,7 +630,8 @@ class MasSettings extends LitElement {
         if (action === 'publish') {
             if (overrideId) {
                 const override = row.overrides.find((item) => item.id === overrideId);
-                const localeLabel = override?.locales?.length ? ` (${override.locales.join(', ')})` : '';
+                const countries = getOverrideCountries(override);
+                const localeLabel = countries.length ? ` (${countries.join(', ')})` : '';
                 return {
                     title: 'Publish this override?',
                     body: [
@@ -616,7 +658,8 @@ class MasSettings extends LitElement {
         if (action === 'unpublish') {
             if (overrideId) {
                 const override = row.overrides.find((item) => item.id === overrideId);
-                const localeLabel = override?.locales?.length ? ` (${override.locales.join(', ')})` : '';
+                const countries = getOverrideCountries(override);
+                const localeLabel = countries.length ? ` (${countries.join(', ')})` : '';
                 return {
                     title: 'Unpublish this override?',
                     body: [
@@ -723,7 +766,7 @@ class MasSettings extends LitElement {
             return;
         }
         if (this.overrideConflict) {
-            showToast('Conflict detected. Choose a different locale or template.', 'negative');
+            showToast('Conflict detected. Choose a different country or template.', 'negative');
             return;
         }
         if (this.isAddonPlaceholderMissing) {
@@ -738,9 +781,17 @@ class MasSettings extends LitElement {
             return;
         }
 
+        let geos;
+        try {
+            geos = await this.#toCountryGeos(getOverrideCountries(this.form));
+        } catch (error) {
+            showToast(error.message, 'negative');
+            return;
+        }
+
         const payload = {
-            locales: [...this.form.locales],
-            geos: [...(this.form.geos || [])],
+            locales: [],
+            geos,
             templateIds: [...this.form.templateIds],
             tags: [...this.form.tags],
             valueType,
@@ -783,15 +834,15 @@ class MasSettings extends LitElement {
 
     get overrideConflict() {
         if (this.dialog?.type !== 'override') return null;
-        if (!this.form.locales.length) return null;
+        const formCountries = getOverrideCountries(this.form);
+        if (!formCountries.length) return null;
         const row = Store.settings.getRowStore(this.dialog.rowId)?.value;
         if (!row) return null;
         return (
             row.overrides.find((override) => {
                 if (this.dialog.mode === 'edit' && override.id === this.dialog.overrideId) return false;
-                const overrideLocales = override.locales || [];
-                const localesOverlap = overrideLocales.some((locale) => this.form.locales.includes(locale));
-                if (!localesOverlap) return false;
+                const countriesOverlap = getOverrideCountries(override).some((country) => formCountries.includes(country));
+                if (!countriesOverlap) return false;
                 const formTemplates = this.form.templateIds;
                 const overrideTemplates = override.templateIds || [];
                 if (formTemplates.length === 0) return true;
@@ -1024,14 +1075,6 @@ class MasSettings extends LitElement {
         this.#setFormField('templateIds', [...event.target.value]);
     };
 
-    #handleOverrideLocaleChange = ({ detail }) => {
-        this.#setFormField('locales', [...detail.locales]);
-    };
-
-    #handleOverrideGeosChange = ({ detail }) => {
-        this.#setFormField('geos', [...detail.value]);
-    };
-
     #handleQuantitySelectChange = (event) => {
         const value = event.detail?.value ?? event.currentTarget?.value;
         if (typeof value !== 'string') return;
@@ -1151,6 +1194,29 @@ class MasSettings extends LitElement {
         `;
     }
 
+    get countriesSelectorTemplate() {
+        return html`
+            <mas-grouped-selector
+                id="override-countries"
+                label="Selected countries"
+                heading="Select countries"
+                add-label="Add countries"
+                description="Choose one or more countries for this override."
+                .selected=${getOverrideCountries(this.form)}
+                @open=${this.#openCountriesSelection}
+                @confirm=${this.#confirmCountriesSelection}
+            >
+                <mas-region-picker
+                    .store=${this.#countriesStore}
+                    .items=${this.countryItems}
+                    noun="country"
+                    noun-plural="countries"
+                    search-placeholder="Search country"
+                ></mas-region-picker>
+            </mas-grouped-selector>
+        `;
+    }
+
     get addOverrideDialogTemplate() {
         if (this.dialog?.type !== 'override') return nothing;
         const row = Store.settings.getRowStore(this.dialog.rowId)?.value;
@@ -1173,7 +1239,7 @@ class MasSettings extends LitElement {
                                   </div>
                                   <span>
                                       This override is in conflict with an existing setting '${conflict.label}
-                                      (${conflict.locales?.join(', ')})'.
+                                      (${getOverrideCountries(conflict).join(', ')})'.
                                   </span>
                                   <span>View an existing setting or adjust your selection.</span>
                               </div>
@@ -1192,30 +1258,7 @@ class MasSettings extends LitElement {
                             @change=${this.#handleTemplateChange}
                         ></tree-picker-field>
                     </sp-field-group>
-                    <sp-field-group>
-                        <sp-field-label>Locale</sp-field-label>
-                        <mas-locale-picker
-                            surface=${this.surface}
-                            selection="checkbox"
-                            mode="region"
-                            display-value
-                            selection-label="Select locale"
-                            empty-selection-label=${this.dialog?.mode === 'edit' ? 'All locales' : 'Select locale'}
-                            .emptySelectionIsValue=${this.dialog?.mode === 'edit'}
-                            .locale=${this.form.locales.join(',')}
-                            @locale-changed=${this.#handleOverrideLocaleChange}
-                        ></mas-locale-picker>
-                    </sp-field-group>
-                    <sp-field-group>
-                        <sp-field-label>Geos</sp-field-label>
-                        <mas-promo-variation-geos
-                            compact
-                            .geos=${this.geoOptions}
-                            .value=${this.form.geos}
-                            @change=${this.#handleOverrideGeosChange}
-                        ></mas-promo-variation-geos>
-                    </sp-field-group>
-                    ${this.tagsTemplate}
+                    ${this.countriesSelectorTemplate} ${this.tagsTemplate}
                     ${this.isOverrideScopeMissing
                         ? html`<sp-help-text variant="negative">${OVERRIDE_SCOPE_REQUIRED_MESSAGE}</sp-help-text>`
                         : nothing}

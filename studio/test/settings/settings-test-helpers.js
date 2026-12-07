@@ -80,6 +80,9 @@ export const createDefaultSettingsReferences = () => [
     }),
 ];
 
+/** Countries with a pzn country tag in the AEM mock; JP is intentionally missing. */
+export const MOCK_TAG_COUNTRIES = ['DE', 'FR', 'IT', 'KR', 'TR', 'US'];
+
 /**
  * Creates an AEM mock that serves settings index content and records calls.
  * @param {object} options Mock options.
@@ -95,6 +98,15 @@ export const createSettingsIndexAemMock = ({ references = [] } = {}) => {
     };
 
     const aem = {
+        tags: {
+            list: async () => ({
+                hits: [
+                    { path: '/content/cq:tags/mas/locale/US/en_US' },
+                    { path: '/content/cq:tags/mas/keyword/legal' },
+                    ...MOCK_TAG_COUNTRIES.map((country) => ({ path: `/content/cq:tags/mas/pzn/country/${country}` })),
+                ],
+            }),
+        },
         sites: {
             cf: {
                 fragments: {

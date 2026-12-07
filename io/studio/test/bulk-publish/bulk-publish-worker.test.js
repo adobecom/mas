@@ -640,17 +640,27 @@ describe('bulk-publish-worker — terminalStatus', () => {
 describe('bulk-publish-worker — main', () => {
     const { main } = require('../../src/bulk-publish/bulk-publish-worker.js');
 
-    it('returns a 500 envelope with the error message when the worker throws', async () => {
-        const res = await main({ projectId: 'proj-1', odinEndpoint: 'https://odin.invalid', authToken: 't' });
+    it('recovers the project when a worker failure carries an HTTP status', async () => {
+        const updateProjectFragment = sinon.stub().resolves();
+        const res = await main(
+            { projectId: 'proj-1', odinEndpoint: 'https://odin.invalid', authToken: 't' },
+            {
+                runWorker: sinon.stub().rejects(Object.assign(new Error('Version service unavailable'), { statusCode: 502 })),
+                updateProjectFragment,
+            },
+        );
         expect(res.statusCode).to.equal(500);
-        expect(res.body).to.have.property('error');
-        expect(res.body.error).to.be.a('string');
+        expect(updateProjectFragment.firstCall.args[3]).to.deep.include({
+            status: 'Failed',
+            lastError: 'Version service unavailable',
+        });
     });
 
     it('maps aemOdinEndpoint over odinEndpoint without throwing on param access', async () => {
-        const res = await main({ projectId: 'proj-1', aemOdinEndpoint: 'https://odin.invalid', authToken: 't' });
-        expect(res.statusCode).to.equal(500);
-        expect(res.body.error).to.be.a('string');
+        const runWorker = sinon.stub().resolves({});
+        const res = await main({ projectId: 'proj-1', aemOdinEndpoint: 'https://odin.invalid', authToken: 't' }, { runWorker });
+        expect(res.statusCode).to.equal(200);
+        expect(runWorker.firstCall.args[0].odinEndpoint).to.equal('https://odin.invalid');
     });
 
     it('updates project status to Failed when runWorker throws', async () => {
@@ -675,6 +685,19 @@ describe('bulk-publish-worker — main', () => {
         expect(input.includeCards).to.equal(true);
         expect(input.includeVariations).to.equal(true);
     });
+
+    for (const publishReferences of [false, true, undefined]) {
+        it(`forwards publishReferences=${publishReferences} to runWorker with omitted values defaulting to true`, async () => {
+            const runWorkerStub = sinon.stub().resolves({ published: 1, failed: 0 });
+            const params = { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' };
+            if (publishReferences !== undefined) params.publishReferences = publishReferences;
+
+            const result = await main(params, { runWorker: runWorkerStub });
+
+            expect(result.statusCode).to.equal(200);
+            expect(runWorkerStub.firstCall.args[0].publishReferences).to.equal(publishReferences ?? true);
+        });
+    }
 
     it('does not throw if updateProjectFragment also fails during error recovery', async () => {
         const updateProjectFragment = sinon.stub().rejects(new Error('update failed'));

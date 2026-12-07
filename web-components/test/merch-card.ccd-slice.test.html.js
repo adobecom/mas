@@ -44,5 +44,18 @@ runTests(async () => {
             // should not change card border to badge colour
             expect(card.style?.border).to.equal('');
         });
+
+        it('should render a 24px corner radius and keep the badge radius', async () => {
+            const card = document.querySelector('merch-card#withBadge');
+            await card.updateComplete;
+            const style = getComputedStyle(card);
+            expect(style.borderTopLeftRadius).to.equal('24px');
+            expect(style.borderTopRightRadius).to.equal('24px');
+            expect(style.borderBottomLeftRadius).to.equal('24px');
+            expect(style.borderBottomRightRadius).to.equal('24px');
+
+            const badge = card.shadowRoot.querySelector('div#badge');
+            expect(getComputedStyle(badge).borderTopLeftRadius).to.equal('4px');
+        });
     });
 });

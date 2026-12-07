@@ -7,9 +7,15 @@ import {
     buildPlanCardFields,
     buildPlanTitle,
     checkPlanOffers,
+    getAbmCardError,
+    getCardMarketSegment,
     getPlanOfferError,
+    getProductKey,
+    getSharedTemplateCards,
     getTrialOsi,
     groupCardsByProduct,
+    isFreeCard,
+    parseFragmentIds,
     withPlanTypeTag,
 } from '../../src/baselines/baseline-cards-model.js';
 
@@ -70,7 +76,7 @@ const createCard = ({ title, cardName, osi, trialOsi, variant = TEMPLATE }) => (
         field('badge', [''], longText),
         field('prices', [pricesHtml(osi)], longText),
         field('ctas', [ctasHtml(osi, trialOsi)], longText),
-        field('callout', ['<p>{{old-disclaimer}}</p>'], longText),
+        field('callout', ['<p>Callout</p>'], longText),
         field('tags', ['mas:plan_type/abm', 'mas:product_code/ilst'], { type: 'tag', multiple: true }),
         field('variations', [`${FOLDER}/variation`], { type: 'content-fragment', multiple: true }),
         field('originalId', ['original-id']),
@@ -103,6 +109,19 @@ const ccProEduCard = () =>
 
 const getField = (fields, name) => fields.find((item) => item.name === name);
 
+const freeCard = ({ id, marketSegment = 'com' }) => ({
+    id,
+    title: `CC: Mini Compare Mweb: ${id}: Individual: default`,
+    path: `${FOLDER}/${id}`,
+    tags: [{ id: 'mas:plan_type/abm' }, { id: `mas:market_segments/${marketSegment}` }],
+    fields: [
+        field('variant', [TEMPLATE]),
+        field('osi', ['ccpro-abm']),
+        field('prices', ['<p>Free</p>'], longText),
+        field('ctas', ['<p><a href="https://get.adobe.com/reader/download">Download now</a></p>'], longText),
+    ],
+});
+
 const ccProProduct = (offers) => ({
     productArrangementCode: CCSN_INDIVIDUAL,
     marketSegment: 'COM',
@@ -121,6 +140,44 @@ const checkedProducts = async (products, cache = createCache()) =>
     Promise.all(products.map(async (product) => ({ ...product, offers: await checkPlanOffers(product, { cache }) })));
 
 describe('baseline-cards-model', () => {
+    describe('parseFragmentIds', () => {
+        it('reads the fragment ids of Studio search links, fragment editor links and bare ids, in order', () => {
+            const text = [
+                'https://mas.adobe.com/studio.html#page=content&path=acom-cc&query=6F0A4E52-1B1A-4F1E-9C1A-0B5B6C7D8E9F',
+                'https://mas.adobe.com/studio.html#page=fragment-editor&fragmentId=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d&path=acom-cc',
+                'not a link',
+                '11111111-2222-4333-8444-555555555555',
+            ].join('\n');
+
+            expect(parseFragmentIds(text)).to.deep.equal([
+                '6f0a4e52-1b1a-4f1e-9c1a-0b5b6c7d8e9f',
+                '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+                '11111111-2222-4333-8444-555555555555',
+            ]);
+        });
+    });
+
+    describe('getAbmCardError', () => {
+        const fragment = (path, modelPath = '/conf/mas/settings/dam/cfm/models/card') => ({ path, model: { path: modelPath } });
+
+        it('accepts an en_US card of the surface', () => {
+            expect(getAbmCardError(fragment(`${FOLDER}/card`), 'acom-cc')).to.be.null;
+        });
+
+        it('rejects a collection, a baseline, a card of another surface and a card of another locale', () => {
+            expect(
+                getAbmCardError(fragment(`${FOLDER}/collection`, '/conf/mas/settings/dam/cfm/models/collection'), 'acom-cc'),
+            ).to.equal('Not a card.');
+            expect(getAbmCardError(fragment(`${BASELINES}/${TEMPLATE}/${ILST_TEAM}/baseline`), 'acom-cc')).to.equal(
+                'A baseline, not a card.',
+            );
+            expect(getAbmCardError(fragment(`${FOLDER}/card`), 'sandbox')).to.equal('Surface acom-cc, not sandbox.');
+            expect(getAbmCardError(fragment('/content/dam/mas/acom-cc/fr_FR/mini-compare/card'), 'acom-cc')).to.equal(
+                'Locale fr_FR, not en_US.',
+            );
+        });
+    });
+
     describe('groupCardsByProduct', () => {
         it('groups the cards by the PA code of their own offer, in paste order', async () => {
             const catalogCard = { ...illustratorTeamCard(), id: 'catalog' };
@@ -181,6 +238,52 @@ describe('baseline-cards-model', () => {
 
         it('reads nothing without a free trial CTA', () => {
             expect(getTrialOsi({ fields: [field('ctas', [`<p>${buyNow('osi')}</p>`])] })).to.be.undefined;
+        });
+    });
+
+    describe('getCardMarketSegment', () => {
+        it('reads the market segment tag in upper case', () => {
+            expect(getCardMarketSegment(freeCard({ id: 'edu-card', marketSegment: 'edu' }))).to.equal('EDU');
+        });
+
+        it('reads a market segment tag given as a string id', () => {
+            expect(getCardMarketSegment({ tags: ['mas:plan_type/abm', 'mas:market_segments/gov'] })).to.equal('GOV');
+        });
+
+        it('falls back to the default market segment without a market segment tag', () => {
+            expect(getCardMarketSegment(ccProCard())).to.equal('COM');
+        });
+
+        it('falls back to the default market segment without tags', () => {
+            expect(getCardMarketSegment({})).to.equal('COM');
+        });
+    });
+
+    describe('getProductKey', () => {
+        it('joins the PA code and the market segment', () => {
+            expect(getProductKey({ productArrangementCode: CCSN_INDIVIDUAL, marketSegment: 'EDU' })).to.equal(
+                `${CCSN_INDIVIDUAL}/EDU`,
+            );
+        });
+
+        it('tells apart products with the same PA code in different market segments', () => {
+            const com = getProductKey({ productArrangementCode: CCSN_INDIVIDUAL, marketSegment: 'COM' });
+            const edu = getProductKey({ productArrangementCode: CCSN_INDIVIDUAL, marketSegment: 'EDU' });
+            expect(com).to.not.equal(edu);
+        });
+    });
+
+    describe('getSharedTemplateCards', () => {
+        it('returns the templates with several cards, with their cards in paste order', () => {
+            const first = ccProCard();
+            const second = illustratorTeamCard();
+            const other = createCard({ title: 'CC: Other: CC Pro: Individual: default', osi: 'ccpro-abm', variant: 'plans' });
+            expect(getSharedTemplateCards({ cards: [first, other, second] })).to.deep.equal([[TEMPLATE, [first, second]]]);
+        });
+
+        it('returns nothing when each template has a single card', () => {
+            const other = createCard({ title: 'CC: Other: CC Pro: Individual: default', osi: 'ccpro-abm', variant: 'plans' });
+            expect(getSharedTemplateCards({ cards: [ccProCard(), other] })).to.deep.equal([]);
         });
     });
 
@@ -249,6 +352,7 @@ describe('baseline-cards-model', () => {
                 'cardName',
                 'description',
                 'mnemonicIcon',
+                'callout',
             ]);
         });
     });
@@ -264,7 +368,6 @@ describe('baseline-cards-model', () => {
                 'cardName',
                 'prices',
                 'ctas',
-                'callout',
                 'tags',
                 'compatVersion',
                 'enableBaselines',
@@ -293,16 +396,6 @@ describe('baseline-cards-model', () => {
             ]);
         });
 
-        it('puts the disclaimer placeholder in the callout', () => {
-            expect(
-                getField(planCardFields({ disclaimerKey: 'cc-pricing-legal-disclaimer-puf' }), 'callout').values,
-            ).to.deep.equal(['<p>{{cc-pricing-legal-disclaimer-puf}}</p>']);
-        });
-
-        it('empties the callout without a disclaimer key', () => {
-            expect(getField(planCardFields(), 'callout').values).to.deep.equal(['']);
-        });
-
         it('gives prices and Buy now the plan offer and Free trial the plan trial, keeping the rest of the markup', () => {
             const fields = planCardFields();
 
@@ -316,16 +409,15 @@ describe('baseline-cards-model', () => {
             ]);
         });
 
-        it('adds the offer and the callout to a card without them', () => {
+        it('adds the offer to a card without it', () => {
             const card = { fields: [field('variant', [TEMPLATE])] };
 
-            const fields = buildPlanCardFields(card, { plan: 'abm', osi: 'osi', disclaimerKey: 'key' });
+            const fields = buildPlanCardFields(card, { plan: 'abm', osi: 'osi' });
 
             expect(fields.map(({ name, values }) => [name, values])).to.deep.equal([
                 ['variant', [TEMPLATE]],
                 ['osi', ['osi']],
                 ['enableBaselines', [true]],
-                ['callout', ['<p>{{key}}</p>']],
             ]);
         });
     });
@@ -369,6 +461,23 @@ describe('baseline-cards-model', () => {
         });
     });
 
+    describe('isFreeCard', () => {
+        it('is true for a card without price nor CTA bound to an offer, whatever its osi field', () => {
+            expect(isFreeCard(freeCard({ id: 'reader' }))).to.be.true;
+        });
+
+        it('is false for a card with an offer price', () => {
+            expect(isFreeCard(ccProCard())).to.be.false;
+        });
+
+        it('is false for a card with free prices but a CTA bound to an offer', () => {
+            const card = freeCard({ id: 'trial' });
+            getField(card.fields, 'ctas').values = [`<p>${freeTrial('ccpro-abm-trial')}</p>`];
+
+            expect(isFreeCard(card)).to.be.false;
+        });
+    });
+
     describe('withPlanTypeTag', () => {
         it('normalizes tag ids and keeps a single plan type tag', () => {
             expect(
@@ -396,13 +505,45 @@ describe('baseline-cards-model', () => {
             offers: { abm: { osi: 'ccpro-edu-abm' } },
         });
 
-        const buildPlan = async (products, disclaimerKeys) =>
+        const buildPlan = async (products) =>
             buildBaselineCardsPlan({
                 surface: 'acom-cc',
                 products: await checkedProducts(products),
                 label: LABEL,
-                disclaimerKeys,
             });
+
+        it('adds free cards as is, in paste order, to the collections of their template and market segment', async () => {
+            const reader = freeCard({ id: 'reader' });
+            const eduReader = freeCard({ id: 'edu-reader', marketSegment: 'edu' });
+            const otherTemplate = { ...freeCard({ id: 'other' }), fields: [field('variant', ['plans'])] };
+            const items = buildBaselineCardsPlan({
+                surface: 'acom-cc',
+                products: await checkedProducts([ccProProduct(ALL_CC_PRO_OFFERS), ccProEduProduct()]),
+                freeCards: [reader, eduReader, otherTemplate],
+                cardIds: [reader.id, ccProCard().id, otherTemplate.id, ccProEduCard().id, eduReader.id],
+                label: LABEL,
+            });
+
+            expect(items.filter(({ type }) => type === 'collection').map(({ title, cards }) => [title, cards])).to.deep.equal([
+                [
+                    `CC: Mini Compare Mweb: ${LABEL}: ABM`,
+                    [reader.path, `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`],
+                ],
+                [
+                    `CC: Mini Compare Mweb: ${LABEL}: M2M`,
+                    [reader.path, `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-m2m-default`],
+                ],
+                [
+                    `CC: Mini Compare Mweb: ${LABEL}: PUF`,
+                    [reader.path, `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-puf-default`],
+                ],
+                [
+                    `CC: Mini Compare Mweb: ${LABEL}: EDU: ABM`,
+                    [`${FOLDER}/cc-mini-compare-mweb-cc-pro-students-abm-default`, eduReader.path],
+                ],
+            ]);
+            expect(items.filter(({ type }) => type !== 'collection')).to.have.length(6);
+        });
 
         it('builds the Illustrator Team baseline, ABM card without trial and ABM collection', async () => {
             const items = await buildPlan([illustratorTeamProduct()]);
@@ -415,6 +556,7 @@ describe('baseline-cards-model', () => {
             expect(getField(items[1].fields, 'ctas').values).to.deep.equal([
                 `<p slot="footer">${buyNow(ILST_TEAM_OSI)}${SEE_TERMS}</p>`,
             ]);
+            expect(items[1].baseline).to.equal(items[0].path);
         });
 
         it('builds the baseline for createBaseline with the card content as seed fields', async () => {
@@ -433,19 +575,14 @@ describe('baseline-cards-model', () => {
             expect(baseline.fields).to.deep.equal(buildBaselineFields(illustratorTeamCard()));
         });
 
-        it('builds a card per plan of Creative Cloud Pro Individual with its title, tags and disclaimer', async () => {
-            const items = await buildPlan([ccProProduct(ALL_CC_PRO_OFFERS)], { abm: 'cc-pricing-legal-disclaimer-abm' });
+        it('builds a card per plan of Creative Cloud Pro Individual with its title and tags', async () => {
+            const items = await buildPlan([ccProProduct(ALL_CC_PRO_OFFERS)]);
             const cards = items.filter(({ type }) => type === 'card');
 
             expect(cards.map(({ plan, title, tags }) => [plan, title, tags.at(-1)])).to.deep.equal([
                 ['abm', 'CC: Mini Compare Mweb: CC Pro: Individual: ABM: default', 'mas:plan_type/abm'],
                 ['m2m', 'CC: Mini Compare Mweb: CC Pro: Individual: M2M: default', 'mas:plan_type/m2m'],
                 ['puf', 'CC: Mini Compare Mweb: CC Pro: Individual: PUF: default', 'mas:plan_type/puf'],
-            ]);
-            expect(cards.map(({ fields }) => getField(fields, 'callout').values[0])).to.deep.equal([
-                '<p>{{cc-pricing-legal-disclaimer-abm}}</p>',
-                '',
-                '',
             ]);
         });
 
@@ -465,6 +602,11 @@ describe('baseline-cards-model', () => {
                 [`CC: Mini Compare Mweb: ${LABEL}: PUF`, [`${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-puf-default`]],
             ]);
             expect(getField(collections[1].fields, 'cards').values).to.deep.equal(collections[1].cards);
+            expect(collections.map(({ fields }) => getField(fields, 'enableBaselines').values)).to.deep.equal([
+                [true],
+                [true],
+                [true],
+            ]);
         });
 
         it('builds one collection per template, market segment and plan', async () => {
@@ -527,6 +669,24 @@ describe('baseline-cards-model', () => {
                 [planCards[1], 'cc-mini-compare-mweb-cc-pro-individual-abm-default-1'],
             ]);
             expect(items.find(({ type }) => type === 'collection').cards).to.deep.equal(planCards);
+        });
+
+        it('suffixes a plan card whose name is the one of a free card', async () => {
+            const reader = {
+                ...freeCard({ id: 'reader' }),
+                path: `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`,
+            };
+
+            const items = buildBaselineCardsPlan({
+                surface: 'acom-cc',
+                products: await checkedProducts([ccProProduct({ abm: ALL_CC_PRO_OFFERS.abm })]),
+                freeCards: [reader],
+                cardIds: [ccProCard().id, reader.id],
+                label: LABEL,
+            });
+
+            expect(items.find(({ type }) => type === 'card').path).to.equal(`${reader.path}-1`);
+            expect(items.find(({ type }) => type === 'collection').cards).to.deep.equal([`${reader.path}-1`, reader.path]);
         });
 
         it('does not map an ABM card with a plan title onto its own path', async () => {

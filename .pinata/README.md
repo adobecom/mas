@@ -14,6 +14,7 @@ ecosystem package.
 | `floor/gates.yaml`                   | Organization minimums checked alongside the repository gates.                                          |
 | `preview.yaml`                       | Preview startup, test surfaces, and authentication requirements.                                       |
 | `pr.yaml`                            | Jira-first branch names and MAS before/after links.                                                    |
+| `sandbox.yaml`                       | Sandbox setup, preview tool, and the only sites a sandbox may reach.                                   |
 | `scripts/check-contract.py`          | Configuration and model-reference checks.                                                              |
 | `scripts/check-dist-sync.sh`         | Rebuild web-component bundles/docs (no drift check).                                                   |
 | `scripts/test-preview-supervisor.sh` | Isolated tests of preview startup and cleanup.                                                         |
@@ -137,7 +138,7 @@ Merging these files alone does not route Slack requests to MAS.
    for `MWPW-XXXXXX--mas--adobecom.aem.page`. These external settings are not
    established by this commit.
 4. Provide runtime credentials through the existing secret store:
-   `IMS_PASS` for the declared automation account and
+   `IMS_USER_MAS` / `IMS_PASS_MAS` for the declared automation account and
    `AEM_SITE_TOKEN_DA_CC` / `AEM_SITE_TOKEN_DA_DC` for gated consumer pages.
    Site tokens must be provisioned by an authorized site administrator; the
    AEM CLI admin token is not a substitute. Do not put credentials in Git.

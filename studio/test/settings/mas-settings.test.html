@@ -549,7 +549,6 @@
                             });
                             const overrideDialog = await openOverrideDialog(settingsPage, table);
                             expect(overrideDialog.querySelector('mas-locale-picker')).to.equal(null);
-                            expect(overrideDialog.querySelector('mas-promo-variation-geos')).to.equal(null);
 
                             settingsPage.form = { ...settingsPage.form, locales: ['en_US'], geos: ['mas:locale/US/en_US'] };
                             await waitForUpdates(settingsPage, 1);

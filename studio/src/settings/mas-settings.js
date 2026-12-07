@@ -15,7 +15,7 @@ import '../common/fields/quantity-select.js';
 import { ensureNamespaceTags } from '../aem/tag-cache.js';
 import { ReactiveStore } from '../reactivity/reactive-store.js';
 import { isLocaleTagId, isPznCountryTagPath, tagRefToTagId } from '../common/utils/personalization-utils.js';
-import { getEligibleCountries, getSelectedCountries, setCountriesInGeos } from '../promotions/promotion-countries.js';
+import { getEligibleCountries, getSelectedCountries, setCountriesInGeos } from '../common/utils/country-utils.js';
 import { createQuantitySelectValue } from '../common/fields/quantity-select.js';
 import { getVariantTreeData } from '../editors/variant-picker.js';
 import { SETTING_NAME_DEFINITIONS } from '../../../io/www/src/fragment/transformers/settings.js';

@@ -8,9 +8,9 @@ import {
     setCountriesInGeos,
     setPersonalizationGeos,
     pruneIneligibleCountries,
-} from '../../src/promotions/promotion-countries.js';
+} from '../../../src/common/utils/country-utils.js';
 
-describe('promotion-countries', () => {
+describe('country-utils', () => {
     it('builds a pzn country tag', () => {
         expect(toCountryTag('US', [{ path: '/content/cq:tags/mas/pzn/country/us' }])).to.equal('mas:pzn/country/us');
     });

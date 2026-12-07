@@ -1,5 +1,5 @@
-import { getSurfaceLocales } from '../locales.js';
-import { isLocaleTagId, isPznCountryTagId, tagRefToTagId, PZN_TAG_ID_PREFIX } from '../common/utils/personalization-utils.js';
+import { getSurfaceLocales } from '../../locales.js';
+import { isLocaleTagId, isPznCountryTagId, tagRefToTagId, PZN_TAG_ID_PREFIX } from './personalization-utils.js';
 
 const COUNTRY_TAG_PREFIX = `${PZN_TAG_ID_PREFIX}country/`;
 

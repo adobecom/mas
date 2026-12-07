@@ -63,13 +63,9 @@ masStudio-*.json
 .superpowers/
 
 
-# Worktree documentation (per-ticket, not committed); ADRs are versioned
+# Worktree documentation (per-ticket, not committed)
 /docs/*
 !/docs/decisions/
-# But the AI assistant ships its documentation knowledge as runtime source —
-# those modules must be committed so deploys outside this worktree work.
-!io/studio/src/ai-chat/docs/
-!io/studio/src/ai-chat/docs/**
 
 # pznTags migration scratch reports (live content paths/etags, never committed)
 /scripts/pzn-tags-locale-to-country/tmp/

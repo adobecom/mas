@@ -312,8 +312,8 @@ describe('mas-delete-impact', () => {
         expect(el.shadowRoot.querySelectorAll('.impact-row')).to.have.length(7);
     });
 
-    for (const title of ['Related card', '']) {
-        it(`names Other variations by ${title ? 'reference title' : 'slug'} in rows and via labels`, async () => {
+    for (const title of ['Related card', '', '  ']) {
+        it(`names Other variations by ${title ? `reference title "${title}"` : 'slug'} in rows and via labels`, async () => {
             const path = `${ROOT}/en_US/other-card`;
             const el = await mount({
                 fragment: { ...card, references: [{ path, title }] },
@@ -321,7 +321,7 @@ describe('mas-delete-impact', () => {
                 value: impact([{ key: 'collections', label: 'Collections', rows: [row('plans', { via: [path] })] }]),
             });
 
-            const name = title || 'other-card';
+            const name = title.trim() || 'other-card';
             expect(text(el, '.impact-row')).to.equal(`${name} Other`);
             await selectTab(el, 'collections');
             expect(text(el, '.impact-row-via')).to.equal(`via ${name} variation`);
@@ -411,6 +411,18 @@ describe('mas-delete-impact', () => {
             expect(text(el, '.impact-row-via')).to.equal('via en_CA variation');
         });
     });
+
+    for (const title of ['', '  ']) {
+        it(`names a Studio item with title "${title}" by its slug in the link and its label`, async () => {
+            const el = await mount({
+                value: impact([{ key: 'collections', label: 'Collections', rows: [row('plans', { title, link: '#plans' })] }]),
+            });
+
+            const link = el.shadowRoot.querySelector('a.impact-row-link');
+            expect(link.textContent.trim()).to.equal('plans');
+            expect(link.getAttribute('aria-label')).to.equal('plans (opens in new tab)');
+        });
+    }
 
     it('drops the Locales column for project types, which are not localized', async () => {
         const el = await mount({

@@ -216,6 +216,16 @@ describe('loadDeleteImpact', () => {
             expect(bucket(impact, 'collections').rows[0].locales).to.have.members(['en_US', 'en_CA', 'en_IE']);
         });
 
+        it('links a POST-only compare chart to the compare chart editor', async () => {
+            const chart = collection('en_US', 'chart');
+            parentReferences = [{ path: chart.path, title: chart.title }];
+            fragmentsByPath[chart.path] = { ...chart, fields: [{ name: 'compareChart', values: ['<table></table>'] }] };
+
+            const impact = await load();
+
+            expect(bucket(impact, 'collections').rows[0].link).to.include('content-type=mas-compare-chart');
+        });
+
         it('folds a failed locale lookup into the model resolved from another sibling', async () => {
             const plans = collection('en_CA', 'plans');
             parentReferences = [collection('en_US', 'plans'), plans, collection('en_IE', 'plans')];

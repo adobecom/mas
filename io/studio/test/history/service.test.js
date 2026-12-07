@@ -83,7 +83,18 @@ describe('Promotion project versions', () => {
         });
     const nativePosts = () =>
         fetchStub.getCalls().filter(({ args: [url, options] }) => url.endsWith('/versions') && options.method === 'POST');
-    const storedEvents = () => [...stored].filter(([key]) => key.includes('.entry.'));
+    const eventPath = (id) => `/private/history/promotion/${PROJECT}/entry-${id}.json`;
+    const storedEvents = () =>
+        [...numberingFiles]
+            .filter(([path]) => /\/entry-[^/]+\.json$/.test(path))
+            .map(([path, { body }]) => [path, JSON.stringify(body)]);
+    const eventReads = () =>
+        fetchStub.getCalls().filter(({ args: [url, options] }) => /\/entry-[^/]+\.json$/.test(url) && options.method !== 'PUT');
+    const eventWrites = () =>
+        fetchStub.withArgs(
+            sinon.match((url) => /\/entry-[^/]+\.json$/.test(url)),
+            sinon.match.has('method', 'PUT'),
+        );
     const failPostWriteCapture = () => {
         let captures = 0;
         fetchStub
@@ -283,8 +294,21 @@ describe('Promotion project versions', () => {
         expect(event.changes[0]).to.include({ before: 'Project', after: 'External edit' });
     });
 
-    it('reuses the previous change-set snapshot when it matches the current fragment', async () => {
+    it('persists preparation checkpoints with a seven-day TTL', async () => {
+        await call('record', { phase: 'prepare' });
+
+        sinon.assert.calledWith(
+            state.put,
+            sinon.match((key) => key.startsWith(`history.promotion.${PROJECT}.request.`)),
+            sinon.match.string,
+            { ttl: 7 * 86400 },
+        );
+    });
+
+    it('reuses the previous change-set snapshot even after 95 days when it matches the current fragment', async () => {
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
         const { event } = await save();
+        clock.tick(96 * 86400000);
         const previous = event.afterSnapshot.fragments[0];
         fetchStub
             .withArgs(sinon.match((url) => url.includes(`/${PROJECT}/versions?`)))
@@ -402,15 +426,12 @@ describe('Promotion project versions', () => {
     it('reuses checkpointed content and its reserved number after event storage fails', async () => {
         await call('record', { phase: 'prepare' });
         fragments.get(PROJECT).title = 'Our saved title';
-        const put = state.put;
-        state.put = async (key, value, options) => {
-            if (key.includes('.entry.')) throw Object.assign(new Error('State unavailable'), { statusCode: 503 });
-            return put(key, value, options);
-        };
+        const failedWrites = eventWrites();
+        failedWrites.resolves(response({}, 503));
         await expectError(call('record'), 503);
         const captures = nativePosts().length;
         fragments.get(PROJECT).title = 'Someone else saved later';
-        state.put = put;
+        failedWrites.resetBehavior();
         const { event } = await call('record');
         expect(event.version).to.equal(1);
         expect(event.changes[0].after).to.equal('Our saved title');
@@ -493,14 +514,14 @@ describe('Promotion project versions', () => {
         expect(storedEvents()).to.have.length(1);
     });
 
-    it('compacts a large completed legacy ledger without dropping outstanding restore leases', async () => {
+    it('compacts a large completed ledger without dropping outstanding restore leases', async () => {
         const base = (await save()).event;
         const entries = {};
         for (let index = 1; index <= 6500; index++) {
             const id = `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, '0')}`;
             const event = { ...base, id, version: index };
             entries[id] = { version: index, createdAt: event.createdAt };
-            stored.set(`history.promotion.${PROJECT}.entry.${id}`, JSON.stringify(event));
+            numberingFiles.set(eventPath(id), { etag: '"1"', body: event });
             const path = `/private/history/promotion/${PROJECT}/index-${Math.floor((index - 1) / 100)}.json`;
             if (!numberingFiles.has(path)) numberingFiles.set(path, { etag: '"1"', body: { entries: {} } });
             numberingFiles.get(path).body.entries[id] = { id, version: index, createdAt: event.createdAt };
@@ -518,6 +539,115 @@ describe('Promotion project versions', () => {
         expect(Buffer.byteLength(JSON.stringify(ledger))).to.be.lessThan(750000);
     });
 
+    it('reclaims version-less claims left by failed preparation after the request TTL', async () => {
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        await expectError(call('record', { phase: 'prepare', expectedEtag: '"stale"' }), 409);
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        const [claimId] = Object.keys(numberingFiles.get(path).body.entries);
+        expect(numberingFiles.get(path).body.entries[claimId]).not.to.have.property('version');
+        clock.tick(8 * 86400000);
+
+        await call('record', { action: 'create', requestId: 'after-abandoned-claim' });
+
+        expect(numberingFiles.get(path).body.entries).to.deep.equal({});
+    });
+
+    it('reclaims abandoned restore leases once their request guard has expired without deleting history', async () => {
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        const { event } = await save();
+        failPostWriteCapture();
+        await expectError(undo(event), 503);
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        expect(Object.values(numberingFiles.get(path).body.entries)[0]).to.have.property('lockedUntil');
+        clock.tick(8 * 86400000);
+        stored.clear();
+
+        const next = await call('record', { action: 'create', requestId: 'after-abandoned-restore' });
+
+        expect(next.event.version).to.equal(3);
+        expect(numberingFiles.get(path).body.entries).to.deep.equal({});
+        expect((await call('list')).events.map((item) => item.id)).to.deep.equal([next.event.id, event.id]);
+    });
+
+    it('preserves recent claims, active leases and stale reservations with a live request guard', async () => {
+        const now = Date.now();
+        sinon.useFakeTimers({ now, toFake: ['Date'] });
+        const cutoff = now - 7 * 86400000;
+        const createdAt = new Date(cutoff - 86400000).toISOString();
+        const entries = {
+            recent: { createdAt: new Date(cutoff).toISOString() },
+            active: { createdAt, version: 1, lockedUntil: now + 70000 },
+            expiring: { createdAt, version: 2, lockedUntil: cutoff },
+            recoverable: { createdAt, version: 3, lockedUntil: cutoff - 1 },
+        };
+        stored.set(`history.promotion.${PROJECT}.request.recoverable`, JSON.stringify({ versionPending: true }));
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 3, entries: structuredClone(entries) } });
+
+        await call('record', { action: 'create', requestId: 'preserve-recoverable' });
+
+        expect(numberingFiles.get(path).body.entries).to.deep.equal(entries);
+    });
+
+    it('caps and batches stale guard checks after filtering recent claims and preserves guarded reservations', async () => {
+        const now = Date.now();
+        const entries = {};
+        for (let index = 0; index < 1001; index++) {
+            entries[`recent-${index}`] = { createdAt: new Date(now).toISOString() };
+        }
+        for (let index = 0; index < 1001; index++) {
+            entries[`stale-${index}`] = { createdAt: new Date(now - 96 * 86400000).toISOString() };
+        }
+        stored.set(`history.promotion.${PROJECT}.request.stale-0`, JSON.stringify({ versionPending: true }));
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 0, entries: structuredClone(entries) } });
+        const get = state.get;
+        let active = 0;
+        let maximum = 0;
+        state.get = sinon.spy(async (key) => {
+            if (!key.startsWith(`history.promotion.${PROJECT}.request.stale-`)) return get(key);
+            active += 1;
+            maximum = Math.max(maximum, active);
+            try {
+                await Promise.resolve();
+                return await get(key);
+            } finally {
+                active -= 1;
+            }
+        });
+
+        await call('record', { phase: 'prepare' });
+
+        const checks = state.get
+            .getCalls()
+            .filter(({ args: [key] }) => key.startsWith(`history.promotion.${PROJECT}.request.stale-`));
+        expect(checks).to.have.length(100);
+        expect(maximum).to.equal(4);
+        const remaining = numberingFiles.get(path).body.entries;
+        expect(remaining['stale-0']).to.deep.equal(entries['stale-0']);
+        expect(remaining).not.to.have.property('stale-99');
+        expect(remaining['stale-100']).to.deep.equal(entries['stale-100']);
+        expect(remaining['recent-1000']).to.deep.equal(entries['recent-1000']);
+    });
+
+    it('reclaims stale claims incrementally before enforcing the numbering metadata size limit', async () => {
+        const createdAt = new Date(Date.now() - 96 * 86400000).toISOString();
+        const entries = {};
+        for (let index = 0; index < 5700; index++) {
+            const id = `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, '0')}`;
+            entries[id] = { createdAt, claimToken: id };
+        }
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 0, entries } });
+        expect(Buffer.byteLength(JSON.stringify(entries))).to.be.greaterThan(750000);
+
+        const { event } = await call('record', { action: 'create' });
+
+        expect(event.version).to.equal(1);
+        expect(Object.keys(numberingFiles.get(path).body.entries)).to.have.length(5500);
+        expect(Buffer.byteLength(JSON.stringify(numberingFiles.get(path).body))).to.be.lessThan(750000);
+    });
+
     it('records verified identity, ISO time, changed fields and authoritative native manifests', async () => {
         const { event } = await save(PROJECT, undefined, { user: { name: 'Impersonator' } });
         expect(event.user).to.deep.equal(profile);
@@ -531,12 +661,12 @@ describe('Promotion project versions', () => {
         expect(event.afterSnapshot.fragments).to.deep.equal([{ id: PROJECT, path: projectPath, versionId: 'version-2' }]);
         expect(nativePosts()).to.have.length(2);
         const [key, value] = storedEvents()[0];
-        expect(key).to.match(new RegExp(`^history\\.promotion\\.${PROJECT}\\.`));
+        expect(key).to.equal(eventPath(event.id));
         expect(event).to.include({ scopeType: 'promotion', rootId: PROJECT });
         expect(event).not.to.have.property('projectId');
         expect(JSON.parse(value)).to.deep.equal(event);
         expect(value).not.to.include('"fields"');
-        expect(state.put.firstCall.args[2].ttl).to.equal(95 * 86400);
+        expect(state.put.getCalls().some(({ args: [key] }) => key.includes('.entry.'))).to.equal(false);
         expect(event).not.to.have.any.keys('fingerprint', 'intentId', 'environment', 'isAudit', 'restoreMode');
     });
 
@@ -721,8 +851,7 @@ describe('Promotion project versions', () => {
     it('does not renumber readable versions when access to an older target is revoked', async () => {
         await save(VARIATION);
         const { event } = await save(PROJECT, undefined, { requestId: 'second' });
-        const key = [...stored.keys()].find((key) => JSON.parse(stored.get(key)).id === event.id);
-        stored.set(key, JSON.stringify({ ...event, createdAt: new Date(Date.now() + 1000).toISOString() }));
+        numberingFiles.get(eventPath(event.id)).body.createdAt = new Date(Date.now() + 1000).toISOString();
         fetchStub.withArgs(sinon.match((url) => url.includes(`/fragments/${VARIATION}`))).resolves(response({}, 403));
         expect((await call('list')).events.map((item) => item.version)).to.deep.equal([event.version]);
     });
@@ -742,8 +871,11 @@ describe('Promotion project versions', () => {
         return events;
     }
 
-    it('defaults to ten authorized versions and continues without gaps or duplicates', async () => {
+    it('paginates persistent history older than a year without gaps or duplicates', async () => {
         const events = await recordHistory(25);
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        clock.tick(400 * 86400000);
+        stored.clear();
 
         const first = await call('list');
         const second = await call('list', { cursor: first.cursor });
@@ -788,13 +920,14 @@ describe('Promotion project versions', () => {
         expect(reads.filter(({ args: [url] }) => url.includes('/versions/')).length).to.be.at.most(4);
     });
 
-    it('reads only a page and lookahead from state rather than every stored event', async () => {
+    it('reads only a page and lookahead from persistent storage rather than every stored event', async () => {
         await recordHistory(25);
         state.get.resetHistory();
 
         await call('list', { limit: 1 });
 
-        expect(state.get.getCalls().filter(({ args: [key] }) => key.includes('.entry.'))).to.have.length(2);
+        expect(eventReads()).to.have.length(2);
+        expect(state.get.getCalls().filter(({ args: [key] }) => key.includes('.entry.'))).to.have.length(0);
     });
 
     it('loads one bounded index page without enumerating State keys or reading the full numbering ledger', async () => {
@@ -806,14 +939,58 @@ describe('Promotion project versions', () => {
 
         expect(first.events).to.have.length(10);
         expect(state.list.callCount).to.equal(0);
-        expect(state.get.getCalls().filter(({ args: [key] }) => key.includes('.entry.'))).to.have.length(11);
+        expect(eventReads()).to.have.length(11);
         const metadataReads = fetchStub
             .getCalls()
-            .filter(({ args: [url, options] }) => url.includes('files.example.com') && options.method !== 'PUT');
+            .filter(({ args: [url, options] }) => /\/index(?:-\d+)?\.json$/.test(url) && options.method !== 'PUT');
         expect(metadataReads.map(({ args: [url] }) => new URL(url).pathname)).to.deep.equal([
             `/private/history/promotion/${PROJECT}/index.json`,
             `/private/history/promotion/${PROJECT}/index-1.json`,
         ]);
+    });
+
+    it('searches the matching index page without reading unrelated history archives or index pages', async () => {
+        const events = await recordHistory(225);
+        state.get.resetHistory();
+
+        const page = await call('list', { query: 'version 1' });
+
+        expect(page.events).to.deep.equal([events.at(-1)]);
+        expect(page.currentEventId).to.equal(events[0].id);
+        expect(eventReads()).to.have.length(2);
+        const indexPages = fetchStub
+            .getCalls()
+            .filter(({ args: [url] }) => /\/index-\d+\.json$/.test(url))
+            .map(({ args: [url] }) => new URL(url).pathname);
+        expect(indexPages).to.have.members([
+            `/private/history/promotion/${PROJECT}/index-2.json`,
+            `/private/history/promotion/${PROJECT}/index-0.json`,
+        ]);
+        expect(state.get.getCalls().filter(({ args: [key] }) => key.includes('.entry.'))).to.have.length(0);
+    });
+
+    for (const query of ['not a version', '01', 'version 01', '1e0', '1.0', '9007199254740992', '9999']) {
+        it(`reads only the current event for a non-matching version query ${JSON.stringify(query)}`, async () => {
+            const events = await recordHistory(12);
+
+            const page = await call('list', { query });
+
+            expect(page).to.deep.equal({ events: [], currentEventId: events[0].id });
+            expect(eventReads()).to.have.length(1);
+        });
+    }
+
+    it('applies the cursor when searching an indexed version', async () => {
+        const events = await recordHistory(12);
+        const first = await call('list', { limit: 1 });
+        fetchStub.resetHistory();
+
+        const older = await call('list', { cursor: first.cursor, query: String(events.at(-1).version) });
+        const newer = await call('list', { cursor: first.cursor, query: String(events[0].version) });
+
+        expect(older.events).to.deep.equal([events.at(-1)]);
+        expect(newer).to.deep.equal({ events: [], currentEventId: events[0].id });
+        expect(eventReads()).to.have.length(3);
     });
 
     it('continues correctly across index-page boundaries without duplicate or missing events', async () => {
@@ -878,19 +1055,24 @@ describe('Promotion project versions', () => {
         await expectError(call('list', { cursor: `${events[9].createdAt}|${events[9].id}` }), 400);
     });
 
-    it('does not read expired index pages or event bodies after all history has expired', async () => {
+    it('lists available history older than 95 days', async () => {
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
-        await save();
+        const { event } = await save();
         clock.tick(96 * 86400000);
-        state.list.resetHistory();
-        state.get.resetHistory();
-        fetchStub.resetHistory();
 
-        expect(await call('list')).to.deep.equal({ events: [], currentEventId: null });
+        expect(await call('list')).to.deep.equal({ events: [event], currentEventId: event.id });
+    });
 
-        expect(state.list.callCount).to.equal(0);
-        expect(state.get.getCalls().filter(({ args: [key] }) => key.includes('.entry.'))).to.have.length(0);
-        expect(fetchStub.getCalls().filter(({ args: [url] }) => /\/index-\d+\.json$/.test(url))).to.have.length(0);
+    it('restores an available version after more than a year without State event data', async () => {
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        const { event } = await save();
+        clock.tick(400 * 86400000);
+        stored.clear();
+
+        const restored = await undo(event);
+
+        expect(restored.restored).to.deep.equal([PROJECT]);
+        expect(fragments.get(PROJECT).title).to.equal('Project');
     });
 
     it('reports a missing index page instead of silently omitting history or rescanning State', async () => {
@@ -903,7 +1085,7 @@ describe('Promotion project versions', () => {
         expect(state.list.callCount).to.equal(0);
     });
 
-    it('keeps the same version number after older history expires', async () => {
+    it('keeps older history when recording and indexing a new version after 95 days', async () => {
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
         await save();
         clock.tick(94 * 86400000);
@@ -913,9 +1095,11 @@ describe('Promotion project versions', () => {
         clock.tick(2 * 86400000);
 
         expect((await call('list')).events.find((event) => event.id === second.id).version).to.equal(before);
+        await save(PROJECT, (fragment) => (fragment.title = 'Third'), { requestId: 'third' });
+        expect((await call('list')).events.map((event) => event.version)).to.deep.equal([3, 2, 1]);
     });
 
-    it('continues numbering after all retained events expire, even after more than a year without saves', async () => {
+    it('retains history and continues numbering after more than a year without saves', async () => {
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
         await save();
         clock.tick(400 * 86400000);
@@ -924,7 +1108,7 @@ describe('Promotion project versions', () => {
         const { event } = await save(PROJECT, (fragment) => (fragment.title = 'After expiry'), { requestId: 'after-expiry' });
 
         expect(event.version).to.equal(2);
-        expect((await call('list')).events.map((item) => item.version)).to.deep.equal([2]);
+        expect((await call('list')).events.map((item) => item.version)).to.deep.equal([2, 1]);
     });
 
     it('shares one numeric sequence across project saves, variations, creations and restores', async () => {
@@ -965,32 +1149,25 @@ describe('Promotion project versions', () => {
     });
 
     it('reuses a reserved number when event persistence fails and the request is retried', async () => {
-        const put = state.put;
-        state.put = sinon.stub().onFirstCall().rejects(new Error('State unavailable'));
-        state.put.callsFake(put);
-        try {
-            await call('record', { action: 'create' });
-            expect.fail('Expected persistence failure');
-        } catch (error) {
-            expect(error.message).to.equal('State unavailable');
-        }
+        eventWrites().onFirstCall().resolves(response({}, 503));
+
+        await expectError(call('record', { action: 'create' }), 503);
 
         expect((await call('list')).events).to.deep.equal([]);
         expect((await call('record', { action: 'create' })).event.version).to.equal(1);
         expect((await call('record', { action: 'create', requestId: 'next' })).event.version).to.equal(2);
     });
 
-    it('does not reuse an expired reservation when the same request ID is used again after retention', async () => {
+    it('replays the original event when the same request ID is used after 95 days', async () => {
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
-        await call('record', { action: 'create' });
+        const original = await call('record', { action: 'create' });
         clock.tick(96 * 86400000);
         stored.clear();
 
         const { event } = await call('record', { action: 'create' });
 
-        expect(event.version).to.equal(2);
-        expect(event.createdAt).to.equal(new Date().toISOString());
-        expect((await call('list')).events.map((item) => item.version)).to.deep.equal([2]);
+        expect(event).to.deep.equal(original.event);
+        expect((await call('list')).events.map((item) => item.version)).to.deep.equal([1]);
     });
 
     it('keeps numbering metadata private and free of authors, field values and AEM version IDs', async () => {
@@ -1025,15 +1202,45 @@ describe('Promotion project versions', () => {
         expect(stored.size).to.equal(0);
     });
 
+    it('retries numbering creation after a concurrent blob creator returns 409', async () => {
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        let raced = false;
+        global.fetch = async (url, options = {}) => {
+            if (url.endsWith(path) && options.method === 'PUT' && !raced) {
+                raced = true;
+                expect(options.headers['If-None-Match']).to.equal('*');
+                numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 7, entries: {} } });
+                return response({}, 409);
+            }
+            return fetchStub(url, options);
+        };
+
+        const { event } = await call('record', { action: 'create' });
+
+        expect(event.version).to.equal(8);
+    });
+
+    it('does not retry 409 when updating an existing metadata revision', async () => {
+        const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+        numberingFiles.set(path, { etag: '"1"', body: { lastVersion: 7, entries: {} } });
+        const put = fetchStub.withArgs(`https://files.example.com${path}`, sinon.match.has('method', 'PUT'));
+        put.resolves(response({}, 409));
+
+        await expectError(call('record', { action: 'create' }), 503);
+
+        expect(put.callCount).to.equal(1);
+        expect(put.firstCall.args[1].headers['If-Match']).to.equal('"1"');
+    });
+
     it('does not read previous page entries again when following a cursor', async () => {
         await recordHistory(25);
         const first = await call('list');
-        state.get.resetHistory();
+        fetchStub.resetHistory();
 
         const second = await call('list', { cursor: first.cursor });
 
         expect(second.events).to.have.length(10);
-        expect(state.get.getCalls().filter(({ args: [key] }) => key.includes('.entry.'))).to.have.length(12);
+        expect(eventReads()).to.have.length(12);
     });
 
     it('performs independent AEM reads concurrently without exceeding four requests', async () => {
@@ -1058,11 +1265,43 @@ describe('Promotion project versions', () => {
         expect(maximum).to.be.at.most(4);
     });
 
-    it('ignores expired catalogs', async () => {
-        const { event } = await save();
-        const [[key]] = storedEvents();
-        stored.set(key, JSON.stringify({ ...event, createdAt: new Date(Date.now() - 96 * 86400000).toISOString() }));
-        expect(await call('list')).to.deep.equal({ events: [], currentEventId: null });
+    for (const operation of ['list', 'restore']) {
+        it(`does not read or archive State-only history during ${operation}`, async () => {
+            const { event } = await save();
+            const legacyKey = `history.promotion.${PROJECT}.entry.${event.id}`;
+            stored.set(legacyKey, JSON.stringify(event));
+            numberingFiles.delete(eventPath(event.id));
+            state.get.resetHistory();
+            fetchStub.resetHistory();
+
+            if (operation === 'list') expect((await call('list')).events).to.deep.equal([]);
+            else await expectError(undo(event), 404);
+
+            expect(state.get.calledWith(legacyKey)).to.equal(false);
+            expect(eventWrites().callCount).to.equal(0);
+            expect(writes()).to.have.length(0);
+        });
+    }
+
+    it('releases a re-reserved number when an authoritative archive wins a concurrent record retry', async () => {
+        const original = await call('record', { action: 'create' });
+        stored.clear();
+        numberingFiles.delete(eventPath(original.event.id));
+        fetchStub.resetHistory();
+        fetchStub
+            .withArgs(`https://files.example.com${eventPath(original.event.id)}`, sinon.match.has('method', 'PUT'))
+            .callsFake(async () => {
+                numberingFiles.set(eventPath(original.event.id), { body: original.event, etag: '"2"' });
+                return response({}, 412);
+            });
+
+        const replay = await call('record', { action: 'create' });
+
+        expect(replay).to.deep.equal(original);
+        const ledger = numberingFiles.get(`/private/history/promotion/${PROJECT}/numbering.json`).body;
+        expect(ledger).to.deep.equal({ lastVersion: 2, entries: {} });
+        expect((await call('list')).events).to.deep.equal([original.event]);
+        expect((await call('record', { action: 'create', requestId: 'after-replay' })).event.version).to.equal(3);
     });
 
     for (const extra of [{ limit: 0 }, { limit: 101 }, { cursor: 'missing' }, { query: [] }]) {
@@ -1242,6 +1481,42 @@ describe('Promotion project versions', () => {
         expect(writes()).to.have.length(1);
     });
 
+    for (const { expectedEtag, message } of [
+        { expectedEtag: '"one"', message: 'Fragment changed; reload before restoring' },
+        {
+            expectedEtag: '"after-restore"',
+            message: 'Selected fields changed since this version; review newer changes before restoring',
+        },
+    ]) {
+        it(`rejects a pending restore retry after guard expiry with expected ETag ${expectedEtag}`, async () => {
+            const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+            const { event } = await save();
+            failPostWriteCapture();
+            await expectError(undo(event), 503);
+            const path = `/private/history/promotion/${PROJECT}/numbering.json`;
+            const [requestId] = Object.keys(numberingFiles.get(path).body.entries);
+            const key = `history.promotion.${PROJECT}.request.${requestId}`;
+            expect(JSON.parse(stored.get(key)).versionPending).to.equal(true);
+            sinon.assert.calledWith(state.put, key, sinon.match.string, { ttl: 7 * 86400 });
+            const captures = nativePosts().length;
+            clock.tick(8 * 86400000);
+            stored.delete(key);
+            fetchStub
+                .withArgs(`https://author.example.com/adobe/sites/cf/fragments/${PROJECT}`)
+                .resolves(response(fragments.get(PROJECT), 200, '"after-restore"'));
+
+            const error = await expectError(
+                undo(event, ['@title'], { expected: [{ fragmentId: PROJECT, etag: expectedEtag }] }),
+                409,
+            );
+
+            expect(error.message).to.equal(message);
+            expect(fragments.get(PROJECT).title).to.equal('Project');
+            expect(writes()).to.have.length(1);
+            expect(nativePosts()).to.have.length(captures);
+        });
+    }
+
     it('stops starting draft writes at the time budget and records completed restores', async () => {
         const first = (await save()).event;
         const second = (await save(VARIATION, undefined, { requestId: 'variation-save' })).event;
@@ -1251,8 +1526,7 @@ describe('Promotion project versions', () => {
             beforeSnapshot: { fragments: [...first.beforeSnapshot.fragments, ...second.beforeSnapshot.fragments] },
             afterSnapshot: { fragments: [...first.afterSnapshot.fragments, ...second.afterSnapshot.fragments] },
         };
-        const key = [...stored.keys()].find((key) => JSON.parse(stored.get(key)).id === first.id);
-        stored.set(key, JSON.stringify(combined));
+        numberingFiles.get(eventPath(first.id)).body = combined;
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
         fetchStub
             .withArgs(
@@ -1319,16 +1593,12 @@ describe('Promotion project versions', () => {
     it('reuses checkpointed native versions after interrupted catalog persistence', async () => {
         const { event } = await save();
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
-        const put = state.put;
-        let unavailable = true;
-        state.put = async (key, value, options) => {
-            if (unavailable && JSON.parse(value).action === 'restore') throw new Error('State unavailable');
-            return put(key, value, options);
-        };
+        const failedWrites = eventWrites();
+        failedWrites.resolves(response({}, 503));
         await expectError(undo(event), 503);
         const captures = nativePosts().length;
 
-        unavailable = false;
+        failedWrites.resetBehavior();
         clock.tick(70000);
         const result = await undo(event);
 
@@ -1406,11 +1676,7 @@ describe('Promotion project versions', () => {
     it('rechecks historical access before reconciling an interrupted restore', async () => {
         const { event } = await save();
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
-        const put = state.put;
-        state.put = async (key, value, options) => {
-            if (JSON.parse(value).action === 'restore') throw new Error('State unavailable');
-            return put(key, value, options);
-        };
+        eventWrites().resolves(response({}, 503));
         await expectError(undo(event), 503);
         fetchStub
             .withArgs(sinon.match((url) => url.includes('/versions/') && !url.endsWith('/versions')))
@@ -1499,8 +1765,7 @@ describe('Promotion project versions', () => {
             beforeSnapshot: { fragments: [first, second, third].flatMap((event) => event.beforeSnapshot.fragments) },
             afterSnapshot: { fragments: [first, second, third].flatMap((event) => event.afterSnapshot.fragments) },
         };
-        const key = [...stored.keys()].find((key) => JSON.parse(stored.get(key)).id === first.id);
-        stored.set(key, JSON.stringify(combined));
+        numberingFiles.get(eventPath(first.id)).body = combined;
         fetchStub
             .withArgs(
                 sinon.match((url) => url.endsWith(`/${VARIATION}`)),
@@ -1704,11 +1969,7 @@ describe('Promotion project versions', () => {
 
     it('returns versionPending if catalog persistence fails after confirmed restore writes', async () => {
         const { event } = await save();
-        const put = state.put;
-        state.put = async (key, value, options) => {
-            if (JSON.parse(value).action === 'restore') throw new Error('State unavailable');
-            return put(key, value, options);
-        };
+        eventWrites().resolves(response({}, 503));
         const error = await expectError(undo(event), 503);
         expect(error.result.versionPending).to.equal(true);
         expect(error.result.restored).to.deep.equal([PROJECT]);

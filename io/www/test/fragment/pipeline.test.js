@@ -484,6 +484,56 @@ describe('pipeline corner cases', () => {
         expect(fetchStub.called).to.be.false;
     });
 
+    it('should 400 on an unknown type', async () => {
+        const result = await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', type: 'xml', state: new MockState() });
+        expect(result.statusCode).to.equal(400);
+        expect(result.body.message).to.equal("invalid parameter 'type'");
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it('should 400 on an empty type', async () => {
+        const result = await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', type: '', state: new MockState() });
+        expect(result.statusCode).to.equal(400);
+        expect(result.body.message).to.equal("invalid parameter 'type'");
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it("should 400 on an invalid api key's type", async () => {
+        const state = new MockState();
+        await state.put(
+            'configuration',
+            JSON.stringify({ apiKeyDefaults: { 'wcms-commerce-ims-ro-user-milo': { type: 'txt' } } }),
+        );
+        const result = await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', state });
+        expect(result.statusCode).to.equal(400);
+        expect(result.body.message).to.equal("invalid parameter 'type'");
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it("keys the request metadata on the requested type, or the api key's one", async () => {
+        setupFragmentMocks(fetchStub, {});
+        const state = new MockState();
+        await state.put(
+            'configuration',
+            JSON.stringify({ apiKeyDefaults: { 'wcms-commerce-ims-ro-user-milo': { type: 'text' } } }),
+        );
+        expect((await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', state })).statusCode).to.equal(200);
+        expect((await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', type: 'json', state })).statusCode).to.equal(
+            200,
+        );
+        const keys = Object.keys(state.store).filter((key) => key.startsWith('req-'));
+        expect(keys).to.include.members(['req-some-en-us-fragment-en_US.y-text', 'req-some-en-us-fragment-en_US.y-json']);
+    });
+
+    it('serves the fields as authored without type nor api key default', async () => {
+        setupFragmentMocks(fetchStub, {});
+        const state = new MockState();
+        const result = await getFragment({ id: 'some-en-us-fragment', locale: 'en_US', state });
+        expect(result.statusCode).to.equal(200);
+        expect(result.body.fields.description.value).to.include('<a class="modal-Link"');
+        expect(Object.keys(state.store)).to.include('req-some-en-us-fragment-en_US');
+    });
+
     it('should 400 when api_key param is missing', async () => {
         const result = await action({
             id: 'some-en-us-fragment',
@@ -505,6 +555,17 @@ describe('pipeline corner cases', () => {
         expect(result.statusCode).to.equal(401);
         expect(result.message).to.equal('unauthorized api_key');
         expect(fetchStub.called).to.be.false;
+    });
+
+    it('should 401 when the request parameters list the api_key', async () => {
+        const result = await getFragment({
+            id: 'some-en-us-fragment',
+            locale: 'en_US',
+            api_key: 'not-a-real-client',
+            apiKeys: ['not-a-real-client'],
+            state: new MockState(),
+        });
+        expect(result.statusCode).to.equal(401);
     });
 
     it('should 200 when api_key matches a hardcoded CreativeCloud version regex', async () => {

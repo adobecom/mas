@@ -4,7 +4,7 @@ import { waitUntil } from '@open-wc/testing';
 import '../src/swc.js';
 import '../src/mas-chat.js';
 import '../src/mas-chat-input.js';
-import { MasaClientError } from '../src/mas-chat/masa-client.js';
+import { MasaClientError, MEDIA_UNREACHABLE_MESSAGE } from '../src/mas-chat/masa-client.js';
 import sessionManager from '../src/services/chat-session-manager.js';
 import { getInvestigationSession } from '../src/mas-chat/investigation-session.js';
 import { isMasaAvailable, resetMasaAvailability } from '../src/mas-chat/masa-availability.js';
@@ -318,6 +318,17 @@ describe('mas-chat images', () => {
         await el.handleAttachImages({ detail: { files: [file()] } });
         expect(el.imagesEnabled).to.equal(true);
         expect(el.messages.at(-1)).to.include({ role: 'error', content: 'Choose up to three images.' });
+    });
+
+    it('explains an unreachable media host without marking MASA unavailable', async () => {
+        const session = getInvestigationSession(el.currentSessionId);
+        sinon.stub(session, 'addImage').callsFake(async () => {
+            session.error = new MasaClientError('media-unreachable', MEDIA_UNREACHABLE_MESSAGE, 0, 5);
+        });
+        await el.handleAttachImages({ detail: { files: [file()] } });
+        expect(isMasaAvailable()).to.equal(true);
+        expect(el.imagesEnabled).to.equal(true);
+        expect(el.messages.at(-1)).to.include({ role: 'error', content: MEDIA_UNREACHABLE_MESSAGE });
     });
 
     it('explains the session cap when an upload cannot get a MASA session', async () => {

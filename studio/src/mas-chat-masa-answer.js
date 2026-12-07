@@ -325,9 +325,7 @@ export class MasChatMasaAnswer extends MasaSessionElement {
         const controller = this.activeController;
         const active = controller.session?.status === 'active' && controller.session.id === record.sessionId;
         const missingFiles = record.files.filter(
-            ({ name }) =>
-                !controller.images.some((image) => image.name === name) &&
-                !(record.artifacts ?? []).some((artifact) => artifact.filename === name && active),
+            ({ name, sent }) => !sent && !(record.artifacts ?? []).some((artifact) => artifact.filename === name && active),
         );
         return html`${this.statusTemplate(record)}
         ${record.text ? html`<div class="finding">${unsafeHTML(parseAnswerMarkdown(record.text))}</div>` : nothing}

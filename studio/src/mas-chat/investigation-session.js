@@ -414,7 +414,8 @@ export class InvestigationSession extends EventTarget {
             sessionId: intent.sessionId,
             question: intent.question,
             text: '',
-            files: this.images.map(({ name }) => ({ name })),
+            // `sent` lives only in memory: history keeps the name, so after a reload the image reads as unavailable.
+            files: this.images.map(({ name }) => ({ name, sent: true })),
             status: result.status,
         });
         this.pending = null;

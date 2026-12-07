@@ -37,7 +37,12 @@
                 findingText,
                 investigationHistory,
             } from '../../src/mas-chat/investigation-session.js';
-            import { MasaClient, MasaClientError, mediaDigest } from '../../src/mas-chat/masa-client.js';
+            import {
+                MasaClient,
+                MasaClientError,
+                MEDIA_UNREACHABLE_MESSAGE,
+                mediaDigest,
+            } from '../../src/mas-chat/masa-client.js';
             import { useIsolatedChatSessionStorage } from '../helpers/chat-session-storage.js';
 
             const sid = 'ses_11111111-1111-4111-8111-111111111111';
@@ -496,6 +501,19 @@
                     expect(textOf(parts)).to.contain('earlier view are unavailable');
                     expect(parts.some((part) => part.shadowRoot.querySelector('img'))).to.equal(false);
                 });
+                it('does not call an image sent with a live question unavailable once the input lets go of it', async () => {
+                    await current.addImage(new File(['png'], 'card.png', { type: 'image/png' }));
+                    await current.submit('Check this card', 'Studio page');
+                    current.removeImage(current.images[0].id);
+                    expect(textOf(await mount())).not.to.contain('earlier view are unavailable');
+                });
+                it('names an image sent before a reload as unavailable', async () => {
+                    await current.addImage(new File(['png'], 'card.png', { type: 'image/png' }));
+                    await current.submit('Check this card', 'Studio page');
+                    current.records = investigationHistory(current.records);
+                    current.removeImage(current.images[0].id);
+                    expect(textOf(await mount())).to.contain('earlier view are unavailable: card.png');
+                });
                 it('revokes known leases before explicit sign-out', async () => {
                     const owned = getInvestigationSession(sessionManager.createSession().id);
                     owned.session = lease();
@@ -715,6 +733,24 @@
                         expect(fetch.secondCall.args[1].headers.Authorization).to.equal('Bearer second');
                         expect(fetch.secondCall.args[1]).to.include({ credentials: 'omit', redirect: 'error' });
                         expect(fetch.secondCall.args[1].body).to.equal(file);
+                    });
+                    it('reports an unreachable media host apart from an unavailable MASA', async () => {
+                        const file = new File(['png'], 'card.png', { type: 'image/png' });
+                        const hash = await mediaDigest(await file.arrayBuffer());
+                        const fetch = sinon.stub();
+                        fetch.onCall(0).resolves(jsonResponse(descriptor({ bytes: 3, mimetype: file.type, sha256: hash })));
+                        fetch.onCall(1).rejects(new TypeError('Failed to fetch'));
+                        const client = new MasaClient({
+                            mediaOrigin: 'https://media.example',
+                            fetchImpl: fetch,
+                            getToken: () => 'test',
+                        });
+                        try {
+                            await client.upload('c', sid, { file, key: 'stable-upload-key' });
+                            throw new Error('Expected rejection');
+                        } catch (error) {
+                            expect(error).to.include({ code: 'media-unreachable', message: MEDIA_UNREACHABLE_MESSAGE });
+                        }
                     });
                     it('rejects an unexpected media origin before sending IMS credentials', async () => {
                         const fetch = sinon.stub().resolves(

@@ -10,6 +10,10 @@ export class MasaClientError extends Error {
     }
 }
 
+/** The media host is corp-only: Chrome asks before a public page may reach it, and it needs VPN. */
+export const MEDIA_UNREACHABLE_MESSAGE =
+    "Couldn't reach MASA's file service. Connect to VPN and allow local network access for this site, then try again.";
+
 /** Compute the gateway's exact-byte binding before transferring any image. */
 export async function mediaDigest(bytes) {
     const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -127,6 +131,16 @@ export class MasaClient {
         return url.href;
     }
 
+    /** A binary transfer to the media host; failing to reach it is not MASA being unavailable. */
+    async transfer(descriptor, init, options) {
+        try {
+            return await this.request(this.transferUrl(descriptor), init, options);
+        } catch (error) {
+            if (error.code !== 'connection-unavailable') throw error;
+            throw new MasaClientError('media-unreachable', MEDIA_UNREACHABLE_MESSAGE, 0, error.retryAfter);
+        }
+    }
+
     async upload(conversationId, sessionId, intent) {
         if (!intent.descriptor) {
             intent.sha256 = await mediaDigest(await intent.file.arrayBuffer());
@@ -152,7 +166,7 @@ export class MasaClient {
             throw new MasaClientError('invalid-transfer', 'The image transfer does not match this request.');
         }
         return (
-            await this.request(this.transferUrl(descriptor), {
+            await this.transfer(descriptor, {
                 method: 'POST',
                 body: intent.file,
                 headers: { 'Content-Type': intent.file.type, 'X-Masa-Transfer-Grant': descriptor.grant },
@@ -172,8 +186,8 @@ export class MasaClient {
         if (descriptor.method !== 'GET' || descriptor.operation !== 'download' || descriptor.sessionId !== sessionId) {
             throw new MasaClientError('invalid-transfer', 'The download does not belong to this session.');
         }
-        const bytes = await this.request(
-            this.transferUrl(descriptor),
+        const bytes = await this.transfer(
+            descriptor,
             { method: 'GET', headers: { 'X-Masa-Transfer-Grant': descriptor.grant } },
             { binary: true },
         );

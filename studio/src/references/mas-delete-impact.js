@@ -60,7 +60,7 @@ const withDuplicateNames = (rows) => {
 
 /**
  * Body of the delete confirmation dialog: what deleting the fragment takes with it. Lists the
- * variations deleted with it and the Studio items that will no longer include it, from the result
+ * variations deleted with it and the affected Studio items, including potentially broken references, from the result
  * of `loadDeleteImpact`. Purely presentational: the editor owns the load, the heading and the buttons.
  */
 export class MasDeleteImpact extends LitElement {
@@ -271,8 +271,10 @@ export class MasDeleteImpact extends LitElement {
             ${noun}${variationCount
                 ? html` and <strong>${plural(variationCount, 'variation')}</strong>`
                 : nothing}${studioItemCount
-                ? html`${variationCount ? ',' : ''} and removes ${variationCount ? 'them' : 'it'} from ${this.#studioItemList}`
-                : nothing}.${irreversible}
+                ? html`${variationCount ? ', and affects' : ' and removes it from'} ${this.#studioItemList}`
+                : nothing}.${variationCount && studioItemCount
+                ? html` Direct references are removed. References to deleted variations may remain broken.`
+                : nothing}${irreversible}
         </p>`;
     }
 

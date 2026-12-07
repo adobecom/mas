@@ -3525,34 +3525,79 @@
                                 expect(row.querySelector('sp-switch').hasAttribute('disabled')).to.be.false;
                             });
 
-                            it('turns purple and links the baseline it inherits from in its corner when baselines are on', () => {
+                            const renderBanner = (editor) => {
+                                const container = document.createElement('div');
+                                render(editor.baselineInheritsTemplate, container);
+                                editor.fragmentStore.previewStore.dispose();
+                                return container.querySelector('.derived-from-container');
+                            };
+                            const text = (element) => element.textContent.replace(/\s+/g, ' ').trim();
+                            const linkedFragmentId = (link) =>
+                                new URLSearchParams(link.getAttribute('href').slice(1)).get('fragmentId');
+
+                            it('turns the switch bar purple without repeating the baseline it inherits from', () => {
                                 const row = renderRow(makeCard(true, { fragmentBaseline: templateBaseline }));
-                                const label = row.querySelector('.baselines-header #fragment-baseline-inherits');
                                 expect(row.classList.contains('inheriting')).to.be.true;
-                                expect(row.querySelector('#fragment-baseline-status')).to.be.null;
-                                const link = label.querySelector('a');
-                                expect(label.tagName).to.equal('SPAN');
-                                expect(label.textContent.replace(/\s+/g, ' ').trim()).to.equal(
-                                    'Inherits from Photoshop catalog',
-                                );
-                                expect(link.textContent.trim()).to.equal('Photoshop catalog');
-                                expect(link.getAttribute('target')).to.equal('_blank');
-                                expect(new URLSearchParams(link.getAttribute('href').slice(1)).get('fragmentId')).to.equal(
-                                    'baseline-id',
-                                );
+                                expect(row.querySelector('#fragment-baseline-inherits')).to.be.null;
+                                expect(row.textContent).to.not.contain('Inherits from');
+                                expect(row.querySelector('sp-switch').hasAttribute('aria-describedby')).to.be.false;
                             });
 
-                            it('names the offer baseline it inherits from without a link', () => {
-                                const row = renderRow(
-                                    makeCard(true, {
-                                        offerBaseline: { id: 'offer', fields: [{ name: 'cardTitle', values: ['Photoshop'] }] },
-                                        fragmentBaseline: null,
-                                        fragmentSegmentBaseline: null,
-                                    }),
+                            it('shows a Connected to baseline banner linking the template baseline', () => {
+                                const editor = makeCard(true, { fragmentBaseline: templateBaseline });
+                                editor.baselinesController.lookup = { productArrangementCode: 'PA-1' };
+                                const banner = renderBanner(editor);
+                                const link = banner.querySelector('.derived-from-link');
+                                expect(text(banner.querySelector('.derived-from-label'))).to.equal('Connected to baseline');
+                                expect(banner.querySelector('.derived-from-label sp-icon svg')).to.exist;
+                                expect(text(banner.querySelector('.derived-from-content'))).to.equal(
+                                    'PA-1 - Photoshop catalog',
                                 );
-                                const label = row.querySelector('#fragment-baseline-inherits');
-                                expect(label.tagName).to.equal('SPAN');
-                                expect(label.textContent.replace(/\s+/g, ' ').trim()).to.equal('Inherits from Photoshop');
+                                expect(text(link)).to.equal('View baseline');
+                                expect(linkedFragmentId(link)).to.equal('baseline-id');
+                                expect(link.getAttribute('target')).to.equal('_blank');
+                                expect(link.getAttribute('rel')).to.equal('noopener');
+                            });
+
+                            it('prefers the market segment baseline over the template baseline', () => {
+                                const editor = makeCard(true, {
+                                    fragmentBaseline: templateBaseline,
+                                    fragmentSegmentBaseline: { id: 'segment-id', title: 'Photoshop edu', fields: [] },
+                                });
+                                editor.baselinesController.lookup = { productArrangementCode: 'PA-1' };
+                                const banner = renderBanner(editor);
+                                expect(text(banner.querySelector('.derived-from-content'))).to.equal('PA-1 - Photoshop edu');
+                                expect(linkedFragmentId(banner.querySelector('.derived-from-link'))).to.equal('segment-id');
+                            });
+
+                            it('names the product baseline without a link when only the offer applies', () => {
+                                const editor = makeCard(true, {
+                                    offerBaseline: { id: 'offer', fields: [{ name: 'cardTitle', values: ['Photoshop'] }] },
+                                    fragmentBaseline: null,
+                                    fragmentSegmentBaseline: null,
+                                });
+                                editor.baselinesController.lookup = { productArrangementCode: 'PA-1' };
+                                const banner = renderBanner(editor);
+                                expect(text(banner.querySelector('.derived-from-content'))).to.equal('PA-1 - Photoshop');
+                                expect(banner.querySelector('.derived-from-link')).to.be.null;
+                            });
+
+                            it('shows no banner while pending, on error, or when baselines are off', () => {
+                                const pending = makeCard(true, { fragmentBaseline: templateBaseline });
+                                pending.baselinesController.status = 'pending';
+                                expect(renderBanner(pending)).to.be.null;
+                                const failed = makeCard(true, { fragmentBaseline: templateBaseline });
+                                failed.baselinesController.status = 'error';
+                                expect(renderBanner(failed)).to.be.null;
+                                expect(renderBanner(makeCard(false, { fragmentBaseline: templateBaseline }))).to.be.null;
+                            });
+
+                            it('shows no banner on a variation, even when its default fragment has baselines', async () => {
+                                const { editor } = await setupTestEnvironment({}, 'baselines-banner-variation');
+                                editor.baselinesController.status = 'found';
+                                editor.baselinesController.baselines = { fragmentBaseline: templateBaseline };
+                                expect(editor.supportsBaselines).to.be.false;
+                                expect(renderBanner(editor)).to.be.null;
                             });
                         });
 

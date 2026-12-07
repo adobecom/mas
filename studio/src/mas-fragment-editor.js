@@ -2382,14 +2382,14 @@ export default class MasFragmentEditor extends LitElement {
                 <div class="derived-from-header">
                     <div class="derived-from-label">
                         <sp-icon size="s"> ${branch2Icon} </sp-icon>
-                        <span>Derived from</span>
+                        <span>Derived from default fragment</span>
                     </div>
                     <a
                         href=${buildEditorHref(this.localeDefaultFragment)}
                         @click=${this.#handleLocaleDefaultLinkClick}
                         class="derived-from-link clickable"
                     >
-                        <span>View fragment</span>
+                        <span>View default</span>
                         <sp-icon-open-in size="s"></sp-icon-open-in>
                     </a>
                 </div>

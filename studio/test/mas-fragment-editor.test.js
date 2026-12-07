@@ -2009,6 +2009,16 @@ describe('MasFragmentEditor', () => {
                     expect(name).to.equal('Delete this card?');
                 });
 
+                it('describes the dialog with the impact, so the loading progress is read on open', async () => {
+                    const description = document.getElementById(
+                        container.querySelector('sp-dialog').getAttribute('aria-describedby'),
+                    );
+                    await description.updateComplete;
+
+                    expect(description.localName).to.equal('mas-delete-impact');
+                    expect(description.shadowRoot.textContent).to.include('Checking usages of the card');
+                });
+
                 it('keeps Tab focus inside the dialog while Delete is disabled', async () => {
                     const background = await fixture(html`<button>Background</button>`);
 
@@ -2145,6 +2155,35 @@ describe('MasFragmentEditor', () => {
                 pendingVariationLookup.resolve({ items: [] });
                 await waitUntil(() => !el.deleteImpactLoading);
                 expect(el.deleteImpact).to.include({ checked: 2, total: 2 });
+            });
+
+            it('coalesces progress into one update per frame without overwriting the result', async () => {
+                const frames = [];
+                sandbox.stub(window, 'requestAnimationFrame').callsFake((callback) => frames.push(callback));
+                const variationPath = '/content/dam/mas/sandbox/en_CA/card';
+                const fragment = new Fragment({
+                    id: 'card-id',
+                    path: '/content/dam/mas/sandbox/en_US/card',
+                    fields: [{ name: 'variations', values: [variationPath] }],
+                    references: [{ id: 'variation-id', path: variationPath }],
+                });
+                el.inEdit.value = { get: () => fragment };
+                const pendingVariationLookup = Promise.withResolvers();
+                getReferencedByFragmentId.withArgs('variation-id').returns(pendingVariationLookup.promise);
+
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.calledWith('variation-id'));
+                expect(frames).to.have.length(1);
+                frames.shift()();
+                expect(el.deleteImpact).to.include({ checked: 0, total: 2 });
+
+                pendingLookup.resolve({ items: [] });
+                pendingVariationLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+                const result = el.deleteImpact;
+                expect(frames).to.have.length(1);
+                frames.shift()();
+                expect(el.deleteImpact).to.equal(result);
             });
 
             it('ignores confirm while the load is running', async () => {

@@ -1741,12 +1741,18 @@ export default class MasFragmentEditor extends LitElement {
             const parentLookup = parentFetch
                 ? withDeadline(abortController, DELETE_IMPACT_TIMEOUT_MS, () => parentFetch).catch((error) => ({ error }))
                 : Promise.resolve({});
+            let pendingProgress = null;
+            const flushProgress = () => {
+                if (isCurrent() && this.deleteImpactLoading) this.deleteImpact = { ...this.deleteImpact, ...pendingProgress };
+                pendingProgress = null;
+            };
             const [impact, { error: parentError }] = await Promise.all([
                 loadDeleteImpact(this.repository, fragment, variationsToDelete, {
                     abortController,
                     parentPath: parentLookup.then(({ parent }) => parent?.path),
                     onProgress: (progress) => {
-                        if (isCurrent()) this.deleteImpact = { ...this.deleteImpact, ...progress };
+                        if (!pendingProgress) requestAnimationFrame(flushProgress);
+                        pendingProgress = progress;
                     },
                 }),
                 parentLookup,
@@ -2071,12 +2077,14 @@ export default class MasFragmentEditor extends LitElement {
                     open
                     variant="confirmation"
                     aria-labelledby="delete-dialog-heading"
+                    aria-describedby="delete-dialog-impact"
                     size=${showsImpactTable ? 'l' : nothing}
                     @sp-dialog-confirm="${this.confirmDelete}"
                     @sp-dialog-dismiss="${this.cancelDelete}"
                 >
                     <h1 slot="heading" id="delete-dialog-heading">${this.deleteDialogHeading}</h1>
                     <mas-delete-impact
+                        id="delete-dialog-impact"
                         .fragment=${this.fragment}
                         .variationsToDelete=${this.variationsToDelete}
                         .impact=${this.deleteImpact}

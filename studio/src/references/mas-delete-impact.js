@@ -197,7 +197,7 @@ export class MasDeleteImpact extends LitElement {
         if (key === 'grouped' && this.#referencesByPath.get(path)?.fields) {
             return this.#groupedTagNames(path).join(', ') || 'Baseline';
         }
-        return this.#referencesByPath.get(path)?.title || lastSegment(path);
+        return this.#referencesByPath.get(path)?.title?.trim() || lastSegment(path);
     }
 
     #viaLabel(via) {
@@ -244,7 +244,7 @@ export class MasDeleteImpact extends LitElement {
     `;
 
     #renderReferenceRow = (row) => {
-        const title = row.title ?? lastSegment(row.path);
+        const title = row.title?.trim() || lastSegment(row.path);
         const via = row.viaLabel;
         return html`
             <sp-table-row class="impact-row">

@@ -414,6 +414,58 @@ describe('loadDeleteImpact', () => {
             expect(bucket(impact, 'localizationProjects').rows[0]).to.include({ title: 'Spring launch', path: projectPath });
         });
 
+        it('reports the card as unchecked when a POST-only project fails to resolve, keeping its folder model', async () => {
+            const promotionPath = '/content/dam/mas/promotions/black-friday';
+            parentReferences = [{ path: promotionPath, title: 'Black Friday' }];
+            fragments.getByPath = sandbox.stub().rejects(Object.assign(new Error('Server error'), { status: 500 }));
+
+            const impact = await load();
+
+            expect(impact.failedTargets).to.deep.equal([CARD_PATH]);
+            expect(bucket(impact, 'promoProjects').rows[0]).to.include({ title: 'Black Friday', link: null });
+        });
+
+        it('links a compare chart to its editor when a variation lookup listed it first without fields', async () => {
+            const chart = collection('en_US', 'chart');
+            parentReferences = [{ path: chart.path, title: chart.title }];
+            fragmentsByPath[chart.path] = { ...chart, fields: [{ name: 'compareChart', values: ['<table></table>'] }] };
+            const variationChecked = Promise.withResolvers();
+            fragments.getReferencedByFragmentId = sandbox
+                .stub()
+                .callsFake(async (id) => ({ items: id === 'ca-id' ? [chart] : [] }));
+            fragments.getReferencedBy = sandbox.stub().callsFake(async (path) => {
+                await variationChecked.promise;
+                return { path, parentReferences };
+            });
+
+            const impact = await load([EN_CA_PATH], {
+                onProgress: ({ checked }) => {
+                    if (checked) variationChecked.resolve();
+                },
+            });
+
+            expect(bucket(impact, 'collections').rows[0].link).to.include('content-type=mas-compare-chart');
+        });
+
+        it('resolves POST-only parents without waiting for a pending parent path, dropping the parent once known', async () => {
+            const plans = collection('en_US', 'plans');
+            const parentCardPath = `${ROOT}/en_US/parent-card`;
+            parentReferences = [
+                { path: plans.path, title: 'plans' },
+                { path: parentCardPath, title: 'parent-card' },
+            ];
+            fragmentsByPath[plans.path] = plans;
+            const parentPath = Promise.withResolvers();
+
+            const loading = load([], { parentPath: parentPath.promise });
+            await waitUntil(() => fragments.getByPath.calledWith(plans.path), 'POST resolution waited for the parent path');
+            parentPath.resolve(parentCardPath);
+            const impact = await loading;
+
+            expect(impact.buckets.map((b) => b.key)).to.deep.equal(['collections']);
+            expect(bucket(impact, 'collections').rows.map((row) => row.title)).to.deep.equal(['plans']);
+        });
+
         it('drops a POST-only parent from another surface without resolving it', async () => {
             parentReferences = [{ path: '/content/dam/mas/nala/en_US/plans', title: 'plans' }];
 

@@ -27,6 +27,7 @@ import {
 export const DELETE_IMPACT_TIMEOUT_MS = 10_000;
 export const DELETE_IMPACT_TOTAL_TIMEOUT_MS = 15_000;
 const MAX_PARENT_RESOLUTION_ATTEMPTS = 2;
+const ENRICHED_REFERRER_KEYS = ['title', 'model', 'fields'];
 
 const PROJECT_FOLDERS = [
     { pattern: new RegExp(`^${ROOT_PATH}/promotions/`), modelPath: PROMOTION_MODEL_PATH },
@@ -82,16 +83,12 @@ function addReferrers(referrers, items, viaPath) {
     for (const item of items) {
         if (!referrers.has(item.path)) referrers.set(item.path, { item, direct: false, via: new Set() });
         const referrer = referrers.get(item.path);
-        if (!referrer.item.id && item.id) {
-            referrer.item = {
-                ...referrer.item,
-                ...item,
-                title: item.title ?? referrer.item.title,
-                model: item.model ?? referrer.item.model,
-            };
+        const known = referrer.item;
+        if (!known.id && item.id) referrer.item = { ...known, ...item };
+        for (const key of ENRICHED_REFERRER_KEYS) {
+            const value = referrer.item[key] || known[key] || item[key];
+            if (value) referrer.item = { ...referrer.item, [key]: value };
         }
-        if (!referrer.item.title && item.title) referrer.item = { ...referrer.item, title: item.title };
-        if (!referrer.item.model && item.model) referrer.item = { ...referrer.item, model: item.model };
         if (viaPath) referrer.via.add(viaPath);
         else referrer.direct = true;
     }
@@ -109,7 +106,8 @@ function normalizeReferrers(referrers, ignoredPaths, parentPath) {
 
 /**
  * Resolves `id` and `model` for one locale group of parents, trying the representative and at most one
- * fallback sibling. Returns the last failure other than a not-found when the group's model stays unresolved.
+ * fallback sibling. Returns the last failure other than a not-found unless the group ends up with a model
+ * and a linkable `id`, so a folder-inferred model does not hide a failed lookup.
  *
  * @returns {Promise<Error|undefined>}
  */
@@ -146,7 +144,7 @@ async function resolveReferrerGroup(aem, group, fragmentTokens, openLocale, dead
         if (model) break;
     }
     for (const reference of group) reference.model ??= model;
-    return model ? undefined : failure;
+    return model && group.some(({ id }) => id) ? undefined : failure;
 }
 
 /**
@@ -185,7 +183,7 @@ export async function withDeadline(abortController, timeoutMs, work) {
  * model; unresolved projects use their folder model. A locale variation of the fragment
  * is dropped by its path before resolving, since the POST gives it no model to exclude it by.
  *
- * @returns {Promise<Array<Object>>}
+ * @returns {Promise<{ items: Array<Object>, error?: Error }>}
  */
 async function resolveMissingReferrers(aem, parentReferences, knownPaths, fragmentTokens, openLocale, found, deadline) {
     const missing = parentReferences
@@ -232,7 +230,9 @@ async function lookUpFragment(aem, fragment, ignoredPaths, parentPath, deadline)
     const found = byId.status === 'fulfilled' ? byId.value : [];
     const error = byId.reason ?? byPath.reason;
     if (byPath.status === 'rejected') return { items: found, error };
-    const knownPaths = new Set([...ignoredPaths, await parentPath, ...found.map(({ path }) => path)]);
+    // Takes the parent path only if already settled; a pending one is filtered later by normalizeReferrers.
+    const settledParentPath = await Promise.race([parentPath, undefined]);
+    const knownPaths = new Set([...ignoredPaths, settledParentPath, ...found.map(({ path }) => path)]);
     const fragmentTokens = getFragmentTokens(fragment);
     const resolved = await resolveMissingReferrers(
         aem,

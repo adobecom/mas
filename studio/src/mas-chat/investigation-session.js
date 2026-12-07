@@ -414,7 +414,7 @@ export class InvestigationSession extends EventTarget {
             sessionId: intent.sessionId,
             question: intent.question,
             text: '',
-            // `sent` lives only in memory: history keeps the name, so after a reload the image reads as unavailable.
+            // `sent` is in-memory only; history and clearMedia() keep just the name, so the image then reads as unavailable.
             files: this.images.map(({ name }) => ({ name, sent: true })),
             status: result.status,
         });

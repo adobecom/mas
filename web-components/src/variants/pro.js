@@ -477,7 +477,7 @@ export class Pro extends VariantLayout {
             EVENT_TYPE_RESOLVED,
             this.#onPriceResolved,
         );
-        this.#removeLicenseDocListener();
+        this.#closeLicensePopover();
         this.disconnectReflow();
         this.card?.removeEventListener(
             EVENT_MERCH_CARD_QUANTITY_CHANGE,
@@ -584,14 +584,14 @@ export class Pro extends VariantLayout {
 
     #openLicensePopover() {
         this.licenseOpen = true;
+        this.card.setAttribute('data-license-open', '');
         // Open with the highlight on the selected option.
         this.licenseHighlightedIndex = this.#currentLicenseIndex();
         if (!this.#licenseDocListenerBound) {
             this.#licenseDocListenerBound = (evt) => {
                 if (!evt.composedPath().includes(this.card)) {
-                    this.licenseOpen = false;
+                    this.#closeLicensePopover();
                     this.card.requestUpdate();
-                    this.#removeLicenseDocListener();
                 }
             };
             document.addEventListener(
@@ -603,6 +603,7 @@ export class Pro extends VariantLayout {
 
     #closeLicensePopover() {
         this.licenseOpen = false;
+        this.card.removeAttribute('data-license-open');
         this.#removeLicenseDocListener();
     }
 
@@ -682,8 +683,7 @@ export class Pro extends VariantLayout {
 
     selectLicenseQty = (value) => {
         this.licenseQty = value;
-        this.licenseOpen = false;
-        this.#removeLicenseDocListener();
+        this.#closeLicensePopover();
         // Route the selection through the authored quantity selector so the
         // existing merch-card → checkout-link quantity wiring stays intact.
         const qs = this.quantitySelectEl;

@@ -1869,6 +1869,65 @@ describe('pro license dropdown interaction', () => {
     });
 });
 
+describe('pro license dropdown stacking', () => {
+    const cards = [];
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+
+    afterEach(() => {
+        for (const card of cards) card.remove();
+        cards.length = 0;
+    });
+
+    after(() => setViewport(initialViewport));
+
+    for (const width of [360, 768, 1280]) {
+        it(`keeps options above the next animated card at ${width}px`, async () => {
+            await setViewport({ width, height: 780 });
+            const card = await renderCard(
+                '<div slot="quantity-select"><merch-quantity-select title="Licenses" min="1" max="10" step="1"></merch-quantity-select></div>',
+            );
+            cards.push(card);
+            const nextCard = await renderCard(
+                '<h3 slot="heading-xs">Next plan</h3>',
+            );
+            cards.push(nextCard);
+            for (const element of cards) {
+                element.style.transform = 'translateY(0)';
+            }
+            nextCard.style.minHeight = '600px';
+            const trigger = card.shadowRoot.querySelector(
+                '.license-select-trigger',
+            );
+            trigger.click();
+            await card.updateComplete;
+
+            const nextRect = nextCard.getBoundingClientRect();
+            const option = [
+                ...card.shadowRoot.querySelectorAll('.license-select-option'),
+            ].find((element) => {
+                const rect = element.getBoundingClientRect();
+                return rect.top > nextRect.top && rect.bottom < nextRect.bottom;
+            });
+            expect(option, 'an option overlaps the next card').to.exist;
+            option.scrollIntoView({ block: 'center' });
+            const rect = option.getBoundingClientRect();
+            expect(
+                document.elementFromPoint(
+                    rect.x + rect.width / 2,
+                    rect.y + rect.height / 2,
+                ),
+            ).to.equal(card);
+
+            trigger.click();
+            await card.updateComplete;
+            expect(getComputedStyle(card).zIndex).to.equal('auto');
+        });
+    }
+});
+
 describe('pro license sync from the 3-in-1 modal', () => {
     let card;
     afterEach(() => card?.remove());

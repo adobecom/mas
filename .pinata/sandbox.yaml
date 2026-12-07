@@ -1,0 +1,43 @@
+# What a Piñata sandbox needs to work on this repository: how to prepare the checkout, which preview tool
+# to carry, and the only sites the sandbox may reach. Nothing else on the network answers from inside it.
+# The file does nothing until the engine is set to run this product's steps in a sandbox.
+
+# Node 24 comes as a package because the sandbox image carries an older Node.
+setup: npm ci && npm install --no-save node@24 && npm exec -- node --version
+setup_timeout_s: 1800
+test_parallelism: 2
+
+tools:
+    - '@adobe/aem-cli@16.20.5'
+
+# Exact host names, port 443. A host missing here does not fail loudly: the page is photographed without
+# what it would have loaded. Measured by loading every public surface of preview.yaml in a sandbox
+# (4 December 2026); the two sign-in hosts are from preview.yaml and were not measured.
+egress:
+    # install
+    - host: registry.npmjs.org
+    # the local preview: aem up's upstream and the Studio author proxy (stage)
+    - host: main--mas--adobecom.aem.page
+    - host: author-p22655-e59471.adobeaemcloud.com
+    # consumer pages of preview.yaml that load this repository's code
+    - host: main--cc--adobecom.aem.live
+    - host: main--da-dc--adobecom.aem.live
+    - host: main--da-express-milo--adobecom.aem.live
+    - host: main--milo--adobecom.aem.page
+    # what those pages and the galleries load: Milo, the shared header and footer, cards and prices, fonts
+    - host: main--milo--adobecom.aem.live
+    - host: main--federal--adobecom.aem.live
+    - host: main--federal--adobecom.aem.page
+    - host: milo.adobe.com
+    - host: www.adobe.com
+    - host: commerce.adobe.com
+    - host: geo2.adobe.com
+    - host: adobeid-na1-stg1.services.adobe.com
+    - host: stage-client.messaging.adobe.com
+    - host: cdn.cookielaw.org
+    - host: cdnjs.cloudflare.com
+    - host: use.typekit.net
+    - host: p.typekit.net
+    # Studio sign-in (auth_profiles.ims.idp_hosts)
+    - host: auth.services.adobe.com
+    - host: ims-na1.adobelogin.com

@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+    <head>
+        <title>Promotion history after reopening Studio</title>
+    </head>
+    <body>
+        <h1>Promotion history module reload</h1>
+        <section>
+            <h2>Explicit History recovery</h2>
+            <p>A reopened module recovers the stored completion using its original request ID.</p>
+        </section>
+        <section>
+            <h2>No automatic recovery</h2>
+            <p>Startup, profile updates and reconnection leave the pending entry untouched.</p>
+        </section>
+        <script type="module">
+            import { runTests } from '@web/test-runner-mocha';
+            import { expect } from '@esm-bundle/chai';
+            import sinon from 'sinon';
+            import { waitUntil } from '@open-wc/testing-helpers/pure';
+            import Store from '../../src/store.js';
+            import { PROMOTION_MODEL_ID } from '../../src/constants.js';
+            import { listPromotionHistory, savePromotionVersion } from '../../src/promotions/promotion-version.js';
+
+            runTests(() => {
+                describe('Promotion history module reload', () => {
+                    let sandbox;
+                    let meta;
+                    let fetchStub;
+                    let profile;
+                    let users;
+                    const project = { id: 'project', model: { id: PROMOTION_MODEL_ID } };
+                    const queued = () =>
+                        Object.keys(localStorage)
+                            .filter((key) => key.startsWith('mas.promotion-history.'))
+                            .map((key) => ({ key, ...JSON.parse(localStorage.getItem(key)) }));
+
+                    beforeEach(() => {
+                        sandbox = sinon.createSandbox();
+                        sandbox.stub(window, 'localStorage').get(() => sessionStorage);
+                        profile = Store.profile.get();
+                        users = Store.users.get();
+                        Store.profile.set({ email: 'author@example.com' });
+                        Store.users.set([{ userPrincipalName: 'author@example.com', groups: ['GRP-ODIN-MAS-PROMO-EDITORS'] }]);
+                        meta = document.createElement('meta');
+                        meta.name = 'io-base-url';
+                        meta.content = 'https://studio.example/api';
+                        document.head.append(meta);
+                        sessionStorage.setItem('masAccessToken', 'test-token');
+                        fetchStub = sandbox.stub(window, 'fetch');
+                    });
+
+                    afterEach(() => {
+                        for (const { key } of queued()) localStorage.removeItem(key);
+                        Store.profile.set(profile);
+                        Store.users.set(users);
+                        sandbox.restore();
+                        meta.remove();
+                        sessionStorage.removeItem('masAccessToken');
+                    });
+
+                    it('recovers persisted completions on History access after reopening Studio', async () => {
+                        fetchStub.callsFake(async () => new Response('Forbidden', { status: 403 }));
+                        const errors = sandbox.spy(console, 'error');
+                        await savePromotionVersion({}, project);
+                        await waitUntil(() => errors.calledWithMatch('Promotion history recording failed'));
+                        const [pending] = queued();
+                        fetchStub.resetHistory();
+                        fetchStub.callsFake(async () => new Response(JSON.stringify({ event: { id: 'recovered' } })));
+
+                        const reopened = await import('../../src/promotions/promotion-version.js?recovery-test');
+                        expect(fetchStub.called).to.be.false;
+                        await reopened.recoverPromotionHistory(project.id);
+                        await waitUntil(() => queued().length === 0);
+
+                        expect(fetchStub.calledOnce).to.be.true;
+                        expect(JSON.parse(fetchStub.firstCall.args[1].body).requestId).to.equal(pending.payload.requestId);
+                    });
+
+                    it('does not recover pending entries on startup, profile updates or reconnection', async () => {
+                        const owner = JSON.stringify(['https://studio.example/api', 'author@example.com']);
+                        const payload = { projectId: project.id, targetId: project.id, requestId: 'pending', action: 'create' };
+                        const key = `mas.promotion-history.${encodeURIComponent(owner)}.${encodeURIComponent(JSON.stringify([project.id, payload.requestId]))}`;
+                        localStorage.setItem(key, JSON.stringify({ payload, createdAt: Date.now() }));
+                        fetchStub.callsFake(
+                            async (url) =>
+                                new Response(
+                                    JSON.stringify(url.endsWith('/history-list') ? { events: [] } : { error: 'Not found' }),
+                                    { status: url.endsWith('/history-list') ? 200 : 404 },
+                                ),
+                        );
+                        await import('../../src/promotions/promotion-version.js?single-recovery-test');
+                        Store.profile.notify();
+                        Store.users.notify();
+                        window.dispatchEvent(new Event('online'));
+                        await listPromotionHistory(project.id);
+
+                        expect(fetchStub.getCalls().filter((call) => call.args[0].endsWith('/history-record'))).to.have.length(
+                            0,
+                        );
+                        expect(queued()).to.have.length(1);
+                    });
+                });
+            });
+        </script>
+    </body>
+</html>

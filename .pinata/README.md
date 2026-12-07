@@ -14,6 +14,7 @@ ecosystem package.
 | `floor/gates.yaml`                   | Organization minimums checked alongside the repository gates.                                          |
 | `preview.yaml`                       | Preview startup, test surfaces, and authentication requirements.                                       |
 | `pr.yaml`                            | Jira-first branch names and MAS before/after links.                                                    |
+| `sandbox.yaml`                       | Sandbox setup, preview tool, and the only sites a sandbox may reach.                                   |
 | `scripts/check-contract.py`          | Configuration and model-reference checks.                                                              |
 | `scripts/check-dist-sync.sh`         | Rebuild web-component bundles/docs (no drift check).                                                   |
 | `scripts/test-preview-supervisor.sh` | Isolated tests of preview startup and cleanup.                                                         |

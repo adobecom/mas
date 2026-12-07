@@ -260,16 +260,19 @@ describe('baseline-model', () => {
 
             const result = await createBaseline(repository, { ...baseline, title: 'My baseline', osi: 'OSI' });
 
-            expect(result).to.deep.equal({ folder: FOLDER, fragment: { id: 'baseline-id' } });
+            expect(result).to.deep.equal({ folder: FOLDER, fragment: { id: 'baseline-id' }, tags: TAGS });
             expect(
-                repository.createFragment.calledOnceWithExactly({
-                    modelId: TAG_MODEL_ID_MAPPING[TAG_MERCH_CARD],
-                    title: 'My baseline',
-                    name: BASELINE_NAME,
-                    parentPath: FOLDER,
-                    tags: TAGS,
-                    data: { osi: 'OSI', cardTitle: 'My baseline', variant: 'catalog', compatVersion: COMPAT_VERSION },
-                }),
+                repository.createFragment.calledOnceWithExactly(
+                    {
+                        modelId: TAG_MODEL_ID_MAPPING[TAG_MERCH_CARD],
+                        title: 'My baseline',
+                        name: BASELINE_NAME,
+                        parentPath: FOLDER,
+                        tags: TAGS,
+                        data: { osi: 'OSI', cardTitle: 'My baseline', variant: 'catalog', compatVersion: COMPAT_VERSION },
+                    },
+                    true,
+                ),
             ).to.be.true;
         });
 

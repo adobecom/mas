@@ -1,6 +1,8 @@
 import { LitElement, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { EVENT_OST_CLOSE, EVENT_OST_OFFER_SELECT } from '../../constants.js';
+import Store from '../../store.js';
+import StoreController from '../../reactivity/store-controller.js';
 import { resolveBaselineOffer } from '../../baselines/baseline-model.js';
 import '../../rte/osi-field.js';
 import { offerFieldStyles } from './mas-offer-field.css.js';
@@ -30,6 +32,8 @@ export class MasOfferField extends LitElement {
 
     #selectionId = 0;
     #resolvedOsi = '';
+    #resolvedLandscape = Store.landscape.value;
+    landscape = new StoreController(this, Store.landscape);
 
     constructor() {
         super();
@@ -56,7 +60,8 @@ export class MasOfferField extends LitElement {
     }
 
     willUpdate(changed) {
-        if (changed.has('osi') && this.osi !== this.#resolvedOsi) this.#resolve(this.osi);
+        const osiChanged = changed.has('osi') && this.osi !== this.#resolvedOsi;
+        if (osiChanged || this.landscape.value !== this.#resolvedLandscape) this.#resolve(this.osi);
     }
 
     get osiField() {
@@ -66,6 +71,10 @@ export class MasOfferField extends LitElement {
     openOfferSelector() {
         selectingField = this;
         this.osiField.handleOpenOfferSelector();
+    }
+
+    focus(options) {
+        this.shadowRoot.querySelector('sp-action-button').focus(options);
     }
 
     #onOstSelect = async ({ detail: { offerSelectorId, offer } }) => {
@@ -86,6 +95,7 @@ export class MasOfferField extends LitElement {
     async #resolve(osi, ostOffer = {}) {
         const selectionId = ++this.#selectionId;
         this.#resolvedOsi = osi;
+        this.#resolvedLandscape = this.landscape.value;
         const marketSegment = ostOffer.market_segments?.[0];
         this.details = { marketSegment };
         this.resolving = Boolean(osi);

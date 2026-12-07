@@ -67,6 +67,16 @@ describe('bulk-publish/index.js — dispatcher', () => {
         expect(invokeAsyncActionStub).to.not.have.been.called;
     });
 
+    it('dispatches with the existing token check without additional IMS or membership cache requests', async () => {
+        const fetchStub = sinon.stub(global, 'fetch').rejects(new Error('Membership service unavailable'));
+
+        const result = await action.main(valid);
+
+        expect(result.statusCode).to.equal(202);
+        expect(isAllowedStub).to.have.been.calledOnce;
+        expect(fetchStub).not.to.have.been.called;
+    });
+
     it('returns 500 when invoking the worker rejects', async () => {
         invokeAsyncActionStub.rejects(new Error('Request defines parameters that are not allowed'));
         const res = await action.main(valid);

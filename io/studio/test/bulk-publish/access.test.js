@@ -21,7 +21,10 @@ describe('bulk-publish/access.js', () => {
             ok: true,
             json: async () => organizations('GRP-ODIN-MAS-ACOM-CURATORS'),
         });
-        global.fetch = fetchStub;
+        global.fetch = (url, options) =>
+            url.endsWith('/profile/v1')
+                ? Promise.resolve({ ok: true, json: async () => ({ id: 'test-user', email: 'test@adobetest.com' }) })
+                : fetchStub(url, options);
         action = proxyquire('../../src/bulk-publish/access.js', {
             '../../utils.js': { isAllowed: validateToken },
         });
@@ -39,6 +42,31 @@ describe('bulk-publish/access.js', () => {
     it('allows an admin in the Studio organization', async () => {
         fetchStub.resolves({ ok: true, json: async () => organizations('GRP-ODIN-MAS-ADMINS') });
         expect((await action.main(params)).body).to.deep.equal({ allowed: true });
+    });
+
+    it('returns only CCD and Adobe Home capabilities for the scoped group', async () => {
+        fetchStub.resolves({ ok: true, json: async () => organizations('GRP-ODIN-MAS-CCDAH-CURATORS') });
+        expect((await action.main(params)).body).to.deep.equal({
+            allowed: true,
+            surfaces: ['ccd', 'adobe-home'],
+            scopedCurator: true,
+        });
+    });
+
+    it('preserves scoped curator identity when combined with global curator access', async () => {
+        const data = organizations('GRP-ODIN-MAS-ACOM-CURATORS');
+        data[0].groups.push({ groupName: 'GRP-ODIN-MAS-CCDAH-CURATORS' });
+        fetchStub.resolves({ ok: true, json: async () => data });
+
+        expect((await action.main(params)).body).to.deep.equal({ allowed: true, scopedCurator: true });
+    });
+
+    it('uses the existing IMS organization lookup for normal accounts without consulting the users cache', async () => {
+        global.fetch = fetchStub;
+
+        expect((await action.main(params)).body).to.deep.equal({ allowed: true });
+        expect(fetchStub.calledOnce).to.be.true;
+        expect(fetchStub.firstCall.args[0]).to.equal('https://ims-na1.adobelogin.com/ims/organizations/v5');
     });
 
     it('compares group names case-insensitively', async () => {

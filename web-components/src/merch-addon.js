@@ -124,6 +124,7 @@ export default class MerchAddon extends LitElement {
                 @change=${this.handleChange}
             />
             <span
+                part="checkbox"
                 role="checkbox"
                 aria-checked=${this.checked}
                 tabindex="0"

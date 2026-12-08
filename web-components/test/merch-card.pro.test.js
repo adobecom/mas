@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { setViewport } from '@web/test-runner-commands';
+import { sendKeys, setViewport } from '@web/test-runner-commands';
 // mas.js first to break the circular dep between variant-layout and variants
 import '../src/mas.js';
 import '../src/merch-card-collection.js';
@@ -11,6 +11,7 @@ import {
 } from '../src/constants.js';
 import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
+import { hydrate } from '../src/hydrate.js';
 
 let Pro;
 
@@ -304,6 +305,245 @@ describe('pro add-on slot', () => {
         expect(card.shadowRoot.querySelector('slot[name="addon"]')).to.exist;
         expect(card.shadowRoot.querySelector('slot[name="add-on"]')).to.not
             .exist;
+    });
+});
+
+describe('pro add-on transparent style', () => {
+    let card;
+    afterEach(() => card?.remove());
+
+    it('removes all container padding, border and sparkle without removing the 20px control or focus outline', async () => {
+        card = await renderCard(
+            '<merch-addon slot="addon" background="transparent"><p>Add AI</p></merch-addon>',
+        );
+        const addOn = card.shadowRoot.querySelector('.add-on');
+        expect(addOn.hasAttribute('data-addon-transparent')).to.be.true;
+        const style = getComputedStyle(addOn);
+        expect(style.borderTopWidth).to.equal('0px');
+        expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+        for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+            expect(style[`padding${side}`]).to.equal('0px');
+        }
+        expect(getComputedStyle(addOn, '::after').display).to.equal('none');
+        const addon = card.querySelector('merch-addon');
+        await addon.updateComplete;
+        const checkbox = addon.shadowRoot.querySelector('#custom-checkbox');
+        expect(getComputedStyle(checkbox).width).to.equal('20px');
+        expect(getComputedStyle(checkbox).height).to.equal('20px');
+        expect(getComputedStyle(checkbox).backgroundImage).to.contain('svg');
+        await sendKeys({ press: 'Tab' });
+        checkbox.focus();
+        expect(addon.shadowRoot.activeElement).to.equal(checkbox);
+        expect(getComputedStyle(checkbox).outlineStyle).to.not.equal('none');
+        await sendKeys({ press: 'Space' });
+        await addon.updateComplete;
+        expect(addon.checked).to.be.true;
+        expect(checkbox.getAttribute('aria-checked')).to.equal('true');
+    });
+
+    for (const size of ['wide', 'edu']) {
+        it(`keeps the Default frame for Transparent on ${size} cards`, async () => {
+            card = await renderCard(
+                '<merch-addon slot="addon" background="transparent"><p>Add AI</p></merch-addon>',
+                { size },
+            );
+            const addOn = card.shadowRoot.querySelector('.add-on');
+            expect(addOn.hasAttribute('data-addon-transparent')).to.be.false;
+            expect(getComputedStyle(addOn).borderTopWidth).to.equal('1px');
+            expect(getComputedStyle(addOn).paddingTop).to.equal('16px');
+            expect(getComputedStyle(addOn).backgroundImage).to.contain(
+                'linear-gradient',
+            );
+        });
+    }
+
+    it('does not flag transparent without the background token', async () => {
+        card = await renderCard(
+            '<merch-addon slot="addon"><p>Add AI</p></merch-addon>',
+        );
+        expect(
+            card.shadowRoot
+                .querySelector('.add-on')
+                .hasAttribute('data-addon-transparent'),
+        ).to.be.false;
+    });
+});
+
+describe('pro badge and stock add-on', () => {
+    let card;
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+    afterEach(() => card?.remove());
+    after(() => setViewport(initialViewport));
+
+    it('renders no badge slot or stock row without authored content', async () => {
+        card = await renderCard('');
+        expect(card.shadowRoot.querySelector('slot[name="badge"]')).to.not
+            .exist;
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.not.exist;
+    });
+
+    it('renders the badge slot when a badge is slotted', async () => {
+        card = await renderCard('<div slot="badge">New</div>');
+        expect(card.shadowRoot.querySelector('slot[name="badge"]')).to.exist;
+    });
+
+    it('renders the stock row when checkboxLabel is set', async () => {
+        card = await renderCard('');
+        card.checkboxLabel = 'Add Stock';
+        await card.requestUpdate();
+        await card.updateComplete;
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.exist;
+    });
+
+    it('hydrates authored badge color and text, preserves the black card frame, and clears optional content', async () => {
+        card = await renderCard('');
+        const fields = {
+            variant: 'pro',
+            borderColor: 'black',
+            badge: '<merch-badge background-color="color-black" color="#fff">Save 50%</merch-badge>',
+            checkboxLabel: 'Add Stock',
+        };
+        await hydrate({ fields }, card);
+        await card.updateComplete;
+        const badge = card.querySelector('merch-badge');
+        await badge.updateComplete;
+        expect(badge.textContent).to.equal('Save 50%');
+        expect(getComputedStyle(badge).backgroundColor).to.equal(
+            'rgb(0, 0, 0)',
+        );
+        expect(getComputedStyle(badge).color).to.equal('rgb(255, 255, 255)');
+        expect(card.getAttribute('border-color')).to.equal('black');
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.exist;
+
+        await hydrate(
+            { fields: { ...fields, badge: '', checkboxLabel: '' } },
+            card,
+        );
+        await card.updateComplete;
+        expect(card.querySelector('[slot="badge"]')).to.not.exist;
+        expect(card.shadowRoot.querySelector('slot[name="badge"]')).to.not
+            .exist;
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.not.exist;
+        expect(card.getAttribute('border-color')).to.equal('black');
+    });
+
+    for (const direction of ['ltr', 'rtl']) {
+        it(`sizes the badge and rounds all four corners in ${direction}`, async () => {
+            card = await renderCard(
+                '<p slot="subtitle">All-in-one toolkit</p>' +
+                    '<h3 slot="heading-xs">Creative Cloud Pro</h3>' +
+                    '<div slot="badge"><merch-badge background-color="spectrum-yellow-300-plans">Save 50%</merch-badge></div>',
+            );
+            card.setAttribute('dir', direction);
+            card.style.width = '294px';
+            const badge = card.querySelector('merch-badge');
+            await badge.updateComplete;
+            const style = getComputedStyle(badge);
+            expect(badge.getBoundingClientRect().height).to.equal(24);
+            expect(style.paddingLeft).to.equal('8px');
+            expect(style.paddingRight).to.equal('8px');
+            expect(style.borderTopWidth).to.equal('0px');
+            expect(style.fontSize).to.equal('12px');
+            expect(style.lineHeight).to.equal('16px');
+            expect(style.fontWeight).to.equal('700');
+            for (const corner of [
+                'TopLeft',
+                'TopRight',
+                'BottomLeft',
+                'BottomRight',
+            ]) {
+                expect(style[`border${corner}Radius`]).to.equal('4.5px');
+            }
+            const mnemonic = card.shadowRoot.querySelector('.mnemonic');
+            expect(mnemonic.querySelector('slot[name="badge"]')).to.exist;
+            const subtitle = getComputedStyle(
+                card.querySelector('[slot="subtitle"]'),
+            );
+            expect(subtitle.fontSize).to.equal('14px');
+            expect(subtitle.lineHeight).to.equal('18px');
+            expect(
+                getComputedStyle(card.querySelector('[slot="heading-xs"]'))
+                    .fontSize,
+            ).to.equal('24px');
+        });
+    }
+
+    for (const eyebrow of ['', '<p slot="subtitle">All-in-one toolkit</p>']) {
+        it(`right-aligns the badge within the card padding ${eyebrow ? 'with' : 'without'} an eyebrow`, async () => {
+            card = await renderCard(
+                `<div slot="icons"></div>${eyebrow}` +
+                    '<div slot="badge"><merch-badge background-color="color-black">Save 50%</merch-badge></div>',
+            );
+            card.style.width = '294px';
+            const badge = card.querySelector('merch-badge');
+            await badge.updateComplete;
+            const row = card.shadowRoot
+                .querySelector('.mnemonic')
+                .getBoundingClientRect();
+            expect(badge.getBoundingClientRect().right).to.be.closeTo(
+                row.right,
+                1,
+            );
+            const surface = card.shadowRoot
+                .querySelector('.top-card')
+                .getBoundingClientRect();
+            expect(
+                surface.right - badge.getBoundingClientRect().right,
+            ).to.be.closeTo(24, 1);
+            expect(
+                badge.getBoundingClientRect().top - surface.top,
+            ).to.be.closeTo(24, 1);
+        });
+    }
+
+    it('wraps long eyebrow and badge text without overlap at a narrow viewport', async () => {
+        await setViewport({ width: 320, height: 900 });
+        card = await renderCard(
+            '<p slot="subtitle">An exceptionally long localized product eyebrow</p>' +
+                '<div slot="badge"><merch-badge background-color="spectrum-yellow-300-plans">An exceptionally long promotional badge</merch-badge></div>',
+        );
+        card.style.width = '272px';
+        const eyebrow = card.querySelector('[slot="subtitle"]');
+        const badge = card.querySelector('merch-badge');
+        await badge.updateComplete;
+        const row = card.shadowRoot
+            .querySelector('.mnemonic')
+            .getBoundingClientRect();
+        expect(eyebrow.getBoundingClientRect().right + 12).to.be.at.most(
+            badge.getBoundingClientRect().left + 1,
+        );
+        expect(badge.getBoundingClientRect().right).to.be.at.most(
+            row.right + 1,
+        );
+        expect(badge.scrollWidth).to.be.at.most(badge.clientWidth);
+    });
+
+    it('reuses Stock offer selection when the new checkbox is changed', async () => {
+        card = await renderCard('', { checkboxLabel: 'Add Stock' });
+        const checkout = {
+            onceSettled: async () => {},
+            value: [{ planType: 'ABM' }],
+            dataset: { wcsOsi: 'main' },
+        };
+        card.stockOfferOsis = { ABM: 'stock' };
+        const links = sinon.stub(card, 'checkoutLinks').get(() => [checkout]);
+        const checkbox = card.shadowRoot.querySelector('#stock-checkbox input');
+        expect(getComputedStyle(checkbox).display).to.equal('block');
+        expect(getComputedStyle(checkbox).width).to.equal('20px');
+        expect(getComputedStyle(checkbox.parentElement).gap).to.equal('8px');
+        expect(getComputedStyle(checkbox.parentElement).fontWeight).to.equal(
+            '700',
+        );
+        checkbox.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(checkout.dataset.wcsOsi).to.equal('main,stock');
+        checkbox.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(checkout.dataset.wcsOsi).to.equal('main');
+        links.restore();
     });
 });
 

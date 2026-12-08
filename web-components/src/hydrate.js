@@ -162,6 +162,13 @@ export function processBadge(fields, merchCard, mapping) {
             fields.badge = '';
         }
         appendSlot('badge', fields, merchCard, mapping);
+        // Pro's black frame CSS keys off the border-color attribute.
+        if (mapping.badge.keepBorderColorAttribute) {
+            merchCard.setAttribute(
+                'border-color',
+                fields.borderColor || DEFAULT_BORDER_COLOR,
+            );
+        }
     } else {
         if (fields.badge) {
             merchCard.setAttribute('badge-text', fields.badge);
@@ -1302,6 +1309,8 @@ export async function hydrate(fragment, merchCard) {
     processWhatsIncludedDividerColor(fields, merchCard, mapping);
     processAddon(fields, merchCard, mapping, settings);
     processAddonConfirmation(fields, merchCard, mapping);
+    if (variant === 'pro' && fields.checkboxLabel)
+        merchCard.setAttribute('checkbox-label', fields.checkboxLabel);
     processCustomFields(fields, merchCard, mapping);
     processSecureLabel(fields, merchCard, mapping, settings);
     try {

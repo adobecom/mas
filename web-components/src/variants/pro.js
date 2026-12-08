@@ -59,6 +59,15 @@ export const PRO_AEM_FRAGMENT_MAPPING = {
     },
     quantitySelect: { tag: 'div', slot: 'quantity-select' },
     shortDescription: { tag: 'div', slot: 'legal-text' },
+    badge: { tag: 'div', slot: 'badge', keepBorderColorAttribute: true },
+    allowedBadgeColors: [
+        'spectrum-yellow-300-plans',
+        'spectrum-gray-300-plans',
+        'spectrum-gray-700-plans',
+        'spectrum-green-900-plans',
+        'gradient-purple-blue',
+        'color-black',
+    ],
     secureLabel: true,
     planType: true,
     addon: true,
@@ -230,6 +239,14 @@ export class Pro extends VariantLayout {
                 .querySelector('[slot="addon"]')
                 ?.getAttribute('background') ?? null
         );
+    }
+
+    get hasBadge() {
+        return !!this.card.querySelector('[slot="badge"]');
+    }
+
+    get hasStockAddon() {
+        return !!this.card.checkboxLabel;
     }
 
     get mainPrice() {
@@ -804,6 +821,9 @@ export class Pro extends VariantLayout {
                 <div class="mnemonic">
                     <slot name="icons"></slot>
                     <slot name="subtitle"></slot>
+                    ${this.hasBadge
+                        ? html`<slot name="badge"></slot>`
+                        : nothing}
                 </div>
                 <div class="name-description">
                     <slot name="heading-xs"></slot>
@@ -832,9 +852,21 @@ export class Pro extends VariantLayout {
                     ? html`<div
                           class="add-on"
                           ?data-addon-grey=${this.addonBackground === 'grey'}
+                          ?data-addon-transparent=${this.addonBackground ===
+                              'transparent' &&
+                          !['wide', 'edu'].includes(this.card.size)}
                       >
                           <slot name="addon"></slot>
                       </div>`
+                    : nothing}
+                ${this.hasStockAddon
+                    ? html`<label id="stock-checkbox">
+                          <input
+                              type="checkbox"
+                              @change=${this.card.toggleStockOffer}
+                          />
+                          ${this.card.checkboxLabel}
+                      </label>`
                     : nothing}
                 <footer>
                     <slot name="footer"></slot>

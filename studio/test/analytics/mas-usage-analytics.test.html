@@ -223,6 +223,54 @@
                         expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
                     });
 
+                    it('shows saved count freshness while refreshing and retains counts after a failed refresh', async () => {
+                        let finish;
+                        const updatedAt = Date.parse('2026-12-03T08:00:00Z');
+                        const saved = { items: metric(7), batchUpdatedAt: { 'acom:items': updatedAt } };
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                            refreshOnSelect: true,
+                        };
+                        fragments.load.callsFake(({ onProgress }) => {
+                            onProgress(saved);
+                            return new Promise((resolve) => {
+                                finish = resolve;
+                            });
+                        });
+                        const el = await example('Saved counts stay visible during background refresh and outages', [
+                            fragments,
+                        ]);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
+                        const status = el.shadowRoot.querySelector('.inventory-status');
+                        expect(status.textContent).to.include('Refreshing in the background.');
+                        expect(status.querySelector('time').dateTime).to.equal('2026-12-03T08:00:00.000Z');
+                        finish({ ...saved, columnErrors: { items: { acom: new Error('AEM unavailable') } } });
+                        await settle(el);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.include('7');
+                        expect(el.shadowRoot.querySelector('.total-count [role="alert"]').textContent).to.include(
+                            'Showing the saved count.',
+                        );
+                        expect(status.textContent).not.to.include('Refreshing in the background.');
+                        expect(status.querySelector('time').dateTime).to.equal('2026-12-03T08:00:00.000Z');
+                    });
+
+                    it('refreshes saved fragment counts when the group is opened again', async () => {
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                            refreshOnSelect: true,
+                        };
+                        const el = await example('Reopening fragments revalidates the saved counts', [
+                            fragments,
+                            resolved('projects', 'Projects'),
+                        ]);
+                        expect(el.shadowRoot.querySelector('.inventory-status').textContent).to.include('No saved counts yet');
+                        await select(el, 'metric-group', 'projects');
+                        await select(el, 'metric-group', 'fragments');
+                        expect(fragments.load.callCount).to.equal(2);
+                    });
+
                     it('loads activity for the selected period and displays trends and top fragments', async () => {
                         const activity = resolved('activity', 'Studio activity');
                         const counts = { view: 7, edit: 2, publish: 1 };

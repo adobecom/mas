@@ -158,7 +158,13 @@ class MasUsageAnalytics extends LitElement {
         this.scanSurface = this.surface;
         this.abortController = new AbortController();
         const cached = this.states[this.stateKey];
-        if (cached?.data && !cached.loading && !Object.keys(cached.data.columnErrors ?? {}).length) return;
+        if (
+            !this.activeMetric.refreshOnSelect &&
+            cached?.data &&
+            !cached.loading &&
+            !Object.keys(cached.data.columnErrors ?? {}).length
+        )
+            return;
         const context = {
             repository: this.repository ?? document.querySelector('mas-repository'),
             signal: this.abortController.signal,
@@ -217,9 +223,10 @@ class MasUsageAnalytics extends LitElement {
 
     renderCount({ label }, count, error) {
         if (error) {
-            return html`<sp-help-text variant="negative" role="alert"
-                >Could not load ${label.toLowerCase()}. ${error.message}</sp-help-text
-            >`;
+            return html`${count ?? nothing}<sp-help-text variant="negative" role="alert"
+                    >${count == null ? 'Could not load' : 'Could not refresh'} ${label.toLowerCase()}.
+                    ${count == null ? '' : 'Showing the saved count.'} ${error.message}</sp-help-text
+                >`;
         }
         if (count === null || count === undefined) {
             return html`<sp-progress-circle
@@ -382,8 +389,25 @@ class MasUsageAnalytics extends LitElement {
                 </sp-help-text>
             `;
         }
-        return html`${this.totalsTemplate} ${this.surfaceTable(metric, data)} ${this.templateDetailsTemplate}
-        ${this.activityDetailsTemplate}`;
+        return html`${this.inventoryStatusTemplate} ${this.totalsTemplate} ${this.surfaceTable(metric, data)}
+        ${this.templateDetailsTemplate} ${this.activityDetailsTemplate}`;
+    }
+
+    get inventoryStatusTemplate() {
+        if (!this.activeMetric.refreshOnSelect) return nothing;
+        const { loading, data } = this.states[this.stateKey];
+        const timestamps = Object.values(data.batchUpdatedAt ?? {});
+        return html`
+            <p class="inventory-status" role="status">
+                ${timestamps.length
+                    ? html`Oldest completed count:
+                          <time datetime=${new Date(Math.min(...timestamps)).toISOString()}
+                              >${new Date(Math.min(...timestamps)).toLocaleString()}</time
+                          >.`
+                    : 'No saved counts yet. Initial counts appear as each batch finishes.'}
+                ${loading ? 'Refreshing in the background.' : ''}
+            </p>
+        `;
     }
 
     get metricTemplate() {
@@ -401,10 +425,11 @@ class MasUsageAnalytics extends LitElement {
         return html`
             <h1>Usage analytics</h1>
             <p>
-                Only the selected group and surface load. Completed results are cached until you reload this page. Inventory is
-                a current content snapshot, not activity history. Activity covers browser-observed operations after tracking is
-                deployed, retained for 30 days. It does not include historical events, external tools, or server-side
-                bulk-worker operations. No user identity or content is collected.
+                Only the selected group and surface load. Fragment counts are saved in this browser for your AEM sign-in and
+                refresh in the background when selected. Other completed results are cached until you reload this page.
+                Inventory is a current content snapshot, not activity history. Activity covers browser-observed operations after
+                tracking is deployed, retained for 30 days. It does not include historical events, external tools, or
+                server-side bulk-worker operations. No user identity or content is collected.
             </p>
             <div class="selectors">
                 <div class="selector">

@@ -1,12 +1,9 @@
 import {
     BASELINE_NAME,
-    BASELINES_FOLDER,
     CARD_MODEL_PATH,
     COLLECTION_MODEL_PATH,
     DICTIONARY_ENTRY_MODEL_ID,
     EDITABLE_FRAGMENT_MODEL_IDS,
-    PROMOTIONS_PATH_PREFIX,
-    PZN_FOLDER,
     ROOT_PATH,
     SURFACES,
 } from '../constants.js';
@@ -18,6 +15,9 @@ import { fetchUsageActivity } from './usage-events.js';
 
 const SEARCH_PAGE_SIZE = 50;
 const SEARCH_CONCURRENCY = 3;
+const INVENTORY_PAGE_SIZE = 200;
+const INVENTORY_CONCURRENCY = 2;
+const INVENTORY_CACHE_PREFIX = 'mas-fragment-inventory:v1:';
 
 export const OTHER_BUCKET = 'other';
 export const NONE_BUCKET = 'none';
@@ -29,24 +29,17 @@ const EXTRA_BUCKET_LABELS = {
 
 const SURFACE_NAMES = Object.values(SURFACES).map(({ name }) => name);
 const SURFACE_LABELS = Object.fromEntries(Object.values(SURFACES).map(({ name, label }) => [name, label]));
-const DEFAULT_FRAGMENT_EXCLUSIONS =
-    `^(?:.*/(?:${PZN_FOLDER}|${BASELINES_FOLDER})/.*|` + `${ROOT_PATH}/[\\w-]+/[\\w-]+/${PROMOTIONS_PATH_PREFIX}.*)$`;
 const FRAGMENT_COUNT_COLUMNS = [
-    { key: 'cards', label: 'All cards', modelPath: CARD_MODEL_PATH },
-    { key: 'collections', label: 'All collections', modelPath: COLLECTION_MODEL_PATH },
-    { key: 'defaultCards', label: 'Default cards', modelPath: CARD_MODEL_PATH, excludePaths: DEFAULT_FRAGMENT_EXCLUSIONS },
-    {
-        key: 'defaultCollections',
-        label: 'Default collections',
-        modelPath: COLLECTION_MODEL_PATH,
-        excludePaths: DEFAULT_FRAGMENT_EXCLUSIONS,
-    },
-    {
-        key: 'placeholders',
-        label: 'Placeholders',
-        modelPath: atob(DICTIONARY_ENTRY_MODEL_ID),
-        excludePaths: '^(?:(?!.*\\/dictionary\\/).*|.*/index)$',
-    },
+    { key: 'cards', label: 'All cards' },
+    { key: 'collections', label: 'All collections' },
+    { key: 'defaultCards', label: 'Default cards' },
+    { key: 'defaultCollections', label: 'Default collections' },
+    { key: 'placeholders', label: 'Placeholders' },
+];
+const FRAGMENT_COUNT_BATCHES = [
+    { key: 'cards', defaultKey: 'defaultCards', modelPath: CARD_MODEL_PATH },
+    { key: 'collections', defaultKey: 'defaultCollections', modelPath: COLLECTION_MODEL_PATH },
+    { key: 'placeholders', modelPath: atob(DICTIONARY_ENTRY_MODEL_ID) },
 ];
 
 /**
@@ -239,74 +232,144 @@ async function loadSurfaceScan({ repository, signal, shared, surface }) {
 }
 
 /**
- * Fetches an exact, permission-scoped total without downloading fragment fields or paginating assets.
- * The single returned hit contains only its path; template and variation details still use the CF search API.
+ * Counts permission-scoped inventory in bounded path-only pages, without asking AEM for an exact total.
+ * All/default counts share a scan; dictionary entries are filtered without server-side regex predicates.
  * @param {object} aem repository AEM client
- * @param {{surface: string, modelPath: string, excludePaths?: string}} options count predicates
+ * @param {{surface: string, modelPath: string}} options inventory scope
  * @param {AbortSignal} signal cancellation signal
- * @returns {Promise<number>} exact matching asset count
+ * @returns {Promise<{total: number, defaultTotal: number}>} completed inventory counts
  */
-export async function fetchFragmentCount(aem, { surface, modelPath, excludePaths }, signal) {
+export async function fetchFragmentCounts(aem, { surface, modelPath }, signal) {
     const query = new URLSearchParams({
         path: `${ROOT_PATH}/${surface}`,
         type: 'dam:Asset',
         contentfragment: 'true',
         property: 'jcr:content/data/cq:model',
         'property.value': modelPath,
-        'p.limit': '1',
-        'p.guessTotal': 'false',
+        'p.limit': INVENTORY_PAGE_SIZE,
+        'p.guessTotal': 'true',
         'p.hits': 'selective',
         'p.properties': 'jcr:path',
     });
-    if (excludePaths) query.set('excludepaths', excludePaths);
-    const response = await fetch(`${aem.baseUrl}/bin/querybuilder.json?${query}`, { headers: aem.headers, signal });
-    if (!response.ok) throw new Error(`Count query failed: ${response.status} ${response.statusText}`);
-    const result = await response.json();
-    if (!result.success) throw new Error('AEM could not calculate the fragment count.');
-    return result.total;
+    const placeholders = modelPath === atob(DICTIONARY_ENTRY_MODEL_ID);
+    let total = 0;
+    let defaultTotal = 0;
+    let offset = 0;
+    while (true) {
+        signal?.throwIfAborted();
+        query.set('p.offset', offset);
+        const response = await fetch(`${aem.baseUrl}/bin/querybuilder.json?${query}`, { headers: aem.headers, signal });
+        if (!response.ok) throw new Error(`Inventory refresh failed: ${response.status} ${response.statusText}`);
+        const result = await response.json();
+        if (!result.success) throw new Error('AEM could not refresh the fragment inventory.');
+        for (const { 'jcr:path': path } of result.hits) {
+            if (placeholders) {
+                if (path.includes('/dictionary/') && !path.endsWith('/index')) total += 1;
+            } else {
+                total += 1;
+                const kind = classifySurfaceFragment({ path, model: { path: modelPath } });
+                if (kind === 'card' || kind === 'collection') defaultTotal += 1;
+            }
+        }
+        if (!result.more) break;
+        if (!result.hits.length) throw new Error('AEM returned an incomplete inventory page.');
+        offset += result.hits.length;
+    }
+    return { total, defaultTotal };
+}
+
+async function inventoryCacheScope(aem) {
+    // Include the effective bearer token: Studio's token override can represent a different AEM user.
+    const identity = JSON.stringify([
+        aem.baseUrl,
+        document.querySelector('meta[name="aem-author-url"]')?.content,
+        aem.headers.Authorization,
+    ]);
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+    return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function readInventoryCache(key) {
+    try {
+        return JSON.parse(localStorage.getItem(key));
+    } catch (error) {
+        if (error instanceof SyntaxError || error.name === 'SecurityError') return null;
+        throw error;
+    }
+}
+
+function writeInventoryCache(key, snapshot) {
+    try {
+        localStorage.setItem(key, JSON.stringify(snapshot));
+    } catch (error) {
+        if (!['QuotaExceededError', 'SecurityError'].includes(error.name)) throw error;
+        console.warn('Fragment inventory could not be cached:', error.message);
+    }
 }
 
 async function loadFragmentCounts({
     repository,
     surface = 'all',
     signal = new AbortController().signal,
-    shared = new Map(),
     onProgress = () => {},
 }) {
+    const scope = await inventoryCacheScope(repository.aem);
+    signal.throwIfAborted();
     const surfaces = surface === 'all' ? SURFACE_NAMES : [surface];
     const breakdowns = new Map(
         FRAGMENT_COUNT_COLUMNS.map(({ key }) => [key, Object.fromEntries(surfaces.map((name) => [name, null]))]),
     );
-    const data = { columnErrors: {} };
-    for (const [key, breakdown] of breakdowns) data[key] = { ...toMetric(breakdown), total: null };
+    const data = { columnErrors: {}, batchUpdatedAt: {} };
+    const batches = surfaces.flatMap((name) =>
+        FRAGMENT_COUNT_BATCHES.map((batch) => ({
+            ...batch,
+            surface: name,
+            cacheKey: `${INVENTORY_CACHE_PREFIX}${scope}:${name}:${batch.key}`,
+        })),
+    );
+    const updateMetrics = () => {
+        for (const [key, breakdown] of breakdowns) {
+            data[key] = toMetric(breakdown);
+            if (Object.values(breakdown).includes(null)) data[key].total = null;
+        }
+    };
+    const applySnapshot = ({ surface, key }, { counts, updatedAt }) => {
+        for (const [column, count] of Object.entries(counts)) breakdowns.get(column)[surface] = count;
+        data.batchUpdatedAt = { ...data.batchUpdatedAt, [`${surface}:${key}`]: updatedAt };
+    };
+    for (const batch of batches) {
+        const cached = readInventoryCache(batch.cacheKey);
+        if (cached) applySnapshot(batch, cached);
+    }
+    updateMetrics();
     onProgress({ ...data });
-    const queries = surfaces.flatMap((name) => FRAGMENT_COUNT_COLUMNS.map((column) => ({ surface: name, column })));
     await processConcurrently(
-        queries,
-        async ({ surface: name, column }) => {
+        batches,
+        async (batch) => {
             if (signal.aborted) return;
-            const { key } = column;
-            const cacheKey = `fragment-count:${name}:${key}`;
+            const { surface, key, defaultKey, cacheKey } = batch;
             try {
-                if (!shared.has(cacheKey)) {
-                    shared.set(cacheKey, await fetchFragmentCount(repository.aem, { ...column, surface: name }, signal));
-                }
-                breakdowns.get(key)[name] = shared.get(cacheKey);
+                const { total, defaultTotal } = await fetchFragmentCounts(repository.aem, batch, signal);
+                if (signal.aborted) return;
+                const counts = { [key]: total };
+                if (defaultKey) counts[defaultKey] = defaultTotal;
+                const snapshot = { counts, updatedAt: Date.now() };
+                writeInventoryCache(cacheKey, snapshot);
+                applySnapshot(batch, snapshot);
             } catch (error) {
                 if (signal.aborted) return;
-                data.columnErrors = {
-                    ...data.columnErrors,
-                    [key]: { ...data.columnErrors[key], [name]: error },
-                };
+                for (const column of [key, defaultKey].filter(Boolean)) {
+                    data.columnErrors = {
+                        ...data.columnErrors,
+                        [column]: { ...data.columnErrors[column], [surface]: error },
+                    };
+                }
             }
             if (signal.aborted) return;
-            const breakdown = breakdowns.get(key);
-            const metric = toMetric(breakdown);
-            if (data.columnErrors[key] || Object.values(breakdown).includes(null)) metric.total = null;
-            data[key] = metric;
-            onProgress({ [key]: metric, columnErrors: data.columnErrors });
+            updateMetrics();
+            onProgress({ ...data });
         },
-        SEARCH_CONCURRENCY,
+        INVENTORY_CONCURRENCY,
     );
     signal.throwIfAborted();
     return data;
@@ -414,10 +477,11 @@ export const USAGE_METRICS = [
         id: 'fragments',
         title: 'Fragments',
         progressive: true,
+        refreshOnSelect: true,
         description:
             'All cards and collections include variations and baselines. Default counts exclude both. ' +
-            'Placeholders exclude dictionary indexes. Exact AEM counts load independently; unfinished counts are not shown as zero. ' +
-            'Inventory reflects content accessible to your AEM account.',
+            'Placeholders exclude dictionary indexes. Saved counts for this AEM sign-in load first, then refresh in background ' +
+            'batches. Inventory reflects content accessible to your AEM account. Saved counts are private to this browser and sign-in.',
         columns: FRAGMENT_COUNT_COLUMNS,
         load: loadFragmentCounts,
     },

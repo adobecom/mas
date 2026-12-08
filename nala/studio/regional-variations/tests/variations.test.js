@@ -13,7 +13,7 @@ const expectGroupedVariationInEditor = async (data) => {
     await expect(editor.localeVariationDeprecationNotice).not.toBeVisible();
     await expect(editor.derivedFromContainer).toBeVisible();
     await expect(editor.derivedFromContainer).toContainText('Derived from');
-    await expect(editor.derivedFromContainer).toContainText('View fragment');
+    await expect(editor.derivedFromContainer).toContainText('View default');
     await expect(editor.derivedFromContainer).toContainText(': Default US (EN)');
 };
 
@@ -295,7 +295,7 @@ test.describe('M@S Studio - Variations Page test suite', () => {
             await expect(await editor.panel).toBeVisible();
             await expect(editor.derivedFromContainer).toBeVisible();
             await expect(editor.derivedFromContainer).toContainText('Derived from');
-            await expect(editor.derivedFromContainer).toContainText('View fragment');
+            await expect(editor.derivedFromContainer).toContainText('View default');
             await expect(editor.derivedFromContainer).toContainText(': Default US (EN)');
             await expect(editor.localeVariationDeprecationNotice).toBeVisible();
             await expect(editor.localeVariationDeprecationNotice).toContainText(data.deprecationMessage);

@@ -2865,6 +2865,13 @@ describe('MasFragmentEditor', () => {
                     .querySelector('.derived-from-link')
                     .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
 
+            it('label the banner Derived from default fragment with a View default link', () => {
+                const text = (selector) => container.querySelector(selector).textContent.replace(/\s+/g, ' ').trim();
+                expect(text('.derived-from-label')).to.equal('Derived from default fragment');
+                expect(text('.derived-from-link')).to.equal('View default');
+                expect(text('.derived-from-content')).to.contain('Parent');
+            });
+
             it('link to the editor of the locale default fragment, so it can open in a new tab', () => {
                 const fragmentIds = [...container.querySelectorAll('.derived-from-container a')].map((link) =>
                     new URLSearchParams(link.getAttribute('href').slice(1)).get('fragmentId'),

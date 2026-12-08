@@ -18,6 +18,19 @@ export const branch2Icon = html` <svg
     ></path>
 </svg>`;
 
+export const boltIcon = html`<svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 36 36"
+    role="img"
+    fill="currentColor"
+    width="24"
+    height="24"
+    aria-label="Bolt"
+>
+    <rect x="3" y="3" width="30" height="30" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"></rect>
+    <path d="M20.5 8 11 19.5h6L15.5 28 25 16.5h-6L20.5 8Z"></path>
+</svg>`;
+
 /**
  * Toggle sidebar icon used in the translation items selector.
  */

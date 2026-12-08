@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from 'lit';
+import { boltIcon } from '../icons.js';
 import '../fields/multifield.js';
 import '../fields/included-field.js';
 import '../fields/icon-picker-field.js';
@@ -2271,25 +2272,8 @@ class MerchCardEditor extends LitElement {
                     gap: 8px 16px;
                 }
 
-                .baseline-inherits {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    color: var(--spectrum-purple-900);
-                    font-size: 14px;
-                    text-decoration: none;
-                }
-
-                .baseline-inherits-link {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    color: inherit;
-                    text-decoration: none;
-                }
-
-                .baseline-inherits-link:hover {
-                    text-decoration: underline;
+                #fragment-baseline-inherits .derived-from-content {
+                    cursor: default;
                 }
 
                 .section-staged-status {
@@ -2654,7 +2638,7 @@ class MerchCardEditor extends LitElement {
             </style>
             <div class="editor-skeleton-wrapper" style="--skeleton-display: ${skeletonDisplay}">${this.renderSkeleton()}</div>
             <div class="editor-form-container" style="--form-display: ${formDisplay}">
-                ${this.renderValidationBanner()} ${this.baselinesTemplate}
+                ${this.baselineInheritsTemplate} ${this.renderValidationBanner()} ${this.baselinesTemplate}
                 <div class="editor-section" data-section="Card framework">
                     <div class="section-title-status">
                         <div class="section-title">Card framework</div>
@@ -3338,29 +3322,37 @@ class MerchCardEditor extends LitElement {
                     id="fragment-enable-baselines"
                     ?checked=${enabled}
                     ?disabled=${!enabled && !found}
-                    aria-describedby=${inheriting ? 'fragment-baseline-inherits' : nothing}
                     @click=${this.#handleEnableBaselines}
                     >Enable baseline</sp-switch
                 >
-                ${inheriting ? this.baselineInheritsTemplate : nothing}
             </div>
         </div>`;
     }
 
     get baselineInheritsTemplate() {
-        const { baseline, offerProductName } = this.baselinesController;
-        if (!baseline) {
-            return html`<span id="fragment-baseline-inherits" class="baseline-inherits"
-                >Inherits from <strong>${offerProductName}</strong></span
-            >`;
-        }
-        return html`<span id="fragment-baseline-inherits" class="baseline-inherits">
-            Inherits from
-            <a class="baseline-inherits-link" href=${buildEditorHref(baseline)} target="_blank" rel="noopener">
-                <strong>${baseline.title}</strong>
-                <sp-icon-open-in size="s"></sp-icon-open-in>
-            </a>
-        </span>`;
+        const connected =
+            this.supportsBaselines &&
+            this.getEffectiveFieldValue('enableBaselines') === true &&
+            this.baselinesController.status === BASELINE_STATUS.FOUND;
+        if (!connected) return nothing;
+        const { baseline, offerProductName, lookup } = this.baselinesController;
+        return html`<div id="fragment-baseline-inherits" class="derived-from-container">
+            <div class="derived-from-header">
+                <div class="derived-from-label">
+                    <sp-icon size="s">${boltIcon}</sp-icon>
+                    <span>Connected to baseline</span>
+                </div>
+                ${baseline
+                    ? html`<a class="derived-from-link" href=${buildEditorHref(baseline)} target="_blank" rel="noopener">
+                          <span>View baseline</span>
+                          <sp-icon-open-in size="s"></sp-icon-open-in>
+                      </a>`
+                    : nothing}
+            </div>
+            <div class="derived-from-content">
+                ${lookup?.productArrangementCode} - ${baseline ? baseline.title : offerProductName}
+            </div>
+        </div>`;
     }
 
     #whatsIncludedRowIsEmpty(value) {

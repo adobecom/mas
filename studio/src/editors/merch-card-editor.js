@@ -905,7 +905,7 @@ class MerchCardEditor extends LitElement {
         `;
     }
 
-    sectionState(title, sources = {}) {
+    sectionState(title, sources = this.baselinesController.sources) {
         return computeSectionState(SECTION_FIELD_NAMES[title], {
             getFieldState: (name) => this.getFieldState(name),
             sources,

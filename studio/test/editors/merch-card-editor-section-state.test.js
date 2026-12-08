@@ -137,6 +137,45 @@ describe('merch-card-editor section state', () => {
             });
         });
 
+        const makeBaselineEditor = () => {
+            const editor = makeEditor([
+                { name: 'cardTitle', values: ['Own title'] },
+                { name: 'mnemonicIcon', values: [''] },
+            ]);
+            const { fragment, sources } = buildBaselineParent(
+                { fragmentBaseline: layer('t', { cardTitle: 'Base title', mnemonicIcon: 'icon.svg' }) },
+                editor.fragment,
+            );
+            editor.baselinesController.parent = fragment;
+            editor.baselinesController.sources = sources;
+            return editor;
+        };
+
+        it('uses the baselines controller sources by default', () => {
+            expect(makeBaselineEditor().sectionState('Card header')).to.deep.equal({
+                state: 'partly overridden',
+                count: { overridden: 1, total: 2 },
+                source: 'template',
+            });
+        });
+
+        it('lets the sources argument override the controller sources', () => {
+            const result = makeBaselineEditor().sectionState('Card header', { cardTitle: 'offer', mnemonicIcon: 'offer' });
+            expect(result.source).to.equal('product');
+        });
+
+        it('reports the default fragment as the source of a variation whatever the controller holds', () => {
+            const editor = makeEditor([{ name: 'cardTitle', values: ['Own title'] }], true);
+            editor.localeDefaultFragment = new Fragment({
+                fields: [
+                    { name: 'cardTitle', values: ['Default title'] },
+                    { name: 'mnemonicIcon', values: ['icon.svg'] },
+                ],
+            });
+            editor.baselinesController.sources = { cardTitle: 'template', mnemonicIcon: 'template' };
+            expect(editor.sectionState('Card header').source).to.equal('default fragment');
+        });
+
         it('reports the default fragment as the source of a variation', () => {
             const editor = makeEditor([{ name: 'cardTitle', values: ['Own title'] }], true);
             editor.localeDefaultFragment = new Fragment({

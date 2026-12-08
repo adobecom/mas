@@ -400,6 +400,62 @@ describe('CardBaselinesController', () => {
             expect(lastParent(host)).to.be.null;
         });
 
+        it('has no sources before any update', () => {
+            const controller = new CardBaselinesController(createHost(), sinon.stub());
+
+            expect(controller.sources).to.deep.equal({});
+        });
+
+        it('keeps the sources of the merged baselines when the card has baselines enabled', async () => {
+            const { controller } = await lookUp({ enableBaselines: true });
+
+            expect(controller.sources).to.include({ subtitle: 'template', mnemonicIcon: 'template' });
+        });
+
+        it('has no sources when the card has baselines disabled', async () => {
+            const { controller } = await lookUp({ enableBaselines: false });
+
+            expect(controller.sources).to.deep.equal({});
+        });
+
+        it('has no sources while the lookup is pending', () => {
+            const controller = new CardBaselinesController(createHost({ enableBaselines: true }), () => new Promise(() => {}));
+
+            controller.hostUpdate();
+
+            expect(controller.sources).to.deep.equal({});
+        });
+
+        it('has no sources when no baseline applies to a card with its own icon', async () => {
+            const host = createHost({ enableBaselines: true }, CARD_PATH, [field('mnemonicIcon', 'card.svg')]);
+            const controller = new CardBaselinesController(host, offerOnly());
+
+            controller.hostUpdate();
+            await flush();
+            controller.hostUpdate();
+
+            expect(lastParent(host)).to.be.null;
+            expect(controller.sources).to.deep.equal({});
+        });
+
+        it('drops the sources when baselines are turned off', async () => {
+            const { host, controller } = await lookUp({ enableBaselines: true });
+
+            host.values.enableBaselines = false;
+            controller.hostUpdate();
+
+            expect(controller.sources).to.deep.equal({});
+        });
+
+        it('keeps the same sources when nothing it depends on changed', async () => {
+            const { controller } = await lookUp({ enableBaselines: true });
+            const { sources } = controller;
+
+            controller.hostUpdate();
+
+            expect(controller.sources).to.equal(sources);
+        });
+
         it('hands the parent to a new store of the host', async () => {
             const { host, controller } = await lookUp({ enableBaselines: true });
             const fragment = host.fragmentStore.get();

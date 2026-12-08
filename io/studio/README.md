@@ -70,6 +70,12 @@ The action validates the caller's `mas-studio` token and queries the fixed IMS o
 
 Deploy this action to the workspace configured by Studio's `io-base-url` before testing the frontend. A missing endpoint or unavailable IMS membership denies access; it does not fall back to LDAP for test identities. Verify the automation identity's organization and group in the live IMS response before E2E validation.
 
+## Localization documentation
+
+- [Localization framework ADR](../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
+- [Localization API reference](docs/localization-api.md) — Studio submission and internal Runtime interfaces.
+- [Localization troubleshooting guide](docs/localization-troubleshooting.md) — author-support and engineering procedures.
+
 ## CI/CD for I/O studio
 
 Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:

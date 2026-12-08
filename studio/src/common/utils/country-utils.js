@@ -3,12 +3,22 @@ import { isLocaleTagId, isPznCountryTagId, tagRefToTagId, PZN_TAG_ID_PREFIX } fr
 
 const COUNTRY_TAG_PREFIX = `${PZN_TAG_ID_PREFIX}country/`;
 
+const isCountryWideTag = (tag, country) => tag.slice(COUNTRY_TAG_PREFIX.length).toUpperCase() === country;
+
 export function toCountryTag(country, tags = []) {
     const matches = [...new Set(tags.map(tagRefToTagId))].filter((tag) => getSelectedCountries([tag]).includes(country));
-    const countryWide = matches.filter((tag) => tag.slice(COUNTRY_TAG_PREFIX.length).toUpperCase() === country);
+    const countryWide = matches.filter((tag) => isCountryWideTag(tag, country));
     const candidates = countryWide.length ? countryWide : matches;
     if (!candidates.length) throw new Error(`Cannot resolve an AEM country tag for ${country}.`);
     return [...candidates].sort()[0];
+}
+
+export function toCountryWideTag(country, tags = []) {
+    const matches = [...new Set(tags.map(tagRefToTagId))].filter(
+        (tag) => isPznCountryTagId(tag) && isCountryWideTag(tag, country),
+    );
+    if (!matches.length) throw new Error(`Cannot resolve a country-wide AEM tag for ${country}.`);
+    return matches.sort()[0];
 }
 
 const isCountryGeo = (geo) => isPznCountryTagId(tagRefToTagId(geo));
@@ -49,6 +59,14 @@ export function setCountriesInGeos(geos = [], countries = [], tags = []) {
         ...geos.filter((geo) => !isCountryGeo(geo) || selected.has(getSelectedCountries([geo])[0])),
         ...countries.filter((country) => !existing.has(country)).map((country) => toCountryTag(country, tags)),
     ];
+}
+
+/**
+ * Replaces every country geo with country-wide tags (e.g. `mas:pzn/country/CA`), never regional ones
+ * (e.g. `mas:pzn/country/fr_CA`), which delivery only matches for that locale.
+ */
+export function setCountryWideTagsInGeos(geos = [], countries = [], tags = []) {
+    return [...geos.filter((geo) => !isCountryGeo(geo)), ...countries.map((country) => toCountryWideTag(country, tags))];
 }
 
 export function setPersonalizationGeos(geos = [], personalizationGeos = []) {

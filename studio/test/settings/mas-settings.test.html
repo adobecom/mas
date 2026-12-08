@@ -647,6 +647,62 @@
                             Store.settings.addOverride = originalAddOverride;
                         });
 
+                        it('saves country-wide tags in place of regional country geos', async () => {
+                            const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
+                            const originalAddOverride = Store.settings.addOverride;
+                            const capturedCalls = [];
+                            Store.settings.addOverride = async (rowId, payload) => {
+                                capturedCalls.push({ rowId, payload });
+                                return 'new-override-id';
+                            };
+                            const overrideDialog = await openOverrideDialog(settingsPage, table);
+                            settingsPage.form = {
+                                ...settingsPage.form,
+                                geos: ['mas:pzn/country/en_US'],
+                                templateIds: ['plans'],
+                            };
+                            await waitForUpdates(settingsPage, 1);
+
+                            getDialogActionButton(overrideDialog, 'Save as draft').click();
+                            await waitForUpdates(settingsPage, 2);
+
+                            expect(capturedCalls.map(({ payload }) => payload.geos)).to.deep.equal([['mas:pzn/country/US']]);
+                            Store.settings.addOverride = originalAddOverride;
+                        });
+
+                        it('saves an override once and ignores a save resolved after the dialog closed', async () => {
+                            const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
+                            const originalAddOverride = Store.settings.addOverride;
+                            const capturedCalls = [];
+                            Store.settings.addOverride = async (rowId, payload) => {
+                                capturedCalls.push({ rowId, payload });
+                                return 'new-override-id';
+                            };
+                            let overrideDialog = await openOverrideDialog(settingsPage, table);
+                            settingsPage.form = { ...settingsPage.form, templateIds: ['plans'] };
+                            await waitForUpdates(settingsPage, 1);
+
+                            const saveButton = getDialogActionButton(overrideDialog, 'Save as draft');
+                            saveButton.click();
+                            expect(settingsPage.overrideSubmitting).to.equal(true);
+                            expect(settingsPage.isOverrideSaveDisabled).to.equal(true);
+                            saveButton.click();
+                            await waitForUpdates(settingsPage, 2);
+                            expect(capturedCalls).to.have.length(1);
+                            expect(settingsPage.overrideSubmitting).to.equal(false);
+
+                            overrideDialog = await openOverrideDialog(settingsPage, table);
+                            settingsPage.form = { ...settingsPage.form, templateIds: ['plans'] };
+                            await waitForUpdates(settingsPage, 1);
+                            getDialogActionButton(overrideDialog, 'Save as draft').click();
+                            settingsPage.dialog = null;
+                            await waitForUpdates(settingsPage, 2);
+
+                            expect(capturedCalls).to.have.length(1);
+                            expect(settingsPage.overrideSubmitting).to.equal(false);
+                            Store.settings.addOverride = originalAddOverride;
+                        });
+
                         it('publishes override from dialog publish action', async () => {
                             const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
                             const originalAddOverride = Store.settings.addOverride;

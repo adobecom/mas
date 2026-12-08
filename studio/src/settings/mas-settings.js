@@ -15,7 +15,7 @@ import '../common/fields/quantity-select.js';
 import { ensureNamespaceTags } from '../aem/tag-cache.js';
 import { ReactiveStore } from '../reactivity/reactive-store.js';
 import { isLocaleTagId, isPznCountryTagPath, tagRefToTagId } from '../common/utils/personalization-utils.js';
-import { getEligibleCountries, getSelectedCountries, setCountriesInGeos } from '../common/utils/country-utils.js';
+import { getEligibleCountries, getSelectedCountries, setCountryWideTagsInGeos } from '../common/utils/country-utils.js';
 import { createQuantitySelectValue } from '../common/fields/quantity-select.js';
 import { getVariantTreeData } from '../editors/variant-picker.js';
 import { SETTING_NAME_DEFINITIONS } from '../../../io/www/src/fragment/transformers/settings.js';
@@ -217,6 +217,7 @@ class MasSettings extends LitElement {
         aem: { type: Object, attribute: false },
         dialog: { state: true },
         form: { state: true },
+        overrideSubmitting: { state: true },
         showDiscardDialog: { state: true },
     };
 
@@ -248,6 +249,7 @@ class MasSettings extends LitElement {
         this.loadedSurface = '';
         this.dialog = null;
         this.form = this.#getDefaultForm();
+        this.overrideSubmitting = false;
         this.formBaseline = this.#getDefaultForm();
         this.formRouteId = null;
         this.discardPromiseResolver = null;
@@ -356,12 +358,12 @@ class MasSettings extends LitElement {
     }
 
     /**
-     * Resolves countries to AEM country tags, dropping legacy locale geos and keeping other pzn geos.
-     * Tag ids are looked up because their casing/format varies (e.g. `mas:pzn/country/US`, `mas:pzn/country/fr_FR`).
+     * Resolves countries to country-wide AEM tags, dropping legacy locale and regional country geos and keeping other pzn geos.
+     * Tag ids are looked up because their casing varies (e.g. `mas:pzn/country/US`, `mas:pzn/country/fr`).
      */
     async #toCountryGeos(geos, countries) {
         const nonLocaleGeos = geos.filter((geo) => !isLocaleGeo(geo));
-        return setCountriesInGeos(nonLocaleGeos, countries, await this.#getCountryTags());
+        return setCountryWideTagsInGeos(nonLocaleGeos, countries, await this.#getCountryTags());
     }
 
     #openCountriesSelection = () => {
@@ -769,6 +771,7 @@ class MasSettings extends LitElement {
 
     get isOverrideSaveDisabled() {
         if (Store.settings.loading.get()) return true;
+        if (this.overrideSubmitting) return true;
         if (this.isOverrideScopeMissing) return true;
         if (Boolean(this.overrideConflict)) return true;
         if (this.isAddonPlaceholderMissing) return true;
@@ -776,6 +779,7 @@ class MasSettings extends LitElement {
     }
 
     #submitOverride = async (publish = false) => {
+        if (this.overrideSubmitting) return;
         if (this.isOverrideScopeMissing) {
             showToast(OVERRIDE_SCOPE_REQUIRED_MESSAGE, 'negative');
             return;
@@ -796,19 +800,11 @@ class MasSettings extends LitElement {
             return;
         }
 
-        let geos;
-        try {
-            geos = await this.#toCountryGeos(this.form.geos, this.formCountries);
-        } catch (error) {
-            showToast(error.message, 'negative');
-            return;
-        }
-
+        const { dialog, form, formCountries } = this;
         const payload = {
             locales: [],
-            geos,
-            templateIds: [...this.form.templateIds],
-            tags: [...this.form.tags],
+            templateIds: [...form.templateIds],
+            tags: [...form.tags],
             valueType,
             value: this.#normalizedValue(),
             booleanValue: this.#normalizedBooleanValue(),
@@ -817,20 +813,37 @@ class MasSettings extends LitElement {
             modifiedAt: new Date().toISOString(),
         };
 
-        let overrideId = this.dialog.overrideId;
+        this.overrideSubmitting = true;
+        try {
+            await this.#saveOverride({ dialog, form, formCountries, payload, publish });
+        } finally {
+            this.overrideSubmitting = false;
+        }
+    };
+
+    async #saveOverride({ dialog, form, formCountries, payload, publish }) {
+        try {
+            payload.geos = await this.#toCountryGeos(form.geos, formCountries);
+        } catch (error) {
+            showToast(error.message, 'negative');
+            return;
+        }
+        if (this.dialog !== dialog) return;
+
+        let overrideId = dialog.overrideId;
         const saved =
-            this.dialog.mode === 'edit'
-                ? await Store.settings.updateOverride(this.dialog.rowId, this.dialog.overrideId, payload)
-                : Boolean((overrideId = await Store.settings.addOverride(this.dialog.rowId, payload)));
-        if (!saved) return;
+            dialog.mode === 'edit'
+                ? await Store.settings.updateOverride(dialog.rowId, dialog.overrideId, payload)
+                : Boolean((overrideId = await Store.settings.addOverride(dialog.rowId, payload)));
+        if (!saved || this.dialog !== dialog) return;
 
         if (publish) {
-            this.#openConfirmDialog('publish', this.dialog.rowId, overrideId, true);
+            this.#openConfirmDialog('publish', dialog.rowId, overrideId, true);
             return;
         }
 
         this.#handleDialogCancel();
-    };
+    }
 
     #handleOverrideSaveDraft = () => this.#submitOverride(false);
 

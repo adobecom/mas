@@ -4,10 +4,11 @@ Project-scoped decisions of M@S, following [KNOW-0000](https://github.com/Adobe-
 
 ADRs are grouped by domain: `<domain>/<PREFIX>-NNNN-short-title.md`, each domain with its own counter (as in [KNOW-0001](https://github.com/Adobe-acom/core/blob/main/decisions/knowledge/KNOW-0001-adr-repository-topology.md)). Identifiers are never reused or renumbered.
 
-| Domain            | Prefix | Folder                 |
-| ----------------- | ------ | ---------------------- |
-| Content structure | `CONT` | [content](./content)   |
-| Delivery          | `DLV`  | [delivery](./delivery) |
+| Domain            | Prefix | Folder                         |
+| ----------------- | ------ | ------------------------------ |
+| Content structure | `CONT` | [content](./content)           |
+| Delivery          | `DLV`  | [delivery](./delivery)         |
+| Localization      | `LOC`  | [localization](./localization) |
 
 ## Content
 
@@ -26,3 +27,9 @@ ADRs are grouped by domain: `<domain>/<PREFIX>-NNNN-short-title.md`, each domain
 | -------------------------------------------------------------------- | ------------------------------------------------------------ | ------ |
 | [DLV-0001](./delivery/DLV-0001-layer-caches-from-edge-to-origins.md) | Layer fragment caches from the CDN edge down to Odin and WCS | active |
 | [DLV-0002](./delivery/DLV-0002-define-the-fragment-api-contract.md)  | Define the fragment API contract                             | active |
+
+## Localization
+
+| ID                                                                                   | Title                                         | Status |
+| ------------------------------------------------------------------------------------ | --------------------------------------------- | ------ |
+| [LOC-0001](./localization/LOC-0001-decouple-localization-through-runtime-actions.md) | Decouple localization through Runtime actions | active |

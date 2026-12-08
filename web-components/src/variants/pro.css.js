@@ -1393,6 +1393,15 @@ export const SHADOW_CSS = `
         }
     }
 
+    /* Accordion size keeps "What's included" collapsible at every width,
+       overriding the desktop rules above. */
+    :host([variant='pro'][size='accordion']) .whats-included-toggle {
+        display: flex;
+    }
+    :host([variant='pro'][size='accordion']) .features-zone[hidden] {
+        display: none;
+    }
+
     /* EDU (Wide): standalone two-column card — pricing left, features
        right, always shown. Stacks vertically below tablet. */
     :host([variant='pro'][size='edu']) .whats-included-toggle {

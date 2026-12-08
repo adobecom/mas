@@ -135,6 +135,11 @@ describe('store', () => {
             expect(Store.page.get()).to.equal(PAGE_NAMES.BASELINES);
         });
 
+        it('accepts the usage analytics page', () => {
+            Store.page.set(PAGE_NAMES.USAGE_ANALYTICS);
+            expect(Store.page.get()).to.equal(PAGE_NAMES.USAGE_ANALYTICS);
+        });
+
         it('accepts the baseline cards page', () => {
             Store.page.set(PAGE_NAMES.BASELINE_CARDS);
             expect(Store.page.get()).to.equal(PAGE_NAMES.BASELINE_CARDS);

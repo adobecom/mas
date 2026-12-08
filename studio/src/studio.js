@@ -293,6 +293,12 @@ class MasStudio extends LitElement {
         return html`<mas-baselines></mas-baselines>`;
     }
 
+    get usageAnalytics() {
+        if (this.page.value !== PAGE_NAMES.USAGE_ANALYTICS) return nothing;
+        if (!this.#lazyLoad('mas-usage-analytics', './analytics/mas-usage-analytics.js')) return nothing;
+        return html`<mas-usage-analytics></mas-usage-analytics>`;
+    }
+
     get baselineCards() {
         if (this.page.value !== PAGE_NAMES.BASELINE_CARDS) return nothing;
         if (!this.#lazyLoad('mas-baseline-cards', './baselines/mas-baseline-cards.js')) return nothing;
@@ -387,6 +393,8 @@ class MasStudio extends LitElement {
                 return this.advancedTools;
             case PAGE_NAMES.BASELINES:
                 return this.baselines;
+            case PAGE_NAMES.USAGE_ANALYTICS:
+                return this.usageAnalytics;
             case PAGE_NAMES.BASELINE_CARDS:
                 return this.baselineCards;
             case PAGE_NAMES.SETTINGS:

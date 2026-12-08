@@ -1,4 +1,5 @@
 import { LitElement, html, css, nothing } from 'lit';
+import { recordUsageEvent } from './analytics/usage-events.js';
 import { Fragment } from './aem/fragment.js';
 import { DEFAULT_MARKET_SEGMENT, parseBaselinePath } from './baselines/baseline-model.js';
 import generateFragmentStore, { createPreviewDataWithParent } from './reactivity/source-fragment-store.js';
@@ -1123,9 +1124,16 @@ export default class MasFragmentEditor extends LitElement {
         return locale;
     }
 
+    #lastViewedFragmentId = null;
+
     // Activates a fragment store in the editor and wires reactive dependencies.
     #activateEditorStore(fragmentStore, { resetChanges = false } = {}) {
         this.inEdit.set(fragmentStore);
+        const fragment = fragmentStore.get();
+        if (fragment.id !== this.#lastViewedFragmentId) {
+            this.#lastViewedFragmentId = fragment.id;
+            void recordUsageEvent('view', fragment);
+        }
         if (resetChanges) {
             Store.editor.resetChanges();
         }

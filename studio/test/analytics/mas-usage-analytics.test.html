@@ -1,0 +1,303 @@
+<!doctype html>
+<html>
+    <head>
+        <script>
+            window.process = { env: {} };
+            window.__swc = { warn: () => {} };
+        </script>
+        <title>Usage analytics visual cases</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>
+            body {
+                margin: 0;
+            }
+            section {
+                border-bottom: 2px solid #ccc;
+                padding: 16px;
+            }
+            mas-usage-analytics {
+                min-height: 300px;
+            }
+        </style>
+    </head>
+    <body>
+        <sp-theme system="spectrum-two" color="light" scale="medium">
+            <h1>Usage analytics: selectable, scoped, cached data</h1>
+            <div id="examples"></div>
+        </sp-theme>
+        <script type="module">
+            import { runTests } from '@web/test-runner-mocha';
+            import { expect } from '@esm-bundle/chai';
+            import sinon from 'sinon';
+            import '../../src/swc.js';
+            import '../../src/analytics/mas-usage-analytics.js';
+
+            const metric = (total) => ({ total, rows: [{ key: 'acom', label: 'Adobe.com', count: total }] });
+            const resolved = (id, title) => ({
+                id,
+                title,
+                columns: [{ key: 'items', label: 'Items' }],
+                load: sinon.stub().resolves({ items: metric(7) }),
+            });
+            const settle = async (el) => {
+                await el.updateComplete;
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                await el.updateComplete;
+            };
+            const example = async (title, metrics) => {
+                const section = document.createElement('section');
+                const heading = document.createElement('h2');
+                heading.textContent = title;
+                section.append(heading);
+                const el = document.createElement('mas-usage-analytics');
+                el.metrics = metrics;
+                el.surface = 'acom';
+                section.append(el);
+                document.querySelector('#examples').append(section);
+                await settle(el);
+                return el;
+            };
+            const select = async (el, id, value) => {
+                const picker = el.shadowRoot.querySelector(`#${id}`);
+                picker.value = value;
+                picker.dispatchEvent(new Event('change'));
+                await settle(el);
+            };
+
+            runTests(() => {
+                describe('usage analytics dashboard', () => {
+                    it('loads only the selected group and reuses completed results on return', async () => {
+                        const first = resolved('first', 'Projects');
+                        const second = resolved('second', 'Fragments');
+                        const el = await example('Select a group; completed groups stay cached', [first, second]);
+                        expect(first.load.callCount).to.equal(1);
+                        expect(second.load.called).to.be.false;
+                        expect(el.shadowRoot.querySelectorAll('.metric-card').length).to.equal(1);
+                        await select(el, 'metric-group', 'second');
+                        expect(second.load.callCount).to.equal(1);
+                        await select(el, 'metric-group', 'first');
+                        expect(first.load.callCount).to.equal(1);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
+                    });
+
+                    it('passes the selected surface to the loader and keeps caches separate', async () => {
+                        const group = resolved('first', 'Projects');
+                        const el = await example('Changing surface fetches only that surface', [group]);
+                        expect(group.load.firstCall.args[0].surface).to.equal('acom');
+                        await select(el, 'metric-surface', 'ccd');
+                        expect(group.load.secondCall.args[0].surface).to.equal('ccd');
+                        await select(el, 'metric-surface', 'acom');
+                        expect(group.load.callCount).to.equal(2);
+                    });
+
+                    it('shows loading and prevents an abandoned request from replacing the selection', async () => {
+                        let finish;
+                        const pending = resolved('pending', 'Loading projects');
+                        pending.load = sinon.stub().returns(
+                            new Promise((resolve) => {
+                                finish = resolve;
+                            }),
+                        );
+                        const ready = resolved('ready', 'Ready fragments');
+                        const el = await example('Abandon a loading group without stale results', [pending, ready]);
+                        expect(el.shadowRoot.querySelector('sp-progress-circle')).to.exist;
+                        const signal = pending.load.firstCall.args[0].signal;
+                        await select(el, 'metric-group', 'ready');
+                        expect(signal.aborted).to.be.true;
+                        finish({ items: metric(99) });
+                        await settle(el);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
+                    });
+
+                    it('shows an error only for the selected group and allows selecting another group', async () => {
+                        const failing = resolved('bad', 'Unavailable activity');
+                        failing.load.rejects(new Error('The activity action must be deployed.'));
+                        const el = await example('An unavailable group does not block the rest', [
+                            failing,
+                            resolved('ok', 'Projects'),
+                        ]);
+                        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).to.include('must be deployed');
+                        await select(el, 'metric-group', 'ok');
+                        expect(el.shadowRoot.querySelector('[role="alert"]')).to.not.exist;
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
+                    });
+
+                    it('shows template adoption with expandable per-surface counts', async () => {
+                        const templates = resolved('templates', 'Template adoption');
+                        templates.load.resolves({
+                            items: metric(7),
+                            templates: [{ label: 'plans', cards: metric(7) }],
+                        });
+                        const el = await example('Template assignments, not just baseline definitions', [templates]);
+                        const details = el.shadowRoot.querySelector('details');
+                        expect(details.querySelector('summary').textContent).to.include('plans: 7 cards');
+                        details.open = true;
+                        expect(details.querySelector('sp-table').getAttribute('aria-label')).to.equal('plans by surface');
+                    });
+
+                    it('shows an explicit empty template state', async () => {
+                        const templates = resolved('templates', 'Template adoption');
+                        templates.load.resolves({ items: metric(0), templates: [] });
+                        const el = await example('Empty selection', [templates]);
+                        expect(el.shadowRoot.textContent).to.include('No cards found for this selection.');
+                    });
+
+                    it('shows ready fragment counts while other counts are pending', async () => {
+                        let finish;
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                            columns: [
+                                { key: 'cards', label: 'Cards' },
+                                { key: 'placeholders', label: 'Placeholders' },
+                            ],
+                            load: ({ onProgress }) => {
+                                onProgress({ cards: metric(12), placeholders: metric(null) });
+                                return new Promise((resolve) => {
+                                    finish = resolve;
+                                });
+                            },
+                        };
+                        const el = await example('Ready cards do not wait for placeholders', [fragments]);
+                        const totals = el.shadowRoot.querySelectorAll('.total-count');
+                        expect(totals[0].textContent).to.equal('12');
+                        expect(totals[1].querySelector('sp-progress-circle').label).to.equal('Loading placeholders');
+                        const cells = el.shadowRoot.querySelectorAll('sp-table-cell');
+                        expect(cells[1].textContent.trim()).to.equal('12');
+                        expect(cells[2].querySelector('sp-progress-circle')).to.exist;
+                        finish({ cards: metric(12), placeholders: metric(0) });
+                        await settle(el);
+                        expect(totals[1].textContent).to.equal('0');
+                        expect(el.shadowRoot.querySelector('sp-progress-circle')).to.not.exist;
+                    });
+
+                    it('keeps successful surface counts visible when another surface fails', async () => {
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                            columns: [{ key: 'cards', label: 'Cards' }],
+                        };
+                        fragments.load.resolves({
+                            cards: {
+                                total: null,
+                                rows: [
+                                    { key: 'acom', label: 'Adobe.com', count: 12 },
+                                    { key: 'ccd', label: 'CCD', count: null },
+                                ],
+                            },
+                            columnErrors: { cards: { ccd: new Error('Forbidden') } },
+                        });
+                        const el = await example('An unavailable surface is not counted as zero', [fragments]);
+                        await select(el, 'metric-surface', 'all');
+                        expect(el.shadowRoot.querySelector('.total-count [role="alert"]').textContent).to.include('Forbidden');
+                        const rows = el.shadowRoot.querySelectorAll('sp-table-row');
+                        expect(rows[0].textContent).to.include('12');
+                        expect(rows[1].querySelector('[role="alert"]').textContent).to.include('Forbidden');
+                        expect(el.shadowRoot.querySelector('sp-progress-circle')).to.not.exist;
+                        await select(el, 'metric-surface', 'acom');
+                        expect(fragments.load.callCount).to.equal(3);
+                    });
+
+                    it('reloads cancelled partial results and ignores stale progress', async () => {
+                        let updateAbandoned;
+                        let finishAbandoned;
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                        };
+                        fragments.load.onFirstCall().callsFake(({ onProgress }) => {
+                            updateAbandoned = onProgress;
+                            onProgress({ items: metric(3) });
+                            return new Promise((resolve) => {
+                                finishAbandoned = resolve;
+                            });
+                        });
+                        const ready = resolved('ready', 'Projects');
+                        const el = await example('Partial results are not cached as completed counts', [fragments, ready]);
+                        await select(el, 'metric-group', 'ready');
+                        await select(el, 'metric-group', 'fragments');
+                        expect(fragments.load.callCount).to.equal(2);
+                        updateAbandoned({ items: metric(99) });
+                        finishAbandoned({ items: metric(99) });
+                        await settle(el);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
+                    });
+
+                    it('shows saved count freshness while refreshing and retains counts after a failed refresh', async () => {
+                        let finish;
+                        const updatedAt = Date.parse('2026-12-03T08:00:00Z');
+                        const saved = { items: metric(7), batchUpdatedAt: { 'acom:items': updatedAt } };
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                            refreshOnSelect: true,
+                        };
+                        fragments.load.callsFake(({ onProgress }) => {
+                            onProgress(saved);
+                            return new Promise((resolve) => {
+                                finish = resolve;
+                            });
+                        });
+                        const el = await example('Saved counts stay visible during background refresh and outages', [
+                            fragments,
+                        ]);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.equal('7');
+                        const status = el.shadowRoot.querySelector('.inventory-status');
+                        expect(status.textContent).to.include('Refreshing in the background.');
+                        expect(status.querySelector('time').dateTime).to.equal('2026-12-03T08:00:00.000Z');
+                        finish({ ...saved, columnErrors: { items: { acom: new Error('AEM unavailable') } } });
+                        await settle(el);
+                        expect(el.shadowRoot.querySelector('.total-count').textContent).to.include('7');
+                        expect(el.shadowRoot.querySelector('.total-count [role="alert"]').textContent).to.include(
+                            'Showing the saved count.',
+                        );
+                        expect(status.textContent).not.to.include('Refreshing in the background.');
+                        expect(status.querySelector('time').dateTime).to.equal('2026-12-03T08:00:00.000Z');
+                    });
+
+                    it('refreshes saved fragment counts when the group is opened again', async () => {
+                        const fragments = {
+                            ...resolved('fragments', 'Fragments'),
+                            progressive: true,
+                            refreshOnSelect: true,
+                        };
+                        const el = await example('Reopening fragments revalidates the saved counts', [
+                            fragments,
+                            resolved('projects', 'Projects'),
+                        ]);
+                        expect(el.shadowRoot.querySelector('.inventory-status').textContent).to.include('No saved counts yet');
+                        await select(el, 'metric-group', 'projects');
+                        await select(el, 'metric-group', 'fragments');
+                        expect(fragments.load.callCount).to.equal(2);
+                    });
+
+                    it('loads activity for the selected period and displays trends and top fragments', async () => {
+                        const activity = resolved('activity', 'Studio activity');
+                        const counts = { view: 7, edit: 2, publish: 1 };
+                        activity.load.resolves({
+                            items: metric(7),
+                            activity: {
+                                since: '2026-12-01T00:00:00Z',
+                                until: '2026-12-02T00:00:00Z',
+                                firstEventAt: '2026-12-01T08:00:00Z',
+                                days: [{ day: '2026-12-01', ...counts }],
+                                hours: [{ hour: 8, ...counts }],
+                                features: [{ kind: 'card', ...counts }],
+                                topViewed: [{ fragmentId: '01234567-1234-1234-1234-012345678901', ...counts }],
+                                topEdited: [],
+                            },
+                        });
+                        const el = await example('Recorded activity: periods, UTC trends and popular fragments', [activity]);
+                        expect(activity.load.firstCall.args[0].days).to.equal(7);
+                        expect(el.shadowRoot.querySelectorAll('details').length).to.equal(5);
+                        expect(el.shadowRoot.querySelector('a').getAttribute('href')).to.include('fragmentId=01234567');
+                        await select(el, 'activity-period', '1');
+                        expect(activity.load.secondCall.args[0].days).to.equal(1);
+                        await select(el, 'activity-period', '7');
+                        expect(activity.load.callCount).to.equal(2);
+                    });
+                });
+            });
+        </script>
+    </body>
+</html>

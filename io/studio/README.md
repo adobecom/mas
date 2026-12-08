@@ -76,6 +76,12 @@ Deploy this action to the workspace configured by Studio's `io-base-url` before 
 
 To point a local Studio at actions running under `aio app dev`, add `?mcp.server=<local-runtime-url>` to the Studio URL (localhost only).
 
+## Localization documentation
+
+- [Localization framework ADR](../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
+- [Localization API reference](docs/localization-api.md) — Studio submission and internal Runtime interfaces.
+- [Localization troubleshooting guide](docs/localization-troubleshooting.md) — author-support and engineering procedures.
+
 ## CI/CD for I/O studio
 
 Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:

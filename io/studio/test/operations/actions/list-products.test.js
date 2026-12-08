@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { Ims } from '@adobe/aio-lib-ims';
-import { main } from '../../src/actions/list-products.js';
-import { clearProductCatalogCache } from '../../src/services/product-catalog.js';
+import { main } from '../../../src/operations/actions/list-products.js';
+import { clearProductCatalogCache } from '../../../src/operations/services/product-catalog.js';
 
 const ENDPOINT = 'https://products.example.com/ost-products-read';
 const validHeaders = { authorization: 'Bearer valid-test-token' };

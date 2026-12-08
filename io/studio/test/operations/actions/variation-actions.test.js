@@ -1,8 +1,8 @@
 import { expect } from 'chai';
 import { Ims } from '@adobe/aio-lib-ims';
 import stateLib from '@adobe/aio-lib-state';
-import { StudioOperations } from '../../src/lib/studio-operations.js';
-import { AEMClient } from '../../src/lib/aem-client.js';
+import { StudioOperations } from '../../../src/operations/lib/studio-operations.js';
+import { AEMClient } from '../../../src/operations/lib/aem-client.js';
 
 /**
  * Five variation intents were in the registry with no action behind them: the
@@ -91,7 +91,7 @@ describe('variation actions', () => {
             let load;
 
             before(async () => {
-                ({ main: load } = await import(`../../src/actions/${testCase.action}.js`));
+                ({ main: load } = await import(`../../../src/operations/actions/${testCase.action}.js`));
             });
 
             it('rejects a request with no authorization header', async () => {
@@ -158,7 +158,7 @@ describe('variation actions', () => {
 
     describe('required slots', () => {
         it('rejects a grouped variation with no parentId', async () => {
-            const { main } = await import('../../src/actions/create-grouped-variation.js');
+            const { main } = await import('../../../src/operations/actions/create-grouped-variation.js');
 
             const result = await main({ ...baseParams, tags: ['mas:pzn/loyal'] });
 

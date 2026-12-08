@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { Ims } from '@adobe/aio-lib-ims';
-import { main } from '../../src/actions/get-product-detail.js';
+import { main } from '../../../src/operations/actions/get-product-detail.js';
 
 function createResponse(status, data, statusText = '') {
     return Promise.resolve({

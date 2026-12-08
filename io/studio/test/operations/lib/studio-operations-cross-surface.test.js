@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { StudioOperations } from '../../src/lib/studio-operations.js';
+import { StudioOperations } from '../../../src/operations/lib/studio-operations.js';
 
 const makeOps = () => new StudioOperations({ searchFragments: async () => [] }, { createFolderLink: () => '' });
 const card = (id, surface) => ({ id, path: `/content/dam/mas/${surface}/en_US/${id}` });

@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { AOSClient } from '../../src/services/aos-client.js';
+import { AOSClient } from '../../../src/operations/services/aos-client.js';
 
 const OFFER_ID = 'F5B3D59867BC5B6020EFA0763C3AE92A';
 const STUB_AUTH = { getAuthHeader: async () => 'Bearer fake-token' };

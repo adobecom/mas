@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { StudioOperations } from '../../src/lib/studio-operations.js';
+import { StudioOperations } from '../../../src/operations/lib/studio-operations.js';
 
 function makeOps(searchFragments) {
     const aemClient = {

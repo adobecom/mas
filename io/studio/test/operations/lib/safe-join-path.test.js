@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { safeJoinPath } from '../../src/lib/studio-operations.js';
+import { safeJoinPath } from '../../../src/operations/lib/studio-operations.js';
 
 const BASE = '/content/dam/mas/sandbox/en_US';
 

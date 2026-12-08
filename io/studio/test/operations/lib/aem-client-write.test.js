@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { AEMClient } from '../../src/lib/aem-client.js';
+import { AEMClient } from '../../../src/operations/lib/aem-client.js';
 
 const STUB_AUTH = { getAuthHeader: async () => 'Bearer t' };
 

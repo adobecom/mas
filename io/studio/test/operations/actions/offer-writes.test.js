@@ -1,9 +1,9 @@
 import { expect } from 'chai';
 import { Ims } from '@adobe/aio-lib-ims';
 import stateLib from '@adobe/aio-lib-state';
-import { main as link } from '../../src/actions/link-card-to-offer.js';
-import { main as release } from '../../src/actions/create-release-cards.js';
-import { main as update } from '../../src/actions/update-card.js';
+import { main as link } from '../../../src/operations/actions/link-card-to-offer.js';
+import { main as release } from '../../../src/operations/actions/create-release-cards.js';
+import { main as update } from '../../../src/operations/actions/update-card.js';
 const selector = 'AYWFYb2BjlsnXgYwWJzBPN2anVXjJPsDtW49Ozqb1Qw';
 const offerId = 'F5B3D59867BC5B6020EFA0763C3AE92A';
 const params = {

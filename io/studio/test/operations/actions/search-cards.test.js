@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { Ims } from '@adobe/aio-lib-ims';
-import { main } from '../../src/actions/search-cards.js';
-import { StudioOperations } from '../../src/lib/studio-operations.js';
+import { main } from '../../../src/operations/actions/search-cards.js';
+import { StudioOperations } from '../../../src/operations/lib/studio-operations.js';
 
 const validHeaders = { authorization: 'Bearer valid-test-token' };
 

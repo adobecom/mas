@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { ProductCatalog, clearProductCatalogCache } from '../../src/services/product-catalog.js';
+import { ProductCatalog, clearProductCatalogCache } from '../../../src/operations/services/product-catalog.js';
 
 const ENDPOINT = 'https://products.example.com/ost-products-read';
 const OTHER_ENDPOINT = 'https://products.example.com/other-products-read';

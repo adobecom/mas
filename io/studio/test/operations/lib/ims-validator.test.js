@@ -8,7 +8,7 @@ import {
     requireSurfaceAccess,
     resolveAemBaseUrl,
     isAllowedAemHost,
-} from '../../src/lib/ims-validator.js';
+} from '../../../src/operations/lib/ims-validator.js';
 import { Ims } from '@adobe/aio-lib-ims';
 import stateLib from '@adobe/aio-lib-state';
 

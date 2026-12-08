@@ -356,7 +356,7 @@ class MasPlaceholders extends LitElement {
             <div class="page-container list-page">
                 <div class="placeholders-header">
                     <div class="header-left">
-                        <h2>Placeholders</h2>
+                        <h2>Placeholder library</h2>
                     </div>
                     ${this.canEdit
                         ? html`<sp-button variant="primary" @click=${this.toggleCreationModal} class="create-button">

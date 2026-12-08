@@ -68,7 +68,7 @@ export const PRO_AEM_FRAGMENT_MAPPING = {
     backgroundColor: {
         attribute: 'background-color',
         editorLabel: 'Theme',
-        specialValues: { Light: 'light', Dark: 'dark' },
+        specialValues: { Light: 'light', Dark: 'dark', Teal: 'teal' },
     },
     borderColor: {
         attribute: 'border-color',

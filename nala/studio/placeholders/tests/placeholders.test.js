@@ -46,8 +46,10 @@ test.describe('M@S Studio Placeholders Test Suite', () => {
             await expect(await placeholders.tableHeaders.status).toHaveText('Status');
             await expect(await placeholders.tableHeaders.locale).toBeVisible();
             await expect(await placeholders.tableHeaders.locale).toHaveText('Locale');
+            await expect(await placeholders.tableHeaders.publishedBy).toBeVisible();
+            await expect(await placeholders.tableHeaders.publishedBy).toHaveText('Published by');
             await expect(await placeholders.tableHeaders.updatedBy).toBeVisible();
-            await expect(await placeholders.tableHeaders.updatedBy).toHaveText('Updated by');
+            await expect(await placeholders.tableHeaders.updatedBy).toHaveText('Modified by');
             await expect(await placeholders.tableHeaders.updatedAt).toBeVisible();
             await expect(await placeholders.tableHeaders.updatedAt).toHaveText('Date & Time');
             await expect(await placeholders.tableHeaders.action).toBeVisible();

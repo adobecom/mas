@@ -483,7 +483,7 @@ describe('pro appearance mapping', () => {
         expect(PRO_AEM_FRAGMENT_MAPPING.backgroundColor).to.deep.equal({
             attribute: 'background-color',
             editorLabel: 'Theme',
-            specialValues: { Light: 'light', Dark: 'dark' },
+            specialValues: { Light: 'light', Dark: 'dark', Teal: 'teal' },
         });
         expect(PRO_AEM_FRAGMENT_MAPPING.size).to.deep.equal([
             'wide',
@@ -551,6 +551,39 @@ describe('pro dark theme rendering', () => {
                 .trim();
         expect(token('cta-outline-hover-color')).to.equal('#00000014');
         expect(token('cta-outline-hover-text-color')).to.equal('');
+    });
+});
+
+describe('pro teal theme rendering', () => {
+    let card;
+    afterEach(() => card?.remove());
+
+    it('paints the frame and top card teal', async () => {
+        card = await renderCard('<h3 slot="heading-xs">Title</h3>');
+        card.setAttribute('background-color', 'teal');
+        await card.updateComplete;
+        expect(getComputedStyle(card).backgroundColor).to.equal(
+            'rgb(152, 204, 209)',
+        );
+        const topCard = card.shadowRoot.querySelector('.top-card');
+        expect(getComputedStyle(topCard).backgroundColor).to.equal(
+            'rgb(152, 204, 209)',
+        );
+        expect(
+            getComputedStyle(card.querySelector('[slot="heading-xs"]')).color,
+        ).to.equal('rgb(0, 0, 0)');
+    });
+
+    it('keeps the light frame and top card by default', async () => {
+        card = await renderCard('<h3 slot="heading-xs">Title</h3>');
+        await card.updateComplete;
+        expect(getComputedStyle(card).backgroundColor).to.equal(
+            'rgb(248, 248, 248)',
+        );
+        const topCard = card.shadowRoot.querySelector('.top-card');
+        expect(getComputedStyle(topCard).backgroundColor).to.equal(
+            'rgb(255, 255, 255)',
+        );
     });
 });
 

@@ -582,6 +582,71 @@
                             expect(settingsPage.form.geos).to.deep.equal([]);
                         });
 
+                        it('derives countries from geos before legacy locales', async () => {
+                            const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
+                            const overrideDialog = await openOverrideDialog(settingsPage, table);
+                            const selector = overrideDialog.querySelector('mas-grouped-selector#override-countries');
+
+                            settingsPage.form = { ...settingsPage.form, locales: [], geos: ['mas:locale/DE/de_DE'] };
+                            await waitForUpdates(settingsPage, 1);
+                            expect(selector.selected).to.deep.equal(['DE']);
+
+                            settingsPage.form = { ...settingsPage.form, locales: ['en_US'], geos: ['mas:pzn/country/DE'] };
+                            await waitForUpdates(settingsPage, 1);
+                            expect(selector.selected).to.deep.equal(['DE']);
+                        });
+
+                        it('keeps non-country personalization geos when confirming countries', async () => {
+                            const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
+                            const overrideDialog = await openOverrideDialog(settingsPage, table);
+                            settingsPage.form = {
+                                ...settingsPage.form,
+                                geos: ['mas:pzn/audience/students', 'mas:locale/US/en_US'],
+                            };
+                            await waitForUpdates(settingsPage, 1);
+                            const selector = overrideDialog.querySelector('mas-grouped-selector#override-countries');
+                            selector.querySelector('mas-region-picker').store.set(['FR']);
+                            const confirmEvent = new CustomEvent('confirm', { detail: {} });
+                            selector.dispatchEvent(confirmEvent);
+
+                            expect(await confirmEvent.detail.pending).to.equal(true);
+                            expect(settingsPage.form.geos).to.deep.equal(['mas:pzn/audience/students', 'mas:pzn/country/FR']);
+                        });
+
+                        it('ignores a country confirmation resolved after the dialog closed', async () => {
+                            const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
+                            const overrideDialog = await openOverrideDialog(settingsPage, table);
+                            const formBefore = settingsPage.form;
+                            const selector = overrideDialog.querySelector('mas-grouped-selector#override-countries');
+                            selector.querySelector('mas-region-picker').store.set(['FR']);
+                            const confirmEvent = new CustomEvent('confirm', { detail: {} });
+                            selector.dispatchEvent(confirmEvent);
+                            settingsPage.dialog = null;
+
+                            expect(await confirmEvent.detail.pending).to.equal(false);
+                            expect(settingsPage.form).to.equal(formBefore);
+                        });
+
+                        it('does not save a legacy override whose country has no AEM tag', async () => {
+                            const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
+                            const originalAddOverride = Store.settings.addOverride;
+                            const capturedCalls = [];
+                            Store.settings.addOverride = async (rowId, payload) => {
+                                capturedCalls.push({ rowId, payload });
+                                return 'new-override-id';
+                            };
+                            const overrideDialog = await openOverrideDialog(settingsPage, table);
+                            settingsPage.form = { ...settingsPage.form, locales: ['ja_JP'], templateIds: ['plans'] };
+                            await waitForUpdates(settingsPage, 1);
+
+                            getDialogActionButton(overrideDialog, 'Save as draft').click();
+                            await waitForUpdates(settingsPage, 2);
+
+                            expect(capturedCalls).to.deep.equal([]);
+                            expect(settingsPage.dialog?.type).to.equal('override');
+                            Store.settings.addOverride = originalAddOverride;
+                        });
+
                         it('publishes override from dialog publish action', async () => {
                             const { settingsPage, table } = await setupPage({ references: referencesWithOverride });
                             const originalAddOverride = Store.settings.addOverride;

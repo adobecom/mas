@@ -1,4 +1,5 @@
 import { Fragment } from './fragment.js';
+import { extractUserId } from '../common/utils/render-utils.js';
 
 export class Placeholder extends Fragment {
     get key() {
@@ -16,7 +17,11 @@ export class Placeholder extends Fragment {
     }
 
     get updatedBy() {
-        return this.modified?.by || 'Unknown';
+        return this.modified?.by ? extractUserId(this.modified) : 'Unknown';
+    }
+
+    get publishedBy() {
+        return extractUserId(this.published);
     }
 
     get updatedAt() {

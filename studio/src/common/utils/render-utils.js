@@ -15,6 +15,8 @@ import { isPromoVariationPath } from '../../promotions/promotion-model.js';
 import { toggleSidebarIcon } from '../../icons.js';
 import { getItemsSelectionStore } from '../items-selection-store.js';
 
+export const EMPTY_CELL = '—';
+
 /**
  * Studio display path for an item-picker row's "Path" column: the same
  * `authorPath` (`<surface> / <web-component> / <name>`) the content table view shows,
@@ -304,4 +306,24 @@ export function renderSelectionToggle({ count, showingSelection, onToggle }) {
             </sp-button>
         </div>
     `;
+}
+
+/**
+ * Formats the `modified.at` timestamp as its UTC calendar date (YYYY-MM-DD).
+ * @param {{ at?: string }} [modified] - AEM `modified` property.
+ * @returns {string} The date, or EMPTY_CELL when missing or invalid.
+ */
+export function formatModifiedDate(modified) {
+    if (!modified?.at) return EMPTY_CELL;
+    const date = new Date(modified.at);
+    return Number.isNaN(date.getTime()) ? EMPTY_CELL : date.toLocaleDateString();
+}
+
+/**
+ * Extract the user ID from email.
+ * @param {{ by?: string }} [data] - AEM `published` or `modified` property.
+ * @returns {string} The user ID, or EMPTY_CELL if null.
+ */
+export function extractUserId(data) {
+    return data?.by ? String(data.by).replace('@adobe.com', '') : EMPTY_CELL;
 }

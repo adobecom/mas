@@ -3538,7 +3538,7 @@
                             it('turns the switch bar purple without repeating the baseline it inherits from', () => {
                                 const row = renderRow(makeCard(true, { fragmentBaseline: templateBaseline }));
                                 expect(row.classList.contains('inheriting')).to.be.true;
-                                expect(row.querySelector('#fragment-baseline-inherits')).to.be.null;
+                                expect(row.querySelector('#fragment-baseline-inherits') === null).to.be.true;
                                 expect(row.textContent).to.not.contain('Inherits from');
                                 expect(row.querySelector('sp-switch').hasAttribute('aria-describedby')).to.be.false;
                             });

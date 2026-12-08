@@ -2272,6 +2272,10 @@ class MerchCardEditor extends LitElement {
                     gap: 8px 16px;
                 }
 
+                #fragment-baseline-inherits .derived-from-content {
+                    cursor: default;
+                }
+
                 .section-staged-status {
                     display: flex;
                     align-items: center;

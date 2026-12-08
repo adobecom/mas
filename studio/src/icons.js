@@ -18,9 +18,6 @@ export const branch2Icon = html` <svg
     ></path>
 </svg>`;
 
-/**
- * Bolt icon marking a fragment connected to a baseline.
- */
 export const boltIcon = html`<svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 36 36"

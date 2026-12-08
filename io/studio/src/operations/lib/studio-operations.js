@@ -140,7 +140,6 @@ function extractFieldValue(fragment, name) {
  *
  * These tools handle AEM operations requested through Studio's AI chat.
  * AI intent detection happens in Adobe I/O Runtime, these tools only execute.
- * Auto-synced to io/operations via Claude Code hook (verified working)
  */
 export class StudioOperations {
     constructor(aemClient, urlBuilder) {

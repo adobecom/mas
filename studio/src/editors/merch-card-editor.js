@@ -181,7 +181,6 @@ class MerchCardEditor extends LitElement {
         backgroundsUrlInvalid: { type: Object, state: true },
         imageDimensionsInvalid: { type: Boolean, state: true },
         backgroundsDimensionsInvalid: { type: Object, state: true },
-        stockAddonOpen: { type: Boolean, state: true },
     };
 
     static SECTION_FIELDS = {
@@ -190,7 +189,7 @@ class MerchCardEditor extends LitElement {
         'Product details': ['description', 'shortDescription', 'callout'],
         'Footer rows': ['footerRows'],
         Footer: ['ctas'],
-        'Options and settings': ['addon', 'planAddons', 'planType', 'secureLabel', 'quantitySelect'],
+        'Options and settings': ['addon', 'planType', 'secureLabel', 'quantitySelect'],
         'Custom fields': ['customFields'],
     };
 
@@ -214,7 +213,6 @@ class MerchCardEditor extends LitElement {
         super();
         this.fragmentStore = null;
         this.updateFragment = null;
-        this.stockAddonOpen = false;
         this.currentVariantMapping = null;
         this.localeDefaultFragment = null;
         this.isVariation = false;
@@ -1508,8 +1506,6 @@ class MerchCardEditor extends LitElement {
         if (variant.addon) {
             const addonStyleField = this.querySelector('sp-field-group.toggle#addonStyle');
             if (addonStyleField) addonStyleField.style.display = 'block';
-            const planAddonsField = this.querySelector('sp-field-group.toggle#planAddons');
-            if (planAddonsField) planAddonsField.style.display = 'block';
         }
         this.#displayBadgeColorFields(this.badgeText);
         this.#displayBadgeIconField(this.badgeText);
@@ -2461,7 +2457,6 @@ class MerchCardEditor extends LitElement {
                             @input="${this.#handleAddonChange}"
                         ></mas-addon-field>
                     </sp-field-group>
-                    ${variantValue === VARIANT_NAMES.PRO ? this.#planAddonsTemplate(form) : nothing}
                     <sp-field-group id="planType" class="toggle">
                         <mas-plan-type-field
                             class="settings-toggle-field"
@@ -3561,50 +3556,6 @@ class MerchCardEditor extends LitElement {
                     <sp-menu-item value="Transparent">Transparent</sp-menu-item>
                 </sp-picker>
                 ${this.renderAddonBgFieldStatusIndicator()}
-            </sp-field-group>
-        `;
-    }
-
-    #setStockAddon(checked) {
-        this.stockAddonOpen = checked;
-        if (!checked) this.fragmentStore.updateField('checkboxLabel', ['']);
-    }
-
-    #setAiAssistantAddon(checked) {
-        this.#handleAddonChange({ detail: { value: checked ? (this.#settingParentValue(ADDON) ?? '') : '{{disabled}}' } });
-    }
-
-    // Pro-only plan add-ons. Stock is backed by `checkboxLabel` (as on plans);
-    // AI assistant is the card's existing add-on setting.
-    #planAddonsTemplate(form) {
-        const stockLabel = form.checkboxLabel?.values?.[0] ?? '';
-        // Mirrors what the card renders, including an add-on inherited from global settings.
-        const addonText = this.#addonText(this.getEffectiveSettingValue(ADDON))?.replace(/{{|}}/g, '').trim();
-        const aiAssistantOn = !!addonText && addonText !== 'disabled';
-        return html`
-            <sp-field-group class="toggle" id="planAddons">
-                <sp-field-label for="planAddons">Plan add-ons</sp-field-label>
-                <sp-checkbox
-                    id="stock-addon-checkbox"
-                    .checked=${!!stockLabel || this.stockAddonOpen}
-                    @change=${(e) => this.#setStockAddon(e.target.checked)}
-                    >Stock</sp-checkbox
-                >
-                ${stockLabel || this.stockAddonOpen
-                    ? html`<sp-textfield
-                          id="stock-addon-label"
-                          data-field="checkboxLabel"
-                          placeholder="Stock checkbox label"
-                          .value=${stockLabel}
-                          @input=${(e) => this.fragmentStore.updateField('checkboxLabel', [e.target.value])}
-                      ></sp-textfield>`
-                    : nothing}
-                <sp-checkbox
-                    id="ai-assistant-addon-checkbox"
-                    .checked=${aiAssistantOn}
-                    @change=${(e) => this.#setAiAssistantAddon(e.target.checked)}
-                    >AI assistant</sp-checkbox
-                >
             </sp-field-group>
         `;
     }

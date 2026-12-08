@@ -1309,8 +1309,6 @@ export async function hydrate(fragment, merchCard) {
     processWhatsIncludedDividerColor(fields, merchCard, mapping);
     processAddon(fields, merchCard, mapping, settings);
     processAddonConfirmation(fields, merchCard, mapping);
-    if (variant === 'pro' && fields.checkboxLabel)
-        merchCard.setAttribute('checkbox-label', fields.checkboxLabel);
     processCustomFields(fields, merchCard, mapping);
     processSecureLabel(fields, merchCard, mapping, settings);
     try {

@@ -30,6 +30,7 @@
                 heading.textContent = bgColor;
                 const card = document.createElement('merch-card');
                 card.variant = 'pro';
+                if (bgColor === 'color-white') card.setAttribute('background-color', 'dark');
                 card.innerHTML =
                     '<p slot="subtitle">All-in-one toolkit</p>' +
                     '<h3 slot="heading-xs">Creative Cloud Pro</h3>' +
@@ -37,6 +38,13 @@
                 section.append(heading, card);
                 preview.append(section);
             }
+            const eduPreview = document.createElement('merch-card');
+            eduPreview.variant = 'pro';
+            eduPreview.size = 'edu';
+            eduPreview.innerHTML =
+                '<h3 slot="heading-xs">Creative Cloud Pro for students</h3>' +
+                `<div slot="badge">${serializeBadgeHtml({ text: 'Save 50%', bgColor: 'color-black' })}</div>`;
+            document.querySelector('#pro-edu-badge-preview').append(eduPreview);
 
             const BADGE_COLORS = ['spectrum-yellow-300-plans', 'spectrum-gray-300-plans'];
             const BORDER_COLORS = ['spectrum-yellow-300-plans', 'gradient-purple-blue'];
@@ -564,6 +572,8 @@
             <sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme>
             <h2>Pro badge colors and rounded corners</h2>
             <div id="pro-badge-preview"></div>
+            <h2>Pro EDU badge rounded corners</h2>
+            <div id="pro-edu-badge-preview"></div>
         </main>
     </body>
 </html>

@@ -85,6 +85,7 @@ export const CSS = `
 
     /* colors */
     --color-black: #000;
+    --color-white: #fff;
     --consonant-merch-card-background-color: inherit;
     --consonant-merch-card-border-color: #eaeaea;
     --color-accent: rgb(59, 99, 251);

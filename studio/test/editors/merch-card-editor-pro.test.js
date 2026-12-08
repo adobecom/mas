@@ -340,39 +340,37 @@ describe('merch-card-editor pro appearance mapping', () => {
         expect(restored.querySelector('sp-picker[data-field="badgeColor"]').value).to.equal('color-black');
     });
 
-    it('renders unchecked Stock and AI assistant plan add-on checkboxes by default', async () => {
+    it('does not expose Plan add-ons or Stock controls for Pro', async () => {
         const { editor } = makeAppearanceEditor();
         await finishRendering(editor);
-        expect(editor.querySelector('sp-field-group#planAddons')).to.exist;
-        expect(editor.querySelector('#stock-addon-checkbox').checked).to.be.false;
-        expect(editor.querySelector('#ai-assistant-addon-checkbox').checked).to.be.false;
+        await editor.toggleFields();
+        expect(editor.querySelector('sp-field-group#planAddons')).to.not.exist;
+        expect(editor.querySelector('#stock-addon-checkbox')).to.not.exist;
+        expect(editor.querySelector('#ai-assistant-addon-checkbox')).to.not.exist;
         expect(editor.querySelector('#stock-addon-label')).to.not.exist;
     });
 
-    it('writes and clears checkboxLabel through the Stock checkbox', async () => {
+    it('persists White badge color and restores it when reopening', async () => {
         const { editor, store } = makeAppearanceEditor();
+        store.get().updateField('badge', ['Save 50%']);
         await finishRendering(editor);
-
-        const stock = editor.querySelector('#stock-addon-checkbox');
-        stock.checked = true;
-        stock.dispatchEvent(new Event('change'));
-        await editor.updateComplete;
-        const label = editor.querySelector('#stock-addon-label');
-        label.value = 'Add Stock';
-        label.dispatchEvent(new Event('input'));
-        expect(store.get().getFieldValue('checkboxLabel')).to.equal('Add Stock');
-
-        await editor.updateComplete;
-        const checked = editor.querySelector('#stock-addon-checkbox');
-        checked.checked = false;
-        checked.dispatchEvent(new Event('change'));
-        expect(store.get().getFieldValue('checkboxLabel')).to.equal('');
-    });
-
-    it('does not render plan add-ons for a non-pro variant', async () => {
-        const { editor } = makeAppearanceEditor(VARIANT_NAMES.HEADLESS);
-        await finishRendering(editor);
-        expect(editor.querySelector('sp-field-group#planAddons')).to.not.exist;
+        const section = editor.querySelector('badge-section[field="badge"]');
+        await section.updateComplete;
+        const picker = section.querySelector('sp-picker[data-field="badgeColor"]');
+        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.include('color-white');
+        picker.value = 'color-white';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+        const saved = store.get().getFieldValue('badge');
+        expect(saved).to.contain('background-color="color-white"');
+        expect(saved).to.not.contain('color="#fff"');
+        editor.remove();
+        const reopened = makeAppearanceEditor();
+        reopened.store.get().updateField('badge', [saved]);
+        await finishRendering(reopened.editor);
+        const restored = reopened.editor.querySelector('badge-section[field="badge"]');
+        await restored.updateComplete;
+        expect(restored.querySelector('rte-field').value).to.equal('Save 50%');
+        expect(restored.querySelector('sp-picker[data-field="badgeColor"]').value).to.equal('color-white');
     });
 });
 

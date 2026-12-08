@@ -67,6 +67,7 @@ export const PRO_AEM_FRAGMENT_MAPPING = {
         'spectrum-green-900-plans',
         'gradient-purple-blue',
         'color-black',
+        'color-white',
     ],
     secureLabel: true,
     planType: true,
@@ -243,10 +244,6 @@ export class Pro extends VariantLayout {
 
     get hasBadge() {
         return !!this.card.querySelector('[slot="badge"]');
-    }
-
-    get hasStockAddon() {
-        return !!this.card.checkboxLabel;
     }
 
     get mainPrice() {
@@ -858,15 +855,6 @@ export class Pro extends VariantLayout {
                       >
                           <slot name="addon"></slot>
                       </div>`
-                    : nothing}
-                ${this.hasStockAddon
-                    ? html`<label id="stock-checkbox">
-                          <input
-                              type="checkbox"
-                              @change=${this.card.toggleStockOffer}
-                          />
-                          ${this.card.checkboxLabel}
-                      </label>`
                     : nothing}
                 <footer>
                     <slot name="footer"></slot>

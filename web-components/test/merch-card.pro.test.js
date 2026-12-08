@@ -334,7 +334,9 @@ describe('pro add-on transparent style', () => {
         await sendKeys({ press: 'Tab' });
         checkbox.focus();
         expect(addon.shadowRoot.activeElement).to.equal(checkbox);
-        expect(getComputedStyle(checkbox).outlineStyle).to.not.equal('none');
+        expect(getComputedStyle(checkbox).outlineStyle).to.equal('solid');
+        expect(getComputedStyle(checkbox).outlineWidth).to.equal('2px');
+        expect(getComputedStyle(checkbox).outlineOffset).to.equal('2px');
         await sendKeys({ press: 'Space' });
         await addon.updateComplete;
         expect(addon.checked).to.be.true;
@@ -369,7 +371,7 @@ describe('pro add-on transparent style', () => {
     });
 });
 
-describe('pro badge and stock add-on', () => {
+describe('pro badge', () => {
     let card;
     const initialViewport = {
         width: window.innerWidth,
@@ -390,14 +392,6 @@ describe('pro badge and stock add-on', () => {
         expect(card.shadowRoot.querySelector('slot[name="badge"]')).to.exist;
     });
 
-    it('renders the stock row when checkboxLabel is set', async () => {
-        card = await renderCard('');
-        card.checkboxLabel = 'Add Stock';
-        await card.requestUpdate();
-        await card.updateComplete;
-        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.exist;
-    });
-
     it('hydrates authored badge color and text, preserves the black card frame, and clears optional content', async () => {
         card = await renderCard('');
         const fields = {
@@ -416,7 +410,7 @@ describe('pro badge and stock add-on', () => {
         );
         expect(getComputedStyle(badge).color).to.equal('rgb(255, 255, 255)');
         expect(card.getAttribute('border-color')).to.equal('black');
-        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.exist;
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.not.exist;
 
         await hydrate(
             { fields: { ...fields, badge: '', checkboxLabel: '' } },
@@ -429,6 +423,54 @@ describe('pro badge and stock add-on', () => {
         expect(card.shadowRoot.querySelector('#stock-checkbox')).to.not.exist;
         expect(card.getAttribute('border-color')).to.equal('black');
     });
+
+    for (const size of ['', 'edu']) {
+        it(`renders a white badge with black text on a dark ${size || 'default'} card`, async () => {
+            card = await renderCard('', {
+                size,
+                backgroundColor: 'dark',
+            });
+            await hydrate(
+                {
+                    fields: {
+                        variant: 'pro',
+                        size,
+                        backgroundColor: 'dark',
+                        badge: '<merch-badge background-color="color-white">Save 50%</merch-badge>',
+                    },
+                },
+                card,
+            );
+            await card.updateComplete;
+            const badge = card.querySelector('merch-badge');
+            await badge.updateComplete;
+            expect(getComputedStyle(badge).backgroundColor).to.equal(
+                'rgb(255, 255, 255)',
+            );
+            expect(getComputedStyle(badge).color).to.equal('rgb(0, 0, 0)');
+        });
+    }
+
+    for (const direction of ['ltr', 'rtl']) {
+        it(`rounds all four EDU badge corners in ${direction}`, async () => {
+            card = await renderCard(
+                '<div slot="badge"><merch-badge background-color="spectrum-yellow-300-plans">Save 50%</merch-badge></div>',
+                { size: 'edu' },
+            );
+            card.setAttribute('dir', direction);
+            const badge = card.querySelector('merch-badge');
+            await badge.updateComplete;
+            const style = getComputedStyle(badge);
+            for (const corner of [
+                'TopLeft',
+                'TopRight',
+                'BottomLeft',
+                'BottomRight',
+            ]) {
+                expect(style[`border${corner}Radius`]).to.equal('4.5px');
+            }
+        });
+    }
 
     for (const direction of ['ltr', 'rtl']) {
         it(`sizes the badge and rounds all four corners in ${direction}`, async () => {
@@ -521,29 +563,9 @@ describe('pro badge and stock add-on', () => {
         expect(badge.scrollWidth).to.be.at.most(badge.clientWidth);
     });
 
-    it('reuses Stock offer selection when the new checkbox is changed', async () => {
+    it('does not render a nonfunctional Stock row for an authored checkbox label', async () => {
         card = await renderCard('', { checkboxLabel: 'Add Stock' });
-        const checkout = {
-            onceSettled: async () => {},
-            value: [{ planType: 'ABM' }],
-            dataset: { wcsOsi: 'main' },
-        };
-        card.stockOfferOsis = { ABM: 'stock' };
-        const links = sinon.stub(card, 'checkoutLinks').get(() => [checkout]);
-        const checkbox = card.shadowRoot.querySelector('#stock-checkbox input');
-        expect(getComputedStyle(checkbox).display).to.equal('block');
-        expect(getComputedStyle(checkbox).width).to.equal('20px');
-        expect(getComputedStyle(checkbox.parentElement).gap).to.equal('8px');
-        expect(getComputedStyle(checkbox.parentElement).fontWeight).to.equal(
-            '700',
-        );
-        checkbox.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(checkout.dataset.wcsOsi).to.equal('main,stock');
-        checkbox.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(checkout.dataset.wcsOsi).to.equal('main');
-        links.restore();
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.not.exist;
     });
 });
 

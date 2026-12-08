@@ -175,9 +175,9 @@ merch-card[variant="pro"] merch-addon[slot="addon"][background="grey"] {
 }
 
 merch-card[variant="pro"]:not([size='wide']):not([size='edu'])
-    merch-addon[slot="addon"][background="transparent"]::part(checkbox):focus-visible {
-    outline: 2px solid var(--merch-color-focus-ring);
-    outline-offset: 2px;
+    merch-addon[slot="addon"][background="transparent"] {
+    --merch-addon-checkbox-focus-outline: 2px solid var(--merch-color-focus-ring);
+    --merch-addon-checkbox-focus-outline-offset: 2px;
 }
 
 /* merch-addon stops styling its label once the paragraph picks up a
@@ -235,6 +235,10 @@ merch-card[variant="pro"]:not([size='wide']):not([size='edu']) [slot="badge"] me
     line-height: 16px;
     font-weight: 700;
     overflow-wrap: anywhere;
+}
+
+merch-card[variant="pro"][size='edu'] [slot="badge"] merch-badge {
+    border-radius: 4.5px;
 }
 
 merch-card[variant="pro"] merch-badge:is(
@@ -1428,32 +1432,6 @@ export const SHADOW_CSS = `
 
     :host([variant='pro']) .add-on[data-addon-transparent]::after {
         display: none;
-    }
-
-    :host([variant='pro']) #stock-checkbox {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-family: 'Adobe Clean', adobe-clean, sans-serif;
-        font-size: 14px;
-        line-height: 18px;
-        font-weight: 700;
-        color: var(--consonant-merch-card-pro-text-color, #000);
-        cursor: pointer;
-    }
-
-    :host([variant='pro']) #stock-checkbox > input {
-        display: block;
-        flex: 0 0 20px;
-        width: 20px;
-        height: 20px;
-        margin: 0;
-        accent-color: var(--consonant-merch-card-pro-text-color, #000);
-    }
-
-    :host([variant='pro']) #stock-checkbox > input:focus-visible {
-        outline: 2px solid var(--merch-color-focus-ring);
-        outline-offset: 2px;
     }
 
     :host([variant='pro']) .add-on::after {

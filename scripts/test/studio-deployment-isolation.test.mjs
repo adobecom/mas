@@ -13,6 +13,46 @@ test('core deployment excludes AI actions but retains existing OST actions', () 
     assert.equal(actions.includes('MerchAtScaleStudio/ai-chat'), false);
 });
 
+const OPERATIONS_ACTIONS = [
+    'get-card',
+    'search-cards',
+    'copy-card',
+    'update-card',
+    'get-fragment-variations',
+    'create-grouped-variation',
+    'search-offers',
+    'get-offer-by-id',
+    'list-products',
+    'get-product-by-arrangement-code',
+    'get-product-detail',
+    'resolve-offer-selector',
+    'link-card-to-offer',
+    'create-release-cards',
+    'list-context-cards',
+];
+
+test('core deployment includes every MerchAtScaleOperations action', () => {
+    const core = getDeploymentActions(manifest.config, 'core');
+    const assistant = getDeploymentActions(manifest.config, 'assistant');
+    for (const name of OPERATIONS_ACTIONS) {
+        assert.equal(core.includes(`MerchAtScaleOperations/${name}`), true, name);
+        assert.equal(assistant.includes(`MerchAtScaleOperations/${name}`), false, name);
+    }
+});
+
+test('operations actions keep their limits and auth annotations', () => {
+    const { actions } = manifest.config.application.runtimeManifest.packages.MerchAtScaleOperations;
+    assert.deepEqual(Object.keys(actions).sort(), [...OPERATIONS_ACTIONS].sort());
+    assert.equal(actions['search-cards'].limits.timeout, 60000);
+    assert.equal(actions['create-release-cards'].limits.timeout, 300000);
+    for (const [name, action] of Object.entries(actions)) {
+        assert.equal(action.web, 'yes', name);
+        assert.equal(action.runtime, 'nodejs:22', name);
+        assert.equal(action.annotations['require-adobe-auth'], false, name);
+        assert.equal(action.annotations.final, true, name);
+    }
+});
+
 test('assistant deployment includes only AI actions', () => {
     assert.deepEqual(getDeploymentActions(manifest.config, 'assistant'), ['MerchAtScaleStudio/ai-chat']);
 });

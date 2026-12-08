@@ -230,7 +230,8 @@ async function lookUpFragment(aem, fragment, ignoredPaths, parentPath, deadline)
     const found = byId.status === 'fulfilled' ? byId.value : [];
     const error = byId.reason ?? byPath.reason;
     if (byPath.status === 'rejected') return { items: found, error };
-    // Takes the parent path only if already settled; a pending one is filtered later by normalizeReferrers.
+    // An already-settled parentPath queues its microtask before undefined and wins the race.
+    // Otherwise undefined wins without waiting; normalizeReferrers filters the parent once it resolves.
     const settledParentPath = await Promise.race([parentPath, undefined]);
     const knownPaths = new Set([...ignoredPaths, settledParentPath, ...found.map(({ path }) => path)]);
     const fragmentTokens = getFragmentTokens(fragment);

@@ -19,6 +19,8 @@ import {
 import router from './router.js';
 import './references/mas-related-artifacts.js';
 import './references/mas-related-pages.js';
+import './references/mas-delete-impact.js';
+import { loadDeleteImpact, withDeadline, DELETE_IMPACT_TIMEOUT_MS } from './references/delete-impact.js';
 import { canFetchFragmentUsage } from './references/usage-repository.js';
 import { migrateLegacyVariant, normalizeVariantName, VARIANTS } from './editors/variant-picker.js';
 import { isGeoTag, getPromoVariationPersonalizationTagLabels } from './editors/variation-utils.js';
@@ -749,7 +751,6 @@ export default class MasFragmentEditor extends LitElement {
         this.variationsToDelete = [];
         this.deleteImpact = null;
         this.deleteImpactLoading = false;
-        this.deleteImpactLoad = null;
         this.initState = MasFragmentEditor.INIT_STATE.IDLE;
         this.groupedVariationOrphanMessage = null;
         this.promotionGeoOptions = [];
@@ -1707,7 +1708,7 @@ export default class MasFragmentEditor extends LitElement {
             showToast('You do not have permission to delete promo variations.', 'negative');
             return;
         }
-        this.deleteImpactLoad = this.#loadDeleteImpact(isVariation);
+        this.#loadDeleteImpact(isVariation);
         this.showDeleteDialog = true;
     }
 
@@ -1733,11 +1734,6 @@ export default class MasFragmentEditor extends LitElement {
                       (error) => ({ error }),
                   )
                 : null;
-            const [{ loadDeleteImpact, withDeadline, DELETE_IMPACT_TIMEOUT_MS }] = await Promise.all([
-                import('./references/delete-impact.js'),
-                import('./references/mas-delete-impact.js'),
-            ]);
-            if (!isCurrent()) return;
             const parentLookup = parentFetch
                 ? withDeadline(abortController, DELETE_IMPACT_TIMEOUT_MS, () => parentFetch).catch((error) => ({ error }))
                 : Promise.resolve({});
@@ -2070,7 +2066,13 @@ export default class MasFragmentEditor extends LitElement {
             !this.deleteImpactLoading &&
             (this.variationsToDelete.length > 0 || this.deleteImpact?.buckets?.some(({ rows }) => rows.length));
         return html`
-            <sp-overlay type="modal" open receives-focus="auto" @sp-closed=${this.#handleDeleteOverlayClosed}>
+            <sp-overlay
+                type="modal"
+                open
+                receives-focus="auto"
+                @sp-opened=${(event) => event.currentTarget.querySelector('#delete-dialog-heading').focus()}
+                @sp-closed=${this.#handleDeleteOverlayClosed}
+            >
                 <sp-underlay open @click="${this.deleteInProgress ? undefined : this.cancelDelete}"></sp-underlay>
                 <sp-dialog
                     class="delete-impact-dialog"
@@ -2082,7 +2084,7 @@ export default class MasFragmentEditor extends LitElement {
                     @sp-dialog-confirm="${this.confirmDelete}"
                     @sp-dialog-dismiss="${this.cancelDelete}"
                 >
-                    <h1 slot="heading" id="delete-dialog-heading">${this.deleteDialogHeading}</h1>
+                    <h1 slot="heading" id="delete-dialog-heading" tabindex="-1">${this.deleteDialogHeading}</h1>
                     <mas-delete-impact
                         id="delete-dialog-impact"
                         .fragment=${this.fragment}

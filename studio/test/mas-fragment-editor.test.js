@@ -1,4 +1,4 @@
-import { expect, fixture, fixtureSync, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, fixtureSync, html, nextFrame, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import { sendKeys } from '@web/test-runner-commands';
 import '../src/swc.js';
@@ -1997,8 +1997,31 @@ describe('MasFragmentEditor', () => {
                 beforeEach(async () => {
                     container = await fixture(html`<div></div>`);
                     await el.deleteFragment();
+                    let opened = false;
+                    container.addEventListener('sp-opened', () => (opened = true), { once: true, capture: true });
                     renderDialog();
+                    await waitUntil(() => opened, 'The delete dialog should finish opening', modalTransition);
                     await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
+                });
+
+                it('initially focuses the heading', async () => {
+                    await waitUntil(
+                        () => document.activeElement === container.querySelector('#delete-dialog-heading'),
+                        'Focus should move to the delete dialog heading',
+                        modalTransition,
+                    );
+                });
+
+                it('moves from the heading to Cancel without adding the heading to the Tab order', async () => {
+                    const cancel = container.querySelector('sp-button[variant="secondary"]');
+
+                    await sendKeys({ press: 'Tab' });
+                    expect(cancel.matches(':focus-within')).to.be.true;
+
+                    await sendKeys({ down: 'Shift' });
+                    await sendKeys({ press: 'Tab' });
+                    await sendKeys({ up: 'Shift' });
+                    expect(cancel.matches(':focus-within')).to.be.true;
                 });
 
                 it('names the dialog after its heading', () => {
@@ -2233,7 +2256,8 @@ describe('MasFragmentEditor', () => {
 
                 el.cancelDelete();
                 pendingLookup.resolve({ items: [] });
-                await el.deleteImpactLoad;
+                await pendingLookup.promise;
+                await nextFrame();
 
                 expect(abortController.signal.aborted).to.be.true;
                 expect(el.deleteImpact).to.be.null;
@@ -2248,7 +2272,8 @@ describe('MasFragmentEditor', () => {
 
                 await el.initFragment();
                 pendingLookup.resolve({ items: [] });
-                await el.deleteImpactLoad;
+                await pendingLookup.promise;
+                await nextFrame();
 
                 expect(abortController.signal.aborted).to.be.true;
                 expect(el.showDeleteDialog).to.be.false;
@@ -2322,7 +2347,7 @@ describe('MasFragmentEditor', () => {
                     for (const { ms, deadline } of deadlines) {
                         if (ms === DELETE_IMPACT_TIMEOUT_MS) deadline.abort(new DOMException('Timed out', 'TimeoutError'));
                     }
-                    await el.deleteImpactLoad;
+                    await waitUntil(() => !el.deleteImpactLoading);
 
                     expect(abortController.signal.aborted).to.be.false;
                     expect(el.deleteImpact).to.include({ checked: 1, total: 1, parentLookupFailed: true });
@@ -2337,7 +2362,7 @@ describe('MasFragmentEditor', () => {
 
                     await el.deleteFragment();
                     el.cancelDelete();
-                    await el.deleteImpactLoad;
+                    await nextFrame();
 
                     expect(getReferencedByFragmentId.called).to.be.false;
                     expect(el.deleteImpact).to.be.null;
@@ -2353,7 +2378,7 @@ describe('MasFragmentEditor', () => {
                 });
 
                 await el.deleteFragment();
-                await el.deleteImpactLoad;
+                await waitUntil(() => !el.deleteImpactLoading);
 
                 expect(el.deleteImpactLoading).to.be.false;
                 expect(el.deleteImpact.failedTargets).to.deep.equal(['/content/dam/mas/sandbox/en_US/card']);

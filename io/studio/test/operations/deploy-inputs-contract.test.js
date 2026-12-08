@@ -1,3 +1,4 @@
+import appConfig from '@adobe/aio-cli-lib-app-config';
 import { expect } from 'chai';
 import fs from 'fs';
 import path from 'path';
@@ -25,43 +26,48 @@ const DEFAULTED_IN_CODE = {
 };
 
 const read = (file) => fs.readFileSync(file, 'utf8');
+const CORE_STEP = '- name: Deploy core Studio actions';
 
-/** The MerchAtScaleOperations block of the manifest, up to the next package. */
-function operationsManifest() {
-    const src = read(MANIFEST);
-    const start = src.indexOf('MerchAtScaleOperations:');
-    const next = src.slice(start + 1).search(/\n {12}[A-Za-z]+:\n {16}license:/);
-    return next === -1 ? src.slice(start) : src.slice(start, start + 1 + next);
+/** The parsed MerchAtScaleOperations actions, keyed by action name. */
+async function operationsActions() {
+    const { config } = await appConfig.coalesce(MANIFEST);
+    return config.application.runtimeManifest.packages.MerchAtScaleOperations.actions;
 }
 
-/** Every $VAR the operations package asks the deploy to substitute. */
-function manifestVars() {
-    return new Set([...operationsManifest().matchAll(/\$([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]));
+/** Every $VAR the operations actions ask the deploy to substitute. */
+async function manifestVars() {
+    const inputs = Object.values(await operationsActions()).flatMap((action) => Object.values(action.inputs ?? {}));
+    return new Set(inputs.flatMap((value) => [...String(value).matchAll(/\$([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])));
 }
 
-/** Vars in the core deploy step's env block, plus fields Vault steps export into the job environment. */
+/**
+ * Vars in the core deploy step's env block, plus fields that unconditional Vault
+ * steps before it export into the job environment. A step that may be skipped or
+ * may fail without stopping the job exports nothing the core deploy can rely on.
+ */
 function workflowVars() {
     const src = read(WORKFLOW);
-    const step = src.slice(src.indexOf('- name: Deploy core Studio actions'));
+    const step = src.slice(src.indexOf(CORE_STEP));
     const envBlock = step.match(/env:\n([\s\S]*?)\n\s*run:/);
     const stepVars = envBlock ? [...envBlock[1].matchAll(/^\s+([A-Z][A-Z0-9_]*):/gm)].map((m) => m[1]) : [];
-    const coreVaultSteps = src.slice(0, src.indexOf('- name: Deploy core Studio actions'));
-    const vaultVars = [...coreVaultSteps.matchAll(/env-fields: ([a-z0-9_,]+)/g)].flatMap((m) =>
-        m[1].split(',').map((field) => field.toUpperCase()),
-    );
+    const earlierSteps = src.slice(0, src.indexOf(CORE_STEP)).split(/\n\s+- name: /);
+    const vaultVars = earlierSteps
+        .filter((block) => !/\n\s+(if|continue-on-error):/.test(block))
+        .flatMap((block) => [...block.matchAll(/env-fields: ([^\n]+)/g)])
+        .flatMap((m) => m[1].split(/\s*,\s*/).map((field) => field.trim().toUpperCase()));
     return new Set([...stepVars, ...vaultVars]);
 }
 
 describe('operations deploy inputs contract', () => {
-    it('finds the operations package and the core deploy step', () => {
-        expect(operationsManifest()).to.include('function: src/operations/actions/get-card.js');
-        expect(read(WORKFLOW)).to.include('- name: Deploy core Studio actions');
-        expect(manifestVars().size).to.be.above(0);
+    it('finds the operations package and the core deploy step', async () => {
+        expect((await operationsActions())['get-card'].function).to.equal('src/operations/actions/get-card.js');
+        expect(read(WORKFLOW)).to.include(CORE_STEP);
+        expect((await manifestVars()).size).to.be.above(0);
     });
 
-    it('exports every operations input that has no fallback in code', () => {
+    it('exports every operations input that has no fallback in code', async () => {
         const provided = workflowVars();
-        const unprovided = [...manifestVars()].filter((name) => !provided.has(name) && !(name in DEFAULTED_IN_CODE));
+        const unprovided = [...(await manifestVars())].filter((name) => !provided.has(name) && !(name in DEFAULTED_IN_CODE));
 
         expect(
             unprovided,
@@ -81,14 +87,17 @@ describe('operations deploy inputs contract', () => {
         expect(withEmpty.cacheTtlMs).to.equal(10 * 60 * 1000);
     });
 
-    it('binds AOS_API_KEY for every action that reads it without a fallback', () => {
-        const chunks = operationsManifest().split('function: src/operations/actions/');
+    it('falls back to the search base timeout when SEARCH_TIMEOUT_MS is not deployed', () => {
+        const source = read(path.join(ACTIONS_DIR, 'search-cards.js'));
+        expect(source).to.include('parseInt(params.SEARCH_TIMEOUT_MS, 10) || baseTimeout');
+    });
+
+    it('binds AOS_API_KEY for every action that reads it without a fallback', async () => {
         const offenders = [];
-        for (let i = 1; i < chunks.length; i += 1) {
-            const name = chunks[i].slice(0, chunks[i].indexOf('.js') + 3);
-            const source = read(path.join(ACTIONS_DIR, name));
+        for (const [name, action] of Object.entries(await operationsActions())) {
+            const source = read(path.resolve(path.dirname(MANIFEST), action.function));
             const readsWithoutFallback = source.includes('params.AOS_API_KEY') && !source.includes('params.AOS_API_KEY ||');
-            if (readsWithoutFallback && !chunks[i].includes('AOS_API_KEY')) offenders.push(name);
+            if (readsWithoutFallback && !('AOS_API_KEY' in (action.inputs ?? {}))) offenders.push(name);
         }
         expect(
             offenders,

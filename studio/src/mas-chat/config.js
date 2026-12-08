@@ -16,10 +16,10 @@ function isLocalhostHostname(hostname) {
  * whatever environment the page was loaded for, instead of a namespace baked
  * into the bundle.
  *
- * MerchAtScaleStudio and MerchAtScaleOperations are both deployed to that
- * namespace by io/studio's deploy. When one is missing, it answers with a 404 that carries no CORS
- * headers, so the browser reports it as "Failed to fetch" rather than as a
- * status — which reads as a network fault rather than a missing deployment.
+ * io/studio's deploy puts both MerchAtScaleStudio and MerchAtScaleOperations
+ * in that namespace. When one is missing, it answers with a 404 that carries
+ * no CORS headers, so the browser reports it as "Failed to fetch" rather than
+ * as a status — which reads as a network fault rather than a missing deployment.
  */
 function ioStudioBaseURL() {
     const fromMeta = document.querySelector('meta[name="io-base-url"]')?.content;

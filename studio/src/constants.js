@@ -54,6 +54,7 @@ export const ANALYTICS_LINK_IDS = [
     'thirty-day-trial',
     'six-month-free',
     'save-today',
+    'check-eligibility',
 ];
 
 // TODO remove these?

@@ -593,7 +593,8 @@
                         const swatches = colors.map((c) =>
                             el.querySelector(`#badgeColor sp-menu-item[value="${c}"] .color-swatch`),
                         );
-                        for (const swatch of swatches) {
+                        for (const [i, swatch] of swatches.entries()) {
+                            expect(swatch, colors[i]).to.exist;
                             expect(getComputedStyle(swatch).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
                         }
                     });

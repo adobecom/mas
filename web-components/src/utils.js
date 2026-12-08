@@ -22,7 +22,10 @@ export function swapAriaLabel(label, from, to) {
 }
 
 export const getSlotText = (element, name) =>
-    element?.querySelector(`[slot="${name}"]`)?.textContent?.trim();
+    element
+        ?.querySelector(`[slot="${name}"]`)
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
 
 /**
  * Helper function to create an element with attributes

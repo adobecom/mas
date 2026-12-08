@@ -9,7 +9,44 @@ const {
     toRelativeAssetUrl,
     setForegroundTimeout,
     clearForegroundTimeout,
+    getSlotText,
 } = await import('../src/utils.js');
+
+describe('function "getSlotText"', () => {
+    const createHost = (name, textContent) => {
+        const host = document.createElement('div');
+        const slot = document.createElement('p');
+        slot.setAttribute('slot', name);
+        slot.textContent = textContent;
+        host.append(slot);
+        return host;
+    };
+
+    it('collapses inner whitespace and trims the ends', () => {
+        expect(
+            getSlotText(createHost('label', '  Buy \n   now  '), 'label'),
+        ).to.equal('Buy now');
+        expect(
+            getSlotText(createHost('label', ' Buy \n now '), 'label'),
+        ).to.equal('Buy now');
+        expect(
+            getSlotText(
+                createHost('label', '\n\t Buy\t\tnow \n\n today \t\n'),
+                'label',
+            ),
+        ).to.equal('Buy now today');
+    });
+
+    it('returns undefined when the element is missing', () => {
+        expect(getSlotText(null, 'label')).to.be.undefined;
+        expect(getSlotText(undefined, 'label')).to.be.undefined;
+    });
+
+    it('returns undefined when the slot is missing', () => {
+        expect(getSlotText(createHost('other', 'Buy now'), 'label')).to.be
+            .undefined;
+    });
+});
 
 describe('function "paramsToHash"', () => {
     it('Transfer query params to hash', () => {

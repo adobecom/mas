@@ -8,6 +8,8 @@ const WORKSPACES = ['web-components', 'io/studio', 'io/operations', 'ost', 'scri
 const STANDALONE = ['io/www'];
 const STUDIO_TEST = /^studio\/test\/.*\.test\.(js|html)$/;
 const STUDIO_SRC = /^studio\/src\/.*\.js$/;
+// A test page (x.test.html) keeps its tests in a script beside it (x.test.html.js); a change to the script is a change to the page.
+const STUDIO_PAGE_SCRIPT = /^(studio\/test\/.*\.test\.html)\.js$/;
 const WTR = ['npx', 'wtr', '--config', './web-test-runner.config.mjs'];
 
 // shortcut: studio tests are picked by file name (tests that mention the changed module), so tests of transitive dependents are left to CI.
@@ -17,7 +19,8 @@ const studioTestsFor = (changed, studioTests) => {
     return [...new Set([...changed.filter((f) => STUDIO_TEST.test(f)), ...mentioning])].sort();
 };
 
-const studioCommands = (changed, studioTests) => {
+const studioCommands = (files, studioTests) => {
+    const changed = files.map((f) => f.replace(STUDIO_PAGE_SCRIPT, '$1'));
     const studio = changed.filter((f) => f.startsWith('studio/'));
     if (!studio.length) return [];
     const nodeTests = { argv: ['npm', 'run', 'test:node', '-w', 'studio'] };

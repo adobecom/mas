@@ -6,11 +6,12 @@ import {
     hasPznGeos,
     getEligibleCountries,
     setCountriesInGeos,
+    setCountryWideTagsInGeos,
     setPersonalizationGeos,
     pruneIneligibleCountries,
-} from '../../src/promotions/promotion-countries.js';
+} from '../../../src/common/utils/country-utils.js';
 
-describe('promotion-countries', () => {
+describe('country-utils', () => {
     it('builds a pzn country tag', () => {
         expect(toCountryTag('US', [{ path: '/content/cq:tags/mas/pzn/country/us' }])).to.equal('mas:pzn/country/us');
     });
@@ -113,6 +114,16 @@ describe('promotion-countries', () => {
 
     it('uses an unambiguous locale-form taxonomy ID verbatim', () => {
         expect(toCountryTag('FR', ['mas:pzn/country/fr_FR'])).to.equal('mas:pzn/country/fr_FR');
+    });
+
+    it('replaces regional country geos with country-wide tags', () => {
+        const geos = ['mas:pzn/country/fr_CA', 'mas:pzn/smb'];
+        const tags = ['/content/cq:tags/mas/pzn/country/fr_CA', '/content/cq:tags/mas/pzn/country/ca'];
+        expect(setCountryWideTagsInGeos(geos, ['CA'], tags)).to.deep.equal(['mas:pzn/smb', 'mas:pzn/country/ca']);
+    });
+
+    it('rejects a country that only has a regional taxonomy tag', () => {
+        expect(() => setCountryWideTagsInGeos([], ['CA'], ['mas:pzn/country/fr_CA'])).to.throw('country-wide AEM tag for CA');
     });
 
     it('removes only deselected countries and preserves every retained geo', () => {

@@ -50,7 +50,7 @@ import {
     pruneIneligibleCountries,
     setCountriesInGeos,
     setPersonalizationGeos,
-} from './promotion-countries.js';
+} from '../common/utils/country-utils.js';
 import '../common/components/mas-group-by-select.js';
 import './mas-promotions-items-table.js';
 import {

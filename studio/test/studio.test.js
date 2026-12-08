@@ -45,6 +45,7 @@ const PAGE_GETTERS = [
     { getter: 'advancedTools', matchingPages: [PAGE_NAMES.ADVANCED_TOOLS], tag: 'mas-advanced-tools' },
     { getter: 'baselines', matchingPages: [PAGE_NAMES.BASELINES], tag: 'mas-baselines' },
     { getter: 'usageAnalytics', matchingPages: [PAGE_NAMES.USAGE_ANALYTICS], tag: 'mas-usage-analytics' },
+    { getter: 'baselineCards', matchingPages: [PAGE_NAMES.BASELINE_CARDS], tag: 'mas-baseline-cards' },
 ];
 
 // Pre-register stubs so customElements.get(tag) returns a constructor in template tests,
@@ -101,6 +102,30 @@ describe('MasStudio – page getters', () => {
             }
         });
     }
+});
+
+describe('MasStudio - commerce defaults', () => {
+    let sandbox;
+    let el;
+    let container;
+
+    beforeEach(() => {
+        sandbox = sinon.createSandbox();
+        el = document.createElement('mas-studio');
+        container = document.createElement('div');
+        container.append(document.createElement('mas-commerce-service'));
+        sandbox.stub(el, 'commerceService').get(() => container.querySelector('mas-commerce-service'));
+    });
+
+    afterEach(() => sandbox.restore());
+
+    it('enables pricing defaults for adobe-home', () => {
+        sandbox.stub(Store, 'surface').returns('adobe-home');
+
+        el.renderCommerceService();
+
+        expect(el.commerceService.getAttribute('data-mas-ff-defaults')).to.equal('on');
+    });
 });
 
 describe('MasStudio promotion history routing', () => {
@@ -309,6 +334,7 @@ describe('MasStudio – lazy-load behavior', () => {
     for (const [getter, page, path] of [
         ['bulkEdit', PAGE_NAMES.BULK_EDIT, './bulk-edit/mas-bulk-edit.js'],
         ['bulkEditEditor', PAGE_NAMES.BULK_EDIT_EDITOR, './bulk-edit/mas-bulk-edit-editor.js'],
+        ['baselineCards', PAGE_NAMES.BASELINE_CARDS, './baselines/mas-baseline-cards.js'],
     ]) {
         it(`${getter} returns nothing and imports its module until the element is defined`, () => {
             sandbox.stub(customElements, 'get').returns(undefined);

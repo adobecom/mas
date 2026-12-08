@@ -54,13 +54,8 @@ export const ANALYTICS_LINK_IDS = [
     'thirty-day-trial',
     'six-month-free',
     'save-today',
+    'check-eligibility',
 ];
-
-export const CONSUMER_FEATURE_FLAGS = {
-    'adobe-home': {
-        'mas-ff-defaults': 'off',
-    },
-};
 
 // TODO remove these?
 export const EVENT_CHANGE = 'change';
@@ -152,6 +147,7 @@ export const PAGE_NAMES = {
     OFFER_MAPPING: 'offer-mapping',
     BASELINES: 'baselines',
     USAGE_ANALYTICS: 'usage-analytics',
+    BASELINE_CARDS: 'baseline-cards',
 };
 
 /**

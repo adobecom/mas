@@ -32,6 +32,7 @@ export class CardBaselinesController {
     lookup = null;
     /** @type {Fragment | null} merged baselines the card inherits from, while it has baselines enabled */
     parent = null;
+    sources = {};
     /** @type {Fragment | null} merged baselines as if the card had no visuals of its own, i.e. keeping the offer icon */
     mnemonicsParent = null;
     #lookupKey = null;
@@ -158,6 +159,7 @@ export class CardBaselinesController {
         const card = { fields: [{ name: 'mnemonicIcon', values: icons }] };
         const parent = enabled && this.baselines ? buildBaselineParent(this.baselines, card) : null;
         this.parent = parent?.fragment ?? null;
+        this.sources = parent?.sources ?? {};
         this.mnemonicsParent =
             enabled && this.baselines && hasContent(icons)
                 ? (buildBaselineParent(this.baselines, { fields: [] })?.fragment ?? null)

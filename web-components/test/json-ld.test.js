@@ -1,4 +1,5 @@
 import { injectJsonLd } from '../src/json-ld.js';
+import { resolvePriceOffers } from '../src/inline-price.js';
 import { expect } from '@esm-bundle/chai';
 
 function makeOffer({
@@ -95,6 +96,59 @@ describe('injectJsonLd', () => {
         expect(data.offers[0].priceCurrency).to.equal('JPY');
         expect(data.offers[0].priceSpecification.priceCurrency).to.equal('JPY');
     });
+
+    for (const { name, prices, options, expectedPrice } of [
+        {
+            name: 'tax-exclusive conversion',
+            prices: [77.99],
+            options: { country: 'DE', forceTaxExclusive: true },
+            expectedPrice: '65.54',
+        },
+        {
+            name: 'soft-bundle summation',
+            prices: [77.99, 20],
+            options: { country: 'DE' },
+            expectedPrice: '97.99',
+        },
+        {
+            name: 'dual-OSI discount selection',
+            prices: [77.99, 100],
+            options: { country: 'DE', template: 'discount' },
+            expectedPrice: '77.99',
+        },
+    ]) {
+        it(`preserves the WCS currency for JSON-LD after ${name}`, async () => {
+            const resolvedOfferArrays = prices.map((price) => {
+                const offer = makeOffer({ price, currencyCode: 'EUR' });
+                Object.assign(offer.priceDetails, {
+                    priceWithoutTax: 65.54,
+                    taxDisplay: 'TAX_INCLUSIVE_DETAILS',
+                });
+                offer.priceInfo.asIs = {
+                    withDiscount: {
+                        withTax: { integer: '77', decimals: '99' },
+                    },
+                };
+                return [offer];
+            });
+            const [offer] = await resolvePriceOffers(
+                resolvedOfferArrays,
+                { ...options },
+                options,
+            );
+
+            const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
+
+            expect(script).to.not.be.null;
+            const data = JSON.parse(script.textContent);
+            expect(data.offers[0].priceCurrency).to.equal('EUR');
+            expect(data.offers[0].priceSpecification.priceCurrency).to.equal(
+                'EUR',
+            );
+            expect(data.offers[0].price).to.equal(expectedPrice);
+            expect(offer.priceInfo).to.not.have.property('asIs');
+        });
+    }
 
     it('includes promo pricing from priceWithoutDiscount', () => {
         const offer = makeOffer({ price: 29.99, priceWithoutDiscount: 59.99 });

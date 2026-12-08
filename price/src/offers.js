@@ -1,5 +1,7 @@
 import { Commitment, Term } from './constants.js';
 
+export const withoutPreformattedPrices = (priceInfo) => (priceInfo?.format ? { format: priceInfo.format } : undefined);
+
 const getPlanType = (commitment, term) => {
     switch (commitment) {
         case '':
@@ -61,7 +63,7 @@ export function selectOffers(offers, { country, forceTaxExclusive }) {
     if (forceTaxExclusive) {
         selected = selected.map((offer) => {
             const amended = forceTaxExclusivePrice(offer);
-            return amended === offer ? offer : { ...amended, priceInfo: undefined };
+            return amended === offer ? offer : { ...amended, priceInfo: withoutPreformattedPrices(offer.priceInfo) };
         });
     }
     return selected;
@@ -123,7 +125,7 @@ export function sumOffers(offers, { logger = console } = {}) {
     return {
         ...firstOffer,
         offerSelectorIds: offers.flatMap((o) => o.offerSelectorIds || []),
-        priceInfo: undefined,
+        priceInfo: withoutPreformattedPrices(firstOffer.priceInfo),
         priceDetails: {
             ...firstOffer.priceDetails,
             ...summedPrices,

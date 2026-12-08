@@ -2,6 +2,13 @@
 
 :root {
     --mas-nav-height: 50px;
+
+    /* Badge/border swatch colours whose tokens only load with their variant's
+       card CSS (ah-try-buy-widget, special-offers); keep in sync with those. */
+    --fuchsia: #fde9ff;
+    --spectrum-yellow-300-special-offers: #edcc00;
+    --spectrum-green-900-special-offers: #2d9d78;
+    --spectrum-gray-300-special-offers: #d1d1d1;
 }
 
 body {

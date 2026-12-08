@@ -78,29 +78,29 @@ State-status API. Those integrations are separate work, not part of the implemen
 
 ## Rationale
 
--   Separate short-lived submission from long-running work so Studio does not wait for downstream processing.
--   Keep admission, scheduling and content processing independently understandable and configurable.
--   Use shared State coordination rather than browser-managed queues, while keeping authored content in AEM.
+- Separate short-lived submission from long-running work so Studio does not wait for downstream processing.
+- Keep admission, scheduling and content processing independently understandable and configurable.
+- Use shared State coordination rather than browser-managed queues, while keeping authored content in AEM.
 
 ## Consequences
 
 ### Positive
 
--   Authors can submit projects without keeping a browser request open for processing.
--   Worker capacity and downstream request pacing can be controlled independently of Studio.
--   Execution records support diagnosis without changing authored content into a job store.
+- Authors can submit projects without keeping a browser request open for processing.
+- Worker capacity and downstream request pacing can be controlled independently of Studio.
+- Execution records support diagnosis without changing authored content into a job store.
 
 ### Costs and risks
 
--   Queue mutations, payload writes and action invocations are not one transaction; partial failures can leave work stranded.
--   Cooperative locks, leases and duplicate suppression are not durable delivery or resubmission guarantees.
--   Payload expiry, expired author authorization or an interrupted worker can require operator recovery.
--   State progress and AEM status can diverge when status mirroring fails; acceptance is not end-to-end completion.
+- Queue mutations, payload writes and action invocations are not one transaction; partial failures can leave work stranded.
+- Cooperative locks, leases and duplicate suppression are not durable delivery or resubmission guarantees.
+- Payload expiry, expired author authorization or an interrupted worker can require operator recovery.
+- State progress and AEM status can diverge when status mirroring fails; acceptance is not end-to-end completion.
 
 ## References
 
--   [Localization API reference](../../../io/studio/docs/localization-api.md)
--   [Localization troubleshooting guide](../../../io/studio/docs/localization-troubleshooting.md)
--   [Runtime action registration](../../../io/studio/app.config.yaml)
--   [Submission, dispatcher, worker and shared helpers](../../../io/studio/src/translation/)
--   [Studio submission integration](../../../studio/src/translation/mas-translation-editor.js)
+- [Localization API reference](../../../io/studio/docs/localization-api.md)
+- [Localization troubleshooting guide](../../../io/studio/docs/localization-troubleshooting.md)
+- [Runtime action registration](../../../io/studio/app.config.yaml)
+- [Submission, dispatcher, worker and shared helpers](../../../io/studio/src/translation/)
+- [Studio submission integration](../../../studio/src/translation/mas-translation-editor.js)

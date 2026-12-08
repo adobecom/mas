@@ -117,7 +117,7 @@ For diagnosis and recovery boundaries, use the [troubleshooting guide](localizat
 
 ## Implementation references
 
--   [Studio caller](../../../studio/src/translation/mas-translation-editor.js)
--   [Starter](../src/translation/project-start.js) and [web-action error helper](../utils.js)
--   [Dispatcher](../src/translation/project-start-dispatcher.js) and [worker](../src/translation/project-start-worker.js)
--   [Runtime invocation helper](../src/common.js) and [deployment manifest](../app.config.yaml)
+- [Studio caller](../../../studio/src/translation/mas-translation-editor.js)
+- [Starter](../src/translation/project-start.js) and [web-action error helper](../utils.js)
+- [Dispatcher](../src/translation/project-start-dispatcher.js) and [worker](../src/translation/project-start-worker.js)
+- [Runtime invocation helper](../src/common.js) and [deployment manifest](../app.config.yaml)

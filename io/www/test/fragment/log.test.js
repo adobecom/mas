@@ -65,6 +65,15 @@ describe('log utils', () => {
         expect(message).to.equal('something bad');
     });
 
+    it('preserves the parsed error body for callers after consuming a native response', async () => {
+        const body = { title: 'ErrInvalidAPIKey', status: 403, error_code: 403003, message: 'API key is invalid' };
+        const response = new Response(JSON.stringify(body), { status: 403 });
+
+        await getErrorMessage(response);
+
+        expect(response.errorBody).to.deep.equal(body);
+    });
+
     it('log and logError format prefix correctly', () => {
         log('hello', baseContext);
         logError('oops', baseContext);

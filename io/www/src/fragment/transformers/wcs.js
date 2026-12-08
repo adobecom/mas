@@ -341,6 +341,7 @@ function updateOffers(context, offerMap = {}) {
 }
 
 async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
+    const { env } = wcsContext;
     const url = new URL(wcsContext.wcsURL);
     url.searchParams.set('country', wcsContext.country);
     url.searchParams.set('locale', wcsContext.locale);
@@ -358,9 +359,19 @@ async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
     }
     const load = async () => {
         const response = await fetch(url.toString(), wcsContext.context, `wcs-req-${idx}`);
-        if (response.status === 403 && !wcsContext.context.preview) throw denyApiKey(wcsContext.context);
+        if (
+            response.status === 403 &&
+            env === 'prod' &&
+            !wcsContext.context.preview &&
+            response.errorBody?.title === 'ErrInvalidAPIKey' &&
+            response.errorBody?.error_code === 403003
+        ) {
+            throw denyApiKey(wcsContext.context);
+        }
         // an unknown offer (4xx) is an authoring issue, which a rebuild would not fix
-        if (response.status >= 500 || response.status === 429) markDegraded(wcsContext.context, `wcs ${osi}`);
+        if (response.status >= 500 || response.status === 429 || response.status === 403) {
+            markDegraded(wcsContext.context, `wcs ${osi}`);
+        }
         return response.status === 200 ? response.body : null;
     };
     const { context } = wcsContext;
@@ -441,6 +452,7 @@ async function computeWcsCaches(tokens, context, prefetched = {}) {
     const wcsContext = createWcsContext(context);
     const caches = {};
     for (const config of context.wcsConfiguration) {
+        wcsContext.env = config.env;
         wcsContext.wcsURL = config.wcsURL;
         wcsContext.landscape = config.landscape || 'PUBLISHED';
         wcsContext.serveLatest = getOfferSelection(context.serveLatest, config.env);

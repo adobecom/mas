@@ -216,7 +216,9 @@ describe('WCS API key onboarding', () => {
         clock = sinon.useFakeTimers({ toFake: ['Date'] });
         fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() => createResponse(404, {}));
         setupFragmentMocks(fetchStub, { id: 'some-en-us-fragment' });
-        fetchStub.withArgs(wcsUrl).returns(createResponse(403, { detail: 'Forbidden' }));
+        fetchStub
+            .withArgs(wcsUrl)
+            .returns(createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003, message: 'API key is invalid' }));
     });
 
     afterEach(() => {
@@ -260,7 +262,7 @@ describe('WCS API key onboarding', () => {
     });
 
     it('uses the trusted TTL configuration instead of a request-supplied override', async () => {
-        state.store.configuration = JSON.stringify({ networkConfig: { apiKeyDenyListTtl: 2000 } });
+        state.store.configuration = JSON.stringify({ networkConfig: { apiKeyDenyListTtl: '2000' } });
         await getFragment(request());
         fetchStub.withArgs(wcsUrl).returns(createResponse(200, { resolvedOffers: [] }));
         clock.tick(1000);
@@ -289,7 +291,7 @@ describe('WCS API key onboarding', () => {
             if (new URL(url).searchParams.get('api_key') === rejectedKey) {
                 signalWcs();
                 await wcsGate;
-                return createResponse(403, { detail: 'Forbidden' });
+                return createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003, message: 'API key is invalid' });
             }
             return createResponse(200, { resolvedOffers: [{ offerId: 'valid-offer' }] });
         });
@@ -309,7 +311,7 @@ describe('WCS API key onboarding', () => {
         ]);
     });
 
-    for (const status of [400, 401, 404, 429, 500, 503, 504]) {
+    for (const status of [400, 401, 403, 404, 429, 500, 503, 504]) {
         it(`preserves the current response and retries after a WCS ${status}`, async () => {
             state.store.configuration = JSON.stringify({ networkConfig: { retries: 1, retryDelay: 0 } });
             fetchStub.withArgs(wcsUrl).returns(createResponse(status, { detail: 'Unavailable' }));

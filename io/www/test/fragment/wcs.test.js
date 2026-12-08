@@ -40,7 +40,18 @@ describe('WCS onboarding failures', () => {
 
     beforeEach(() => {
         resetConfiguration();
-        fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() => createResponse(403, { detail: 'Forbidden' }));
+        fetchStub = sinon.stub(globalThis, 'fetch').callsFake(
+            () =>
+                new Response(
+                    JSON.stringify({
+                        title: 'ErrInvalidAPIKey',
+                        status: 403,
+                        error_code: 403003,
+                        message: 'API key is invalid',
+                    }),
+                    { status: 403 },
+                ),
+        );
     });
 
     afterEach(() => {
@@ -68,6 +79,65 @@ describe('WCS onboarding failures', () => {
         expect(caches).to.deep.equal({ prod: {}, 'stage-legacy': {} });
         expect(validateApiKey(context()).statusCode).to.equal(200);
     });
+
+    it('does not deny a production key rejected only by stage', async () => {
+        fetchStub
+            .withArgs(sinon.match((url) => new URL(url).hostname === 'www.adobe.com'))
+            .callsFake(() => createResponse(200, { resolvedOffers: [{ offerId: 'production-offer' }] }));
+
+        const caches = await computeWcsCaches([{ osi: 'test-osi' }], {
+            ...context(),
+            wcsConfiguration: [...context().wcsConfiguration].reverse(),
+        });
+
+        expect(caches.prod['test-osi-us-mult']).to.deep.equal([{ offerId: 'production-offer' }]);
+        expect(caches['stage-legacy']).to.deep.equal({});
+        expect(validateApiKey(context()).statusCode).to.equal(200);
+    });
+
+    it('does not treat a late optional stage denial as a production denial', async () => {
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        let releaseStage;
+        const stage = new Promise((resolve) => (releaseStage = resolve));
+        fetchStub.callsFake((url) =>
+            new URL(url).hostname === 'www.adobe.com' ? createResponse(200, { resolvedOffers: [] }) : stage,
+        );
+        const pending = computeWcsCaches([{ osi: 'test-osi', optional: true }], {
+            ...context(),
+            wcsConfiguration: [...context().wcsConfiguration].reverse(),
+        });
+
+        try {
+            await clock.tickAsync(1000);
+            await pending;
+            releaseStage(new Response(JSON.stringify({ title: 'ErrInvalidAPIKey', error_code: 403003 }), { status: 403 }));
+            await clock.tickAsync(0);
+
+            expect(validateApiKey(context()).statusCode).to.equal(200);
+        } finally {
+            await clock.runAllAsync();
+            clock.restore();
+        }
+    });
+
+    for (const body of [
+        { detail: 'Forbidden' },
+        { title: 'ErrInvalidAPIKey', error_code: 403999 },
+        { title: 'FirewallDenied', error_code: 403003 },
+        '<html>Access Denied</html>',
+        null,
+    ]) {
+        it(`does not deny the key for an unrecognized production 403: ${JSON.stringify(body)}`, async () => {
+            fetchStub.callsFake(() => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 403 }));
+            const degraded = new Set();
+
+            const caches = await computeWcsCaches([{ osi: 'test-osi' }], { ...context(), degraded });
+
+            expect(caches).to.deep.equal({ prod: {}, 'stage-legacy': {} });
+            expect(validateApiKey(context()).statusCode).to.equal(200);
+            expect(degraded).to.include('wcs test-osi');
+        });
+    }
 
     it('propagates 403 immediately rather than waiting for another lookup to time out', async () => {
         const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

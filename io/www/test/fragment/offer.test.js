@@ -150,7 +150,9 @@ describe('offer transformer', () => {
     describe('without fragment id', () => {
         it('returns 403 without unhandled rejections when WCS rejects offer-based request initialization', async () => {
             mockOdin();
-            fetchStub.withArgs(sinon.match((url) => isWcsCall(url))).returns(createResponse(403, { detail: 'Forbidden' }));
+            fetchStub
+                .withArgs(sinon.match((url) => isWcsCall(url)))
+                .returns(createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003, message: 'API key is invalid' }));
             const unhandled = sinon.spy();
             process.on('unhandledRejection', unhandled);
 

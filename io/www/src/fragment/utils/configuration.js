@@ -37,7 +37,8 @@ export function denyApiKey(context) {
         if (expiresAt <= now) deniedApiKeys.delete(key);
     }
     if (!deniedApiKeys.has(context.api_key)) {
-        const ttl = context.networkConfig?.apiKeyDenyListTtl ?? API_KEY_DENY_LIST_TTL;
+        const configuredTtl = Number(context.networkConfig?.apiKeyDenyListTtl ?? API_KEY_DENY_LIST_TTL);
+        const ttl = Number.isFinite(configuredTtl) && configuredTtl >= 0 ? configuredTtl : API_KEY_DENY_LIST_TTL;
         deniedApiKeys.set(context.api_key, now + ttl);
         logError(`api_key deny-listed on WCS for ${ttl}ms`, { ...context, api_key: '***' });
     }

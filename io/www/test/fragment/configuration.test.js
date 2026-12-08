@@ -162,7 +162,7 @@ describe('WCS API key deny-list', () => {
 
     beforeEach(() => {
         resetCache();
-        clock = sinon.useFakeTimers({ toFake: ['Date'] });
+        clock = sinon.useFakeTimers({ now: 1700000000000, toFake: ['Date'] });
     });
 
     afterEach(() => {
@@ -203,6 +203,21 @@ describe('WCS API key deny-list', () => {
         expect(validateApiKey(expired)).to.deep.equal({ statusCode: 200 });
         expect(validateApiKey(rejected)).to.deep.equal({ statusCode: 403, message: 'api_key not onboarded on WCS' });
     });
+
+    for (const ttl of [2000, '2000', 0, '0', -1, '-1', 'invalid', NaN, Infinity, 'Infinity', null, undefined]) {
+        it(`expires the denial for TTL ${String(ttl)} (${typeof ttl})`, () => {
+            const context = { api_key: 'AdobeExpressWeb', networkConfig: { apiKeyDenyListTtl: ttl } };
+            const expectedTtl = [2000, '2000'].includes(ttl) ? 2000 : [0, '0'].includes(ttl) ? 0 : 60000;
+            denyApiKey(context);
+
+            if (expectedTtl > 0) {
+                clock.tick(expectedTtl - 1);
+                expect(validateApiKey(context).statusCode).to.equal(403);
+                clock.tick(1);
+            }
+            expect(validateApiKey(context).statusCode).to.equal(200);
+        });
+    }
 });
 
 describe('getApiKeyDefaults', () => {

@@ -590,10 +590,11 @@
                         );
                         await el.updateComplete;
 
-                        const swatches = [...el.querySelectorAll('.color-swatch')];
-                        expect(swatches.length).to.equal(colors.length);
+                        const swatches = colors.map((c) =>
+                            el.querySelector(`#badgeColor sp-menu-item[value="${c}"] .color-swatch`),
+                        );
                         for (const swatch of swatches) {
-                            expect(getComputedStyle(swatch).getPropertyValue('--swatch-bg').trim()).to.match(/^#[0-9a-f]{6}$/);
+                            expect(getComputedStyle(swatch).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
                         }
                     });
 

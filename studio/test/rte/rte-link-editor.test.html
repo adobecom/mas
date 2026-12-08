@@ -482,6 +482,7 @@
                         expect(editor.linkHrefElement.closest('.field-row')).to.be.null;
                         const url = 'https://example.org/some/path?x=1#y';
                         editor.href = url;
+                        editor.analyticsId = 'buy-now';
                         await editor.updateComplete;
                         expect((await save(editor)).href).to.equal(url);
                     });
@@ -565,6 +566,7 @@
                         const web = await createFromTemplate('web', this.test.title);
                         web.href = 'https://www.adobe.com';
                         web.text = 'Buy';
+                        web.analyticsId = 'buy-now';
                         await web.updateComplete;
                         expect(await save(web)).to.deep.equal({
                             href: 'https://www.adobe.com',
@@ -572,7 +574,7 @@
                             title: '',
                             target: '_self',
                             variant: 'accent',
-                            analyticsId: '',
+                            analyticsId: 'buy-now',
                         });
 
                         const checkout = await createFromTemplate('checkoutFilled', this.test.title);

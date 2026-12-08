@@ -485,7 +485,11 @@ describe('pro appearance mapping', () => {
             editorLabel: 'Theme',
             specialValues: { Light: 'light', Dark: 'dark', Teal: 'teal' },
         });
-        expect(PRO_AEM_FRAGMENT_MAPPING.size).to.deep.equal(['wide', 'edu']);
+        expect(PRO_AEM_FRAGMENT_MAPPING.size).to.deep.equal([
+            'wide',
+            'edu',
+            'accordion',
+        ]);
     });
 });
 

@@ -115,7 +115,8 @@ class MasAdvancedTools extends LitElement {
         .tool-card-icon sp-icon-publish,
         .tool-card-icon sp-icon-settings,
         .tool-card-icon sp-icon-copy,
-        .tool-card-icon sp-icon-shopping-cart {
+        .tool-card-icon sp-icon-shopping-cart,
+        .tool-card-icon sp-icon-chart-bar-vert {
             width: 100%;
             height: 100%;
         }
@@ -175,6 +176,10 @@ class MasAdvancedTools extends LitElement {
 
     openOfferMapping = () => {
         router.navigateToPage(PAGE_NAMES.OFFER_MAPPING)();
+    };
+
+    openUsageAnalytics = () => {
+        router.navigateToPage(PAGE_NAMES.USAGE_ANALYTICS)();
     };
 
     handleKeyActivate(handler) {
@@ -310,6 +315,27 @@ class MasAdvancedTools extends LitElement {
         `;
     }
 
+    get usageAnalyticsCard() {
+        return html`
+            <a
+                class="tool-card"
+                role="button"
+                tabindex="0"
+                @click=${this.openUsageAnalytics}
+                @keydown=${this.handleKeyActivate(this.openUsageAnalytics)}
+            >
+                <span class="tool-card-icon" aria-hidden="true">
+                    <sp-icon-chart-bar-vert size="xxl"></sp-icon-chart-bar-vert>
+                </span>
+                <div class="tool-card-text">
+                    <span class="tool-card-title">Usage analytics</span>
+                    <span class="tool-card-description">See how features and workflows are used, by surface.</span>
+                </div>
+                ${this.arrowIcon}
+            </a>
+        `;
+    }
+
     render() {
         return html`
             <div class="container">
@@ -320,6 +346,7 @@ class MasAdvancedTools extends LitElement {
                 </div>
                 <div class="tool-list">
                     ${this.bulkPublishCard} ${this.bulkEditCard} ${this.settingsCard} ${this.masksCard} ${this.offerMappingCard}
+                    ${this.usageAnalyticsCard}
                 </div>
             </div>
         `;

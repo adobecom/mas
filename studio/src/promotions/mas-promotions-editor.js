@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
+import { recordUsageEvent } from '../analytics/usage-events.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { MasRepository } from '../mas-repository.js';
 import '../aem/aem-tag-picker-field.js';
@@ -334,8 +335,15 @@ class MasPromotionsEditor extends LitElement {
         return this.inEdit.get();
     }
 
+    #lastViewedFragmentId = null;
+
     set fragmentStore(fragmentStore) {
         this.inEdit.set(fragmentStore);
+        const fragment = fragmentStore?.get();
+        if (fragment?.id && fragment.id !== this.#lastViewedFragmentId) {
+            this.#lastViewedFragmentId = fragment.id;
+            void recordUsageEvent('view', fragment);
+        }
     }
 
     get selectedItemsCount() {
@@ -641,7 +649,7 @@ class MasPromotionsEditor extends LitElement {
         try {
             const promotion = await this.#fetchPromotionModelById(id);
             if (!promotion) return;
-            Store.promotions.inEdit.set(new FragmentStore(promotion));
+            this.fragmentStore = new FragmentStore(promotion);
         } catch (error) {
             console.error('Failed to load promotion:', error);
             showToast('Failed to load promotion.', 'negative');

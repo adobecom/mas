@@ -146,6 +146,7 @@ export const PAGE_NAMES = {
     MASKS_EDITOR: 'masks-editor',
     OFFER_MAPPING: 'offer-mapping',
     BASELINES: 'baselines',
+    USAGE_ANALYTICS: 'usage-analytics',
     BASELINE_CARDS: 'baseline-cards',
 };
 

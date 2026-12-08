@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
+import { recordUsageEvent } from '../analytics/usage-events.js';
 import Store from '../store.js';
 import StoreController from '../reactivity/store-controller.js';
 import ReactiveController from '../reactivity/reactive-controller.js';
@@ -127,6 +128,7 @@ class MasBulkPublishEditor extends LitElement {
                     const store = new FragmentStore(new Fragment(fragment));
                     store.updateField('lastError', ['']);
                     Store.bulkPublishProjects.inEdit.set(store);
+                    void recordUsageEvent('view', fragment);
                     this.hasChanges = false;
                     await this.updateComplete;
                     if (this.urls && !this.items.length) this.validate();

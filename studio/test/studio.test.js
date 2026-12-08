@@ -44,6 +44,7 @@ const PAGE_GETTERS = [
     { getter: 'bulkEditEditor', matchingPages: [PAGE_NAMES.BULK_EDIT_EDITOR], tag: 'mas-bulk-edit-editor' },
     { getter: 'advancedTools', matchingPages: [PAGE_NAMES.ADVANCED_TOOLS], tag: 'mas-advanced-tools' },
     { getter: 'baselines', matchingPages: [PAGE_NAMES.BASELINES], tag: 'mas-baselines' },
+    { getter: 'usageAnalytics', matchingPages: [PAGE_NAMES.USAGE_ANALYTICS], tag: 'mas-usage-analytics' },
     { getter: 'baselineCards', matchingPages: [PAGE_NAMES.BASELINE_CARDS], tag: 'mas-baseline-cards' },
 ];
 

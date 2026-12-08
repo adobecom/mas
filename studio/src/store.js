@@ -412,6 +412,7 @@ function pageValidator(value) {
         PAGE_NAMES.MASKS_EDITOR,
         PAGE_NAMES.OFFER_MAPPING,
         PAGE_NAMES.BASELINES,
+        PAGE_NAMES.USAGE_ANALYTICS,
         PAGE_NAMES.BASELINE_CARDS,
     ];
     return validPages.includes(value) ? value : PAGE_NAMES.WELCOME;

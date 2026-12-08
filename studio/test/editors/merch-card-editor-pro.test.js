@@ -126,8 +126,8 @@ describe('merch-card-editor pro appearance mapping', () => {
         });
     });
 
-    it('exposes wide and edu through the existing size field', () => {
-        expect(mapping.size).to.deep.equal(['wide', 'edu']);
+    it('exposes wide, edu and accordion through the existing size field', () => {
+        expect(mapping.size).to.deep.equal(['wide', 'edu', 'accordion']);
     });
 
     it('renders Light, Dark, and Teal for Theme and Default, Wide, and Edu for Size', async () => {
@@ -149,11 +149,13 @@ describe('merch-card-editor pro appearance mapping', () => {
             'Default',
             'wide',
             'edu',
+            'accordion',
         ]);
         expect([...sizePicker.querySelectorAll('sp-menu-item')].map((item) => item.textContent.trim())).to.deep.equal([
             'Default',
             'Wide',
             'Edu',
+            'Accordion',
         ]);
     });
 

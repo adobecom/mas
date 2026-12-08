@@ -307,6 +307,57 @@ describe('pro add-on slot', () => {
     });
 });
 
+describe('pro add-on transparent style', () => {
+    let card;
+    afterEach(() => card?.remove());
+
+    it('drops the border and sparkle when background="pro-transparent"', async () => {
+        card = await renderCard(
+            '<merch-addon slot="addon" background="pro-transparent"><p>Add AI</p></merch-addon>',
+        );
+        const addOn = card.shadowRoot.querySelector('.add-on');
+        expect(addOn.hasAttribute('data-addon-transparent')).to.be.true;
+        expect(getComputedStyle(addOn).borderTopWidth).to.equal('0px');
+        expect(getComputedStyle(addOn, '::after').display).to.equal('none');
+    });
+
+    it('does not flag transparent without the background token', async () => {
+        card = await renderCard(
+            '<merch-addon slot="addon"><p>Add AI</p></merch-addon>',
+        );
+        expect(
+            card.shadowRoot
+                .querySelector('.add-on')
+                .hasAttribute('data-addon-transparent'),
+        ).to.be.false;
+    });
+});
+
+describe('pro badge and stock add-on', () => {
+    let card;
+    afterEach(() => card?.remove());
+
+    it('renders no badge slot or stock row without authored content', async () => {
+        card = await renderCard('');
+        expect(card.shadowRoot.querySelector('slot[name="badge"]')).to.not
+            .exist;
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.not.exist;
+    });
+
+    it('renders the badge slot when a badge is slotted', async () => {
+        card = await renderCard('<div slot="badge">New</div>');
+        expect(card.shadowRoot.querySelector('slot[name="badge"]')).to.exist;
+    });
+
+    it('renders the stock row when checkboxLabel is set', async () => {
+        card = await renderCard('');
+        card.checkboxLabel = 'Add Stock';
+        await card.requestUpdate();
+        await card.updateComplete;
+        expect(card.shadowRoot.querySelector('#stock-checkbox')).to.exist;
+    });
+});
+
 describe('pro add-on grey style', () => {
     let card;
     afterEach(() => card?.remove());

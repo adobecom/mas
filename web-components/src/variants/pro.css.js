@@ -198,6 +198,14 @@ merch-card[variant="pro"] [slot="promo-text"] {
     margin: 0;
 }
 
+/* Default-size eyebrow (MWPW-217727): 14/18 bold. Light-DOM so it outranks
+   the shadow ::slotted subtitle rule; wide and edu keep 16/20. */
+merch-card[variant="pro"]:not([size='wide']):not([size='edu']) [slot="subtitle"] {
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 700;
+}
+
 /* Light-DOM typography for heading-xs / body-xs — must live here (not in
    shadow ::slotted) so it beats the global merch-card [slot="heading-xs"]
    rule. Per CSS Scoping, light-DOM rules outrank shadow ::slotted regardless
@@ -1368,6 +1376,29 @@ export const SHADOW_CSS = `
 
     :host([variant='pro']) .add-on[data-addon-grey]::after {
         display: none;
+    }
+
+    /* Transparent add-on style (MWPW-217727): compact and borderless. */
+    :host([variant='pro']) .add-on[data-addon-transparent] {
+        background: transparent;
+        border: none;
+        padding: 8px 0;
+        gap: 8px;
+    }
+
+    :host([variant='pro']) .add-on[data-addon-transparent]::after {
+        display: none;
+    }
+
+    :host([variant='pro']) .stock-addon {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: 'Adobe Clean', adobe-clean, sans-serif;
+        font-size: 14px;
+        line-height: 18px;
+        color: var(--consonant-merch-card-pro-text-color, #000);
+        cursor: pointer;
     }
 
     :host([variant='pro']) .add-on::after {

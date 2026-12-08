@@ -245,13 +245,17 @@ describe('merch-card-editor pro appearance mapping', () => {
         expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.not.include('Transparent');
     });
 
-    it('renders a Default/Grey Add-on style picker next to the addon field, defaulting to Default', async () => {
+    it('renders a Default/Grey/Transparent Add-on style picker next to the addon field, defaulting to Default', async () => {
         const { editor } = makeAppearanceEditor();
         await finishRendering(editor);
         const group = editor.querySelector('sp-field-group#addonStyle');
         const picker = group.querySelector('sp-picker');
         expect(group.querySelector('sp-field-label').textContent.trim()).to.equal('Add-on style');
-        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal(['Default', 'Grey']);
+        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal([
+            'Default',
+            'Grey',
+            'Transparent',
+        ]);
         expect(picker.value).to.equal('Default');
     });
 
@@ -284,6 +288,54 @@ describe('merch-card-editor pro appearance mapping', () => {
         editor.querySelector('sp-field-group#addonStyle sp-picker').value = 'Default';
         editor.querySelector('sp-field-group#addonStyle sp-picker').dispatchEvent(new Event('change'));
         expect(store.get().getFieldValue('addon')).to.equal('{{addon-placeholder}}');
+    });
+
+    it('persists Transparent as the pro-transparent background token', async () => {
+        const { editor, store } = makeAppearanceEditor();
+        store.get().updateField('addon', ['<merch-addon>{{addon-placeholder}}</merch-addon>']);
+        await finishRendering(editor);
+
+        const picker = editor.querySelector('sp-field-group#addonStyle sp-picker');
+        picker.value = 'Transparent';
+        picker.dispatchEvent(new Event('change'));
+        expect(store.get().getFieldValue('addon')).to.equal(
+            '<merch-addon background="pro-transparent">{{addon-placeholder}}</merch-addon>',
+        );
+    });
+
+    it('renders unchecked Stock and AI assistant plan add-on checkboxes by default', async () => {
+        const { editor } = makeAppearanceEditor();
+        await finishRendering(editor);
+        expect(editor.querySelector('sp-field-group#planAddons')).to.exist;
+        expect(editor.querySelector('#stock-addon-checkbox').checked).to.be.false;
+        expect(editor.querySelector('#ai-assistant-addon-checkbox').checked).to.be.false;
+        expect(editor.querySelector('#stock-addon-label')).to.not.exist;
+    });
+
+    it('writes and clears checkboxLabel through the Stock checkbox', async () => {
+        const { editor, store } = makeAppearanceEditor();
+        await finishRendering(editor);
+
+        const stock = editor.querySelector('#stock-addon-checkbox');
+        stock.checked = true;
+        stock.dispatchEvent(new Event('change'));
+        await editor.updateComplete;
+        const label = editor.querySelector('#stock-addon-label');
+        label.value = 'Add Stock';
+        label.dispatchEvent(new Event('input'));
+        expect(store.get().getFieldValue('checkboxLabel')).to.equal('Add Stock');
+
+        await editor.updateComplete;
+        const checked = editor.querySelector('#stock-addon-checkbox');
+        checked.checked = false;
+        checked.dispatchEvent(new Event('change'));
+        expect(store.get().getFieldValue('checkboxLabel')).to.equal('');
+    });
+
+    it('does not render plan add-ons for a non-pro variant', async () => {
+        const { editor } = makeAppearanceEditor(VARIANT_NAMES.HEADLESS);
+        await finishRendering(editor);
+        expect(editor.querySelector('sp-field-group#planAddons')).to.not.exist;
     });
 });
 

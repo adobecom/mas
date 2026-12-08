@@ -22,8 +22,14 @@ runTests(async () => {
         let element;
         let fetchStub;
         let parent;
+        let originalProfile;
+        let originalUsers;
+        let originalLoaded;
 
         beforeEach(async function () {
+            originalProfile = Store.profile.get();
+            originalUsers = Store.users.get();
+            originalLoaded = Store.users.getMeta('loaded');
             // Ensure clean DOM
             const existing = document.body.querySelector('mas-placeholders');
             if (existing) existing.remove();
@@ -53,8 +59,9 @@ runTests(async () => {
                 // Default response for any other calls used in these UI tests
                 return Promise.resolve({ ok: true, json: async () => ({}), text: async () => '' });
             });
-            // Keep repository search side effects out of this component-only suite.
-            Store.profile.set(null);
+            Store.profile.set({ email: 'editor@adobe.com' });
+            Store.users.set([{ userPrincipalName: 'editor@adobe.com', groups: ['GRP-ODIN-MAS-ACOM-EDITORS'] }]);
+            Store.users.setMeta('loaded', true);
             Store.search.set({ path: 'test-folder' });
             Store.filters.set({ locale: 'en_US' });
             Store.page.set(PAGE_NAMES.PLACEHOLDERS);
@@ -78,6 +85,9 @@ runTests(async () => {
         afterEach(function () {
             sinon.restore(); // Restore all stubs/spies
             parent?.remove();
+            Store.profile.set(originalProfile);
+            Store.users.set(originalUsers);
+            Store.users.setMeta('loaded', originalLoaded);
         });
 
         // Basic render test
@@ -179,6 +189,35 @@ runTests(async () => {
             expect(rte, 'rich-text placeholder uses an rte-field when editing').to.exist;
             expect(rte.hasAttribute('icon'), 'icon (tooltip) action enabled').to.be.true;
             expect(rte.hasAttribute('link'), 'link action still enabled').to.be.true;
+        });
+
+        it('allows entering a value for a placeholder with an empty value field', async function () {
+            const placeholder = new Placeholder({
+                fields: [
+                    { name: 'key', values: ['coll-search-text'] },
+                    { name: 'value', values: [] },
+                    { name: 'richTextValue', values: [] },
+                ],
+            });
+            const item = document.createElement('mas-placeholders-item');
+            item.placeholderStore = new FragmentStore(placeholder);
+            item.editing = true;
+            parent.appendChild(item);
+            await elementUpdated(item);
+
+            const field = item.querySelector('.value sp-textfield');
+            await elementUpdated(field);
+            const input = field.shadowRoot.querySelector('input');
+            expect(input, 'empty placeholder has an editable input').to.exist;
+            expect(input.value).to.equal('');
+            expect(item.querySelector('[aria-label="Save changes"]').disabled).to.be.true;
+
+            input.value = 'Search';
+            input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+            await elementUpdated(item);
+
+            expect(placeholder.value).to.equal('Search');
+            expect(item.querySelector('[aria-label="Save changes"]').disabled).to.be.false;
         });
 
         it('normalizes the key on inline edit so it matches the coll-tag-filter dictionary lookup', function () {

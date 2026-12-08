@@ -19,7 +19,7 @@ Contracts:
 Implementation details on top of [CONT-0005](../../../../docs/decisions/content/CONT-0005-layer-merch-content-through-baselines.md):
 
 - with `id`, baselines are opt-in: only when the requested card or collection has `enableBaselines` on (toggled in Studio's General info), which then applies to every card it references. Failures are logged and ignored.
-- without `id`, the response is the most specific baseline of `offer` and `template` (`404` if none). In both cases the root `fields.osi` is forced to the `offer` parameter.
+- without `id`, the response is the most specific baseline of `offer` and `template` (`404` if none). In both cases the root `fields.osi` is forced to the `offer` parameter when it is an OSI (an AOS offer id only selects baselines).
 - icons and their alt text: a layer setting its own icons (`mnemonicIcon`) drops the icons and alt text (`mnemonicAlt`) of every lower layer (baseline, fragment, variation or mask), while it can still override the alt text alone. Cleared icons (`['']`) count as setting icons for variations and masks, not over baselines. On cards without baselines, a variation or mask changing the icon keeps the card alt text.
 - offer baselines are synced by the `offers` action into the namespace state, and fetched per locale (en_US fallback included) from `https://www.adobe.com/mas/io/offers?api_key=…&locale=<locale>&id` (the bare `id` is only there for the CDN to accept the request until WPS-36294).
 - nothing is requested twice: distinct offers are resolved in one WCS batch reused by the `wcs` transformer (and shipped in `body.wcs`); fragment baselines are fetched with one paginated listing per template, in parallel with WCS. Both are kept in a single-flight SWR cache (5 min TTL), absence included.

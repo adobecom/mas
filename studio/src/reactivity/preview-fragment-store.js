@@ -25,7 +25,13 @@ async function readCountdownProjects() {
     return projects.map(toCountdownProject);
 }
 
-export const INHERITED_SETTINGS_FIELDS = new Set(['addon', 'showPlanType', 'showSecureLabel', 'quantitySelect']);
+export const INHERITED_SETTINGS_FIELDS = new Set([
+    'addon',
+    'showPlanType',
+    'showCancellationPolicy',
+    'showSecureLabel',
+    'quantitySelect',
+]);
 
 export function serializePreviewFields(fields = []) {
     return fields.reduce((result, field) => {

@@ -13,6 +13,7 @@ const cssClassNames = {
     ...templateCssClassNames,
     containerLegal: 'price-legal',
     planType: 'price-plan-type',
+    cancellationPolicy: 'price-cancellation-policy',
 };
 
 const literalKeys = {
@@ -20,7 +21,12 @@ const literalKeys = {
     planTypeLabel: 'planTypeLabel',
 };
 
-function renderContainer(cssClass, { perUnitLabel, taxInclusivityLabel, planTypeLabel }, attributes = {}, displayDot = true) {
+function renderContainer(
+    cssClass,
+    { perUnitLabel, taxInclusivityLabel, planTypeLabel, cancellationPolicy },
+    attributes = {},
+    displayDot = true,
+) {
     let markup = '';
     markup += renderSpan(cssClassNames.unitType, perUnitLabel, null, true);
 
@@ -28,6 +34,7 @@ function renderContainer(cssClass, { perUnitLabel, taxInclusivityLabel, planType
         taxInclusivityLabel += taxInclusivityLabel.endsWith('.') ? ' ' : '. ';
     }
     markup += renderSpan(cssClassNames.taxInclusivity, taxInclusivityLabel, true);
+    if (cancellationPolicy) markup += renderSpan(cssClassNames.cancellationPolicy, cancellationPolicy, null, true);
     markup += renderSpan(cssClassNames.planType, planTypeLabel, null);
 
     return renderSpan(cssClass, markup, {
@@ -41,6 +48,7 @@ const legalTemplate = (
         displayPerUnit = false,
         displayTax = false,
         displayPlanType = false,
+        displayCancellationPolicy = false,
         customPlanTypeLabel,
         displayDot = true,
         planTypeCase,
@@ -48,7 +56,7 @@ const legalTemplate = (
         literals: priceLiterals = {},
         logger = console,
     } = {},
-    { taxDisplay, taxTerm, planType } = {},
+    { taxDisplay, taxTerm, planType, customerSegment, offerType } = {},
     attributes = {},
 ) => {
     const literals = {
@@ -109,6 +117,17 @@ const legalTemplate = (
         }
     }
 
+    let cancellationPolicy = '';
+    if (toBoolean(displayCancellationPolicy) && planType) {
+        const key = [
+            'cancellationPolicy',
+            planType.toLowerCase(),
+            ...(customerSegment === 'TEAM' ? ['teams'] : []),
+            ...(offerType === 'TRIAL' ? ['trial'] : []),
+        ].join('-');
+        cancellationPolicy = formatLiteral(literals, locale, key, {}, logger);
+    }
+
     let cssClass = cssClassNames.container;
     cssClass += ` ${cssClassNames.containerLegal}`;
 
@@ -118,6 +137,7 @@ const legalTemplate = (
             perUnitLabel,
             taxInclusivityLabel,
             planTypeLabel,
+            cancellationPolicy,
         },
         attributes,
         displayDot,

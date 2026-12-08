@@ -137,6 +137,46 @@ describe('processSize', async () => {
 });
 
 describe('processPrices', async () => {
+    it('adds a cancellation-only legal token without changing the authored price', () => {
+        const merchCard = mockMerchCard();
+        merchCard.settings = {
+            displayCancellationPolicy: true,
+            displayPlanType: false,
+        };
+        const prices =
+            '<span is="inline-price" data-template="price" data-wcs-osi="test-osi" data-promotion-code="PROMO"></span>';
+        processPrices({ prices }, merchCard, PLANS_AEM_FRAGMENT_MAPPING);
+        const policy = merchCard.querySelector(
+            '[data-display-cancellation-policy="true"]',
+        );
+        expect(policy).to.exist;
+        expect(policy.dataset).to.include({
+            template: 'legal',
+            displayPlanType: 'false',
+            displayPerUnit: 'false',
+            displayTax: 'false',
+            wcsOsi: 'test-osi',
+            promotionCode: 'PROMO',
+        });
+        expect(policy.previousElementSibling.outerHTML).to.equal(prices);
+        expect(merchCard.settings.displayPlanType).to.be.false;
+        merchCard.remove();
+    });
+
+    for (const displayCancellationPolicy of [undefined, false]) {
+        it(`does not inject cancellation text when the setting is ${displayCancellationPolicy}`, () => {
+            const merchCard = mockMerchCard();
+            merchCard.settings = { displayCancellationPolicy };
+            const prices =
+                '<span is="inline-price" data-template="price"></span>';
+            processPrices({ prices }, merchCard, PLANS_AEM_FRAGMENT_MAPPING);
+            expect(
+                merchCard.querySelector('[slot="heading-m"]').innerHTML,
+            ).to.equal(prices);
+            merchCard.remove();
+        });
+    }
+
     it('should process prices', async () => {
         const fields = {
             prices: '<span>$9.99</span>',
@@ -1144,6 +1184,128 @@ describe('processFeatures', () => {
 
 describe('hydrate', () => {
     let merchCard;
+
+    it('renders cancellation when enabled after the commerce service is replaced', async () => {
+        const card = document.createElement('merch-card');
+        document.body.append(card);
+        const fragment = {
+            settings: { displayCancellationPolicy: false },
+            priceLiterals: {
+                'cancellationPolicy-abm': 'Cancellation policy for this offer',
+            },
+            fields: {
+                variant: 'plans',
+                prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span>',
+            },
+        };
+        try {
+            await hydrate(fragment, card);
+            const service = document.querySelector('mas-commerce-service');
+            service.replaceWith(service.cloneNode(false));
+
+            await hydrate(
+                {
+                    ...fragment,
+                    settings: { displayCancellationPolicy: true },
+                },
+                card,
+            );
+            const policy = card.querySelector(
+                '[data-display-cancellation-policy="true"]',
+            );
+            await policy.onceSettled();
+            expect(
+                policy.querySelector('.price-cancellation-policy')?.textContent,
+            ).to.equal('Cancellation policy for this offer');
+        } finally {
+            card.remove();
+        }
+    });
+
+    for (const variant of [
+        'plans',
+        'pro',
+        'mini-compare-chart-mweb',
+        'ccd-suggested',
+        'ah-try-buy-widget',
+    ]) {
+        it(`renders cancellation independently and removes it on rehydration for ${variant}`, async () => {
+            const card = document.createElement('merch-card');
+            document.body.append(card);
+            const fragment = {
+                settings: {
+                    displayCancellationPolicy: true,
+                    displayPlanType: false,
+                },
+                priceLiterals: {
+                    'cancellationPolicy-abm':
+                        'Cancellation policy for this offer',
+                },
+                fields: {
+                    variant,
+                    description: '<p>Authored product description</p>',
+                    prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span>',
+                    shortDescription: '<p>Authored billing terms</p>',
+                    callout: '<p>Authored disclaimer</p>',
+                },
+            };
+            try {
+                await hydrate(fragment, card);
+                const policy = card.querySelector(
+                    '[data-display-cancellation-policy="true"]',
+                );
+                expect(policy).to.exist;
+                await policy.onceSettled();
+                expect(
+                    policy.querySelector('.price-cancellation-policy')
+                        ?.textContent,
+                ).to.equal('Cancellation policy for this offer');
+                expect(
+                    policy.querySelector('.price-plan-type')?.textContent,
+                ).to.equal('');
+                expect(card.textContent).to.include(
+                    'Authored product description',
+                );
+                if (
+                    variant === 'pro' ||
+                    variant === 'mini-compare-chart-mweb'
+                ) {
+                    expect(card.textContent).to.include(
+                        'Authored billing terms',
+                    );
+                }
+                expect(getComputedStyle(policy).display).to.equal('block');
+                expect(
+                    parseFloat(
+                        getComputedStyle(
+                            policy.querySelector('.price-cancellation-policy'),
+                        ).fontSize,
+                    ),
+                ).to.be.at.most(14);
+
+                await hydrate(
+                    {
+                        ...fragment,
+                        settings: {
+                            ...fragment.settings,
+                            displayCancellationPolicy: false,
+                        },
+                    },
+                    card,
+                );
+                expect(
+                    card.querySelector(
+                        '[data-display-cancellation-policy="true"]',
+                    ),
+                ).to.not.exist;
+                expect(card.textContent).to.include(
+                    'Authored product description',
+                );
+            } finally {
+                card.remove();
+            }
+        });
+    }
 
     beforeEach(() => {
         merchCard = mockMerchCard();

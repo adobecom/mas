@@ -244,6 +244,7 @@ describe('legal template custom plan type label', () => {
         assert.equal(planTypeOf(actual), shortDescription);
         assert.doesNotMatch(actual, /Annual, billed monthly/);
     });
+
     it('renders it whatever the offer plan type', () => {
         const actual = legalTemplate({ ...options, customPlanTypeLabel: shortDescription }, { ...vat, planType: undefined });
         assert.equal(planTypeOf(actual), shortDescription);
@@ -265,5 +266,62 @@ describe('legal template custom plan type label', () => {
         const literal = legalTemplate(options, vat);
         assert.equal(planTypeOf(literal), 'Annual, billed monthly');
         assert.equal(legalTemplate({ ...options, customPlanTypeLabel: '' }, vat), literal);
+    });
+});
+
+describe('legal template cancellation policy', () => {
+    const options = { country: 'US', language: 'en', displayCancellationPolicy: true };
+
+    for (const planType of ['ABM', 'M2M', 'PUF']) {
+        for (const customerSegment of ['INDIVIDUAL', 'TEAM']) {
+            for (const offerType of ['BASE', 'TRIAL']) {
+                const suffix = [
+                    planType.toLowerCase(),
+                    ...(customerSegment === 'TEAM' ? ['teams'] : []),
+                    ...(offerType === 'TRIAL' ? ['trial'] : []),
+                ].join('-');
+                it(`selects the cancellation policy for ${suffix} independently of plan-type display`, () => {
+                    const actual = legalTemplate(
+                        { ...options, literals: { [`cancellationPolicy-${suffix}`]: `Policy for ${suffix}` } },
+                        { planType, customerSegment, offerType },
+                    );
+                    assert.match(actual, new RegExp(`<span class="price-cancellation-policy">Policy for ${suffix}</span>`));
+                    assert.doesNotMatch(actual, /Annual, billed monthly/);
+                });
+            }
+        }
+    }
+
+    it('does not change existing markup when cancellation policy is off or absent', () => {
+        const offer = { planType: 'ABM' };
+        const baseline = legalTemplate({ country: 'US', language: 'en', displayPlanType: true }, offer);
+        for (const displayCancellationPolicy of [undefined, false, 'false']) {
+            assert.equal(
+                legalTemplate(
+                    {
+                        ...options,
+                        displayPlanType: true,
+                        displayCancellationPolicy,
+                        literals: { 'cancellationPolicy-abm': 'Cancellation text' },
+                    },
+                    offer,
+                ),
+                baseline,
+            );
+        }
+    });
+
+    it('preserves a custom plan-type label alongside the cancellation policy', () => {
+        const actual = legalTemplate(
+            {
+                ...options,
+                displayPlanType: true,
+                customPlanTypeLabel: '<em>Custom billing terms</em>',
+                literals: { 'cancellationPolicy-abm': 'Cancellation text' },
+            },
+            { planType: 'ABM' },
+        );
+        assert.match(actual, /<span class="price-plan-type"><em>Custom billing terms<\/em><\/span>/);
+        assert.match(actual, /<span class="price-cancellation-policy">Cancellation text<\/span>/);
     });
 });

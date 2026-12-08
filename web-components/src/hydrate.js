@@ -469,7 +469,26 @@ export function processPrices(fields, merchCard, mapping) {
     if (fields.prices) {
         fields.prices = processMnemonicElements(fields.prices);
     }
-    appendSlot('prices', fields, merchCard, mapping);
+    const container = appendSlot('prices', fields, merchCard, mapping);
+    if (!merchCard.settings?.displayCancellationPolicy || !container) return;
+    const price = [
+        ...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE),
+    ].find((element) =>
+        [undefined, 'price', 'optical', 'annual'].includes(
+            element.dataset.template,
+        ),
+    );
+    if (!price) return;
+    const policy = price.cloneNode(false);
+    policy.removeAttribute('id');
+    Object.assign(policy.dataset, {
+        template: 'legal',
+        displayCancellationPolicy: 'true',
+        displayPlanType: 'false',
+        displayPerUnit: 'false',
+        displayTax: 'false',
+    });
+    container.append(policy);
 }
 
 /**

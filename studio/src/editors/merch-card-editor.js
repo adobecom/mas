@@ -124,6 +124,45 @@ export const OPTIONAL_SECTIONS = [
 
 const getOptionalSection = (id) => OPTIONAL_SECTIONS.find((section) => section.id === id);
 
+export const SECTION_FIELD_NAMES = {
+    'Card framework': ['variant', 'size'],
+    'Meta data': ['cardName'],
+    'Card header': ['cardTitle', 'mnemonicIcon'],
+    'Price and Promo': ['osi', 'prices', 'showPlanType', 'shortDescription', 'promoCode', 'promoText', 'perUnitLabel'],
+    'Product description': ['description', 'subtitle'],
+    'Call to action': ['ctas', 'showSecureLabel'],
+    Visuals: ['backgrounds', 'image'],
+    'Footer rows': ['footerRows'],
+    'Custom fields': ['customFields'],
+    Marquee: ['cardTitle', 'description', 'ctas'],
+    FAQs: ['description', 'shortDescription', 'callout'],
+    'Sticky bar': ['cardTitle', 'description', 'ctas'],
+    ...Object.fromEntries(OPTIONAL_SECTIONS.map(({ title, fields }) => [title, fields])),
+};
+
+const SOURCE_LABELS = { offer: 'product', template: 'template', segment: 'market segment' };
+const SOURCE_ORDER = ['segment', 'template', 'offer'];
+
+export function computeSectionState(fieldNames, { getFieldState, sources = {}, isVariation = false }) {
+    const states = fieldNames.map((name) => getFieldState(name));
+    const total = fieldNames.length;
+    const overridden = states.filter((state) => state === 'overridden').length;
+    let state = 'inherited';
+    if (states.every((fieldState) => fieldState === 'no-parent')) state = 'none';
+    else if (overridden === total) state = 'all overridden';
+    else if (overridden > 0) state = 'partly overridden';
+    let source = '';
+    if (state !== 'none') {
+        if (isVariation) source = 'default fragment';
+        else {
+            const layers = fieldNames.filter((name, index) => states[index] !== 'no-parent').map((name) => sources[name]);
+            const layer = SOURCE_ORDER.find((candidate) => layers.includes(candidate));
+            source = layer ? SOURCE_LABELS[layer] : '';
+        }
+    }
+    return { state, count: { overridden, total }, source };
+}
+
 /**
  * Mirrors the toggleFields rules: a section is supported when one of its mapping keys is non-empty
  * and not listed in the mapping's disabledAttributes.
@@ -864,6 +903,14 @@ class MerchCardEditor extends LitElement {
                 </div>
             </div>
         `;
+    }
+
+    sectionState(title, sources = {}) {
+        return computeSectionState(SECTION_FIELD_NAMES[title], {
+            getFieldState: (name) => this.getFieldState(name),
+            sources,
+            isVariation: this.effectiveIsVariation,
+        });
     }
 
     isSectionOverridden(fieldNames) {

@@ -40,6 +40,14 @@ test.describe('M@S Studio CCD Slice card CSS test suite', () => {
                 // Card container CSS
                 test.step('Validation-1: Validate slice card container CSS', async () => {
                     expect(await webUtil.verifyCSS(sliceCard, slice.cssProp.card)).toBeTruthy();
+                    expect(
+                        await webUtil.verifyCSS(sliceCard, {
+                            'border-top-left-radius': '24px',
+                            'border-top-right-radius': '24px',
+                            'border-bottom-left-radius': '24px',
+                            'border-bottom-right-radius': '24px',
+                        }),
+                    ).toBeTruthy();
                 }),
 
                 // Card badge CSS
@@ -142,6 +150,14 @@ test.describe('M@S Studio CCD Slice card CSS test suite', () => {
                 // Card container CSS
                 test.step('Validation-1: Validate slice card container CSS', async () => {
                     expect(await webUtil.verifyCSS(sliceCard, slice.cssProp.card)).toBeTruthy();
+                    expect(
+                        await webUtil.verifyCSS(sliceCard, {
+                            'border-top-left-radius': '24px',
+                            'border-top-right-radius': '24px',
+                            'border-bottom-left-radius': '24px',
+                            'border-bottom-right-radius': '24px',
+                        }),
+                    ).toBeTruthy();
                 }),
 
                 // Card badge CSS

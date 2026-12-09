@@ -489,8 +489,8 @@ const EXPRESS = [
     { lang: 'pt', country: 'BR', regions: ['PT', 'US'] },
     { lang: 'es', country: 'ES', regions: ['AR', 'CL', 'CO', 'CR', 'EC', 'GT', 'MX', 'PE', 'PR', 'US'] },
     { lang: 'sv', country: 'SE', regions: ['FI'] },
-    { lang: 'zh', country: 'CN', regions: ['HK', 'US'] },
-    { lang: 'zh', country: 'TW', regions: ['HK', 'US'] },
+    { lang: 'zh', country: 'CN' },
+    { lang: 'zh', country: 'TW' },
 ];
 
 const COMMERCE = [

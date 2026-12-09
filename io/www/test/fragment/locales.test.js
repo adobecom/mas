@@ -434,7 +434,7 @@ describe('locales', function () {
     describe('Chinese locales (HK as region under zh_TW)', function () {
         const allSurfacesWithZh = ['acom', 'sandbox', 'nala', 'ccd', 'express', 'adobe-home', 'commerce'];
         const surfacesWithHKRegion = ['acom', 'sandbox', 'nala', 'ccd', 'adobe-home'];
-        const surfacesWithoutHKRegion = ['commerce'];
+        const surfacesWithoutHKRegion = ['express', 'commerce'];
 
         it('should not have zh_HK as a standalone default locale', function () {
             for (const surface of allSurfacesWithZh) {
@@ -522,7 +522,7 @@ describe('locales', function () {
         });
 
         it('should keep zh_HK resolving to zh_CN on express and commerce', function () {
-            for (const surface of ['express', 'commerce']) {
+            for (const surface of surfacesWithoutHKRegion) {
                 expect(getDefaultLocaleCode(surface, 'zh_HK'), surface).to.equal('zh_CN');
             }
         });
@@ -678,16 +678,12 @@ describe('locales', function () {
                 es_ES: ['US'],
                 pt_BR: ['US'],
                 sv_SE: ['FI'],
-                zh_TW: ['HK', 'US'],
-                zh_CN: ['HK', 'US'],
             };
             for (const [locale, countries] of Object.entries(markets)) {
                 for (const country of countries) {
                     expect(restrictCountryToLocaleMarket('express', locale, country), `${locale} ${country}`).to.equal(country);
                 }
             }
-            expect(getDefaultLocaleCode('express', 'zh_TW')).to.equal('zh_TW');
-            expect(getRegionLocales('express', 'zh_TW', false).map(getLocaleCode)).to.deep.equal(['zh_HK', 'zh_US']);
         });
 
         it('keeps PT for express pt_BR and still restricts other countries (MWPW-214992)', () => {

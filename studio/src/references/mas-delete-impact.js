@@ -6,7 +6,8 @@ import { buildCardsDeepLink, classifyVariationsToDelete, extractLocaleFromPath, 
 import { getPromoNameFromPromoVariationPath } from '../promotions/promotion-model.js';
 import { ARTIFACT_TYPE_KEYS, REFERENCE_TYPES, parsePathTokens } from './references-repository.js';
 import { pznTagsValue } from '../editors/variation-utils.js';
-import { getCachedTagTitle } from '../aem/tag-cache.js';
+import { renderInheritedTagsNotice } from '../common/utils/render-utils.js';
+import '../aem/aem-tag-picker-field.js';
 
 const VARIATION_TYPES = [
     { key: 'locale', label: 'Locale' },
@@ -17,7 +18,7 @@ const VARIATION_TYPES = [
 
 const VARIATIONS_TAB = 'variations';
 
-const VARIATION_COLUMNS = ['Variation', 'Type'];
+const VARIATION_COLUMNS = ['Variation', 'Type', 'Geos variation tags'];
 
 const TAB_LABELS = {
     collections: 'Collections',
@@ -46,17 +47,6 @@ const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' });
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 const lastSegment = (path) => path.split('/').pop();
-
-const PROMO_NAME_QUALIFIERS = [
-    ({ parsedLocale }) => parsedLocale,
-    ({ parsedLocale, fragmentPath }) => `${parsedLocale}/${fragmentPath.split('/').slice(2).join('/')}`,
-];
-
-const withDuplicateNames = (rows) => {
-    const counts = new Map();
-    for (const { name } of rows) counts.set(name, (counts.get(name) ?? 0) + 1);
-    return rows.filter(({ name }) => counts.get(name) > 1);
-};
 
 /**
  * Body of the delete confirmation dialog: what deleting the fragment takes with it. Lists the
@@ -151,25 +141,19 @@ export class MasDeleteImpact extends LitElement {
         const rows = VARIATION_TYPES.flatMap(({ key, label }) =>
             groups[key].map((path) => ({
                 path,
-                key,
                 name: this.#variationName(path, key),
                 type: label,
                 link: this.#variationLink(path),
+                locale: key === 'locale' ? extractLocaleFromPath(path) : null,
+                geos:
+                    key === 'promo' || (key === 'grouped' && this.#referencesByPath.get(path)?.fields)
+                        ? pznTagsValue(this.#referencesByPath.get(path))
+                        : null,
             })),
         );
-        this.#qualifyDuplicatePromoNames(rows.filter(({ key }) => key === 'promo'));
         this.#variationNames = new Map(rows.map(({ path, name }) => [path, name]));
         const deletedPaths = new Set(this.variationsToDelete);
         return rows.filter(({ path }) => deletedPaths.has(path));
-    }
-
-    #qualifyDuplicatePromoNames(promoRows) {
-        const baseNames = new Map(promoRows.map((row) => [row, row.name]));
-        for (const qualifier of PROMO_NAME_QUALIFIERS) {
-            for (const row of withDuplicateNames(promoRows)) {
-                row.name = `${baseNames.get(row)} (${qualifier(parsePathTokens(row.path))})`;
-            }
-        }
     }
 
     #variationLink(path) {
@@ -184,26 +168,18 @@ export class MasDeleteImpact extends LitElement {
         );
     }
 
-    #groupedTagNames(path) {
-        return pznTagsValue(this.#referencesByPath.get(path))
-            .split(',')
-            .filter(Boolean)
-            .map((tag) => (tag.includes('/country/') ? lastSegment(tag) : (getCachedTagTitle(tag) ?? lastSegment(tag))));
-    }
-
     #variationName(path, key) {
-        if (key === 'promo') return getPromoNameFromPromoVariationPath(path) ?? lastSegment(path);
+        const title = this.#referencesByPath.get(path)?.title?.trim();
+        if (title) return title;
+        if (key === 'promo') return getPromoNameFromPromoVariationPath(path) || 'Untitled variation';
         if (key === 'locale') return extractLocaleFromPath(path);
-        if (key === 'grouped' && this.#referencesByPath.get(path)?.fields) {
-            return this.#groupedTagNames(path).join(', ') || 'Baseline';
-        }
-        return this.#referencesByPath.get(path)?.title?.trim() || lastSegment(path);
+        return lastSegment(path);
     }
 
     #viaLabel(via) {
         if (!via?.length) return null;
         const names = [...new Set(via.map((path) => this.#variationNames.get(path)))];
-        return `via ${names.join(', ')} variation${names.length === 1 ? '' : 's'}`;
+        return `via ${names.join(', ')} variation${new Set(via).size === 1 ? '' : 's'}`;
     }
 
     get #activeTabTable() {
@@ -240,6 +216,21 @@ export class MasDeleteImpact extends LitElement {
         <sp-table-row class="impact-row">
             <sp-table-cell class="impact-row-name">${this.#linkTemplate(row.link, row.name)}</sp-table-cell>
             <sp-table-cell class="impact-row-type">${row.type}</sp-table-cell>
+            <sp-table-cell class="impact-row-geos">
+                ${row.locale
+                    ? html`<sp-tags><sp-tag size="m" readonly>${row.locale}</sp-tag></sp-tags>`
+                    : row.geos !== null
+                      ? row.geos
+                          ? html`<aem-tag-picker-field
+                                namespace="/content/cq:tags/mas"
+                                display-value
+                                top="locale,pzn"
+                                value=${row.geos}
+                                readonly
+                            ></aem-tag-picker-field>`
+                          : renderInheritedTagsNotice()
+                      : html`&mdash;`}
+            </sp-table-cell>
         </sp-table-row>
     `;
 
@@ -252,7 +243,15 @@ export class MasDeleteImpact extends LitElement {
                     ${this.#linkTemplate(row.link, title)} ${via ? html`<span class="impact-row-via">${via}</span>` : nothing}
                 </sp-table-cell>
                 ${row.locales
-                    ? html`<sp-table-cell class="impact-row-meta">${row.locales.join(', ')}</sp-table-cell>`
+                    ? html`<sp-table-cell class="impact-row-meta">
+                          <sp-tags>
+                              ${repeat(
+                                  row.locales,
+                                  (locale) => locale,
+                                  (locale) => html`<sp-tag size="m" readonly>${locale}</sp-tag>`,
+                              )}
+                          </sp-tags>
+                      </sp-table-cell>`
                     : nothing}
             </sp-table-row>
         `;

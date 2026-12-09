@@ -2,7 +2,7 @@ import { fixture, html, expect } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../src/swc.js';
 import '../../src/references/mas-delete-impact.js';
-import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH } from '../../src/constants.js';
+import { BASELINE_VARIATION, CARD_MODEL_PATH, COLLECTION_MODEL_PATH } from '../../src/constants.js';
 import { __tagCacheStores } from '../../src/aem/tag-cache.js';
 
 const ROOT = '/content/dam/mas/acom';
@@ -39,6 +39,19 @@ describe('mas-delete-impact', () => {
         el.shadowRoot.querySelector(`sp-tab[value="${key}"]`).click();
         await el.updateComplete;
     };
+
+    beforeEach(() => {
+        __tagCacheStores.data.set(
+            '/content/cq:tags/mas',
+            new Map(
+                [
+                    { path: '/content/cq:tags/mas/pzn/country/ua', title: 'Ukraine' },
+                    { path: '/content/cq:tags/mas/pzn/country/pl', title: 'Poland' },
+                    { path: '/content/cq:tags/mas/pzn/edu', title: 'Students' },
+                ].map((tag) => [tag.path, tag]),
+            ),
+        );
+    });
 
     afterEach(() => {
         __tagCacheStores.data.clear();
@@ -164,31 +177,175 @@ describe('mas-delete-impact', () => {
     });
 
     it('lists the variations in the Variations tab with their name and type', async () => {
-        const el = await mount({ variationsToDelete: [PROMO_PATH, EN_CA_PATH, PZN_PATH] });
+        const el = await mount({
+            fragment: {
+                ...card,
+                model: { path: CARD_MODEL_PATH },
+                references: [
+                    { id: 'locale-id', path: EN_CA_PATH, title: 'My card' },
+                    {
+                        id: 'grouped-id',
+                        path: PZN_PATH,
+                        title: 'My card',
+                        fields: [{ name: 'pznTags', values: ['mas:pzn/country/ua'] }],
+                    },
+                    { id: 'promo-id', path: PROMO_PATH, title: 'My card', fields: [] },
+                ],
+            },
+            variationsToDelete: [PROMO_PATH, EN_CA_PATH, PZN_PATH],
+        });
 
         expect(selectedTab(el)).to.equal('variations');
         const headers = [...el.shadowRoot.querySelectorAll('sp-table-head-cell')].map((cell) => cell.textContent.trim());
-        expect(headers).to.deep.equal(['Variation', 'Type']);
-        expect(rowTexts(el)).to.deep.equal(['en_CA Locale', 'my-card-ua Grouped', 'black-friday Promo']);
+        expect(headers).to.deep.equal(['Variation', 'Type', 'Geos variation tags']);
+        const rows = [...el.shadowRoot.querySelectorAll('.impact-row')];
+        expect(rows.map((row) => row.querySelector('.impact-row-name').textContent.trim())).to.deep.equal([
+            'My card',
+            'My card',
+            'My card',
+        ]);
+        expect(rows.map((row) => row.querySelector('.impact-row-type').textContent.trim())).to.deep.equal([
+            'Locale',
+            'Grouped',
+            'Promo',
+        ]);
+        expect(rows[0].querySelector('.impact-row-geos sp-tag').textContent.trim()).to.equal('en_CA');
+        expect(
+            rows.map((row) =>
+                new URLSearchParams(new URL(row.querySelector('.impact-row-link').href).hash.slice(1)).get('query'),
+            ),
+        ).to.deep.equal(['locale-id', 'grouped-id', 'promo-id']);
     });
 
-    it('qualifies promo variations of the same promotion by locale, then by path', async () => {
-        const frPromoPath = `${ROOT}/fr_FR/promotions/black-friday/my-card`;
-        const pznPromoPath = `${ROOT}/en_US/promotions/black-friday/pzn/my-card-ua`;
+    it('uses matching 14px text for impact rows and their tags', async () => {
         const el = await mount({
-            variationsToDelete: [PROMO_PATH, frPromoPath, pznPromoPath],
-            value: impact([
-                { key: 'collections', label: 'Collections', rows: [row('plans', { via: [PROMO_PATH, frPromoPath] })] },
-            ]),
+            fragment: {
+                ...card,
+                references: [{ path: PZN_PATH, fields: [{ name: 'pznTags', values: ['mas:pzn/country/ua'] }] }],
+            },
+            variationsToDelete: [EN_CA_PATH, PZN_PATH],
+        });
+        const localeTag = el.shadowRoot.querySelector('.impact-row-geos sp-tag');
+        const picker = el.shadowRoot.querySelector('aem-tag-picker-field');
+        await picker.loadTags();
+        await picker.updateComplete;
+        const geoTag = picker.shadowRoot.querySelector('sp-tag');
+        await Promise.all([localeTag.updateComplete, geoTag.updateComplete]);
+
+        const localeStyle = getComputedStyle(localeTag);
+        const geoStyle = getComputedStyle(geoTag);
+        expect(localeStyle.fontSize).to.equal('14px');
+        for (const cell of el.shadowRoot.querySelectorAll('.impact-row sp-table-cell')) {
+            expect(getComputedStyle(cell).fontSize).to.equal('14px');
+        }
+        for (const property of ['background-color', 'border-color', 'border-radius', 'font-size', 'height', 'padding']) {
+            expect(localeStyle.getPropertyValue(property), property).to.equal(geoStyle.getPropertyValue(property));
+        }
+    });
+
+    it('distinguishes identical promo titles by geo tags while keeping names and links unchanged', async () => {
+        const secondPath = `${PROMO_PATH}-2`;
+        const el = await mount({
+            fragment: { ...card, model: { path: CARD_MODEL_PATH } },
+            variationsToDelete: [PROMO_PATH, secondPath],
+            value: impact(
+                [{ key: 'collections', label: 'Collections', rows: [row('plans', { via: [PROMO_PATH, secondPath] })] }],
+                {
+                    variationsByPath: new Map(
+                        [PROMO_PATH, secondPath].map((path, index) => [
+                            path,
+                            {
+                                id: `promo-${index}`,
+                                title: 'Holiday offer',
+                                fields: [{ name: 'pznTags', values: [`mas:pzn/country/${index === 0 ? 'ua' : 'pl'}`] }],
+                            },
+                        ]),
+                    ),
+                },
+            ),
         });
 
-        expect(rowTexts(el)).to.deep.equal([
-            'black-friday (en_US/my-card) Promo',
-            'black-friday (fr_FR) Promo',
-            'black-friday (en_US/pzn/my-card-ua) Promo',
+        const links = [...el.shadowRoot.querySelectorAll('.impact-row-name a')];
+        expect(links.map((link) => link.textContent.trim())).to.deep.equal(['Holiday offer', 'Holiday offer']);
+        expect(links.map((link) => new URLSearchParams(new URL(link.href).hash.slice(1)).get('query'))).to.deep.equal([
+            'promo-0',
+            'promo-1',
+        ]);
+        const pickers = [...el.shadowRoot.querySelectorAll('.impact-row-geos aem-tag-picker-field')];
+        expect(pickers.map((picker) => picker.getAttribute('value'))).to.deep.equal([
+            'mas:pzn/country/ua',
+            'mas:pzn/country/pl',
+        ]);
+        expect(pickers.every((picker) => picker.hasAttribute('readonly') && picker.hasAttribute('display-value'))).to.be.true;
+        await Promise.all(
+            pickers.map(async (picker) => {
+                await picker.loadTags();
+                await picker.updateComplete;
+            }),
+        );
+        expect(pickers.map((picker) => picker.shadowRoot.querySelector('sp-tag').textContent.trim())).to.deep.equal([
+            'Ukraine',
+            'Poland',
         ]);
         await selectTab(el, 'collections');
-        expect(text(el, '.impact-row-via')).to.equal('via black-friday (en_US/my-card), black-friday (fr_FR) variations');
+        expect(text(el, '.impact-row-via')).to.equal('via Holiday offer variations');
+    });
+
+    it('shows all geo tags for a promo variation', async () => {
+        const el = await mount({
+            fragment: {
+                ...card,
+                references: [
+                    { path: PROMO_PATH, fields: [{ name: 'pznTags', values: ['mas:pzn/country/ua', 'mas:pzn/country/pl'] }] },
+                ],
+            },
+            variationsToDelete: [PROMO_PATH],
+        });
+
+        const picker = el.shadowRoot.querySelector('.impact-row-geos aem-tag-picker-field');
+        expect(picker.getAttribute('value')).to.equal('mas:pzn/country/ua,mas:pzn/country/pl');
+        await picker.loadTags();
+        await picker.updateComplete;
+        expect([...picker.shadowRoot.querySelectorAll('sp-tag')].map((tag) => tag.textContent.trim())).to.deep.equal([
+            'Ukraine',
+            'Poland',
+        ]);
+        expect(el.shadowRoot.querySelector('.text-with-tooltip')).to.be.null;
+    });
+
+    it('shows the shared baseline notice and info tooltip for a promo variation without geo tags', async () => {
+        const el = await mount({
+            fragment: { ...card, references: [{ path: PROMO_PATH, fields: [{ name: 'pznTags', values: [] }] }] },
+            variationsToDelete: [PROMO_PATH],
+        });
+
+        const cell = el.shadowRoot.querySelector('.impact-row-geos');
+        expect(cell.querySelector('.text-with-tooltip').textContent).to.include(BASELINE_VARIATION.TEXT);
+        expect(cell.querySelector('sp-icon-info')).to.exist;
+        expect(cell.querySelector('sp-tooltip').textContent).to.equal(BASELINE_VARIATION.TOOLTIP_TEXT);
+        expect(cell.querySelector('aem-tag-picker-field')).to.be.null;
+    });
+
+    it('shows unique promo fragment titles without qualifiers and preserves their links', async () => {
+        const secondPath = `${ROOT}/en_US/promotions/black-friday/second-card`;
+        const el = await mount({
+            fragment: {
+                ...card,
+                model: { path: CARD_MODEL_PATH },
+                references: [
+                    { id: 'first-id', path: PROMO_PATH, title: 'First offer' },
+                    { id: 'second-id', path: secondPath, title: 'Second offer' },
+                ],
+            },
+            variationsToDelete: [PROMO_PATH, secondPath],
+        });
+
+        const links = [...el.shadowRoot.querySelectorAll('.impact-row-name a')];
+        expect(links.map((link) => link.textContent.trim())).to.deep.equal(['First offer', 'Second offer']);
+        expect(links.map((link) => new URLSearchParams(new URL(link.href).hash.slice(1)).get('query'))).to.deep.equal([
+            'first-id',
+            'second-id',
+        ]);
     });
 
     it('links each variation name to the variation in Studio when its id is known', async () => {
@@ -205,25 +362,29 @@ describe('mas-delete-impact', () => {
         expect(params.get('path')).to.equal('acom');
     });
 
-    it('updates variation links and grouped names from resolved impact details', async () => {
+    it('updates variation links, titles, and grouped tags from resolved impact details', async () => {
         const el = await mount({
             fragment: { ...card, model: { path: CARD_MODEL_PATH } },
             variationsToDelete: [PZN_PATH, PROMO_PATH],
         });
         el.impact = impact([], {
             variationsByPath: new Map([
-                [PZN_PATH, { id: 'pzn-id', fields: [{ name: 'pznTags', values: ['mas:pzn/edu'] }] }],
+                [PZN_PATH, { id: 'pzn-id', title: 'Student offer', fields: [{ name: 'pznTags', values: ['mas:pzn/edu'] }] }],
                 [PROMO_PATH, { id: 'promo-id', title: 'Black Friday', fields: [] }],
             ]),
         });
         await el.updateComplete;
 
         const links = [...el.shadowRoot.querySelectorAll('.impact-row-name a.impact-row-link')];
-        expect(links.map((link) => link.textContent.trim())).to.deep.equal(['edu', 'black-friday']);
+        expect(links.map((link) => link.textContent.trim())).to.deep.equal(['Student offer', 'Black Friday']);
         expect(links.map((link) => new URLSearchParams(new URL(link.href).hash.slice(1)).get('query'))).to.deep.equal([
             'pzn-id',
             'promo-id',
         ]);
+        const picker = el.shadowRoot.querySelector('.impact-row-geos aem-tag-picker-field');
+        await picker.loadTags();
+        await picker.updateComplete;
+        expect(picker.shadowRoot.querySelector('sp-tag').textContent.trim()).to.equal('Students');
     });
 
     for (const metadata of ['missing', 'populated', 'inherited']) {
@@ -255,40 +416,47 @@ describe('mas-delete-impact', () => {
         });
     }
 
-    const mountGrouped = async (pznTags) => {
-        __tagCacheStores.data.set(
-            '/content/cq:tags/mas',
-            new Map([
-                ['/content/cq:tags/mas/pzn/edu', { title: 'Students' }],
-                ['/content/cq:tags/mas/pzn/country/ua', { title: 'Ukraine' }],
-            ]),
-        );
+    it('shows a grouped variation title in one link and its tags in the geo column', async () => {
         const el = await mount({
             fragment: {
                 ...card,
                 model: { path: CARD_MODEL_PATH },
-                references: [{ id: 'pzn-id', path: PZN_PATH, fields: [{ name: 'pznTags', values: pznTags }] }],
+                references: [
+                    {
+                        id: 'pzn-id',
+                        path: PZN_PATH,
+                        title: 'Student offer',
+                        fields: [{ name: 'pznTags', values: ['mas:pzn/country/ua', 'mas:pzn/edu', 'mas:pzn/team'] }],
+                    },
+                ],
             },
             variationsToDelete: [PZN_PATH],
         });
-        return el.shadowRoot.querySelector('.impact-row-name a.impact-row-link');
-    };
-
-    it('names a grouped variation by its country codes and tag titles as plain text, falling back to the tag name, in one link', async () => {
-        const link = await mountGrouped(['mas:pzn/country/ua', 'mas:pzn/edu', 'mas:pzn/team']);
+        const link = el.shadowRoot.querySelector('.impact-row-name a.impact-row-link');
 
         expect(link.querySelector('sp-tags')).to.be.null;
-        expect(link.textContent.trim()).to.equal('ua, Students, team');
-        expect(link.getAttribute('aria-label')).to.equal('ua, Students, team (opens in new tab)');
+        expect(link.textContent.trim()).to.equal('Student offer');
+        expect(link.getAttribute('aria-label')).to.equal('Student offer (opens in new tab)');
+        const picker = el.shadowRoot.querySelector('.impact-row-geos aem-tag-picker-field');
+        expect(picker.hasAttribute('readonly')).to.be.true;
+        await picker.loadTags();
+        await picker.updateComplete;
+        expect([...picker.shadowRoot.querySelectorAll('sp-tag')].map((tag) => tag.textContent.trim())).to.deep.equal([
+            'Ukraine',
+            'Students',
+            'team',
+        ]);
     });
 
-    it('names a grouped variation without tags Baseline', async () => {
+    it('shows the baseline notice for a grouped variation with confirmed empty tags', async () => {
         const el = await mount({
             fragment: { ...card, references: [{ path: PZN_PATH, title: 'Students', fields: [] }] },
             variationsToDelete: [PZN_PATH],
         });
 
-        expect(text(el, '.impact-row')).to.equal('Baseline Grouped');
+        expect(text(el, '.impact-row-name')).to.equal('Students');
+        expect(text(el, '.text-with-tooltip')).to.contain(BASELINE_VARIATION.TEXT);
+        expect(text(el, 'sp-tooltip')).to.equal(BASELINE_VARIATION.TOOLTIP_TEXT);
     });
 
     it('uses unresolved grouped metadata without claiming it is Baseline, including via labels', async () => {
@@ -299,7 +467,7 @@ describe('mas-delete-impact', () => {
             }),
         });
 
-        expect(text(el, '.impact-row')).to.equal('Students Grouped');
+        expect(text(el, '.impact-row')).to.equal('Students Grouped —');
         await selectTab(el, 'collections');
         expect(text(el, '.impact-row-via')).to.equal('via Students variation');
     });
@@ -308,7 +476,7 @@ describe('mas-delete-impact', () => {
         const others = Array.from({ length: 7 }, (_, i) => `${ROOT}/en_US/other-card-${i}`);
         const el = await mount({ variationsToDelete: others });
 
-        expect(text(el, '.impact-row')).to.equal('other-card-0 Other');
+        expect(text(el, '.impact-row')).to.equal('other-card-0 Other —');
         expect(el.shadowRoot.querySelectorAll('.impact-row')).to.have.length(7);
     });
 
@@ -322,7 +490,7 @@ describe('mas-delete-impact', () => {
             });
 
             const name = title.trim() || 'other-card';
-            expect(text(el, '.impact-row')).to.equal(`${name} Other`);
+            expect(text(el, '.impact-row')).to.equal(`${name} Other —`);
             await selectTab(el, 'collections');
             expect(text(el, '.impact-row-via')).to.equal(`via ${name} variation`);
         });
@@ -364,7 +532,7 @@ describe('mas-delete-impact', () => {
             ]),
         });
 
-        expect(text(el, '.impact-row-via')).to.equal('via en_CA, Baseline variations');
+        expect(text(el, '.impact-row-via')).to.equal('via en_CA, Students variations');
     });
 
     describe('Studio items of the selected type', () => {
@@ -402,9 +570,10 @@ describe('mas-delete-impact', () => {
             expect(link.querySelector('sp-icon-open-in')).to.be.null;
         });
 
-        it('lists the locales in a Locales column', () => {
+        it('lists the locales as readonly tags in a Locales column', () => {
             expect(column('sp-table-head-cell')).to.deep.equal(['Used in', 'Locales']);
-            expect(column('.impact-row-meta')).to.deep.equal(['en_US, en_CA']);
+            expect(column('.impact-row-meta sp-tag')).to.deep.equal(['en_US', 'en_CA']);
+            expect([...el.shadowRoot.querySelectorAll('.impact-row-meta sp-tag')].every((tag) => tag.readonly)).to.be.true;
         });
 
         it('names the variation through which the Studio item was reached', () => {

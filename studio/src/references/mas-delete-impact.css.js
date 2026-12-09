@@ -1,10 +1,16 @@
 import { css } from 'lit';
-import { tableBodyBaseStyles, tableCellBaseStyles, tableHeaderBaseStyles } from '../common/styles/table-styles.css.js';
+import {
+    tableBodyBaseStyles,
+    tableCellBaseStyles,
+    tableHeaderBaseStyles,
+    textWithTooltipStyles,
+} from '../common/styles/table-styles.css.js';
 
 export const styles = [
     tableHeaderBaseStyles,
     tableBodyBaseStyles,
     tableCellBaseStyles,
+    textWithTooltipStyles,
     css`
         :host {
             display: block;
@@ -15,6 +21,11 @@ export const styles = [
         .impact-summary {
             margin: 0 0 var(--spectrum-spacing-300);
             line-height: 1.5;
+        }
+
+        .impact-table sp-tag {
+            --mod-tag-border-color: transparent;
+            --mod-tag-background-color: var(--spectrum-gray-100);
         }
 
         .impact-summary strong {
@@ -48,7 +59,12 @@ export const styles = [
 
         .impact-table {
             --mod-table-header-background-color: var(--spectrum-gray-75);
+            --mod-tag-font-size: 14px;
             width: 100%;
+        }
+
+        .impact-row sp-table-cell {
+            font-size: 14px;
         }
 
         .impact-table sp-table-head-cell {
@@ -94,10 +110,6 @@ export const styles = [
         .impact-row-meta,
         .impact-row-via {
             color: var(--spectrum-gray-700);
-        }
-
-        .impact-row-via {
-            font-size: var(--spectrum-font-size-75, 12px);
         }
 
         .impact-warning {

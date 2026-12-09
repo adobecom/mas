@@ -752,6 +752,9 @@
                         expect(reset.getAttribute('aria-label')).to.equal('Reset to Default value: Parent Card Name');
                         expect(reset.hasAttribute('quiet')).to.be.true;
                         expect(reset.querySelector('sp-icon-undo')).to.exist;
+                        // Measure only once the button has rendered; under CI load it can still be 0x0 here.
+                        await customElements.whenDefined('sp-action-button');
+                        await reset.updateComplete;
                         const resetBox = reset.getBoundingClientRect();
                         expect(resetBox.width).to.be.closeTo(32, 0.5);
                         expect(resetBox.height).to.be.closeTo(32, 0.5);

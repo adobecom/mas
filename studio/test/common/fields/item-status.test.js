@@ -86,6 +86,7 @@ describe('item-status', () => {
             expect(button.hasAttribute('quiet')).to.be.true;
             expect(button.querySelector('sp-icon-undo')).to.exist;
             expect(button.getAttribute('aria-label')).to.equal('Reset to Default value: -');
+            await button.updateComplete;
             const box = button.getBoundingClientRect();
             expect(box.width).to.be.closeTo(32, 0.5);
             expect(box.height).to.be.closeTo(32, 0.5);

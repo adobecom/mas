@@ -132,7 +132,6 @@ class MasPlaceholderReferencesModal extends LitElement {
                               </ul>
                           `
                         : this.showNoUsageMsg()}
-                    }
                 </div>
             </sp-dialog-wrapper>
         `;

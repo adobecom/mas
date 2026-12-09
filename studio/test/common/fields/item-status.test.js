@@ -66,7 +66,9 @@ describe('item-status', () => {
             expect(value.scrollWidth).to.be.greaterThan(value.clientWidth);
             expect(indicator.querySelector('sp-icon-unlink')).to.exist;
             expect(indicator.textContent.replace(/\s+/g, ' ').trim()).to.equal(`Baseline: "${LONG_TEXT}"`);
-            expect(indicator.lastElementChild.textContent).to.equal('"');
+            const quote = value.nextElementSibling;
+            expect(quote.textContent).to.equal('"');
+            expect(quote.getBoundingClientRect().left - value.getBoundingClientRect().right).to.be.below(1);
             expect(value.getBoundingClientRect().right).to.be.at.most(indicator.getBoundingClientRect().right);
         });
 

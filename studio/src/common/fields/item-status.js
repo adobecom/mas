@@ -54,8 +54,10 @@ export function resetButton({ prefix, text, onReset, className = '' }) {
 export function inheritedValueLine({ prefix, text }) {
     return html`<div class="field-status-indicator field-status-indicator--inherited">
         <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-        <span class="field-status-label">${prefix}: "</span><span class="field-status-value" title=${text}>${text}</span
-        ><span class="field-status-label">"</span>
+        <span class="field-status-text"
+            ><span class="field-status-label">${prefix}: "</span><span class="field-status-value" title=${text}>${text}</span
+            ><span class="field-status-label">"</span></span
+        >
     </div>`;
 }
 

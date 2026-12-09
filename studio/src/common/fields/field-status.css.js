@@ -16,6 +16,12 @@ export const fieldStatusStyles = css`
         white-space: nowrap;
     }
 
+    /* No gap inside the quotes: the indicator's gap only separates the icon from the text. */
+    .field-status-text {
+        display: flex;
+        min-width: 0;
+    }
+
     .field-status-value {
         min-width: 0;
         overflow: hidden;

@@ -9,6 +9,8 @@ This action generate will:
   Action is autotriggered by Github daily (see ost-products.yaml in .github/workflows)
   Action has a simple api key security mechanism.
 
+If the generated product list is empty, the action returns HTTP 500 and leaves the existing `ostResult` cache and its expiration unchanged.
+
 Sample AOS query: https://aos.adobe.io/offers?api_key=wcms-commerce-ims-user-prod&country=US&merchant=ADOBE&service_providers=MERCHANDISING,PRODUCT_ARRANGEMENT_V2&locale=en_US&landscape=PUBLISHED&page_size=2&page=1
 
 # ost-products-read

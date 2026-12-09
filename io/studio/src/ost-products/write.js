@@ -141,6 +141,9 @@ async function main(params) {
         }
         const state = await stateLib.init();
         const combinedProducts = await getProducts(params);
+        if (Object.keys(combinedProducts).length === 0) {
+            throw new Error('OST product list is empty; existing cache was not updated.');
+        }
         const ostResult = {
             combinedProducts,
             dateTime: new Date().toString(),

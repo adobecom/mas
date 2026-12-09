@@ -11,7 +11,7 @@ export const fieldStatusStyles = css`
         color: var(--spectrum-accent-content-color-default, #3b63fb);
     }
 
-    .field-status-indicator {
+    .field-status-indicator--inherited {
         min-width: 0;
         white-space: nowrap;
     }

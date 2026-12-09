@@ -39,15 +39,15 @@ We will store all M@S content under `/content/dam/mas`, organized as follows:
     - Fragments never reference content across surfaces. The only shared content is the `acom` placeholders baseline (CONT-0002) and the global `promotions` and `offers` folders.
 2. **Locales.**
     - A locale folder is named `{lang}_{COUNTRY}` (e.g. `fr_FR`).
-    - Each surface declares its locales in `io/www/src/fragment/locales.js` (`DEFAULT_LOCALES`), the single source shared by Studio and `io/studio`. A **default locale** carries authored and translated content. Its **region locales** (e.g. `fr_BE`, `fr_LU` for `fr_FR`) only hold regional variations.
+    - Each surface declares its locales in `io/www/src/fragment/locales.js` (`DEFAULT_LOCALES`), the single source shared by Studio and `io/studio`. A **default locale** carries authored and translated content. Its **regions** (e.g. `BE`, `LU` for `fr_FR`) are the countries it serves: a request country outside them falls back to the locale's own country, and grouped variations target them by country tag. A country can be listed under several default locales (e.g. US under `en_US` and `en_GB` on express). Region locale folders (e.g. `fr_LU`) only hold legacy regional variations, deprecated in favour of grouped variations ([CONT-0006](./CONT-0006-select-one-fragment-variation.md)).
     - `en_US` is the source locale: content is authored there and translated into the other default locales.
 3. **Fragment paths.**
-    - A fragment is identified by `/content/dam/mas/{surface}/{locale}/{fragmentPath}`. `fragmentPath` is free (sub-folders allowed) but **identical across locales**: a translation or regional variation keeps the `fragmentPath` and only swaps the locale segment.
+    - A fragment is identified by `/content/dam/mas/{surface}/{locale}/{fragmentPath}`. `fragmentPath` is free (sub-folders allowed) but **identical across locales**: a translation or legacy regional variation keeps the `fragmentPath` and only swaps the locale segment.
     - The folder names `dictionary`, `promotions`, `masks`, `baselines`, `pzn`, `settings`, `offer-mapping` and `translations` are reserved for the uses above and must not be used as content folders.
 4. **Models.** Content fragment models live under `/conf/mas/settings/dam/cfm/models` and are versioned in `cfmodels/`. A folder holds the models documented for it (e.g. `dictionary` holds dictionary index and entries).
 5. **Delivery.**
     - A request asks for a fragment by `id` (or by `offer` + `template` + `surface`, CONT-0005), with a `locale` and optional `country`.
-    - The pipeline resolves the request `locale` to the surface's default locale (same language, else any locale of the language), reads the fragment at the same `fragmentPath` in that locale, and derives the region locale from `country`.
+    - The pipeline resolves the request `locale` to the surface's default locale (the locale's own entry first, then an entry of the same language listing its country, else any locale of the language), reads the fragment at the same `fragmentPath` in that locale, and derives the region locale from `country`.
     - Companion content (placeholders, settings, masks, promotions, baselines) is then read by path, using the conventions of the other content ADRs.
 
 ## Rationale
@@ -56,7 +56,7 @@ We will store all M@S content under `/content/dam/mas`, organized as follows:
 - **Surface first, then locale**: surfaces have different locale lists, permissions and settings. Grouping by surface keeps each consumer's content isolated.
 - **Same `fragmentPath` across locales**: translation, default-language fallback and regional variations need no mapping table, only a locale swap.
 - **One locale list in code**: Studio, `io/www` and translation stay consistent.
-- **Regions as variations rather than full copies**: a region inherits its default locale and only stores differences.
+- **Regions as variations rather than full copies**: a region inherits its default locale and only stores differences, as a grouped variation tagged with its country.
 
 ## Consequences
 

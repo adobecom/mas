@@ -434,7 +434,7 @@ describe('locales', function () {
     describe('Chinese locales (HK as region under zh_TW)', function () {
         const allSurfacesWithZh = ['acom', 'sandbox', 'nala', 'ccd', 'express', 'adobe-home', 'commerce'];
         const surfacesWithHKRegion = ['acom', 'sandbox', 'nala', 'ccd', 'adobe-home'];
-        const surfacesWithoutHKRegion = ['express', 'commerce'];
+        const surfacesWithoutHKRegion = ['commerce'];
 
         it('should not have zh_HK as a standalone default locale', function () {
             for (const surface of allSurfacesWithZh) {
@@ -522,7 +522,7 @@ describe('locales', function () {
         });
 
         it('should keep zh_HK resolving to zh_CN on express and commerce', function () {
-            for (const surface of surfacesWithoutHKRegion) {
+            for (const surface of ['express', 'commerce']) {
                 expect(getDefaultLocaleCode(surface, 'zh_HK'), surface).to.equal('zh_CN');
             }
         });
@@ -671,19 +671,30 @@ describe('locales', function () {
         });
         it('accepts the Express supported markets per base locale (MWPW-217702)', () => {
             const markets = {
-                en_US: ['AU', 'BO', 'CY', 'DO', 'DZ', 'HR', 'LK', 'MO', 'MT', 'PA', 'PY', 'SV', 'TM', 'TT', 'UY', 'VE'],
+                en_US: ['AU', 'BO', 'CY', 'DO', 'DZ', 'GB', 'HR', 'LK', 'MO', 'MT', 'PA', 'PY', 'SV', 'TM', 'TT', 'UY', 'VE'],
+                en_GB: ['US'],
                 en_IN: ['US'],
                 de_DE: ['US'],
                 ja_JP: ['US'],
                 es_ES: ['US'],
                 pt_BR: ['US'],
                 sv_SE: ['FI'],
+                zh_TW: ['HK', 'US'],
+                zh_CN: ['HK', 'TW', 'US'],
             };
             for (const [locale, countries] of Object.entries(markets)) {
                 for (const country of countries) {
                     expect(restrictCountryToLocaleMarket('express', locale, country), `${locale} ${country}`).to.equal(country);
                 }
             }
+        });
+
+        it('prefers the locale own Express entry over another entry listing its country (MWPW-217702)', () => {
+            for (const locale of ['en_US', 'en_GB', 'zh_CN', 'zh_TW']) {
+                expect(getDefaultLocaleCode('express', locale), locale).to.equal(locale);
+            }
+            expect(getDefaultLocaleCode('express', 'en_MX')).to.equal('en_US');
+            expect(restrictCountryToLocaleMarket('express', 'en_GB', 'AU')).to.equal('GB');
         });
 
         it('keeps PT for express pt_BR and still restricts other countries (MWPW-214992)', () => {

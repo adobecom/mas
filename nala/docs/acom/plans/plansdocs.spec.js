@@ -16,7 +16,7 @@ export const features = [
             price: PRICE_PATTERN.US.mo,
             cta: 'Buy now',
             ctaOsi: 'yIcVsmjmQCHKQ-TvUJxH3-kop4ifvwoMBBzVg3qfaTg',
-            iconUrl: '',
+            iconUrl: 'https://www.adobe.com/cc-shared/assets/img/product-icons/svg/acrobat-pro.svg',
             seeAllPlansText: 'See all plans & pricing details',
             stockCheckboxLabel: 'Add a 30-day free trial of Adobe Stock.*',
         },

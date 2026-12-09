@@ -117,10 +117,9 @@ describe('MasPlaceholdersItem - onDelete / onPublish (reference guard)', () => {
             await proto.onDelete.call(ctx, EVENT);
 
             expect(showStub.calledOnce).to.be.true;
-            const [key, references, allowProceed, mode] = showStub.firstCall.args;
+            const [key, references, mode] = showStub.firstCall.args;
             expect(key).to.equal('my-key');
             expect(references).to.have.length(1);
-            expect(allowProceed).to.be.false;
             expect(mode).to.equal('remove');
             expect(ctx.repository.deleteFragment.called).to.be.false;
             expect(ctx.updatePending.lastCall.args).to.deep.equal([false]);

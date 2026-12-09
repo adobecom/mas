@@ -23,6 +23,6 @@ export async function confirmPlaceholderReferences({ aem, key, mode, excludePath
 
     references.sort((a, b) => a.model.id.localeCompare(b.model.id));
     const { MasPlaceholderReferencesModal } = await import('./mas-placeholder-references-modal.js');
-    const result = await MasPlaceholderReferencesModal.show(key, references, false, mode);
+    const result = await MasPlaceholderReferencesModal.show(key, references, mode);
     return result.confirmed;
 }

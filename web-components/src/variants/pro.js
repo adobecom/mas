@@ -850,8 +850,7 @@ export class Pro extends VariantLayout {
                           class="add-on"
                           ?data-addon-grey=${this.addonBackground === 'grey'}
                           ?data-addon-transparent=${this.addonBackground ===
-                              'transparent' &&
-                          !['wide', 'edu'].includes(this.card.size)}
+                          'transparent'}
                       >
                           <slot name="addon"></slot>
                       </div>`

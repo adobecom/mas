@@ -312,41 +312,46 @@ describe('pro add-on transparent style', () => {
     let card;
     afterEach(() => card?.remove());
 
-    it('removes all container padding, border and sparkle without removing the 20px control or focus outline', async () => {
-        card = await renderCard(
-            '<merch-addon slot="addon" background="transparent"><p>Add AI</p></merch-addon>',
-        );
-        const addOn = card.shadowRoot.querySelector('.add-on');
-        expect(addOn.hasAttribute('data-addon-transparent')).to.be.true;
-        const style = getComputedStyle(addOn);
-        expect(style.borderTopWidth).to.equal('0px');
-        expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
-        for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
-            expect(style[`padding${side}`]).to.equal('0px');
-        }
-        expect(getComputedStyle(addOn, '::after').display).to.equal('none');
-        const addon = card.querySelector('merch-addon');
-        await addon.updateComplete;
-        const checkbox = addon.shadowRoot.querySelector('#custom-checkbox');
-        expect(getComputedStyle(checkbox).width).to.equal('20px');
-        expect(getComputedStyle(checkbox).height).to.equal('20px');
-        expect(getComputedStyle(checkbox).backgroundImage).to.contain('svg');
-        await sendKeys({ press: 'Tab' });
-        checkbox.focus();
-        expect(addon.shadowRoot.activeElement).to.equal(checkbox);
-        expect(getComputedStyle(checkbox).outlineStyle).to.equal('solid');
-        expect(getComputedStyle(checkbox).outlineWidth).to.equal('2px');
-        expect(getComputedStyle(checkbox).outlineOffset).to.equal('2px');
-        await sendKeys({ press: 'Space' });
-        await addon.updateComplete;
-        expect(addon.checked).to.be.true;
-        expect(checkbox.getAttribute('aria-checked')).to.equal('true');
-    });
-
-    for (const size of ['wide', 'edu']) {
-        it(`keeps the Default frame for Transparent on ${size} cards`, async () => {
+    for (const size of ['', 'wide', 'edu']) {
+        it(`removes padding, border and sparkle while keeping the control and focus outline on ${size || 'default'} cards`, async () => {
             card = await renderCard(
                 '<merch-addon slot="addon" background="transparent"><p>Add AI</p></merch-addon>',
+                { size },
+            );
+            const addOn = card.shadowRoot.querySelector('.add-on');
+            expect(addOn.hasAttribute('data-addon-transparent')).to.be.true;
+            const style = getComputedStyle(addOn);
+            expect(style.borderTopWidth).to.equal('0px');
+            expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+            for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+                expect(style[`padding${side}`]).to.equal('0px');
+            }
+            expect(getComputedStyle(addOn, '::after').display).to.equal('none');
+            const addon = card.querySelector('merch-addon');
+            await addon.updateComplete;
+            const checkbox = addon.shadowRoot.querySelector('#custom-checkbox');
+            expect(getComputedStyle(checkbox).width).to.equal('20px');
+            expect(getComputedStyle(checkbox).height).to.equal('20px');
+            expect(getComputedStyle(checkbox).backgroundImage).to.contain(
+                'svg',
+            );
+            await sendKeys({ press: 'Tab' });
+            checkbox.focus();
+            expect(addon.shadowRoot.activeElement).to.equal(checkbox);
+            expect(getComputedStyle(checkbox).outlineStyle).to.equal('solid');
+            expect(getComputedStyle(checkbox).outlineWidth).to.equal('2px');
+            expect(getComputedStyle(checkbox).outlineOffset).to.equal('2px');
+            await sendKeys({ press: 'Space' });
+            await addon.updateComplete;
+            expect(addon.checked).to.be.true;
+            expect(checkbox.getAttribute('aria-checked')).to.equal('true');
+        });
+    }
+
+    for (const size of ['', 'wide', 'edu']) {
+        it(`keeps the Default frame without the background token on ${size || 'default'} cards`, async () => {
+            card = await renderCard(
+                '<merch-addon slot="addon"><p>Add AI</p></merch-addon>',
                 { size },
             );
             const addOn = card.shadowRoot.querySelector('.add-on');
@@ -358,17 +363,6 @@ describe('pro add-on transparent style', () => {
             );
         });
     }
-
-    it('does not flag transparent without the background token', async () => {
-        card = await renderCard(
-            '<merch-addon slot="addon"><p>Add AI</p></merch-addon>',
-        );
-        expect(
-            card.shadowRoot
-                .querySelector('.add-on')
-                .hasAttribute('data-addon-transparent'),
-        ).to.be.false;
-    });
 });
 
 describe('pro badge', () => {

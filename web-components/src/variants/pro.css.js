@@ -174,8 +174,7 @@ merch-card[variant="pro"] merch-addon[slot="addon"][background="grey"] {
     --merch-addon-checkbox-checked-color: #000;
 }
 
-merch-card[variant="pro"]:not([size='wide']):not([size='edu'])
-    merch-addon[slot="addon"][background="transparent"] {
+merch-card[variant="pro"] merch-addon[slot="addon"][background="transparent"] {
     --merch-addon-checkbox-focus-outline: 2px solid var(--merch-color-focus-ring);
     --merch-addon-checkbox-focus-outline-offset: 2px;
 }

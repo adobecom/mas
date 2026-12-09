@@ -353,7 +353,7 @@ export function toRelativeAssetUrl(
  * @returns {string} redirected URL
  */
 export function redirectDexterToMiloDam(url) {
-    return url.replace(
+    return url?.replace(
         'adobe.com/content/dam/shared/images/product-icons/svg/',
         'adobe.com/cc-shared/assets/img/product-icons/svg/',
     );

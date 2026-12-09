@@ -11,6 +11,42 @@ export const fieldStatusStyles = css`
         color: var(--spectrum-accent-content-color-default, #3b63fb);
     }
 
+    .field-status-indicator {
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    .field-status-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .field-status-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .field-status-row > :first-child {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .field-status-reset {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        --mod-actionbutton-min-width: 32px;
+        --mod-actionbutton-height: 32px;
+    }
+
+    .field-status-icon {
+        width: 16px;
+        height: 16px;
+    }
+
     .field-status-indicator--error {
         color: var(--spectrum-red-800, #d31510);
     }

@@ -451,7 +451,7 @@
                         expect(editor.getFieldState('mnemonicIcon')).to.equal('overridden');
                         expect(editor.mnemonics).to.have.length(0);
 
-                        expect(editor.querySelector('#mnemonics .field-status-restore-link')).to.be.null;
+                        expect(editor.querySelector('#mnemonics .field-status-reset')).to.be.null;
                         const resetAll = editor.querySelector('.editor-section[data-section="Card header"] .section-reset-all');
                         expect(resetAll).to.exist;
                         resetAll.click();
@@ -625,16 +625,10 @@
                             'overridden',
                         );
 
-                        editor.querySelector('sp-field-group#badge .field-status-indicator .field-status-restore-link').click();
-                        editor
-                            .querySelector('sp-field-group#badgeColor .field-status-indicator .field-status-restore-link')
-                            .click();
-                        editor
-                            .querySelector('sp-field-group#badgeBorderColor .field-status-indicator .field-status-restore-link')
-                            .click();
-                        editor
-                            .querySelector('sp-field-group#border-color .field-status-indicator .field-status-restore-link')
-                            .click();
+                        editor.querySelector('sp-field-group#badge .field-status-reset').click();
+                        editor.querySelector('sp-field-group#badgeColor .field-status-reset').click();
+                        editor.querySelector('sp-field-group#badgeBorderColor .field-status-reset').click();
+                        editor.querySelector('sp-field-group#border-color .field-status-reset').click();
 
                         await editor.updateComplete;
 
@@ -705,36 +699,120 @@
                         },
                     ];
 
-                    restoreTests.forEach(
-                        ({ name, field, selector, restore = '.field-status-indicator .field-status-restore-link', value }) => {
-                            it(`restoring ${name} activates save button`, async () => {
-                                await setupTestEnvironment({ [field]: value }, field);
-                                expect(editor.getFieldState(field)).to.equal('overridden');
-                                expect(saveNavItem.disabled).to.be.true;
+                    restoreTests.forEach(({ name, field, selector, restore = '.field-status-reset', value }) => {
+                        it(`restoring ${name} activates save button`, async () => {
+                            await setupTestEnvironment({ [field]: value }, field);
+                            expect(editor.getFieldState(field)).to.equal('overridden');
+                            expect(saveNavItem.disabled).to.be.true;
 
-                                const indicator = editor.querySelector(`${selector} ${restore}`);
-                                indicator.click();
-                                await editor.updateComplete;
-                                await sideNav.updateComplete;
+                            const indicator = editor.querySelector(`${selector} ${restore}`);
+                            indicator.click();
+                            await editor.updateComplete;
+                            await sideNav.updateComplete;
 
-                                expect(Store.editor.hasChanges).to.be.true;
-                                expect(saveNavItem.disabled).to.be.false;
-                            });
-                        },
-                    );
+                            expect(Store.editor.hasChanges).to.be.true;
+                            expect(saveNavItem.disabled).to.be.false;
+                        });
+                    });
 
                     it('tags field restore activates save', async () => {
                         await setupTestEnvironment({ tags: [{ id: 'mas:product/illustrator', title: 'Illustrator' }] }, 'tags');
                         editor.fragment.newTags = ['mas:product/illustrator'];
                         await editor.updateComplete;
 
-                        const indicator = editor.querySelector('#tags .field-status-indicator .field-status-restore-link');
+                        const indicator = editor.querySelector('#tags .field-status-reset');
                         indicator.click();
                         await editor.updateComplete;
                         await sideNav.updateComplete;
 
                         expect(Store.editor.hasChanges).to.be.true;
                         expect(saveNavItem.disabled).to.be.false;
+                    });
+
+                    const statusLine = (root) =>
+                        root.querySelector('.field-status-indicator').textContent.replace(/\s+/g, ' ').trim();
+
+                    it('shows the default value under an overridden field of a variation, with its own reset button', async () => {
+                        await setupTestEnvironment(
+                            {
+                                cardName: ['Overridden Name'],
+                                description: ['<p>Overridden Description</p>'],
+                                size: ['super-wide'],
+                            },
+                            'default-value-line',
+                        );
+                        expect(editor.effectiveIsVariation).to.be.true;
+                        expect(statusLine(editor.querySelector('#cardName'))).to.equal('Default: "Parent Card Name"');
+                        expect(statusLine(editor.querySelector('#description'))).to.equal('Default: "Parent Description"');
+                        expect(statusLine(editor.querySelector('#size'))).to.equal('Default: "wide"');
+                        expect(editor.querySelector('#cardName .field-status-indicator sp-icon-unlink')).to.exist;
+
+                        const group = editor.querySelector('#cardName');
+                        const reset = group.querySelector('sp-action-button.field-status-reset');
+                        expect(reset.getAttribute('aria-label')).to.equal('Reset to Default value: Parent Card Name');
+                        expect(reset.hasAttribute('quiet')).to.be.true;
+                        expect(reset.querySelector('sp-icon-undo')).to.exist;
+                        const resetBox = reset.getBoundingClientRect();
+                        expect(resetBox.width).to.be.closeTo(32, 0.5);
+                        expect(resetBox.height).to.be.closeTo(32, 0.5);
+                        const fieldBox = group.querySelector('sp-textfield').getBoundingClientRect();
+                        expect(resetBox.left - fieldBox.right).to.be.closeTo(8, 0.5);
+
+                        const textfield = group.querySelector('sp-textfield');
+                        expect(
+                            getComputedStyle(textfield).getPropertyValue('--mod-textfield-background-color').trim(),
+                        ).to.equal('#f7f8ff');
+                    });
+
+                    it('resets only the field whose reset button was clicked', async () => {
+                        await setupTestEnvironment(
+                            { cardName: ['Overridden Name'], description: ['<p>Overridden Description</p>'] },
+                            'reset-one-field',
+                        );
+                        expect(editor.getFieldState('cardName')).to.equal('overridden');
+                        expect(editor.getFieldState('description')).to.equal('overridden');
+                        editor.querySelector('#cardName .field-status-reset').click();
+                        await editor.updateComplete;
+                        expect(editor.getFieldState('cardName')).to.not.equal('overridden');
+                        expect(editor.getFieldState('description')).to.equal('overridden');
+                        expect(editor.querySelector('#cardName .field-status-reset')).to.be.null;
+                        expect(editor.querySelector('#description .field-status-reset')).to.exist;
+                    });
+
+                    it('shows the file name of the inherited icon under an overridden visual', async () => {
+                        await setupTestEnvironment(
+                            { mnemonicIcon: ['/test/mocks/img/own.svg'], mnemonicAlt: ['Own Alt'] },
+                            'icon-file-name',
+                        );
+                        expect(editor.mnemonics[0].fieldState).to.equal('overridden');
+                        expect(editor.mnemonics[0].inheritedText).to.equal('creative-cloud.svg');
+                        const multifield = editor.querySelector('mas-multifield#mnemonics');
+                        await multifield.updateComplete;
+                        await waitFor(() => multifield.shadowRoot.querySelector('mas-mnemonic-field'));
+                        const field = multifield.shadowRoot.querySelector('mas-mnemonic-field');
+                        await waitFor(() => field.shadowRoot?.querySelector('.field-status-indicator'));
+                        expect(statusLine(field.shadowRoot)).to.equal('Default: "creative-cloud.svg"');
+                    });
+
+                    it('shows no "Click to restore" or "From baseline" text anywhere in the editor', async () => {
+                        await setupTestEnvironment(
+                            {
+                                cardName: ['Overridden Name'],
+                                subtitle: ['Own subtitle'],
+                                mnemonicIcon: ['/test/mocks/img/own.svg'],
+                                mnemonicAlt: ['Own Alt'],
+                            },
+                            'no-legacy-text',
+                        );
+                        const texts = [];
+                        const collect = (root) => {
+                            texts.push(root.textContent);
+                            for (const el of root.querySelectorAll('*')) if (el.shadowRoot) collect(el.shadowRoot);
+                        };
+                        collect(editor);
+                        const all = texts.join(' ');
+                        expect(all).to.not.include('Click to restore');
+                        expect(all).to.not.include('From baseline');
                     });
 
                     it('restores overridden footer rows from the section only, not from each row', async () => {
@@ -750,9 +828,9 @@
                         expect(editor.getFieldState('footerRows')).to.equal('overridden');
                         expect(rows.length).to.equal(1);
                         expect(rows[0].getAttribute('data-field-state')).to.equal('overridden');
-                        expect(rows[0].shadowRoot.querySelectorAll('.field-status-restore-link').length).to.equal(0);
+                        expect(rows[0].shadowRoot.querySelectorAll('.field-status-reset').length).to.equal(0);
 
-                        editor.querySelector('#footerRows > .field-status-indicator .field-status-restore-link').click();
+                        editor.querySelector('#footerRows > .field-status-row > .field-status-reset').click();
                         await editor.updateComplete;
                         expect(editor.getFieldState('footerRows')).to.equal('inherited');
                     });
@@ -3638,7 +3716,7 @@
                                 expect(editor.getFormWithInheritance().subtitle.values).to.deep.equal(['Baseline subtitle']);
                                 expect(editor.getFieldState('subtitle')).to.equal('inherited');
                                 expect(editor.isFieldOverridden('subtitle')).to.be.false;
-                                expect(indicatorText(editor, 'subtitle')).to.equal('From baseline');
+                                expect(indicatorText(editor, 'subtitle')).to.equal('');
                             });
 
                             it('offers to restore the baseline value of an overridden or cleared field', () => {
@@ -3651,13 +3729,55 @@
                                 expect(editor.isFieldOverridden('subtitle')).to.be.true;
                                 expect(editor.isFieldOverridden('promoText')).to.be.true;
                                 expect(editor.getFormWithInheritance().promoText.values).to.deep.equal(['']);
-                                expect(indicatorText(editor, 'subtitle')).to.include('Click to restore');
+                                expect(indicatorText(editor, 'subtitle')).to.include('Baseline: "Baseline subtitle"');
                             });
 
                             it('has no parent for fields the baselines do not provide', () => {
                                 const editor = makeBaselineCard([{ name: 'callout', values: ['<p>Own callout</p>'] }]);
                                 expect(editor.getFieldState('callout')).to.equal('no-parent');
                                 expect(indicatorText(editor, 'callout')).to.equal('');
+                            });
+
+                            it('shows the baseline value under an overridden field, and a reset restores only that field', () => {
+                                const editor = makeBaselineCard([
+                                    { name: 'cardTitle', values: ['Own title'] },
+                                    { name: 'subtitle', values: ['Own subtitle'] },
+                                ]);
+                                editor.baselinesController.parent = new Fragment({
+                                    fields: [
+                                        { name: 'cardTitle', values: ['<p>Base <b>title</b></p>'] },
+                                        { name: 'subtitle', values: ['Baseline subtitle'] },
+                                    ],
+                                });
+                                const container = document.createElement('div');
+                                render(
+                                    editor.renderFieldStatusIndicator(
+                                        'cardTitle',
+                                        html`<sp-textfield id="own"></sp-textfield>`,
+                                    ),
+                                    container,
+                                );
+                                expect(container.querySelector('#own')).to.exist;
+                                expect(container.querySelector('.field-status-indicator sp-icon-unlink')).to.exist;
+                                expect(
+                                    container.querySelector('.field-status-indicator').textContent.replace(/\s+/g, ' ').trim(),
+                                ).to.equal('Baseline: "Base title"');
+                                const reset = container.querySelector('sp-action-button.field-status-reset');
+                                expect(reset.getAttribute('aria-label')).to.equal('Reset to Baseline value: Base title');
+                                reset.click();
+                                expect(editor.fragment.getField('cardTitle')).to.be.undefined;
+                                expect(editor.getFieldState('cardTitle')).to.equal('inherited');
+                                expect(editor.getFieldState('subtitle')).to.equal('overridden');
+                                expect(editor.fragment.getFieldValue('subtitle', 0)).to.equal('Own subtitle');
+                            });
+
+                            it('shows the default value under an overridden field of a variation', () => {
+                                const editor = makeBaselineVariation([
+                                    ENABLE_BASELINES,
+                                    { name: 'cardTitle', values: ['<p>Parent Title</p>'] },
+                                ]);
+                                editor.fragment.updateField('cardTitle', ['Own title'], editor.inheritanceParent);
+                                expect(indicatorText(editor, 'cardTitle')).to.equal('Default: "Parent Title"');
                             });
 
                             const makeBaselineVariation = (defaultFields) => {
@@ -3690,7 +3810,7 @@
                                 ]);
                                 editor.fragment.updateField('cardTitle', [''], editor.inheritanceParent);
                                 expect(editor.getFieldState('cardTitle')).to.equal('overridden');
-                                expect(indicatorText(editor, 'cardTitle')).to.include('Click to restore');
+                                expect(indicatorText(editor, 'cardTitle')).to.include('Default: "Default title"');
                                 expect(indicatorText(editor, 'cardTitle')).to.include('This field is required.');
                                 expect(editor.emptyRequiredFields).to.deep.equal(['Title']);
                             });
@@ -3712,7 +3832,7 @@
                                 });
                                 editor.fragment.updateField('cardTitle', [''], editor.inheritanceParent);
                                 expect(editor.getFieldState('cardTitle')).to.equal('overridden');
-                                expect(indicatorText(editor, 'cardTitle')).to.include('Click to restore');
+                                expect(indicatorText(editor, 'cardTitle')).to.include('Baseline: "Baseline title"');
                                 expect(indicatorText(editor, 'cardTitle')).to.include('This field is required.');
                             });
 
@@ -3725,11 +3845,11 @@
                                 editor.baselinesController.parent = new Fragment({
                                     fields: [{ name: 'cardTitle', values: ['Baseline title'] }],
                                 });
-                                expect(indicatorText(editor, 'cardTitle')).to.equal('From baseline');
+                                expect(indicatorText(editor, 'cardTitle')).to.equal('');
                                 expect(editor.fragment.updateField('cardTitle', [''], editor.inheritanceParent)).to.be.true;
                                 expect(editor.fragment.hasChanges).to.be.true;
                                 expect(editor.emptyRequiredFields).to.deep.equal(['Title']);
-                                expect(indicatorText(editor, 'cardTitle')).to.include('Click to restore');
+                                expect(indicatorText(editor, 'cardTitle')).to.include('Baseline: "Baseline title"');
                                 expect(indicatorText(editor, 'cardTitle')).to.include('This field is required.');
                             });
 
@@ -3763,7 +3883,7 @@
                                     ],
                                 });
                                 expect(editor.emptyRequiredFields).to.deep.equal(['CTAs']);
-                                expect(indicatorText(editor, 'ctas')).to.include('Click to restore');
+                                expect(indicatorText(editor, 'ctas')).to.include('Baseline: "Baseline CTA"');
                                 expect(indicatorText(editor, 'ctas')).to.include('This field is required.');
                             });
 
@@ -3949,7 +4069,7 @@
                                     expect(
                                         editor.getComponentState('whatsIncluded', parseWhatsIncludedDivider, 'divider'),
                                     ).to.equal('inherited');
-                                    expect(dividerIndicator(editor)).to.equal('From baseline');
+                                    expect(dividerIndicator(editor)).to.equal('');
                                 });
 
                                 it('does not mark a "default" divider color as overridden when the baseline has none', () => {
@@ -3974,7 +4094,7 @@
                                     const editor = withBaseline(makeBaselineCard([]), [
                                         { name: 'whatsIncluded', values: [whatsIncluded('default')] },
                                     ]);
-                                    expect(dividerIndicator(editor)).to.equal('From baseline');
+                                    expect(dividerIndicator(editor)).to.equal('');
                                 });
 
                                 it('marks a divider color that differs from the baseline as overridden', () => {
@@ -3984,7 +4104,7 @@
                                         ]),
                                         [{ name: 'whatsIncluded', values: [whatsIncluded('spectrum-gray-300')] }],
                                     );
-                                    expect(dividerIndicator(editor)).to.include('Click to restore');
+                                    expect(dividerIndicator(editor)).to.include('Baseline: "');
                                 });
 
                                 it('hides the divider restore link when the card cleared its What is included markup', () => {
@@ -4007,7 +4127,7 @@
                                         ]),
                                         [{ name: 'whatsIncluded', values: [whatsIncluded('spectrum-gray-300')] }],
                                     );
-                                    expect(dividerIndicator(editor)).to.include('Click to restore');
+                                    expect(dividerIndicator(editor)).to.include('Baseline: "');
                                 });
 
                                 it('does not mark What is included as overridden when the locale default explicitly emptied it', () => {
@@ -4060,7 +4180,7 @@
                                     expect(editor.isAddonBgOverridden()).to.be.false;
                                     expect(
                                         templateText(editor.renderAddonBgFieldStatusIndicator()).textContent.trim(),
-                                    ).to.equal('From baseline');
+                                    ).to.equal('');
                                 });
 
                                 it('restores the baseline addon background of an overridden addon', () => {
@@ -4070,7 +4190,7 @@
                                     );
                                     expect(editor.isAddonBgOverridden()).to.be.true;
                                     templateText(editor.renderAddonBgFieldStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
+                                        .querySelector('.field-status-reset')
                                         .click();
                                     expect(editor.getEffectiveFieldValue('addon')).to.equal(
                                         '<merch-addon background="#dadada">addon1</merch-addon>',
@@ -4091,7 +4211,7 @@
                                     );
                                     Object.defineProperty(editor, 'globalSettingsDefaults', { value: { addon: '{{addon1}}' } });
                                     templateText(editor.renderAddonBgFieldStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
+                                        .querySelector('.field-status-reset')
                                         .click();
                                     expect(editor.fragment.getFieldValue('addon', 0)).to.equal('{{addon1}}');
                                     expect(editor.getEffectiveSettingValue('addon')).to.equal('{{addon1}}');
@@ -4138,10 +4258,10 @@
                                     editor.resetSettingToDefault('addon', true);
                                     expect(addonLabel()).to.equal('');
                                     templateText(editor.renderAddonBgFieldStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
+                                        .querySelector('.field-status-reset')
                                         .click();
                                     expect(editor.hasExplicitSettingOverride('addon')).to.be.false;
-                                    expect(addonLabel()).to.equal('From baseline');
+                                    expect(addonLabel()).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4151,7 +4271,7 @@
                                     ]);
                                     expect(
                                         templateText(editor.renderBackgroundStatusIndicator('desktop')).textContent.trim(),
-                                    ).to.equal('From baseline');
+                                    ).to.equal('');
                                     expect(
                                         templateText(editor.renderBackgroundStatusIndicator('mobile')).textContent.trim(),
                                     ).to.equal('');
@@ -4173,7 +4293,7 @@
                                         [{ name: 'backgrounds', values: [backgrounds(BASELINE_DESKTOP)] }],
                                     );
                                     const link = templateText(editor.renderBackgroundStatusIndicator('desktop')).querySelector(
-                                        '.field-status-restore-link',
+                                        '.field-status-reset',
                                     );
                                     link.click();
                                     await delay(0);
@@ -4190,7 +4310,7 @@
                                     );
                                     expect(
                                         templateText(editor.renderBackgroundStatusIndicator('desktop')).textContent,
-                                    ).to.include('Click to restore');
+                                    ).to.include('Baseline: "');
                                 });
                             });
 
@@ -4212,7 +4332,7 @@
                                         { name: 'showPlanType', values: ['true'] },
                                     ]);
                                     expect(editor.isSettingOverridden('showPlanType')).to.be.false;
-                                    expect(indicator(editor, 'showPlanType').textContent.trim()).to.equal('From baseline');
+                                    expect(indicator(editor, 'showPlanType').textContent.trim()).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4225,9 +4345,10 @@
                                     const button = indicator(editor, 'showPlanType').querySelector(
                                         '.setting-override-indicator',
                                     );
-                                    expect(button.getAttribute('title')).to.equal(
-                                        'Overridden. Click to restore baseline value',
-                                    );
+                                    expect(button.getAttribute('aria-label')).to.equal('Reset to Baseline value: On');
+                                    expect(
+                                        indicator(editor, 'showPlanType').querySelector('.field-status-indicator').textContent,
+                                    ).to.include('Baseline: "On"');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4238,7 +4359,7 @@
                                     editor.fragmentStore.updateField('showPlanType', ['false']);
                                     editor.fragmentStore.updateField('showPlanType', ['true']);
                                     expect(editor.hasExplicitSettingOverride('showPlanType')).to.be.false;
-                                    expect(indicator(editor, 'showPlanType').textContent.trim()).to.equal('From baseline');
+                                    expect(indicator(editor, 'showPlanType').textContent.trim()).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4250,7 +4371,7 @@
                                     expect(editor.isSettingOverridden('showPlanType')).to.be.true;
                                     editor.fragmentStore.updateField('showPlanType', ['true']);
                                     expect(editor.hasExplicitSettingOverride('showPlanType')).to.be.false;
-                                    expect(indicator(editor, 'showPlanType').textContent.trim()).to.equal('From baseline');
+                                    expect(indicator(editor, 'showPlanType').textContent.trim()).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4260,7 +4381,7 @@
                                         [{ name: 'showSecureLabel', type: 'boolean', values: [true] }],
                                     );
                                     expect(editor.isSettingOverridden('showSecureLabel')).to.be.false;
-                                    expect(indicator(editor, 'showSecureLabel').textContent.trim()).to.equal('From baseline');
+                                    expect(indicator(editor, 'showSecureLabel').textContent.trim()).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4279,7 +4400,7 @@
                                     const editor = withBaselineSettings(makeBaselineCard([]), [
                                         { name: 'addon', values: ['addon1'] },
                                     ]);
-                                    expect(indicator(editor, 'addon').textContent.trim()).to.equal('From baseline');
+                                    expect(indicator(editor, 'addon').textContent.trim()).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4409,9 +4530,7 @@
                                         const toggle = await switchQuantitySelect(editor, false);
                                         expect(editor.isSettingFromBaseline('quantitySelect')).to.be.true;
                                         expect(toggle.checked).to.be.false;
-                                        expect(indicator(editor, 'quantitySelect').textContent.trim()).to.equal(
-                                            'From baseline',
-                                        );
+                                        expect(indicator(editor, 'quantitySelect').textContent.trim()).to.equal('');
                                         unmount(editor);
                                     });
                                 });
@@ -4435,7 +4554,7 @@
                                             'showSecureLabel',
                                             'quantitySelect',
                                         ]) {
-                                            expect(indicator(editor, fieldName).textContent.trim()).to.equal('From baseline');
+                                            expect(indicator(editor, fieldName).textContent.trim()).to.equal('');
                                         }
                                         expect(editor.baselineSettingValue('showPlanType')).to.equal(true);
                                         editor.fragmentStore.previewStore.dispose();
@@ -4454,18 +4573,14 @@
                                         const button = indicator(editor, 'showPlanType').querySelector(
                                             '.setting-override-indicator',
                                         );
-                                        expect(button.getAttribute('title')).to.equal(
-                                            'Overridden. Click to restore baseline value',
-                                        );
+                                        expect(button.getAttribute('aria-label')).to.equal('Reset to Baseline value: On');
                                         editor.fragmentStore.previewStore.dispose();
                                     });
 
                                     it('compares with the global setting regardless of the value the card sets', () => {
                                         const editor = withGlobalSettings([{ name: 'showSecureLabel', values: ['true'] }]);
                                         expect(editor.isSettingOverridden('showSecureLabel')).to.be.false;
-                                        expect(indicator(editor, 'showSecureLabel').textContent.trim()).to.equal(
-                                            'From baseline',
-                                        );
+                                        expect(indicator(editor, 'showSecureLabel').textContent.trim()).to.equal('');
                                         editor.fragmentStore.previewStore.dispose();
                                     });
 
@@ -4513,7 +4628,7 @@
                                     expect(itemStates(editor)).to.deep.equal(['baseline']);
                                     expect(
                                         templateContainer(editor.renderWhatsIncludedLabelStatusIndicator()).textContent.trim(),
-                                    ).to.equal('From baseline');
+                                    ).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4568,12 +4683,12 @@
                                         editor.fragmentStore.previewStore.dispose();
                                     };
 
-                                    it('shows From baseline under each inherited feature and logo row', async () => {
+                                    it('shows no note under each inherited feature and logo row', async () => {
                                         const editor = await mountPlans('wi-rows-baseline', {
                                             values: [LOGO],
                                             bullets: [BULLET],
                                         });
-                                        expect(rowNotes(editor)).to.deep.equal(['From baseline', 'From baseline']);
+                                        expect(rowNotes(editor)).to.deep.equal(['', '']);
                                         unmount(editor);
                                     });
 
@@ -4583,8 +4698,8 @@
                                             { values: [], bullets: [BULLET] },
                                             { values: [], bullets: [OWN_BULLET] },
                                         );
-                                        expect(rowNotes(editor)).to.deep.equal(['Overridden. Overridden. Click to restore.']);
-                                        editor.querySelector('#whatsIncluded .feature-rows .field-status-restore-link').click();
+                                        expect(rowNotes(editor)).to.deep.equal(['Baseline: "sp-icon-checkmark"']);
+                                        editor.querySelector('#whatsIncluded .feature-rows .field-status-reset').click();
                                         await delay(0);
                                         await editor.updateComplete;
                                         expect(editor.whatsIncludedPopup?.open).to.not.be.true;
@@ -4599,13 +4714,10 @@
                                             { values: [LOGO], bullets: [BULLET] },
                                             { values: [OWN_LOGO], bullets: [BULLET] },
                                         );
-                                        expect(rowNotes(editor)).to.deep.equal([
-                                            'From baseline',
-                                            'Overridden. Overridden. Click to restore.',
-                                        ]);
+                                        expect(rowNotes(editor)).to.deep.equal(['', 'Baseline: "logo.svg"']);
                                         editor
                                             .querySelectorAll('#whatsIncluded .feature-row-item')[1]
-                                            .querySelector('.field-status-restore-link')
+                                            .querySelector('.field-status-reset')
                                             .click();
                                         await delay(0);
                                         expect(editor.whatsIncluded.values).to.deep.equal([LOGO]);
@@ -4619,7 +4731,7 @@
                                     ownWhatsIncluded(editor, 'Own label', [BULLET]);
                                     expect(editor.getWhatsIncludedLabelState()).to.equal('overridden');
                                     templateContainer(editor.renderWhatsIncludedLabelStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
+                                        .querySelector('.field-status-reset')
                                         .click();
                                     await delay(0);
                                     expect(editor.fragment.getField('whatsIncluded')).to.be.undefined;
@@ -4752,7 +4864,7 @@
                                     it('inherits the divider color again when the label restore makes it match the baseline', async () => {
                                         const editor = clearedCard('Included', []);
                                         templateContainer(editor.renderWhatsIncludedLabelStatusIndicator())
-                                            .querySelector('.field-status-restore-link')
+                                            .querySelector('.field-status-reset')
                                             .click();
                                         await delay(0);
                                         expect(editor.fragment.getField('whatsIncluded')).to.be.undefined;
@@ -4962,7 +5074,7 @@
                                     await multifield.updateComplete;
                                     const ownField = multifield.shadowRoot.querySelectorAll('mas-mnemonic-field')[1];
                                     await ownField.updateComplete;
-                                    ownField.shadowRoot.querySelector('.field-status-restore-link').click();
+                                    ownField.shadowRoot.querySelector('.field-status-reset').click();
                                     await editor.updateComplete;
                                     expect(editor.fragment.getFieldValues('mnemonicIcon')).to.deep.equal([]);
                                     editor.remove();

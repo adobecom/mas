@@ -4,6 +4,7 @@ import sinon from 'sinon';
 import '../../src/placeholders/mas-placeholders-item.js';
 import { MasPlaceholderReferencesModal } from '../../src/placeholders/mas-placeholder-references-modal.js';
 import { STATUS_PUBLISHED } from '../../src/constants.js';
+import Events from '../../src/events.js';
 
 /**
  * Tests for MasPlaceholdersItem#onDelete and #onPublish
@@ -15,6 +16,8 @@ import { STATUS_PUBLISHED } from '../../src/constants.js';
  *   imports and cannot be stubbed with sinon. The reference guard is therefore driven through its
  *   public seam: `MasPlaceholderReferencesModal.show` (static) is stubbed to simulate the user's
  *   choice, and `repository.aem` is a fake that returns "no references".
+ * - Publish never runs the reference guard; its test provides a fake `<mas-repository>` element,
+ *   which is where `publishPlaceholder` looks up the repository.
  */
 
 const PLACEHOLDER_PATH = '/content/dam/mas/sandbox/en_US/dictionary/index/my-key';
@@ -98,6 +101,31 @@ describe('MasPlaceholdersItem - onDelete / onPublish (reference guard)', () => {
             expect(ctx.updatePending.lastCall.args).to.deep.equal([false]);
         });
 
+        it('blocks removal in remove mode without Proceed when references exist', async () => {
+            const card = {
+                path: '/content/dam/mas/sandbox/en_US/cards/a',
+                fields: [{ values: ['{{my-key}}'] }],
+                model: { id: 'card-model' },
+            };
+            const search = sinon.stub().callsFake(async () =>
+                (async function* () {
+                    yield [card];
+                })(),
+            );
+            const ctx = createContext({ aem: { sites: { cf: { fragments: { search } } } } });
+
+            await proto.onDelete.call(ctx, EVENT);
+
+            expect(showStub.calledOnce).to.be.true;
+            const [key, references, allowProceed, mode] = showStub.firstCall.args;
+            expect(key).to.equal('my-key');
+            expect(references).to.have.length(1);
+            expect(allowProceed).to.be.false;
+            expect(mode).to.equal('remove');
+            expect(ctx.repository.deleteFragment.called).to.be.false;
+            expect(ctx.updatePending.lastCall.args).to.deep.equal([false]);
+        });
+
         it('does not leave the item stuck in the pending state on any non-confirming path', async () => {
             const ctx = createContext();
             showStub.resolves({ confirmed: false });
@@ -121,28 +149,32 @@ describe('MasPlaceholdersItem - onDelete / onPublish (reference guard)', () => {
             expect(fetchStub.called).to.be.false;
         });
 
-        it('does not publish when the user cancels the modal', async () => {
-            const ctx = createContext({ status: 'DRAFT' });
-            showStub.resolves({ confirmed: false });
+        it('publishes a draft without searching for references or opening the modal', async () => {
+            // The real connectedCallback throws without a bucket/baseUrl and loads folders from AEM.
+            sinon.stub(customElements.get('mas-repository').prototype, 'loadFolders');
+            const repository = document.createElement('mas-repository');
+            repository.setAttribute('base-url', 'http://localhost');
+            repository.publishFragment = sinon.stub().resolves(false);
+            document.body.append(repository);
+            const search = sinon.stub().rejects(new Error('reference search must not run on publish'));
+            const ctx = createContext({ status: 'DRAFT', aem: { sites: { cf: { fragments: { search } } } } });
+            const toastSpy = sinon.stub();
+            Events.toast.subscribe(toastSpy);
 
-            const result = await proto.onPublish.call(ctx, EVENT);
+            try {
+                await proto.onPublish.call(ctx, EVENT);
+            } finally {
+                Events.toast.unsubscribe(toastSpy);
+                repository.remove();
+            }
 
-            expect(result).to.be.undefined;
-            expect(fetchStub.called).to.be.false;
-        });
-
-        it('does not publish when the reference check fails', async () => {
-            const failingAem = new Proxy(
-                {},
-                {
-                    get: (_target, prop) => (prop === 'then' ? undefined : sinon.stub().rejects(new Error('boom'))),
-                },
-            );
-            const ctx = createContext({ status: 'DRAFT', aem: failingAem });
-
-            await proto.onPublish.call(ctx, EVENT);
-
-            expect(fetchStub.called).to.be.false;
+            const messages = toastSpy.getCalls().map((call) => call.args[0].content);
+            expect(messages).to.include('Publishing placeholder...');
+            expect(messages).to.not.include('Searching for references ...');
+            expect(repository.publishFragment.calledOnce).to.be.true;
+            expect(search.called).to.be.false;
+            expect(showStub.called).to.be.false;
+            expect(ctx.toggleDropdown.calledOnce).to.be.true;
         });
     });
 });

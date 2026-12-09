@@ -77,7 +77,7 @@ import {
     VARIATIONS_CONCURRENCY_LIMIT,
 } from './common/utils/item-loading.js';
 import generateFragmentStore from './reactivity/source-fragment-store.js';
-import { hasLegacyVariantAlias, isVariantMatch } from './editors/variant-picker.js';
+import { isVariantMatch } from './editors/variant-picker.js';
 import { applyCorrectorToFragment } from './utils/corrector-helper.js';
 import {
     classifyVariationByPath,
@@ -753,7 +753,7 @@ export class MasRepository extends LitElement {
         // exactly what AEM returned) and only narrows in the multi-word case.
         const userQuery = !isUUID(query) && query ? query : '';
         let clientQuery = '';
-        if (variants.length === 1 && !hasLegacyVariantAlias(variants[0])) {
+        if (variants.length === 1) {
             localSearch.query = variants[0];
             clientQuery = userQuery;
         } else if (userQuery) {

@@ -177,32 +177,14 @@ export const VARIANTS = [
     },
 ];
 
-// TODO(MWPW-200587): remove after content migration
-/** Stored variant aliases accepted while existing fragments are migrated. */
-export const LEGACY_VARIANTS = new Map([['bizpro', VARIANT_NAMES.PRO]]);
+/** All variant values that Studio can display. */
+export const RECOGNIZED_VARIANT_NAMES = new Set(VARIANTS.map((variant) => variant.value));
 
-/** All variant values that Studio can display, including stored aliases. */
-export const RECOGNIZED_VARIANT_NAMES = new Set([...VARIANTS.map((variant) => variant.value), ...LEGACY_VARIANTS.keys()]);
+/** Returns the authorable variant name. */
+export const normalizeVariantName = (variant) => variant;
 
-/** Resolves a stored variant alias to its authorable variant name. */
-export const normalizeVariantName = (variant) => LEGACY_VARIANTS.get(variant) ?? variant;
-
-/** Returns whether an authorable variant has stored aliases. */
-export const hasLegacyVariantAlias = (variant) =>
-    [...LEGACY_VARIANTS.values()].some((authorableVariant) => authorableVariant === normalizeVariantName(variant));
-
-// TODO(MWPW-200587): remove after content migration
-/** Rewrites a stored variant alias before a fragment is saved. */
-export const migrateLegacyVariant = (fragmentStore) => {
-    const variant = fragmentStore.get()?.getFieldValue('variant');
-    const normalizedVariant = normalizeVariantName(variant);
-    if (variant === normalizedVariant) return;
-    fragmentStore.updateField('variant', [normalizedVariant]);
-};
-
-/** Returns whether a stored variant matches any selected authorable variant. */
-export const isVariantMatch = (variants, variant) =>
-    variants.some((selectedVariant) => normalizeVariantName(selectedVariant) === normalizeVariantName(variant));
+/** Returns whether a stored variant matches any selected variant. */
+export const isVariantMatch = (variants, variant) => variants.includes(variant);
 
 /** Flat tree-picker-compatible list of allowed variants, optionally filtered by surface. */
 export const getVariantTreeData = (surface) =>

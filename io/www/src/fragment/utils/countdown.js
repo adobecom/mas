@@ -7,8 +7,8 @@ export const COUNTDOWN_LINK_TEXT = 'countdown-timer';
 /** Whether link text, ignoring case and extra spaces, is the countdown marker. */
 export const isCountdownLinkText = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase() === COUNTDOWN_LINK_TEXT;
 
-/** Variants that can carry a countdown: Pro (and its bizpro alias) and every Plans variant. */
-export const supportsCountdown = (variant) => ['pro', 'bizpro'].includes(variant) || !!variant?.startsWith('plans');
+/** Variants that can carry a countdown: Pro and every Plans variant. */
+export const supportsCountdown = (variant) => variant === 'pro' || !!variant?.startsWith('plans');
 
 export const COUNTDOWN_UNITS = ['day', 'hour', 'minute'];
 

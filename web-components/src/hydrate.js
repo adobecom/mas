@@ -1239,7 +1239,6 @@ export async function hydrate(fragment, merchCard) {
     }
 
     const { id, fields, settings = {}, priceLiterals, placeholders } = fragment;
-    if (fields.variant === 'bizpro') fields.variant = 'pro'; // TODO(MWPW-200587): remove after content migration
     const { variant } = fields;
     if (!variant)
         throw new Error(`hydrate: no template found in payload ${id}`);

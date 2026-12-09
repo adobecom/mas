@@ -380,7 +380,7 @@ const PLACEHOLDER_TEMPLATES = {
 
 const supportsWhatsIncludedToggle = (variant) => variant === 'pro';
 
-const supportsLicenseLabel = (variant) => ['pro', 'bizpro'].includes(variant);
+const supportsLicenseLabel = (variant) => variant === 'pro';
 
 const addPlaceholders = (target, templates) => {
     target.placeholders = { ...target.placeholders, ...templates };

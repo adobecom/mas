@@ -31,15 +31,4 @@ describe('MasRecentlyUpdated', () => {
                 tags: [],
             }),
         );
-
-    it('keeps stored bizpro fragments visible', async () => {
-        Store.fragments.recentlyUpdated.data.value = [makeStore('legacy-pro', 'bizpro'), makeStore('unknown', 'unknown')];
-
-        const el = await fixture(html`<mas-recently-updated></mas-recently-updated>`);
-        await el.updateComplete;
-
-        const fragments = el.querySelectorAll('mas-fragment');
-        expect(fragments).to.have.lengthOf(1);
-        expect(fragments[0].fragmentStore.get().id).to.equal('legacy-pro');
-    });
 });

@@ -13,8 +13,8 @@ describe('countdown rules', () => {
         expect(isCountdownLinkText('countdown timer')).to.be.false;
     });
 
-    it('supports Pro, bizpro and Plans variants only', () => {
-        for (const variant of ['pro', 'bizpro', 'plans', 'plans-students']) expect(supportsCountdown(variant)).to.be.true;
+    it('supports Pro and Plans variants only', () => {
+        for (const variant of ['pro', 'plans', 'plans-students']) expect(supportsCountdown(variant)).to.be.true;
         for (const variant of ['mini', undefined]) expect(supportsCountdown(variant)).to.be.false;
     });
 

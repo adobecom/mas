@@ -20,7 +20,7 @@ import router from './router.js';
 import './references/mas-related-artifacts.js';
 import './references/mas-related-pages.js';
 import { canFetchFragmentUsage } from './references/usage-repository.js';
-import { migrateLegacyVariant, normalizeVariantName, VARIANTS } from './editors/variant-picker.js';
+import { normalizeVariantName, VARIANTS } from './editors/variant-picker.js';
 import { isGeoTag, getPromoVariationPersonalizationTagLabels } from './editors/variation-utils.js';
 import {
     extractLocaleFromPath,
@@ -1840,9 +1840,6 @@ export default class MasFragmentEditor extends LitElement {
                 return;
             }
             if (this.#rejectEmptyRequiredFields()) return;
-            if (this.fragment?.model?.path === CARD_MODEL_PATH) {
-                migrateLegacyVariant(this.fragmentStore);
-            }
             if (dirtyCardFragmentStores.length) showToast('Saving fragment...');
             for (const cardFragmentStore of dirtyCardFragmentStores) {
                 const savedCard = await promotionsRepository.savePromotionFragment(this.repository, cardFragmentStore, {

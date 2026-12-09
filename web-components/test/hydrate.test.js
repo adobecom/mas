@@ -89,10 +89,6 @@ describe('normalizeVariant', () => {
         expect(normalizeVariant('pro')).to.equal('plans');
     });
 
-    it('still normalizes legacy bizpro to plans', () => {
-        expect(normalizeVariant('bizpro')).to.equal('plans');
-    });
-
     it('leaves unrelated variants untouched', () => {
         expect(normalizeVariant('catalog')).to.equal('catalog');
         expect(normalizeVariant('')).to.equal('');
@@ -1306,26 +1302,6 @@ describe('hydrate', () => {
         expect(await product()).to.equal('Acrobat Pro');
         await hydrate(fragment('Creative Cloud Pro'), litCard);
         expect(await product()).to.equal('Creative Cloud Pro');
-        litCard.remove();
-    });
-
-    it('hydrates a legacy bizpro fragment as pro', async () => {
-        const litCard = document.createElement('merch-card');
-        document.body.appendChild(litCard);
-        await customElements.whenDefined('merch-card');
-
-        const fragment = {
-            id: 'legacy-bizpro',
-            fields: {
-                variant: 'bizpro',
-                cardTitle: 'Creative Cloud Pro',
-                prices: '<p><span is="inline-price" data-template="price" data-wcs-osi="main"></span></p>',
-                ctas: '<a class="accent" data-wcs-osi="main">Buy</a>',
-            },
-        };
-        await hydrate(fragment, litCard);
-        expect(litCard.variant).to.equal('pro');
-        expect(litCard.getAttribute('variant')).to.equal('pro');
         litCard.remove();
     });
 

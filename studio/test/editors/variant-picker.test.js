@@ -6,10 +6,7 @@ import '../../src/editors/variant-picker.js';
 import {
     getVariantTreeData,
     getSurfacesVariantNames,
-    hasLegacyVariantAlias,
     isVariantMatch,
-    LEGACY_VARIANTS,
-    migrateLegacyVariant,
     normalizeVariantName,
     RECOGNIZED_VARIANT_NAMES,
     VARIANTS,
@@ -122,34 +119,17 @@ describe('VariantPicker', () => {
             expect(plans).to.exist;
         });
 
-        it('should include Pro without exposing the legacy alias for authoring', () => {
+        it('should include Pro', () => {
             expect(VARIANTS.find((variant) => variant.value === VARIANT_NAMES.PRO)?.label).to.equal('Pro');
-            expect(VARIANTS.some((variant) => variant.value === 'bizpro')).to.equal(false);
         });
     });
 
-    describe('legacy variants', () => {
-        it('recognizes and normalizes stored bizpro fragments', () => {
-            expect(LEGACY_VARIANTS.get('bizpro')).to.equal(VARIANT_NAMES.PRO);
-            expect(RECOGNIZED_VARIANT_NAMES.has('bizpro')).to.equal(true);
-            expect(normalizeVariantName('bizpro')).to.equal(VARIANT_NAMES.PRO);
-            expect(hasLegacyVariantAlias(VARIANT_NAMES.PRO)).to.equal(true);
-            expect(isVariantMatch([VARIANT_NAMES.PRO], 'bizpro')).to.equal(true);
-        });
-
-        it('migrates a stored bizpro value before save', () => {
-            const fragment = { getFieldValue: () => 'bizpro' };
-            const fragmentStore = {
-                get: () => fragment,
-                updateField: (fieldName, values) => {
-                    fragment.getFieldValue = () => values[0];
-                    expect(fieldName).to.equal('variant');
-                },
-            };
-
-            migrateLegacyVariant(fragmentStore);
-
-            expect(fragment.getFieldValue('variant')).to.equal(VARIANT_NAMES.PRO);
+    describe('variant matching', () => {
+        it('recognizes and matches the pro variant', () => {
+            expect(RECOGNIZED_VARIANT_NAMES.has(VARIANT_NAMES.PRO)).to.equal(true);
+            expect(normalizeVariantName(VARIANT_NAMES.PRO)).to.equal(VARIANT_NAMES.PRO);
+            expect(isVariantMatch([VARIANT_NAMES.PRO], VARIANT_NAMES.PRO)).to.equal(true);
+            expect(isVariantMatch([VARIANT_NAMES.PRO], 'plans')).to.equal(false);
         });
     });
 
@@ -169,7 +149,6 @@ describe('VariantPicker', () => {
             expect(names).to.include('marquee');
             expect(names).to.include('faq');
             expect(names).to.include('banner-blade');
-            expect(names).to.not.include('bizpro');
             expect(names).to.not.include('plans');
             expect(names).to.not.include('catalog');
             expect(names).to.not.include('ccd-slice');

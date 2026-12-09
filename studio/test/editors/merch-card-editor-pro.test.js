@@ -51,13 +51,6 @@ describe('merch-card-editor whats-included variant routing', () => {
         expect(editor.whatsIncluded.label).to.equal('');
     });
 
-    it('opens a stored bizpro fragment with pro-gated behavior', () => {
-        const editor = makeEditor('bizpro', SECTIONS);
-
-        expect(editor.getEffectiveFieldValue('variant')).to.equal(VARIANT_NAMES.PRO);
-        expect(editor.whatsIncluded.bullets).to.have.lengthOf(1);
-    });
-
     it('ignores section markup for the shared (plans) path', () => {
         // The standard parser looks for <merch-whats-included>; given section
         // markup it finds none, so the model is empty — proving pro

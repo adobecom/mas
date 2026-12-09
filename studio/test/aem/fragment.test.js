@@ -638,10 +638,6 @@ describe('Fragment', () => {
                 expect(isTemplateRequiredField(undefined, 'cardTitle')).to.be.false;
             });
 
-            it('resolves legacy variant names to their template', () => {
-                expect(isTemplateRequiredField('bizpro', 'cardTitle')).to.be.true;
-            });
-
             it('requires the fields the product template has', () => {
                 expect(isTemplateRequiredField('product', 'cardTitle')).to.be.true;
                 expect(isTemplateRequiredField('product', 'prices')).to.be.true;

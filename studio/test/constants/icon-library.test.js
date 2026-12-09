@@ -16,10 +16,6 @@ describe('icon-library', () => {
             expect(getSpectrumVersion(VARIANT_NAMES.PRO)).to.equal('spectrum');
         });
 
-        it('should return "spectrum" for stored bizpro fragments', () => {
-            expect(getSpectrumVersion('bizpro')).to.equal('spectrum');
-        });
-
         it('should return "spectrum" for plans-students variant', () => {
             expect(getSpectrumVersion(VARIANT_NAMES.PLANS_STUDENTS)).to.equal('spectrum');
         });

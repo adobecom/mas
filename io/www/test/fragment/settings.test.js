@@ -776,7 +776,6 @@ describe('settings', () => {
             const copy = 'Fin dans <day>{n} jour|{n} jours</day>';
             for (const body of [
                 { fields: { variant: 'pro' } },
-                { fields: { variant: 'bizpro' } },
                 { fields: { variant: 'plans-students' } },
                 { model: { id: COLLECTION_MODEL_ID }, fields: {} },
             ]) {
@@ -821,7 +820,6 @@ describe('settings', () => {
             const ref = (variant) => ({ type: 'content-fragment', value: { fields: { variant } } });
             for (const body of [
                 { fields: { variant: 'pro' } },
-                { fields: { variant: 'bizpro' } },
                 {
                     model: { id: COLLECTION_MODEL_ID },
                     fields: {},

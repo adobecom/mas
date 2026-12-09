@@ -223,7 +223,6 @@ export function getService() {
  */
 export function normalizeVariant(variant) {
     if (!variant) return variant;
-    if (variant === 'bizpro') variant = 'pro'; // TODO(MWPW-200587): remove after content migration
     if (variant === 'pro') return 'plans';
     if (variant.startsWith('plans')) return 'plans';
     return variant;

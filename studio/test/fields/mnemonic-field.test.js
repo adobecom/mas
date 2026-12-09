@@ -33,15 +33,14 @@ describe('Mnemonic field', () => {
         expect(el.shadowRoot.querySelector('.add-button-wrapper--quiet')).to.exist;
     });
 
-    it('shows that a visual comes from the baseline', async () => {
+    it('shows no note for a visual inherited from the baseline', async () => {
         const el = await fixture(
             html`<mas-mnemonic-field icon="baseline.svg" data-field-state="baseline"></mas-mnemonic-field>`,
             {
                 parentNode: spTheme(),
             },
         );
-        const note = el.shadowRoot.querySelector('.field-status-indicator--baseline');
-        expect(note.textContent.trim()).to.equal('From baseline');
+        expect(el.shadowRoot.querySelector('.field-status-indicator')).to.be.null;
     });
 
     it('does not show a baseline note for other visuals', async () => {
@@ -51,14 +50,22 @@ describe('Mnemonic field', () => {
         expect(el.shadowRoot.querySelector('.field-status-indicator--baseline')).to.be.null;
     });
 
-    it('offers to restore an overridden visual', async () => {
-        const el = await fixture(html`<mas-mnemonic-field icon="own.svg" data-field-state="overridden"></mas-mnemonic-field>`, {
-            parentNode: spTheme(),
-        });
-        const link = el.shadowRoot.querySelector('.field-status-restore-link');
-        expect(link.textContent).to.include('Click to restore');
+    it('offers to restore an overridden visual, showing the inherited value', async () => {
+        const el = await fixture(
+            html`<mas-mnemonic-field
+                icon="own.svg"
+                data-field-state="overridden"
+                inheritedPrefix="Default"
+                inheritedText="parent.svg"
+            ></mas-mnemonic-field>`,
+            { parentNode: spTheme() },
+        );
+        const indicator = el.shadowRoot.querySelector('.field-status-indicator');
+        expect(indicator.textContent.replace(/\s+/g, ' ').trim()).to.equal('Default: "parent.svg"');
+        const button = el.shadowRoot.querySelector('sp-action-button.field-status-reset');
+        expect(button.getAttribute('aria-label')).to.equal('Reset to Default value: parent.svg');
         const restore = oneEvent(el, 'restore-field');
-        link.click();
+        button.click();
         const event = await restore;
         expect(event.composed).to.be.true;
     });

@@ -6,7 +6,14 @@ import '../fields/icon-picker-field.js';
 import '../fields/whats-included-modal.js';
 import { ADOBE_PRODUCTS } from '../constants/adobe-products.js';
 import { ICON_LIBRARY, renderSpIcon } from '../constants/icon-library.js';
-import { BASELINE_FIELD_STATE, itemStatusIndicator } from '../common/fields/item-status.js';
+import {
+    BASELINE_FIELD_STATE,
+    inheritedText,
+    inheritedValueLine,
+    itemStatusIndicator,
+    overrideStatus,
+    resetButton,
+} from '../common/fields/item-status.js';
 import '../aem/aem-tag-picker-field.js';
 import '../promotions/mas-promo-variation-geos.js';
 import { isPromoVariationPath } from '../promotions/promotion-model.js';
@@ -214,7 +221,7 @@ const UNVALIDATED_REQUIRED_FIELDS_MESSAGES = {
     [BASELINE_STATUS.PENDING]: 'Looking for a baseline to validate the required fields. Try again in a moment.',
     [BASELINE_STATUS.ERROR]: 'Baselines could not be looked up to validate the required fields. Reload the page and try again.',
 };
-const SILENT_BASELINE_FIELDS = new Set(['cardName']);
+const QUANTITY_FIELDS = ['title', 'min', 'step', 'defaultValue'];
 /** Only Plans-page collections read the card `name`, so the Deep linking name is shown on these templates only. */
 const PLANS_TEMPLATES = new Set([
     VARIANT_NAMES.PLANS,
@@ -317,6 +324,12 @@ const restoreParentItem = (items, parentItems, index) => {
     if (parentItem) restored[index] = parentItem;
     else restored.splice(index, 1);
     return { items: restored, parentItem };
+};
+
+/** Plain text of the parent item an overridden item goes back to: its icon file name, else its alt text. */
+const parentItemText = (items, parentItems, index) => {
+    const { parentItem } = restoreParentItem(items, parentItems, index);
+    return inheritedText(parentItem?.icon || parentItem?.alt);
 };
 
 function isEditorPriceElement(element) {
@@ -697,29 +710,25 @@ class MerchCardEditor extends LitElement {
         return ownTags === parentTags ? 'same-as-parent' : 'overridden';
     }
 
-    #renderOverrideIndicatorLink(resetCallback) {
-        return html`
-            <div class="field-status-indicator">
-                <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-                <span class="field-status-label">Overridden.</span>
-                <a
-                    href="#"
-                    class="field-status-restore-link"
-                    @click=${(event) => {
-                        event.preventDefault();
-                        resetCallback();
-                    }}
-                    ><span class="field-status-restore-link-prefix" aria-hidden="true">Overridden. </span>
-                    <span class="field-status-restore-link-text">Click to restore.</span></a
-                >
-            </div>
-        `;
+    get #inheritedPrefix() {
+        return this.effectiveIsVariation ? 'Default' : 'Baseline';
     }
 
-    renderTagsStatusIndicator() {
-        if (!this.effectiveIsVariation) return nothing;
-        if (this.getTagsFieldState() !== 'overridden') return nothing;
-        return this.#renderOverrideIndicatorLink(() => this.resetTagsToParent());
+    /** Plain text of the value an overridden field goes back to, from the baselines or the locale default fragment. */
+    #inheritedFieldText(fieldName) {
+        const values = this.inheritanceParent?.getFieldValues(fieldName) ?? [];
+        const texts = values.map((value) => inheritedText(fieldName === 'image' ? extractImageUrl(value) : value));
+        return texts.filter((text) => text !== '-').join(', ') || '-';
+    }
+
+    #overrideStatus(text, onReset, field = nothing) {
+        return overrideStatus({ prefix: this.#inheritedPrefix, text, onReset, field });
+    }
+
+    renderTagsStatusIndicator(field = nothing) {
+        if (!this.effectiveIsVariation) return field;
+        if (this.getTagsFieldState() !== 'overridden') return field;
+        return this.#overrideStatus(inheritedText(this.localeDefaultFragment?.tags), () => this.resetTagsToParent(), field);
     }
 
     async resetTagsToParent() {
@@ -761,12 +770,6 @@ class MerchCardEditor extends LitElement {
         return success;
     }
 
-    get fromBaselineIndicator() {
-        return html`<div class="field-status-indicator field-status-indicator--baseline">
-            <span class="field-status-label">From baseline</span>
-        </div>`;
-    }
-
     #isRequiredFieldMissing(fieldName) {
         return (
             !this.isBaseline &&
@@ -800,17 +803,14 @@ class MerchCardEditor extends LitElement {
             .map(([, label]) => label);
     }
 
-    #fieldStateIndicator(fieldName) {
-        const state = this.getFieldState(fieldName);
-        if (state === 'overridden') return this.#renderOverrideIndicatorLink(() => this.resetFieldToParent(fieldName));
-        if (state !== 'inherited' || SILENT_BASELINE_FIELDS.has(fieldName) || !this.isInheritedFromBaseline(fieldName)) {
-            return nothing;
-        }
-        return this.fromBaselineIndicator;
+    #fieldStateIndicator(fieldName, field) {
+        if (this.getFieldState(fieldName) !== 'overridden') return field;
+        return this.#overrideStatus(this.#inheritedFieldText(fieldName), () => this.resetFieldToParent(fieldName), field);
     }
 
-    renderFieldStatusIndicator(fieldName) {
-        return html`${this.#fieldStateIndicator(fieldName)}
+    /** The field with its inherited value and reset button when overridden; a missing required value is flagged under it. */
+    renderFieldStatusIndicator(fieldName, field = nothing) {
+        return html`${this.#fieldStateIndicator(fieldName, field)}
         ${this.isRequiredFieldEmpty(fieldName)
             ? html`<sp-help-text variant="negative">${REQUIRED_FIELD_MESSAGE}</sp-help-text>`
             : nothing}`;
@@ -871,13 +871,14 @@ class MerchCardEditor extends LitElement {
         );
     }
 
-    renderAddonBgFieldStatusIndicator() {
+    renderAddonBgFieldStatusIndicator(field) {
         return this.renderComponentStatusIndicator(
             ADDON,
             parseAddonBackground,
             'background',
             () => this.#restoreAddonBackground(),
             this.globalSettingsDefaults[ADDON],
+            field,
         );
     }
 
@@ -999,7 +1000,7 @@ class MerchCardEditor extends LitElement {
     renderSectionStatusIndicator(fieldNames) {
         if (!this.effectiveIsVariation) return nothing;
         if (!this.isSectionOverridden(fieldNames)) return nothing;
-        return this.#renderOverrideIndicatorLink(() => this.resetSectionToParent(fieldNames));
+        return this.#overrideStatus('-', () => this.resetSectionToParent(fieldNames));
     }
 
     getSettingsContextFragment() {
@@ -1159,12 +1160,6 @@ class MerchCardEditor extends LitElement {
         this.#handleFragmentUpdate(event);
     };
 
-    get settingFromBaselineIndicator() {
-        return html`<span class="field-status-indicator field-status-indicator--baseline setting-baseline-indicator">
-            <span class="field-status-label">From baseline</span>
-        </span>`;
-    }
-
     get isAnySettingOverridden() {
         return MerchCardEditor.SETTINGS_FIELDS.some((fieldName) => this.isSettingOverridden(fieldName));
     }
@@ -1283,29 +1278,29 @@ class MerchCardEditor extends LitElement {
         return !!this.fragment?.getFieldValue(QUANTITY_MODEL, 0);
     }
 
+    /** Plain text of the value a setting goes back to (the quantity selector as On/Off, its fields by their own value). */
+    #settingInheritedText(fieldName) {
+        if (fieldName === QUANTITY_MODEL) return inheritedText(Boolean(this.#quantityParentHtml));
+        if (QUANTITY_FIELDS.includes(fieldName))
+            return inheritedText(parseQuantitySelectValue(this.#quantityParentHtml)[fieldName]);
+        const parentValue = this.#settingParentValue(fieldName);
+        return inheritedText(fieldName === ADDON ? this.#addonText(parentValue) : parentValue);
+    }
+
     restoreSettingsToDefault(clickHandler, fieldName) {
-        const label = this.inheritsSettingsFromBaseline
-            ? 'Overridden. Click to restore baseline value'
-            : 'Restore setting to default';
-        return html`
-            <sp-action-button
-                slot="indicator"
-                class="setting-override-indicator"
-                quiet
-                title="${label}"
-                aria-label="${label}"
-                @click=${() => clickHandler(fieldName)}
-            >
-                <sp-icon-unlink slot="icon"></sp-icon-unlink>
-            </sp-action-button>
-        `;
+        const status = { prefix: this.#inheritedPrefix, text: this.#settingInheritedText(fieldName) };
+        return html`${resetButton({
+            ...status,
+            className: 'setting-override-indicator',
+            onReset: () => clickHandler(fieldName),
+        })}
+        ${inheritedValueLine(status)}`;
     }
 
     renderQuantitySelectOverrideIndicator() {
         if (this.isQuantitySelectVariationOverridden()) {
             return this.restoreSettingsToDefault(this.resetSettingToDefault, QUANTITY_MODEL);
         }
-        if (this.isSettingFromBaseline(QUANTITY_MODEL)) return this.settingFromBaselineIndicator;
         return nothing;
     }
 
@@ -1345,7 +1340,6 @@ class MerchCardEditor extends LitElement {
         const overridden =
             (fieldName !== ADDON || this.isAddonSettingVisuallyOverridden()) && this.isSettingVisuallyOverridden(fieldName);
         if (overridden) return this.restoreSettingsToDefault(this.resetSettingToDefault, fieldName);
-        if (this.isSettingFromBaseline(fieldName)) return this.settingFromBaselineIndicator;
         return nothing;
     }
 
@@ -1705,12 +1699,15 @@ class MerchCardEditor extends LitElement {
 
     /** The divider color lives on the `<merch-whats-included>` markup, so it can't be set or restored without it.
      *  Unlike other components, an empty divider is the "Default" picker option, so it still counts as from baseline. */
-    renderWhatsIncludedDividerStatusIndicator() {
-        if (!this.whatsIncludedElement) return nothing;
+    renderWhatsIncludedDividerStatusIndicator(field = nothing) {
+        if (!this.whatsIncludedElement) return field;
         const state = this.getComponentState(WHAT_IS_INCLUDED, parseWhatsIncludedDivider, 'divider');
-        if (state === 'overridden') return this.#renderOverrideIndicatorLink(() => this.#restoreWhatsIncludedDivider());
-        if (!this.#isWhatsIncludedFromBaseline(state)) return nothing;
-        return this.fromBaselineIndicator;
+        if (state !== 'overridden') return field;
+        return this.#overrideStatus(
+            inheritedText(this.#parentWhatsIncludedDivider),
+            () => this.#restoreWhatsIncludedDivider(),
+            field,
+        );
     }
 
     /** Like breakpoints: from baseline only while the card stores no copy of What's included, so baseline edits reach it. */
@@ -1859,10 +1856,16 @@ class MerchCardEditor extends LitElement {
         const inheritedState = this.isInheritedFromBaseline(WHAT_IS_INCLUDED) ? BASELINE_FIELD_STATE : 'inherited';
         const withStates = (items, parentItems) => {
             const { matches } = matchParentItems(items, parentItems);
-            return items.map((item, index) => ({
-                ...item,
-                fieldState: matches[index] < 0 ? 'overridden' : inheritedState,
-            }));
+            return items.map((item, index) =>
+                matches[index] < 0
+                    ? {
+                          ...item,
+                          fieldState: 'overridden',
+                          inheritedText: parentItemText(items, parentItems, index),
+                          inheritedPrefix: this.#inheritedPrefix,
+                      }
+                    : { ...item, fieldState: inheritedState },
+            );
         };
         return {
             ...own,
@@ -1886,14 +1889,14 @@ class MerchCardEditor extends LitElement {
         return !this.#isProWhatsIncluded || this.whatsIncluded.bullets.length > 0;
     }
 
-    renderWhatsIncludedLabelStatusIndicator() {
-        if (this.#isWhatsIncludedLabelRestorable) {
-            return this.#renderOverrideIndicatorLink(() =>
-                this.#restoreWhatsIncludedPart({ label: this.parentWhatsIncluded.label }),
-            );
-        }
-        if (!this.whatsIncluded.label || !this.isInheritedFromBaseline(WHAT_IS_INCLUDED)) return nothing;
-        return this.fromBaselineIndicator;
+    renderWhatsIncludedLabelStatusIndicator(field = nothing) {
+        if (!this.#isWhatsIncludedLabelRestorable) return field;
+        const parentLabel = this.parentWhatsIncluded.label;
+        return this.#overrideStatus(
+            inheritedText(parentLabel),
+            () => this.#restoreWhatsIncludedPart({ label: parentLabel }),
+            field,
+        );
     }
 
     #toMnemonics(valuesOf) {
@@ -1921,7 +1924,13 @@ class MerchCardEditor extends LitElement {
         const { matches } = matchParentItems(mnemonics, parentMnemonics);
         return mnemonics.map((mnemonic, index) => {
             if (!mnemonic.icon) return mnemonic;
-            return { ...mnemonic, fieldState: matches[index] < 0 ? 'overridden' : inheritedState };
+            if (matches[index] >= 0) return { ...mnemonic, fieldState: inheritedState };
+            return {
+                ...mnemonic,
+                fieldState: 'overridden',
+                inheritedText: parentItemText(mnemonics, parentMnemonics, index),
+                inheritedPrefix: this.#inheritedPrefix,
+            };
         });
     }
 
@@ -2172,23 +2181,25 @@ class MerchCardEditor extends LitElement {
                 <sp-field-label for="shortDescription">
                     ${this.currentVariantMapping?.shortDescription?.editorLabel ?? 'Pricing subtext'}
                 </sp-field-label>
-                <rte-field
-                    id="shortDescription"
-                    ?styling=${!isFaq}
-                    link
-                    upt-link
-                    list
-                    ?mnemonic=${!isFaq}
-                    ?icon=${!isFaq}
-                    .formatMarks=${isFaq ? FAQ_ANSWER_FORMAT_MARKS : undefined}
-                    data-field="shortDescription"
-                    data-field-state="${this.getFieldState('shortDescription')}"
-                    .osi=${form.osi.values[0]}
-                    .value=${form.shortDescription?.values[0] || ''}
-                    default-link-style="secondary-link"
-                    @change="${this.#handleFragmentUpdate}"
-                ></rte-field>
-                ${this.renderFieldStatusIndicator('shortDescription')}
+                ${this.renderFieldStatusIndicator(
+                    'shortDescription',
+                    html`<rte-field
+                        id="shortDescription"
+                        ?styling=${!isFaq}
+                        link
+                        upt-link
+                        list
+                        ?mnemonic=${!isFaq}
+                        ?icon=${!isFaq}
+                        .formatMarks=${isFaq ? FAQ_ANSWER_FORMAT_MARKS : undefined}
+                        data-field="shortDescription"
+                        data-field-state="${this.getFieldState('shortDescription')}"
+                        .osi=${form.osi.values[0]}
+                        .value=${form.shortDescription?.values[0] || ''}
+                        default-link-style="secondary-link"
+                        @change="${this.#handleFragmentUpdate}"
+                    ></rte-field>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -2201,25 +2212,27 @@ class MerchCardEditor extends LitElement {
                 <sp-field-label for="description">
                     ${this.currentVariantMapping?.description?.editorLabel ?? 'Product description'}
                 </sp-field-label>
-                <rte-field
-                    id="description"
-                    ?styling=${!isFaq}
-                    ?countdown=${supportsCountdown(normalizeVariantName(variantValue))}
-                    link
-                    upt-link
-                    list
-                    ?mnemonic=${!isFaq}
-                    ?divider=${!isFaq}
-                    .formatMarks=${isFaq ? FAQ_ANSWER_FORMAT_MARKS : undefined}
-                    .marks=${VARIANT_RTE_MARKS[this.fragment.variant]?.description?.marks}
-                    data-field="description"
-                    data-field-state="${this.getFieldState('description')}"
-                    .osi=${form.osi.values[0]}
-                    .value=${form.description.values[0] || ''}
-                    default-link-style="secondary-link"
-                    @change="${this.#handleFragmentUpdate}"
-                ></rte-field>
-                ${this.renderFieldStatusIndicator('description')}
+                ${this.renderFieldStatusIndicator(
+                    'description',
+                    html`<rte-field
+                        id="description"
+                        ?styling=${!isFaq}
+                        ?countdown=${supportsCountdown(normalizeVariantName(variantValue))}
+                        link
+                        upt-link
+                        list
+                        ?mnemonic=${!isFaq}
+                        ?divider=${!isFaq}
+                        .formatMarks=${isFaq ? FAQ_ANSWER_FORMAT_MARKS : undefined}
+                        .marks=${VARIANT_RTE_MARKS[this.fragment.variant]?.description?.marks}
+                        data-field="description"
+                        data-field-state="${this.getFieldState('description')}"
+                        .osi=${form.osi.values[0]}
+                        .value=${form.description.values[0] || ''}
+                        default-link-style="secondary-link"
+                        @change="${this.#handleFragmentUpdate}"
+                    ></rte-field>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -2230,22 +2243,25 @@ class MerchCardEditor extends LitElement {
         return html`
             <sp-field-group class="toggle" id="ctas">
                 <sp-field-label for="ctas"> ${this.currentVariantMapping?.ctas?.editorLabel ?? 'Primary CTA'} </sp-field-label>
-                <rte-field
-                    id="ctas"
-                    link
-                    divider="${this.fragment.variant === 'product' ? '' : nothing}"
-                    .formatMarks=${isHeadlessCta ? [] : undefined}
-                    data-field="ctas"
-                    data-field-state="${this.getFieldState('ctas')}"
-                    .osi=${form.osi.values[0]}
-                    .value=${form.ctas.values[0] || ''}
-                    ?is-variation=${this.effectiveIsVariation}
-                    .parentCtas=${this.parentCtas}
-                    ?is-headless-cta=${isHeadlessCta}
-                    default-link-style="${isHeadlessCta ? 'secondary-link' : 'primary-outline'}"
-                    @change="${this.#handleFragmentUpdate}"
-                ></rte-field>
-                ${this.renderFieldStatusIndicator('ctas')} ${this.renderCtaKeyWarning()} ${this.renderCtaModificationWarning()}
+                ${this.renderFieldStatusIndicator(
+                    'ctas',
+                    html`<rte-field
+                        id="ctas"
+                        link
+                        divider="${this.fragment.variant === 'product' ? '' : nothing}"
+                        .formatMarks=${isHeadlessCta ? [] : undefined}
+                        data-field="ctas"
+                        data-field-state="${this.getFieldState('ctas')}"
+                        .osi=${form.osi.values[0]}
+                        .value=${form.ctas.values[0] || ''}
+                        ?is-variation=${this.effectiveIsVariation}
+                        .parentCtas=${this.parentCtas}
+                        ?is-headless-cta=${isHeadlessCta}
+                        default-link-style="${isHeadlessCta ? 'secondary-link' : 'primary-outline'}"
+                        @change="${this.#handleFragmentUpdate}"
+                    ></rte-field>`,
+                )}
+                ${this.renderCtaKeyWarning()} ${this.renderCtaModificationWarning()}
             </sp-field-group>
         `;
     }
@@ -2257,22 +2273,24 @@ class MerchCardEditor extends LitElement {
                 <sp-field-label for="callout">
                     ${this.currentVariantMapping?.callout?.editorLabel ?? 'Callout text'}
                 </sp-field-label>
-                <rte-field
-                    id="callout"
-                    link
-                    ?icon=${!isFaq}
-                    ?list=${isFaq}
-                    ?upt-link=${isFaq}
-                    .formatMarks=${isFaq ? FAQ_ANSWER_FORMAT_MARKS : undefined}
-                    data-field="callout"
-                    data-field-state="${this.getFieldState('callout')}"
-                    .osi=${form.osi.values[0]}
-                    .value=${form.callout?.values[0] || ''}
-                    default-link-style="secondary-link"
-                    @change="${this.#handleFragmentUpdate}"
-                    ?readonly=${this.disabled}
-                ></rte-field>
-                ${this.renderFieldStatusIndicator('callout')}
+                ${this.renderFieldStatusIndicator(
+                    'callout',
+                    html`<rte-field
+                        id="callout"
+                        link
+                        ?icon=${!isFaq}
+                        ?list=${isFaq}
+                        ?upt-link=${isFaq}
+                        .formatMarks=${isFaq ? FAQ_ANSWER_FORMAT_MARKS : undefined}
+                        data-field="callout"
+                        data-field-state="${this.getFieldState('callout')}"
+                        .osi=${form.osi.values[0]}
+                        .value=${form.callout?.values[0] || ''}
+                        default-link-style="secondary-link"
+                        @change="${this.#handleFragmentUpdate}"
+                        ?readonly=${this.disabled}
+                    ></rte-field>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -2283,18 +2301,20 @@ class MerchCardEditor extends LitElement {
                 <sp-field-label for="card-title">
                     ${this.currentVariantMapping?.title?.editorLabel ?? 'Card title'}
                 </sp-field-label>
-                <rte-field
-                    id="card-title"
-                    inline
-                    link
-                    mnemonic
-                    data-field="cardTitle"
-                    data-field-state="${this.getFieldState('cardTitle')}"
-                    .osi=${form.osi.values[0]}
-                    .value=${form.cardTitle.values[0] || ''}
-                    @change="${this.#handleFragmentUpdate}"
-                ></rte-field>
-                ${this.renderFieldStatusIndicator('cardTitle')}
+                ${this.renderFieldStatusIndicator(
+                    'cardTitle',
+                    html`<rte-field
+                        id="card-title"
+                        inline
+                        link
+                        mnemonic
+                        data-field="cardTitle"
+                        data-field-state="${this.getFieldState('cardTitle')}"
+                        .osi=${form.osi.values[0]}
+                        .value=${form.cardTitle.values[0] || ''}
+                        @change="${this.#handleFragmentUpdate}"
+                    ></rte-field>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -2303,19 +2323,21 @@ class MerchCardEditor extends LitElement {
         return html`
             <sp-field-group class="toggle" id="promoText">
                 <sp-field-label for="promo-text">Promo text</sp-field-label>
-                <rte-field
-                    id="promo-text"
-                    link
-                    upt-link
-                    multiline
-                    data-field="promoText"
-                    data-field-state="${this.getFieldState('promoText')}"
-                    .osi=${form.osi.values[0]}
-                    .value=${form.promoText?.values[0] || ''}
-                    default-link-style="secondary-link"
-                    @change="${this.#handleFragmentUpdate}"
-                ></rte-field>
-                ${this.renderFieldStatusIndicator('promoText')}
+                ${this.renderFieldStatusIndicator(
+                    'promoText',
+                    html`<rte-field
+                        id="promo-text"
+                        link
+                        upt-link
+                        multiline
+                        data-field="promoText"
+                        data-field-state="${this.getFieldState('promoText')}"
+                        .osi=${form.osi.values[0]}
+                        .value=${form.promoText?.values[0] || ''}
+                        default-link-style="secondary-link"
+                        @change="${this.#handleFragmentUpdate}"
+                    ></rte-field>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -2334,13 +2356,15 @@ class MerchCardEditor extends LitElement {
             <style>
                 /* Override styling using Spectrum's --mod-* tokens */
                 sp-textfield[data-field-state='overridden'] {
-                    --mod-textfield-border-color: #accffd;
-                    --mod-textfield-background-color: #f5f9ff;
+                    --mod-textfield-border-color: #c0c9ff;
+                    --mod-textfield-background-color: #f7f8ff;
+                    --mod-textfield-border-width: 2px;
+                    --mod-textfield-corner-radius: 8px;
                 }
 
                 sp-field-group sp-picker[data-field-state='overridden'] {
-                    --mod-picker-border-color-default: #accffd;
-                    --mod-picker-background-color-default: #f5f9ff;
+                    --mod-picker-border-color-default: #c0c9ff;
+                    --mod-picker-background-color-default: #f7f8ff;
                 }
 
                 sp-switch[data-field-state='overridden'][checked] {
@@ -2677,6 +2701,7 @@ class MerchCardEditor extends LitElement {
 
                 .settings-toggle-field .field-row {
                     display: flex;
+                    flex-wrap: wrap;
                     align-items: center;
                     gap: 8px;
                 }
@@ -2686,8 +2711,8 @@ class MerchCardEditor extends LitElement {
                     flex: none;
                 }
 
-                .settings-toggle-field .setting-baseline-indicator {
-                    flex: none;
+                .settings-toggle-field .field-row .field-status-indicator {
+                    flex: 0 0 100%;
                     margin-top: 0;
                 }
 
@@ -2795,31 +2820,37 @@ class MerchCardEditor extends LitElement {
                     <div class="two-column-grid">
                         <sp-field-group id="variant">
                             <sp-field-label for="card-variant" required>Template</sp-field-label>
-                            <variant-picker
-                                id="card-variant"
-                                data-field="variant"
-                                data-field-state="${this.getFieldState('variant')}"
-                                .value="${form.variant.values[0]}"
-                                .surface="${Store.surface()}"
-                                @change="${this.#handleVariantChange}"
-                            ></variant-picker>
-                            ${this.renderFieldStatusIndicator('variant')}
+                            ${this.renderFieldStatusIndicator(
+                                'variant',
+                                html`<variant-picker
+                                    id="card-variant"
+                                    data-field="variant"
+                                    data-field-state="${this.getFieldState('variant')}"
+                                    .value="${form.variant.values[0]}"
+                                    .surface="${Store.surface()}"
+                                    @change="${this.#handleVariantChange}"
+                                ></variant-picker>`,
+                            )}
                         </sp-field-group>
                         <sp-field-group class="toggle" id="size">
                             <sp-field-label for="card-size">Card Size</sp-field-label>
-                            <sp-picker
-                                id="card-size"
-                                data-field="size"
-                                data-field-state="${this.getFieldState('size')}"
-                                value="${form.size.values[0] || 'Default'}"
-                                data-default-value="Default"
-                                @change="${this.#handleFragmentUpdate}"
-                            >
-                                ${(this.availableSizes || []).map(
-                                    (size) => html` <sp-menu-item value="${size}">${this.#formatName(size)}</sp-menu-item> `,
-                                )}
-                            </sp-picker>
-                            ${this.renderFieldStatusIndicator('size')}
+                            ${this.renderFieldStatusIndicator(
+                                'size',
+                                html`<sp-picker
+                                    id="card-size"
+                                    data-field="size"
+                                    data-field-state="${this.getFieldState('size')}"
+                                    value="${form.size.values[0] || 'Default'}"
+                                    data-default-value="Default"
+                                    @change="${this.#handleFragmentUpdate}"
+                                >
+                                    ${(this.availableSizes || []).map(
+                                        (size) => html`
+                                            <sp-menu-item value="${size}">${this.#formatName(size)}</sp-menu-item>
+                                        `,
+                                    )}
+                                </sp-picker>`,
+                            )}
                         </sp-field-group>
                         ${this.fragmentTitleTemplate}
                     </div>
@@ -2846,33 +2877,36 @@ class MerchCardEditor extends LitElement {
                         ${PLANS_TEMPLATES.has(variantValue)
                             ? html`<sp-field-group class="toggle" id="cardName" ?hidden=${this.metaCollapsed}>
                                   <sp-field-label for="card-name">Deep linking name</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter card name"
-                                      id="card-name"
-                                      data-field="cardName"
-                                      data-field-state="${this.getFieldState('cardName')}"
-                                      value="${form.cardName.values[0]}"
-                                      @input="${this.#handleFragmentUpdate}"
-                                  ></sp-textfield>
-                                  ${this.renderFieldStatusIndicator('cardName')}
+                                  ${this.renderFieldStatusIndicator(
+                                      'cardName',
+                                      html`<sp-textfield
+                                          placeholder="Enter card name"
+                                          id="card-name"
+                                          data-field="cardName"
+                                          data-field-state="${this.getFieldState('cardName')}"
+                                          value="${form.cardName.values[0]}"
+                                          @input="${this.#handleFragmentUpdate}"
+                                      ></sp-textfield>`,
+                                  )}
                               </sp-field-group>`
                             : nothing}
                         <sp-field-group id="tags" ?hidden=${this.metaCollapsed}>
                             <sp-field-label for="tags-field">Tags</sp-field-label>
-                            <aem-tag-picker-field
-                                id="tags-field"
-                                label="Tags"
-                                namespace="/content/cq:tags/mas"
-                                multiple
-                                class="tags-spacing"
-                                data-field-state="${this.getTagsFieldState()}"
-                                value="${(this.fragment.newTags || this.fragment.tags.map((tag) => tag.id)).join(',')}"
-                                .parentTags="${this.effectiveIsVariation
-                                    ? this.localeDefaultFragment?.tags.map((t) => t.id) || []
-                                    : []}"
-                                @change=${this.#handeTagsChange}
-                            ></aem-tag-picker-field>
-                            ${this.renderTagsStatusIndicator()}
+                            ${this.renderTagsStatusIndicator(
+                                html`<aem-tag-picker-field
+                                    id="tags-field"
+                                    label="Tags"
+                                    namespace="/content/cq:tags/mas"
+                                    multiple
+                                    class="tags-spacing"
+                                    data-field-state="${this.getTagsFieldState()}"
+                                    value="${(this.fragment.newTags || this.fragment.tags.map((tag) => tag.id)).join(',')}"
+                                    .parentTags="${this.effectiveIsVariation
+                                        ? this.localeDefaultFragment?.tags.map((t) => t.id) || []
+                                        : []}"
+                                    @change=${this.#handeTagsChange}
+                                ></aem-tag-picker-field>`,
+                            )}
                         </sp-field-group>
                         ${this.groupedVariationTagsTemplate} ${this.promoVariationGeoTagsTemplate}
                     </div>
@@ -2902,33 +2936,37 @@ class MerchCardEditor extends LitElement {
                     ${this.#sectionTitleTemplate('Price and Promo')}
                     <sp-field-group>
                         <sp-field-label for="osi">OSI</sp-field-label>
-                        <osi-field
-                            id="osi"
-                            data-field="osi"
-                            data-field-state="${this.getFieldState('osi')}"
-                            .value=${form.osi.values[0]}
-                            ?readonly=${this.isOsiReadOnly}
-                            @input="${this.#handleFragmentUpdate}"
-                            @change="${this.#handleOsiChange}"
-                        ></osi-field>
-                        ${this.renderFieldStatusIndicator('osi')}
+                        ${this.renderFieldStatusIndicator(
+                            'osi',
+                            html`<osi-field
+                                id="osi"
+                                data-field="osi"
+                                data-field-state="${this.getFieldState('osi')}"
+                                .value=${form.osi.values[0]}
+                                ?readonly=${this.isOsiReadOnly}
+                                @input="${this.#handleFragmentUpdate}"
+                                @change="${this.#handleOsiChange}"
+                            ></osi-field>`,
+                        )}
                     </sp-field-group>
                     <sp-field-group class="toggle" id="prices">
                         <sp-field-label for="prices">Product price</sp-field-label>
-                        <rte-field
-                            id="prices"
-                            styling
-                            link
-                            mnemonic
-                            multiline
-                            data-field="prices"
-                            data-field-state="${this.getFieldState('prices')}"
-                            .osi=${form.osi.values[0]}
-                            .value=${form.prices.values[0] || ''}
-                            default-link-style="primary-outline"
-                            @change="${this.#handleFragmentUpdate}"
-                        ></rte-field>
-                        ${this.renderFieldStatusIndicator('prices')}
+                        ${this.renderFieldStatusIndicator(
+                            'prices',
+                            html`<rte-field
+                                id="prices"
+                                styling
+                                link
+                                mnemonic
+                                multiline
+                                data-field="prices"
+                                data-field-state="${this.getFieldState('prices')}"
+                                .osi=${form.osi.values[0]}
+                                .value=${form.prices.values[0] || ''}
+                                default-link-style="primary-outline"
+                                @change="${this.#handleFragmentUpdate}"
+                            ></rte-field>`,
+                        )}
                     </sp-field-group>
                     <sp-field-group id="planType" class="toggle">
                         <mas-plan-type-field
@@ -2946,31 +2984,35 @@ class MerchCardEditor extends LitElement {
                     ${this.#claimed('shortDescription') ? nothing : this.#renderShortDescriptionField(form)}
                     <sp-field-group id="promoCode">
                         <sp-field-label for="promo-code">Promo code</sp-field-label>
-                        <sp-textfield
-                            placeholder="Enter promo code"
-                            id="promo-code"
-                            data-field="promoCode"
-                            data-field-state="${this.getFieldState('promoCode')}"
-                            value="${form.promoCode?.values[0]}"
-                            @input="${this.#handleFragmentUpdate}"
-                            ?disabled=${this.disabled}
-                        ></sp-textfield>
-                        ${this.renderFieldStatusIndicator('promoCode')}
+                        ${this.renderFieldStatusIndicator(
+                            'promoCode',
+                            html`<sp-textfield
+                                placeholder="Enter promo code"
+                                id="promo-code"
+                                data-field="promoCode"
+                                data-field-state="${this.getFieldState('promoCode')}"
+                                value="${form.promoCode?.values[0]}"
+                                @input="${this.#handleFragmentUpdate}"
+                                ?disabled=${this.disabled}
+                            ></sp-textfield>`,
+                        )}
                     </sp-field-group>
                     ${this.#renderPromoTextField(form)}
                     <sp-field-group id="perUnitLabel" class="toggle">
                         <sp-divider></sp-divider>
                         <sp-field-label for="per-unit-label">Per Unit Label</sp-field-label>
-                        <sp-textfield
-                            id="per-unit-label"
-                            placeholder="Enter per unit label"
-                            data-field="perUnitLabel"
-                            data-field-state="${this.getFieldState('perUnitLabel')}"
-                            class="full-width"
-                            value="${this.#getPerUnitDisplayValue(form.perUnitLabel?.values[0])}"
-                            @input="${this.#handlePerUnitLabelUpdate}"
-                        ></sp-textfield>
-                        ${this.renderFieldStatusIndicator('perUnitLabel')}
+                        ${this.renderFieldStatusIndicator(
+                            'perUnitLabel',
+                            html`<sp-textfield
+                                id="per-unit-label"
+                                placeholder="Enter per unit label"
+                                data-field="perUnitLabel"
+                                data-field-state="${this.getFieldState('perUnitLabel')}"
+                                class="full-width"
+                                value="${this.#getPerUnitDisplayValue(form.perUnitLabel?.values[0])}"
+                                @input="${this.#handlePerUnitLabelUpdate}"
+                            ></sp-textfield>`,
+                        )}
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Product description">
@@ -2978,15 +3020,17 @@ class MerchCardEditor extends LitElement {
                     ${this.#claimed('description') ? nothing : this.#renderDescriptionField(form)}
                     <sp-field-group class="toggle" id="subtitle">
                         <sp-field-label for="card-subtitle">Subtitle</sp-field-label>
-                        <sp-textfield
-                            placeholder="Enter card subtitle"
-                            id="card-subtitle"
-                            data-field="subtitle"
-                            data-field-state="${this.getFieldState('subtitle')}"
-                            value="${form.subtitle.values[0]}"
-                            @input="${this.#handleFragmentUpdate}"
-                        ></sp-textfield>
-                        ${this.renderFieldStatusIndicator('subtitle')}
+                        ${this.renderFieldStatusIndicator(
+                            'subtitle',
+                            html`<sp-textfield
+                                placeholder="Enter card subtitle"
+                                id="card-subtitle"
+                                data-field="subtitle"
+                                data-field-state="${this.getFieldState('subtitle')}"
+                                value="${form.subtitle.values[0]}"
+                                @input="${this.#handleFragmentUpdate}"
+                            ></sp-textfield>`,
+                        )}
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Call to action">
@@ -3011,73 +3055,79 @@ class MerchCardEditor extends LitElement {
                         ? html`
                               <sp-field-group class="toggle" id="backgrounds">
                                   <sp-field-label for="background-desktop">Background Desktop</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter an *.aem.page background desktop URL"
-                                      id="background-desktop"
-                                      data-field="backgrounds"
-                                      data-field-state="${this.#getBackgroundBreakpointState('desktop')}"
-                                      ?invalid="${this.backgroundsUrlInvalid.desktop ||
-                                      this.backgroundsDimensionsInvalid.desktop}"
-                                      value="${backgroundsUrls.desktop}"
-                                      @change="${(e) => this.#handleBackgroundsPartUpdate('desktop', e)}"
-                                  >
-                                      ${this.backgroundsUrlInvalid.desktop
-                                          ? html`<sp-help-text slot="negative-help-text"
-                                                >Enter a valid *.aem.page background desktop URL.</sp-help-text
-                                            >`
-                                          : this.backgroundsDimensionsInvalid.desktop
-                                            ? html`<sp-help-text slot="negative-help-text"
-                                                  >The background image dimensions could not be resolved.</sp-help-text
-                                              >`
-                                            : nothing}
-                                  </sp-textfield>
-                                  ${this.renderBackgroundStatusIndicator('desktop')}
+                                  ${this.renderBackgroundStatusIndicator(
+                                      'desktop',
+                                      html`<sp-textfield
+                                          placeholder="Enter an *.aem.page background desktop URL"
+                                          id="background-desktop"
+                                          data-field="backgrounds"
+                                          data-field-state="${this.#getBackgroundBreakpointState('desktop')}"
+                                          ?invalid="${this.backgroundsUrlInvalid.desktop ||
+                                          this.backgroundsDimensionsInvalid.desktop}"
+                                          value="${backgroundsUrls.desktop}"
+                                          @change="${(e) => this.#handleBackgroundsPartUpdate('desktop', e)}"
+                                      >
+                                          ${this.backgroundsUrlInvalid.desktop
+                                              ? html`<sp-help-text slot="negative-help-text"
+                                                    >Enter a valid *.aem.page background desktop URL.</sp-help-text
+                                                >`
+                                              : this.backgroundsDimensionsInvalid.desktop
+                                                ? html`<sp-help-text slot="negative-help-text"
+                                                      >The background image dimensions could not be resolved.</sp-help-text
+                                                  >`
+                                                : nothing}
+                                      </sp-textfield>`,
+                                  )}
 
                                   <sp-field-label for="background-tablet">Background Tablet</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter an *.aem.page background tablet URL"
-                                      id="background-tablet"
-                                      data-field="backgrounds"
-                                      data-field-state="${this.#getBackgroundBreakpointState('tablet')}"
-                                      ?invalid="${this.backgroundsUrlInvalid.tablet ||
-                                      this.backgroundsDimensionsInvalid.tablet}"
-                                      value="${backgroundsUrls.tablet}"
-                                      @change="${(e) => this.#handleBackgroundsPartUpdate('tablet', e)}"
-                                  >
-                                      ${this.backgroundsUrlInvalid.tablet
-                                          ? html`<sp-help-text slot="negative-help-text"
-                                                >Enter a valid *.aem.page background tablet URL.</sp-help-text
-                                            >`
-                                          : this.backgroundsDimensionsInvalid.tablet
-                                            ? html`<sp-help-text slot="negative-help-text"
-                                                  >The background image dimensions could not be resolved.</sp-help-text
-                                              >`
-                                            : nothing}
-                                  </sp-textfield>
-                                  ${this.renderBackgroundStatusIndicator('tablet')}
+                                  ${this.renderBackgroundStatusIndicator(
+                                      'tablet',
+                                      html`<sp-textfield
+                                          placeholder="Enter an *.aem.page background tablet URL"
+                                          id="background-tablet"
+                                          data-field="backgrounds"
+                                          data-field-state="${this.#getBackgroundBreakpointState('tablet')}"
+                                          ?invalid="${this.backgroundsUrlInvalid.tablet ||
+                                          this.backgroundsDimensionsInvalid.tablet}"
+                                          value="${backgroundsUrls.tablet}"
+                                          @change="${(e) => this.#handleBackgroundsPartUpdate('tablet', e)}"
+                                      >
+                                          ${this.backgroundsUrlInvalid.tablet
+                                              ? html`<sp-help-text slot="negative-help-text"
+                                                    >Enter a valid *.aem.page background tablet URL.</sp-help-text
+                                                >`
+                                              : this.backgroundsDimensionsInvalid.tablet
+                                                ? html`<sp-help-text slot="negative-help-text"
+                                                      >The background image dimensions could not be resolved.</sp-help-text
+                                                  >`
+                                                : nothing}
+                                      </sp-textfield>`,
+                                  )}
 
                                   <sp-field-label for="background-mobile">Background Mobile</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter an *.aem.page background mobile URL"
-                                      id="background-mobile"
-                                      data-field="backgrounds"
-                                      data-field-state="${this.#getBackgroundBreakpointState('mobile')}"
-                                      ?invalid="${this.backgroundsUrlInvalid.mobile ||
-                                      this.backgroundsDimensionsInvalid.mobile}"
-                                      value="${backgroundsUrls.mobile}"
-                                      @change="${(e) => this.#handleBackgroundsPartUpdate('mobile', e)}"
-                                  >
-                                      ${this.backgroundsUrlInvalid.mobile
-                                          ? html`<sp-help-text slot="negative-help-text"
-                                                >Enter a valid *.aem.page background mobile URL.</sp-help-text
-                                            >`
-                                          : this.backgroundsDimensionsInvalid.mobile
-                                            ? html`<sp-help-text slot="negative-help-text"
-                                                  >The background image dimensions could not be resolved.</sp-help-text
-                                              >`
-                                            : nothing}
-                                  </sp-textfield>
-                                  ${this.renderBackgroundStatusIndicator('mobile')}
+                                  ${this.renderBackgroundStatusIndicator(
+                                      'mobile',
+                                      html`<sp-textfield
+                                          placeholder="Enter an *.aem.page background mobile URL"
+                                          id="background-mobile"
+                                          data-field="backgrounds"
+                                          data-field-state="${this.#getBackgroundBreakpointState('mobile')}"
+                                          ?invalid="${this.backgroundsUrlInvalid.mobile ||
+                                          this.backgroundsDimensionsInvalid.mobile}"
+                                          value="${backgroundsUrls.mobile}"
+                                          @change="${(e) => this.#handleBackgroundsPartUpdate('mobile', e)}"
+                                      >
+                                          ${this.backgroundsUrlInvalid.mobile
+                                              ? html`<sp-help-text slot="negative-help-text"
+                                                    >Enter a valid *.aem.page background mobile URL.</sp-help-text
+                                                >`
+                                              : this.backgroundsDimensionsInvalid.mobile
+                                                ? html`<sp-help-text slot="negative-help-text"
+                                                      >The background image dimensions could not be resolved.</sp-help-text
+                                                  >`
+                                                : nothing}
+                                      </sp-textfield>`,
+                                  )}
                               </sp-field-group>
                           `
                         : nothing}
@@ -3085,26 +3135,28 @@ class MerchCardEditor extends LitElement {
                         ? html`
                               <sp-field-group class="toggle" id="image">
                                   <sp-field-label for="image-url">Image</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter an *.aem.page image URL"
-                                      id="image-url"
-                                      data-field="image"
-                                      data-field-state="${this.getFieldState('image')}"
-                                      ?invalid="${this.imageUrlInvalid || this.imageDimensionsInvalid}"
-                                      value="${extractImageUrl(form.image?.values?.[0] ?? '')}"
-                                      @change="${this.#handleImageUpdate}"
-                                  >
-                                      ${this.imageUrlInvalid
-                                          ? html`<sp-help-text slot="negative-help-text"
-                                                >Enter a valid *.aem.page image URL.</sp-help-text
-                                            >`
-                                          : this.imageDimensionsInvalid
-                                            ? html`<sp-help-text slot="negative-help-text"
-                                                  >The image dimensions could not be resolved.</sp-help-text
-                                              >`
-                                            : nothing}
-                                  </sp-textfield>
-                                  ${this.renderFieldStatusIndicator('image')}
+                                  ${this.renderFieldStatusIndicator(
+                                      'image',
+                                      html`<sp-textfield
+                                          placeholder="Enter an *.aem.page image URL"
+                                          id="image-url"
+                                          data-field="image"
+                                          data-field-state="${this.getFieldState('image')}"
+                                          ?invalid="${this.imageUrlInvalid || this.imageDimensionsInvalid}"
+                                          value="${extractImageUrl(form.image?.values?.[0] ?? '')}"
+                                          @change="${this.#handleImageUpdate}"
+                                      >
+                                          ${this.imageUrlInvalid
+                                              ? html`<sp-help-text slot="negative-help-text"
+                                                    >Enter a valid *.aem.page image URL.</sp-help-text
+                                                >`
+                                              : this.imageDimensionsInvalid
+                                                ? html`<sp-help-text slot="negative-help-text"
+                                                      >The image dimensions could not be resolved.</sp-help-text
+                                                  >`
+                                                : nothing}
+                                      </sp-textfield>`,
+                                  )}
                               </sp-field-group>
                           `
                         : nothing}
@@ -3112,38 +3164,42 @@ class MerchCardEditor extends LitElement {
                 <div class="editor-section" data-section="Footer rows">
                     <sp-field-group class="toggle" id="footerRows">
                         ${this.#sectionTitleTemplate('Footer rows')}
-                        <mas-multifield
-                            button-label="Add application"
-                            data-field-state="${this.getFieldState('footerRows')}"
-                            .value="${this.footerRows}"
-                            @change="${this.#updateFooterRows}"
-                            @input="${this.#updateFooterRows}"
-                        >
-                            <template>
-                                <mas-included-field></mas-included-field>
-                            </template>
-                        </mas-multifield>
-                        ${this.renderFieldStatusIndicator('footerRows')}
+                        ${this.renderFieldStatusIndicator(
+                            'footerRows',
+                            html`<mas-multifield
+                                button-label="Add application"
+                                data-field-state="${this.getFieldState('footerRows')}"
+                                .value="${this.footerRows}"
+                                @change="${this.#updateFooterRows}"
+                                @input="${this.#updateFooterRows}"
+                            >
+                                <template>
+                                    <mas-included-field></mas-included-field>
+                                </template>
+                            </mas-multifield>`,
+                        )}
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Custom fields">
                     ${this.#sectionTitleTemplate('Custom fields')}
                     <sp-field-group class="toggle" id="customFields">
-                        <mas-multifield
-                            button-label="Add field"
-                            dispatch-on-add
-                            data-field-state="${this.getFieldState('customFields')}"
-                            .value="${this.customFieldValues}"
-                            .osi="${this.getEffectiveFieldValue('osi', 0) || ''}"
-                            .addAllowed="${!this.isPromoVariation && !this.isGroupedVariation}"
-                            @change="${this.#updateCustomFields}"
-                            @input="${this.#updateCustomFields}"
-                        >
-                            <template>
-                                <mas-rte-field-item></mas-rte-field-item>
-                            </template>
-                        </mas-multifield>
-                        ${this.renderFieldStatusIndicator('customFields')}
+                        ${this.renderFieldStatusIndicator(
+                            'customFields',
+                            html`<mas-multifield
+                                button-label="Add field"
+                                dispatch-on-add
+                                data-field-state="${this.getFieldState('customFields')}"
+                                .value="${this.customFieldValues}"
+                                .osi="${this.getEffectiveFieldValue('osi', 0) || ''}"
+                                .addAllowed="${!this.isPromoVariation && !this.isGroupedVariation}"
+                                @change="${this.#updateCustomFields}"
+                                @input="${this.#updateCustomFields}"
+                            >
+                                <template>
+                                    <mas-rte-field-item></mas-rte-field-item>
+                                </template>
+                            </mas-multifield>`,
+                        )}
                     </sp-field-group>
                 </div>
                 ${this.shown('callout')
@@ -3159,27 +3215,31 @@ class MerchCardEditor extends LitElement {
                               ${this.#sectionHeaderTemplate('badge')}
                               <sp-field-group class="toggle" id="backgroundImage">
                                   <sp-field-label for="background-image">Card image URL</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter background image URL"
-                                      id="background-image"
-                                      data-field="backgroundImage"
-                                      data-field-state="${this.getFieldState('backgroundImage')}"
-                                      value="${form.backgroundImage.values[0]}"
-                                      @input="${this.#handleFragmentUpdate}"
-                                  ></sp-textfield>
-                                  ${this.renderFieldStatusIndicator('backgroundImage')}
+                                  ${this.renderFieldStatusIndicator(
+                                      'backgroundImage',
+                                      html`<sp-textfield
+                                          placeholder="Enter background image URL"
+                                          id="background-image"
+                                          data-field="backgroundImage"
+                                          data-field-state="${this.getFieldState('backgroundImage')}"
+                                          value="${form.backgroundImage.values[0]}"
+                                          @input="${this.#handleFragmentUpdate}"
+                                      ></sp-textfield>`,
+                                  )}
                               </sp-field-group>
                               <sp-field-group class="toggle" id="backgroundImageAltText">
                                   <sp-field-label for="background-image-alt-text">Card image alt text</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter background image Alt Text"
-                                      id="background-image-alt-text"
-                                      data-field="backgroundImageAltText"
-                                      data-field-state="${this.getFieldState('backgroundImageAltText')}"
-                                      value="${form.backgroundImageAltText.values[0]}"
-                                      @input="${this.#handleFragmentUpdate}"
-                                  ></sp-textfield>
-                                  ${this.renderFieldStatusIndicator('backgroundImageAltText')}
+                                  ${this.renderFieldStatusIndicator(
+                                      'backgroundImageAltText',
+                                      html`<sp-textfield
+                                          placeholder="Enter background image Alt Text"
+                                          id="background-image-alt-text"
+                                          data-field="backgroundImageAltText"
+                                          data-field-state="${this.getFieldState('backgroundImageAltText')}"
+                                          value="${form.backgroundImageAltText.values[0]}"
+                                          @input="${this.#handleFragmentUpdate}"
+                                      ></sp-textfield>`,
+                                  )}
                               </sp-field-group>
                               <div class="two-column-grid">
                                   ${this.#backgroundColorSelection(
@@ -3217,8 +3277,9 @@ class MerchCardEditor extends LitElement {
                                       : html`${this.#isMiniCompareChartWhatsIncluded
                                             ? this.#whatsIncludedDividerTemplate
                                             : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
-                                                  ${this.#renderWhatsIncludedLabel()}
-                                                  ${this.renderWhatsIncludedLabelStatusIndicator()}`}
+                                                  ${this.renderWhatsIncludedLabelStatusIndicator(
+                                                      this.#renderWhatsIncludedLabel(),
+                                                  )}`}
                                         ${this.#featureRowsTemplate}`}
                                   <mas-whats-included-modal
                                       .open=${this.whatsIncludedPopup.open}
@@ -3282,17 +3343,19 @@ class MerchCardEditor extends LitElement {
                               </sp-field-group>
                               <sp-field-group class="toggle" id="addonConfirmation">
                                   <sp-field-label for="addon-confirmation">Addon confirmation</sp-field-label>
-                                  <sp-textfield
-                                      placeholder="Enter addon confirmation text"
-                                      id="addon-confirmation"
-                                      class="full-width"
-                                      data-field="addonConfirmation"
-                                      data-field-state="${this.getFieldState('addonConfirmation')}"
-                                      value="${form.addonConfirmation?.values[0]}"
-                                      @input="${this.#handleFragmentUpdate}"
-                                      ?disabled=${this.disabled}
-                                  ></sp-textfield>
-                                  ${this.renderFieldStatusIndicator('addonConfirmation')}
+                                  ${this.renderFieldStatusIndicator(
+                                      'addonConfirmation',
+                                      html`<sp-textfield
+                                          placeholder="Enter addon confirmation text"
+                                          id="addon-confirmation"
+                                          class="full-width"
+                                          data-field="addonConfirmation"
+                                          data-field-state="${this.getFieldState('addonConfirmation')}"
+                                          value="${form.addonConfirmation?.values[0]}"
+                                          @input="${this.#handleFragmentUpdate}"
+                                          ?disabled=${this.disabled}
+                                      ></sp-textfield>`,
+                                  )}
                               </sp-field-group>
                               <sp-field-group id="addon" class="toggle">
                                   <mas-addon-field
@@ -3732,9 +3795,9 @@ class MerchCardEditor extends LitElement {
     }
 
     /** The item note sits below the row, not inside it, so its restore link doesn't open the popup. */
-    #withItemStatus(row, listName, index, fieldState) {
+    #withItemStatus(row, listName, index, item) {
         return html`<div class="feature-row-item" @restore-field=${() => this.#restoreWhatsIncludedItemAt(listName, index)}>
-            ${row} ${itemStatusIndicator(fieldState)}
+            ${itemStatusIndicator(item?.fieldState, { prefix: item?.inheritedPrefix, text: item?.inheritedText, field: row })}
         </div>`;
     }
 
@@ -3747,22 +3810,12 @@ class MerchCardEditor extends LitElement {
         return html`
             <div class="feature-rows">
                 ${items.map((item, index) =>
-                    this.#withItemStatus(
-                        this.#renderFeatureRow(item, index),
-                        listName,
-                        index,
-                        states[listName][index]?.fieldState,
-                    ),
+                    this.#withItemStatus(this.#renderFeatureRow(item, index), listName, index, states[listName][index]),
                 )}
                 ${this.#isProWhatsIncluded || mcc
                     ? nothing
                     : values.map((logo, index) =>
-                          this.#withItemStatus(
-                              this.#renderLogoRow(logo, index),
-                              'values',
-                              index,
-                              states.values[index]?.fieldState,
-                          ),
+                          this.#withItemStatus(this.#renderLogoRow(logo, index), 'values', index, states.values[index]),
                       )}
             </div>
             <sp-action-button
@@ -4080,7 +4133,9 @@ class MerchCardEditor extends LitElement {
         const field = event.composedPath().find((element) => element.localName === 'mas-mnemonic-field');
         const index = event.currentTarget.getFieldIndex(field);
         if (index < 0) return;
-        const mnemonics = this.mnemonics.map(({ fieldState, ...mnemonic }) => mnemonic);
+        const mnemonics = this.mnemonics.map(
+            ({ fieldState, inheritedText: _text, inheritedPrefix: _prefix, ...mnemonic }) => mnemonic,
+        );
         const { items, parentItem } = restoreParentItem(mnemonics, this.parentMnemonics, index);
         this.#saveMnemonics(items);
         if (parentItem) showToast(`Visual restored to ${this.mnemonicsFromBaseline ? 'baseline' : 'parent'} value`, 'positive');
@@ -4314,12 +4369,11 @@ class MerchCardEditor extends LitElement {
         );
     }
 
-    renderComponentStatusIndicator(fieldName, parser, component, restore, fallbackHtml = '') {
-        if (this.getComponentState(fieldName, parser, component, fallbackHtml) === 'overridden') {
-            return this.#renderOverrideIndicatorLink(restore);
-        }
-        if (!this.isComponentFromBaseline(fieldName, parser, component)) return nothing;
-        return this.fromBaselineIndicator;
+    renderComponentStatusIndicator(fieldName, parser, component, restore, fallbackHtml = '', field = nothing) {
+        if (this.getComponentState(fieldName, parser, component, fallbackHtml) !== 'overridden') return field;
+        const parentHtml = this.inheritanceParent.getFieldValue(fieldName, 0);
+        const parentValue = parser((isExplicitEmptySentinel(parentHtml) ? '' : parentHtml) || fallbackHtml)[component];
+        return this.#overrideStatus(inheritedText(parentValue), restore, field);
     }
 
     #showRestoredToast(fieldName) {
@@ -4372,6 +4426,12 @@ class MerchCardEditor extends LitElement {
         );
     }
 
+    #badgeInheritedTexts(fieldName) {
+        const parentHtml = this.inheritanceParent?.getFieldValue(fieldName, 0);
+        const parsed = parseBadgeHtml(isExplicitEmptySentinel(parentHtml) ? '' : parentHtml);
+        return Object.fromEntries(Object.entries(parsed).map(([component, value]) => [component, inheritedText(value)]));
+    }
+
     async resetBadgeComponentToParent(fieldName, component) {
         const ownParsed = parseBadgeHtml(this.getEffectiveFieldValue(fieldName, 0) || '');
         if (!ownParsed.text) {
@@ -4419,7 +4479,8 @@ class MerchCardEditor extends LitElement {
                       .showColors=${this.supportsBadgeColors}
                       .variant=${variant}
                       .osi=${osi}
-                      .fromBaseline=${this.getBadgeFromBaseline('badge')}
+                      .inheritedPrefix=${this.#inheritedPrefix}
+                      .inheritedTexts=${this.#badgeInheritedTexts('badge')}
                       .fieldStates=${{
                           text: this.getBadgeComponentState('badge', 'text'),
                           icon: this.getBadgeComponentState('badge', 'icon'),
@@ -4439,7 +4500,8 @@ class MerchCardEditor extends LitElement {
                       .showColors=${this.supportsBadgeColors}
                       .variant=${variant}
                       .osi=${osi}
-                      .fromBaseline=${this.getBadgeFromBaseline('trialBadge')}
+                      .inheritedPrefix=${this.#inheritedPrefix}
+                      .inheritedTexts=${this.#badgeInheritedTexts('trialBadge')}
                       .fieldStates=${{
                           text: this.getBadgeComponentState('trialBadge', 'text'),
                           bgColor: this.getBadgeComponentState('trialBadge', 'bgColor'),
@@ -4623,13 +4685,13 @@ class MerchCardEditor extends LitElement {
         this.#showRestoredToast('backgrounds');
     }
 
-    renderBackgroundStatusIndicator(key) {
-        const state = this.#getBackgroundBreakpointState(key);
-        if (state === 'overridden')
-            return this.#renderOverrideIndicatorLink(() => this.#resetBackgroundBreakpointToParent(key));
-        if (state !== 'inherited' || !parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]) return nothing;
-        if (!this.isInheritedFromBaseline('backgrounds')) return nothing;
-        return this.fromBaselineIndicator;
+    renderBackgroundStatusIndicator(key, field = nothing) {
+        if (this.#getBackgroundBreakpointState(key) !== 'overridden') return field;
+        return this.#overrideStatus(
+            inheritedText(parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]),
+            () => this.#resetBackgroundBreakpointToParent(key),
+            field,
+        );
     }
 
     static #ADDON_DEFAULT = 'transparent';
@@ -4673,32 +4735,33 @@ class MerchCardEditor extends LitElement {
         return html`
             <sp-field-group class="toggle" id="addonBackground">
                 <sp-field-label for="addonBackground">Addon Background</sp-field-label>
-                <sp-picker
-                    id="addonBackground"
-                    data-field-state="${this.isAddonBgOverridden() ? 'overridden' : 'default'}"
-                    value="${selectedKey}"
-                    @change="${handleChange}"
-                >
-                    <sp-menu-item value="Default">
-                        <div class="menu-item-container">
-                            <div class="color-swatch" style="--swatch-bg: transparent"></div>
-                            <span class="color-name-text">Default</span>
-                        </div>
-                    </sp-menu-item>
-                    <sp-menu-item value="Gradient">
-                        <div class="menu-item-container">
-                            <div class="color-swatch" style="--swatch-bg: ${gradient}"></div>
-                            <span class="color-name-text">Gradient</span>
-                        </div>
-                    </sp-menu-item>
-                    <sp-menu-item value="Grey">
-                        <div class="menu-item-container">
-                            <div class="color-swatch" style="--swatch-bg: #dadada"></div>
-                            <span class="color-name-text">Grey</span>
-                        </div>
-                    </sp-menu-item>
-                </sp-picker>
-                ${this.renderAddonBgFieldStatusIndicator()}
+                ${this.renderAddonBgFieldStatusIndicator(
+                    html`<sp-picker
+                        id="addonBackground"
+                        data-field-state="${this.isAddonBgOverridden() ? 'overridden' : 'default'}"
+                        value="${selectedKey}"
+                        @change="${handleChange}"
+                    >
+                        <sp-menu-item value="Default">
+                            <div class="menu-item-container">
+                                <div class="color-swatch" style="--swatch-bg: transparent"></div>
+                                <span class="color-name-text">Default</span>
+                            </div>
+                        </sp-menu-item>
+                        <sp-menu-item value="Gradient">
+                            <div class="menu-item-container">
+                                <div class="color-swatch" style="--swatch-bg: ${gradient}"></div>
+                                <span class="color-name-text">Gradient</span>
+                            </div>
+                        </sp-menu-item>
+                        <sp-menu-item value="Grey">
+                            <div class="menu-item-container">
+                                <div class="color-swatch" style="--swatch-bg: #dadada"></div>
+                                <span class="color-name-text">Grey</span>
+                            </div>
+                        </sp-menu-item>
+                    </sp-picker>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -4717,16 +4780,17 @@ class MerchCardEditor extends LitElement {
         return html`
             <sp-field-group class="toggle" id="addonStyle">
                 <sp-field-label for="addonStyle">Add-on style</sp-field-label>
-                <sp-picker
-                    id="addonStyle"
-                    data-field-state="${this.isAddonBgOverridden() ? 'overridden' : 'default'}"
-                    value="${selectedValue}"
-                    @change="${handleChange}"
-                >
-                    <sp-menu-item value="Default">Default</sp-menu-item>
-                    <sp-menu-item value="Grey">Grey</sp-menu-item>
-                </sp-picker>
-                ${this.renderAddonBgFieldStatusIndicator()}
+                ${this.renderAddonBgFieldStatusIndicator(
+                    html`<sp-picker
+                        id="addonStyle"
+                        data-field-state="${this.isAddonBgOverridden() ? 'overridden' : 'default'}"
+                        value="${selectedValue}"
+                        @change="${handleChange}"
+                    >
+                        <sp-menu-item value="Default">Default</sp-menu-item>
+                        <sp-menu-item value="Grey">Grey</sp-menu-item>
+                    </sp-picker>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -4812,39 +4876,49 @@ class MerchCardEditor extends LitElement {
         return html`
             <sp-field-group class="${onChange ? '' : 'toggle'}" id="${id}">
                 <sp-field-label for="${id}">${label}</sp-field-label>
-                <sp-picker
-                    id="${id}"
-                    data-field="${dataField}"
-                    data-field-state="${this.#getColorPickerFieldState(dataField)}"
-                    value="${displaySelectedValue || 'Default'}"
-                    data-default-value="Default"
-                    ?disabled=${disabled}
-                    @change="${handleChange}"
-                >
-                    ${options.map(
-                        (color) => html`
-                            <sp-menu-item value="${color}">
-                                ${color === 'Default'
-                                    ? html`Default`
-                                    : color === 'Transparent'
-                                      ? html`${renderColorSwatch(TRANSPARENT_SWATCH_BACKGROUND)}Transparent`
-                                      : html`
-                                            ${renderColorSwatch(
-                                                isSpecialValue(color) ? variantSpecialValues[color] : `var(--${color})`,
-                                            )}${colorDisplayName(color, isSpecialValue(color) ? this.#formatName : undefined)}
-                                        `}
-                            </sp-menu-item>
-                        `,
-                    )}
-                </sp-picker>
+                ${this.#colorPickerStatus(
+                    isDividerField,
+                    dataField,
+                    html`<sp-picker
+                        id="${id}"
+                        data-field="${dataField}"
+                        data-field-state="${this.#getColorPickerFieldState(dataField)}"
+                        value="${displaySelectedValue || 'Default'}"
+                        data-default-value="Default"
+                        ?disabled=${disabled}
+                        @change="${handleChange}"
+                    >
+                        ${options.map(
+                            (color) => html`
+                                <sp-menu-item value="${color}">
+                                    ${color === 'Default'
+                                        ? html`Default`
+                                        : color === 'Transparent'
+                                          ? html`${renderColorSwatch(TRANSPARENT_SWATCH_BACKGROUND)}Transparent`
+                                          : html`
+                                                ${renderColorSwatch(
+                                                    isSpecialValue(color) ? variantSpecialValues[color] : `var(--${color})`,
+                                                )}${colorDisplayName(
+                                                    color,
+                                                    isSpecialValue(color) ? this.#formatName : undefined,
+                                                )}
+                                            `}
+                                </sp-menu-item>
+                            `,
+                        )}
+                    </sp-picker>`,
+                )}
                 ${isDividerField && disabled
                     ? html`<sp-help-text>Add What's included content to set a divider color.</sp-help-text>`
                     : nothing}
-                ${isDividerField
-                    ? this.renderWhatsIncludedDividerStatusIndicator()
-                    : this.renderFieldStatusIndicator(dataField)}
             </sp-field-group>
         `;
+    }
+
+    #colorPickerStatus(isDividerField, dataField, picker) {
+        return isDividerField
+            ? this.renderWhatsIncludedDividerStatusIndicator(picker)
+            : this.renderFieldStatusIndicator(dataField, picker);
     }
 
     #backgroundColorSelection(colors, selectedValue, dataField) {
@@ -4863,19 +4937,21 @@ class MerchCardEditor extends LitElement {
             return html`
                 <sp-field-group class="toggle" id="backgroundColor">
                     <sp-field-label for="backgroundColor">${colorConfig.editorLabel ?? 'Card background color'}</sp-field-label>
-                    <sp-picker
-                        id="backgroundColor"
-                        data-field="${dataField}"
-                        data-field-state="${this.getFieldState(dataField)}"
-                        value="${selectedOption}"
-                        data-default-value="${Object.keys(specialValues)[0]}"
-                        @change="${handleSpecialValueChange}"
-                    >
-                        ${Object.keys(specialValues).map(
-                            (label) => html`<sp-menu-item value="${label}">${label}</sp-menu-item>`,
-                        )}
-                    </sp-picker>
-                    ${this.renderFieldStatusIndicator(dataField)}
+                    ${this.renderFieldStatusIndicator(
+                        dataField,
+                        html`<sp-picker
+                            id="backgroundColor"
+                            data-field="${dataField}"
+                            data-field-state="${this.getFieldState(dataField)}"
+                            value="${selectedOption}"
+                            data-default-value="${Object.keys(specialValues)[0]}"
+                            @change="${handleSpecialValueChange}"
+                        >
+                            ${Object.keys(specialValues).map(
+                                (label) => html`<sp-menu-item value="${label}">${label}</sp-menu-item>`,
+                            )}
+                        </sp-picker>`,
+                    )}
                 </sp-field-group>
             `;
         }
@@ -4904,36 +4980,46 @@ class MerchCardEditor extends LitElement {
         return html`
             <sp-field-group class="toggle" id="backgroundColor">
                 <sp-field-label for="backgroundColor">Card background color</sp-field-label>
-                <sp-picker
-                    id="backgroundColor"
-                    data-field="${dataField}"
-                    data-field-state="${this.getFieldState(dataField)}"
-                    value="${selectedValue === 'transparent' ? 'Transparent' : selectedValue || 'Default'}"
-                    data-default-value="${selectedValue === 'transparent' ? 'Transparent' : selectedValue || 'Default'}"
-                    @change="${handleBackgroundChange}"
-                >
-                    ${Object.entries(options)
-                        .sort(([a], [b]) =>
-                            a === 'Default' ? -1 : b === 'Default' ? 1 : a === 'Transparent' ? -1 : b === 'Transparent' ? 1 : 0,
-                        )
-                        .map(
-                            ([colorName, colorValue]) => html`
-                                <sp-menu-item value="${colorName}">
-                                    <div class="menu-item-container">
-                                        ${colorName === 'Default'
-                                            ? html`<span>Default</span>`
-                                            : colorName === 'Transparent'
-                                              ? html`<span>Transparent</span>`
-                                              : html`
-                                                    <div class="color-swatch" style="--swatch-bg: var(${colorValue})"></div>
-                                                    <span class="color-name-text" title="${colorName}"> ${colorName} </span>
-                                                `}
-                                    </div>
-                                </sp-menu-item>
-                            `,
-                        )}
-                </sp-picker>
-                ${this.renderFieldStatusIndicator(dataField)}
+                ${this.renderFieldStatusIndicator(
+                    dataField,
+                    html`<sp-picker
+                        id="backgroundColor"
+                        data-field="${dataField}"
+                        data-field-state="${this.getFieldState(dataField)}"
+                        value="${selectedValue === 'transparent' ? 'Transparent' : selectedValue || 'Default'}"
+                        data-default-value="${selectedValue === 'transparent' ? 'Transparent' : selectedValue || 'Default'}"
+                        @change="${handleBackgroundChange}"
+                    >
+                        ${Object.entries(options)
+                            .sort(([a], [b]) =>
+                                a === 'Default'
+                                    ? -1
+                                    : b === 'Default'
+                                      ? 1
+                                      : a === 'Transparent'
+                                        ? -1
+                                        : b === 'Transparent'
+                                          ? 1
+                                          : 0,
+                            )
+                            .map(
+                                ([colorName, colorValue]) => html`
+                                    <sp-menu-item value="${colorName}">
+                                        <div class="menu-item-container">
+                                            ${colorName === 'Default'
+                                                ? html`<span>Default</span>`
+                                                : colorName === 'Transparent'
+                                                  ? html`<span>Transparent</span>`
+                                                  : html`
+                                                        <div class="color-swatch" style="--swatch-bg: var(${colorValue})"></div>
+                                                        <span class="color-name-text" title="${colorName}"> ${colorName} </span>
+                                                    `}
+                                        </div>
+                                    </sp-menu-item>
+                                `,
+                            )}
+                    </sp-picker>`,
+                )}
             </sp-field-group>
         `;
     }

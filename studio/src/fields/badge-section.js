@@ -1,6 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
 import '../rte/rte-field.js';
 import './mnemonic-field.js';
+import { overrideStatus } from '../common/fields/item-status.js';
 
 const isDarkBadgeBg = (bgColor) =>
     bgColor.includes('-green-900-') || bgColor.includes('-gray-700-') || bgColor === 'gradient-purple-blue';
@@ -83,8 +84,9 @@ class BadgeSection extends LitElement {
         osi: { type: String },
         showIcon: { type: Boolean, attribute: 'show-icon' },
         showColors: { type: Boolean, attribute: 'show-colors' },
-        fromBaseline: { type: Object },
         fieldStates: { type: Object },
+        inheritedTexts: { type: Object },
+        inheritedPrefix: { type: String },
         heldColors: { state: true },
     };
 
@@ -100,8 +102,9 @@ class BadgeSection extends LitElement {
         this.osi = '';
         this.showIcon = false;
         this.showColors = false;
-        this.fromBaseline = {};
         this.fieldStates = {};
+        this.inheritedTexts = {};
+        this.inheritedPrefix = 'Baseline';
         this.heldColors = { bgColor: '', borderColor: '' };
     }
 
@@ -151,31 +154,15 @@ class BadgeSection extends LitElement {
         );
     }
 
-    #overrideIndicator(component) {
-        return html`
-            <div class="field-status-indicator">
-                <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-                <span class="field-status-label">Overridden.</span>
-                <a
-                    href="#"
-                    class="field-status-restore-link"
-                    @click=${(event) => {
-                        event.preventDefault();
-                        this.#restore(component);
-                    }}
-                    ><span class="field-status-restore-link-prefix" aria-hidden="true">Overridden. </span>
-                    <span class="field-status-restore-link-text">Click to restore.</span></a
-                >
-            </div>
-        `;
-    }
-
-    #statusIndicator(component) {
-        if (this.fieldStates?.[component] === 'overridden') return this.#overrideIndicator(component);
-        if (!this.fromBaseline?.[component]) return nothing;
-        return html`<div class="field-status-indicator field-status-indicator--baseline">
-            <span class="field-status-label">From baseline</span>
-        </div>`;
+    /** The field with its inherited value and reset button when overridden; just the field otherwise. */
+    #statusIndicator(component, field = nothing) {
+        if (this.fieldStates?.[component] !== 'overridden') return field;
+        return overrideStatus({
+            prefix: this.inheritedPrefix,
+            text: this.inheritedTexts?.[component] ?? '-',
+            onReset: () => this.#restore(component),
+            field,
+        });
     }
 
     #colorPickerValue(color) {
@@ -194,30 +181,32 @@ class BadgeSection extends LitElement {
         return html`
             <sp-field-group id="${dataField}">
                 <sp-field-label for="${dataField}">${label}</sp-field-label>
-                <sp-picker
-                    id="${dataField}"
-                    data-field="${dataField}"
-                    data-field-state="${this.fieldStates?.[component] ?? 'no-parent'}"
-                    value="${this.#colorPickerValue(selected)}"
-                    @change=${(e) => this.#emit({ [component]: this.#pickedColor(e.target.value) }, e)}
-                >
-                    <sp-menu-item value="Default"><span>Default</span></sp-menu-item>
-                    <sp-menu-item value="Transparent">
-                        ${renderColorSwatch(TRANSPARENT_SWATCH_BACKGROUND)}
-                        <span>Transparent</span>
-                    </sp-menu-item>
-                    ${options.map(
-                        (color) => html`
-                            <sp-menu-item value="${color}">
-                                ${renderColorSwatch(`var(--${color})`)}
-                                <span class="color-name-text" title="${colorDisplayName(color)}"
-                                    >${colorDisplayName(color)}</span
-                                >
-                            </sp-menu-item>
-                        `,
-                    )}
-                </sp-picker>
-                ${this.#statusIndicator(component)}
+                ${this.#statusIndicator(
+                    component,
+                    html`<sp-picker
+                        id="${dataField}"
+                        data-field="${dataField}"
+                        data-field-state="${this.fieldStates?.[component] ?? 'no-parent'}"
+                        value="${this.#colorPickerValue(selected)}"
+                        @change=${(e) => this.#emit({ [component]: this.#pickedColor(e.target.value) }, e)}
+                    >
+                        <sp-menu-item value="Default"><span>Default</span></sp-menu-item>
+                        <sp-menu-item value="Transparent">
+                            ${renderColorSwatch(TRANSPARENT_SWATCH_BACKGROUND)}
+                            <span>Transparent</span>
+                        </sp-menu-item>
+                        ${options.map(
+                            (color) => html`
+                                <sp-menu-item value="${color}">
+                                    ${renderColorSwatch(`var(--${color})`)}
+                                    <span class="color-name-text" title="${colorDisplayName(color)}"
+                                        >${colorDisplayName(color)}</span
+                                    >
+                                </sp-menu-item>
+                            `,
+                        )}
+                    </sp-picker>`,
+                )}
             </sp-field-group>
         `;
     }
@@ -230,17 +219,19 @@ class BadgeSection extends LitElement {
         return html`
             <sp-field-group class="toggle" id="${this.field}">
                 <sp-field-label for="${inputId}">${isTrial ? 'Trial badge' : 'Badge'}</sp-field-label>
-                <rte-field
-                    id="${inputId}"
-                    inline
-                    hide-format-buttons
-                    data-field="${this.field}"
-                    data-field-state="${this.fieldStates?.text ?? 'no-parent'}"
-                    .osi="${this.osi}"
-                    .value="${text}"
-                    @change=${(e) => this.#emit({ text: e.target.value }, e)}
-                ></rte-field>
-                ${this.#statusIndicator('text')}
+                ${this.#statusIndicator(
+                    'text',
+                    html`<rte-field
+                        id="${inputId}"
+                        inline
+                        hide-format-buttons
+                        data-field="${this.field}"
+                        data-field-state="${this.fieldStates?.text ?? 'no-parent'}"
+                        .osi="${this.osi}"
+                        .value="${text}"
+                        @change=${(e) => this.#emit({ text: e.target.value }, e)}
+                    ></rte-field>`,
+                )}
             </sp-field-group>
             ${this.showColors
                 ? html`
@@ -265,16 +256,18 @@ class BadgeSection extends LitElement {
             ${this.showIcon
                 ? html`
                       <sp-field-group class="toggle" id="${this.field}Icon">
-                          <mas-mnemonic-field
-                              .icon="${icon}"
-                              .iconLibrary="${true}"
-                              .badgeIcon="${true}"
-                              .variant="${this.variant}"
-                              data-field-state="${this.fieldStates?.icon ?? 'no-parent'}"
-                              style="display: ${text ? 'block' : 'none'};"
-                              @change=${(e) => this.#emit({ icon: e.detail.icon }, e)}
-                          ></mas-mnemonic-field>
-                          ${this.#statusIndicator('icon')}
+                          ${this.#statusIndicator(
+                              'icon',
+                              html`<mas-mnemonic-field
+                                  .icon="${icon}"
+                                  .iconLibrary="${true}"
+                                  .badgeIcon="${true}"
+                                  .variant="${this.variant}"
+                                  data-field-state="${this.fieldStates?.icon ?? 'no-parent'}"
+                                  style="display: ${text ? 'block' : 'none'};"
+                                  @change=${(e) => this.#emit({ icon: e.detail.icon }, e)}
+                              ></mas-mnemonic-field>`,
+                          )}
                       </sp-field-group>
                   `
                 : nothing}

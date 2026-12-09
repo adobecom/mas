@@ -438,8 +438,8 @@ class RteField extends LitElement {
                 }
 
                 :host([data-field-state='overridden']) #editor {
-                    border: 2px solid var(--spectrum-blue-400);
-                    background-color: var(--spectrum-blue-100);
+                    border: 2px solid #c0c9ff;
+                    background-color: #f7f8ff;
                 }
 
                 :host(:not([floating-toolbar])) sp-action-group[aria-label='RTE toolbar actions'] {
@@ -470,7 +470,7 @@ class RteField extends LitElement {
 
                 :host(:not([floating-toolbar])[data-field-state='overridden'])
                     sp-action-group[aria-label='RTE toolbar actions'] {
-                    border-color: var(--spectrum-blue-400);
+                    border-color: #c0c9ff;
                 }
 
                 .exceeded {

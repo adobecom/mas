@@ -2,6 +2,14 @@ import { ODIN_PREVIEW_ORIGIN } from '../constants.js';
 
 const MISSING_STATUS = 'none';
 
+function isSuccess(status) {
+    return typeof status === 'number' && status >= 200 && status < 300;
+}
+
+/**
+ * Counts Odin preview requests that did not succeed (non-2xx, blocked or unknown status)
+ * and logs one summary per flush. Successful requests are not logged.
+ */
 export function createOdinTelemetry({ log }) {
     const sessionId = crypto.randomUUID();
     const counts = new Map();
@@ -16,7 +24,8 @@ export function createOdinTelemetry({ log }) {
 
     function observe(entries) {
         for (const entry of entries) {
-            if (entry.name.startsWith(ODIN_PREVIEW_ORIGIN)) record(entry.responseStatus ?? MISSING_STATUS);
+            if (!entry.name.startsWith(ODIN_PREVIEW_ORIGIN) || isSuccess(entry.responseStatus)) continue;
+            record(entry.responseStatus ?? MISSING_STATUS);
         }
     }
 

@@ -59,7 +59,9 @@ An api key is accepted if it is listed, as a literal or a `/regex/`, in `API_KEY
 
 The legacy `apiKeySurfaces` State configuration (`{ "<apiKey or /regex/>": "<surface>" }`) overrides their surface, and the `apiKeyDefaults` one (`{ "<apiKey or /regex/>": { "surface": "…", "type": "…" } }`) overrides both, so a workspace can add or change defaults without a deployment. Like every `configuration` member, api key settings (`apiKeys`, `apiKeySurfaces`, `apiKeyDefaults`) are read from the State configuration only, never from request parameters.
 
-Outside Studio preview, only a production WCS `403` with `ErrInvalidAPIKey` / `403003` returns `api_key not onboarded on WCS` and temporarily denies the key. The State-only `configuration.networkConfig.apiKeyDenyListTtl` sets the duration in milliseconds (default: 60000; numeric strings accepted; negative/non-finite values use the default; `0` disables the window). Stage and generic `403` errors do not deny keys; incomplete responses are not cached. Denials are in-memory only, shared with `/offers` in the same container, never across containers.
+Outside Studio preview, only a production WCS `403` with `ErrInvalidAPIKey` / `403003` returns `api_key not onboarded on WCS` and temporarily denies the key. The State-only `configuration.networkConfig.apiKeyDenyListTtl` sets the duration in milliseconds (default: 60000; numeric strings accepted; negative/non-finite values use the default; `0` disables the window). Stage and generic `403` errors do not deny keys. Generic production `403` errors prevent storing the incomplete response; stage `403` errors do not prevent storing production prices. Denials are in-memory only, shared with `/offers` in the same container, never across containers.
+
+Cache hits do not revalidate WCS onboarding and may return `200` before or after a local deny window; during that window, the key receives `403` even for cached fragments.
 
 ### Surface resolution
 

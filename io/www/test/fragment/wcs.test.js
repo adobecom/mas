@@ -81,18 +81,21 @@ describe('WCS onboarding failures', () => {
     });
 
     it('does not deny a production key rejected only by stage', async () => {
+        const degraded = new Set();
         fetchStub
             .withArgs(sinon.match((url) => new URL(url).hostname === 'www.adobe.com'))
             .callsFake(() => createResponse(200, { resolvedOffers: [{ offerId: 'production-offer' }] }));
 
         const caches = await computeWcsCaches([{ osi: 'test-osi' }], {
             ...context(),
+            degraded,
             wcsConfiguration: [...context().wcsConfiguration].reverse(),
         });
 
         expect(caches.prod['test-osi-us-mult']).to.deep.equal([{ offerId: 'production-offer' }]);
         expect(caches['stage-legacy']).to.deep.equal({});
         expect(validateApiKey(context()).statusCode).to.equal(200);
+        expect(degraded.size).to.equal(0);
     });
 
     it('does not treat a late optional stage denial as a production denial', async () => {

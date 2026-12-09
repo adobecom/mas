@@ -281,6 +281,73 @@ describe('WCS API key onboarding', () => {
         expect(response.statusCode).to.equal(200);
     });
 
+    it('shares a successful in-flight rebuild across different API keys', async () => {
+        let signalWcs;
+        let releaseWcs;
+        const started = new Promise((resolve) => (signalWcs = resolve));
+        const gate = new Promise((resolve) => (releaseWcs = resolve));
+        fetchStub.withArgs(wcsUrl).callsFake(async () => {
+            signalWcs();
+            await gate;
+            return createResponse(200, { resolvedOffers: [{ offerId: 'shared-offer' }] });
+        });
+
+        const first = getFragment(request());
+        await started;
+        const second = getFragment({ ...request(), api_key: 'wcms-commerce-ims-ro-user-milo-test' });
+        await new Promise((resolve) => setImmediate(resolve));
+        releaseWcs();
+        const responses = await Promise.all([first, second]);
+
+        expect(responses.map(({ statusCode }) => statusCode)).to.deep.equal([200, 200]);
+        expect(responses[0].body).to.deep.equal(responses[1].body);
+        expect(
+            fetchStub
+                .getCalls()
+                .filter(({ args: [url] }) => wcsUrl.test(url))
+                .map(({ args: [url] }) => new URL(url).searchParams.get('api_key')),
+        ).to.deep.equal(['wcms-commerce-ims-ro-user-milo', 'wcms-commerce-ims-ro-user-milo']);
+    });
+
+    it('stores production prices despite a permanent stage key rejection', async () => {
+        state.store.configuration = JSON.stringify({
+            wcsConfiguration: [{ env: 'stage', wcsURL: 'https://www.stage.adobe.com/web_commerce_artifact_stage' }],
+        });
+        fetchStub
+            .withArgs(sinon.match((url) => new URL(url).hostname === 'www.adobe.com'))
+            .returns(createResponse(200, { resolvedOffers: [{ offerId: 'production-offer' }] }));
+
+        const first = await getFragment(request());
+        expect(first.statusCode).to.equal(200);
+        expect(Object.values(first.body.wcs.prod).flat()).to.have.lengthOf(2);
+        expect(first.body.wcs['stage-legacy']).to.deep.equal({});
+        expect(state.store).to.have.property('req-some-en-us-fragment-en_US-stage-legacy');
+        fetchStub.resetHistory();
+
+        expect((await getFragment(request())).body).to.deep.equal(first.body);
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it('serves shared cached prices except during a known key denial', async () => {
+        const rejectedKey = 'wcms-commerce-ims-ro-user-milo-test';
+        fetchStub.withArgs(wcsUrl).returns(createResponse(200, { resolvedOffers: [{ offerId: 'cached-offer' }] }));
+        const cached = await getFragment(request());
+        fetchStub.withArgs(wcsUrl).returns(createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003 }));
+        fetchStub.resetHistory();
+
+        expect((await getFragment({ ...request(), api_key: rejectedKey })).body).to.deep.equal(cached.body);
+        expect(fetchStub.called).to.be.false;
+        expect((await getFragment({ ...request(), api_key: rejectedKey, locale: 'fr_FR' })).statusCode).to.equal(403);
+        fetchStub.resetHistory();
+
+        expect((await getFragment({ ...request(), api_key: rejectedKey })).statusCode).to.equal(403);
+        expect(fetchStub.called).to.be.false;
+        clock.tick(60000);
+
+        expect((await getFragment({ ...request(), api_key: rejectedKey })).body).to.deep.equal(cached.body);
+        expect(fetchStub.called).to.be.false;
+    });
+
     it('does not propagate an in-flight WCS 403 to a concurrent request with a different API key', async () => {
         const rejectedKey = 'wcms-commerce-ims-ro-user-milo-test';
         let signalWcs;
@@ -299,16 +366,20 @@ describe('WCS API key onboarding', () => {
         const rejected = getFragment({ ...request(), api_key: rejectedKey });
         await wcsStarted;
         const legitimate = getFragment(request());
+        const otherLegitimate = getFragment({ ...request(), api_key: 'wcms-commerce-ims-ro-user-milo-other' });
         await new Promise((resolve) => setImmediate(resolve));
         releaseWcs();
-        const [bad, good] = await Promise.all([rejected, legitimate]);
+        const [bad, good, otherGood] = await Promise.all([rejected, legitimate, otherLegitimate]);
 
         expect(bad.statusCode).to.equal(403);
         expect(good.statusCode).to.equal(200);
+        expect(otherGood.statusCode).to.equal(200);
+        expect(otherGood.body).to.deep.equal(good.body);
         expect(Object.values(good.body.wcs.prod).flat()).to.deep.equal([
             { offerId: 'valid-offer' },
             { offerId: 'valid-offer' },
         ]);
+        expect(fetchStub.getCalls().filter(({ args: [url] }) => wcsUrl.test(url))).to.have.lengthOf(4);
     });
 
     for (const status of [400, 401, 403, 404, 429, 500, 503, 504]) {

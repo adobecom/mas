@@ -368,8 +368,8 @@ async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
         ) {
             throw denyApiKey(wcsContext.context);
         }
-        // an unknown offer (4xx) is an authoring issue, which a rebuild would not fix
-        if (response.status >= 500 || response.status === 429 || response.status === 403) {
+        // Keep unknown offers and stage 403s cacheable; retry transient failures and unrecognized production 403s.
+        if (response.status >= 500 || response.status === 429 || (response.status === 403 && env === 'prod')) {
             markDegraded(wcsContext.context, `wcs ${osi}`);
         }
         return response.status === 200 ? response.body : null;

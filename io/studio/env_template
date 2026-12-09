@@ -9,7 +9,11 @@ AIO_runtime_apihost=https://adobeioruntime.net
  # odin author
 ODIN_ENDPOINT=https://author-p22655-xxxx.adobeaemcloud.com
 
-# ost-products-write action
+# MerchAtScaleOperations actions (Studio chat): the Odin author host and the Studio page they link to
+AEM_BASE_URL=https://author-p22655-xxxx.adobeaemcloud.com
+STUDIO_BASE_URL=https://mas.adobe.com/studio.html
+
+# ost-products-write and the operations actions
 AOS_URL=
 AOS_API_KEY=
 OST_WRITE_API_KEY=

@@ -20,6 +20,16 @@ class MasToast extends LitElement {
         .long {
             --mod-toast-negative-background-color-default: var(--spectrum-orange-900);
         }
+
+        .warning {
+            --mod-toast-background-color-default: var(--spectrum-yellow-400, #f8d904);
+            --mod-toast-text-and-icon-color: var(--spectrum-gray-900, #222);
+        }
+
+        .warning strong {
+            display: block;
+            font-weight: bold;
+        }
     `;
 
     constructor() {
@@ -37,13 +47,20 @@ class MasToast extends LitElement {
         Events.toast.unsubscribe(this.show);
     }
 
-    show({ variant, content, long = false }) {
+    show({ variant, content, long = false, warning = false }) {
         const toast = this.shadowRoot.querySelector(long ? '.long' : '.auto-close');
-        if (toast) {
+        if (!toast) return;
+        toast.classList.toggle('warning', warning);
+        if (warning) {
+            const header = document.createElement('strong');
+            header.textContent = 'Warning';
+            toast.replaceChildren(header, content);
+            toast.variant = '';
+        } else {
             toast.textContent = content;
             toast.variant = variant;
-            toast.open = true;
         }
+        toast.open = true;
     }
 
     render() {

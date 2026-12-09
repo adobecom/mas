@@ -80,7 +80,7 @@
             import '../../src/rte/rte-field.js';
             import '../../src/aem/aem-tag-picker-field.js';
             import '../../src/mas-fragment-editor.js';
-            import { parseWhatsIncludedDivider } from '../../src/editors/merch-card-editor.js';
+            import { parseWhatsIncludedDivider, SECTION_FIELD_NAMES } from '../../src/editors/merch-card-editor.js';
             import '../../src/mas-repository.js';
             import '../../src/mas-side-nav.js';
             // Import aem-fragment, mas-commerce-service, and merch-card from web-components
@@ -451,14 +451,10 @@
                         expect(editor.getFieldState('mnemonicIcon')).to.equal('overridden');
                         expect(editor.mnemonics).to.have.length(0);
 
-                        const indicator = editor.querySelector('#mnemonics .field-status-indicator');
-                        expect(indicator.querySelector('.field-status-label')?.textContent.trim()).to.equal('Overridden.');
-                        const restoreLink = indicator.querySelector('.field-status-restore-link');
-                        expect(restoreLink?.textContent.replace(/\s+/g, ' ').trim()).to.equal('Overridden. Click to restore.');
-                        expect(restoreLink?.querySelector('.field-status-restore-link-text')?.textContent.trim()).to.equal(
-                            'Click to restore.',
-                        );
-                        restoreLink.click();
+                        expect(editor.querySelector('#mnemonics .field-status-restore-link')).to.be.null;
+                        const resetAll = editor.querySelector('.editor-section[data-section="Card header"] .section-reset-all');
+                        expect(resetAll).to.exist;
+                        resetAll.click();
 
                         await editor.updateComplete;
                         expect(editor.getFieldState('mnemonicIcon')).to.equal('inherited');
@@ -700,26 +696,32 @@
                         },
                         { name: 'dropdown field (size)', field: 'size', selector: '#size', value: ['super-wide'] },
                         { name: 'template picker (variant)', field: 'variant', selector: '#variant', value: ['catalog'] },
-                        { name: 'multifield (mnemonics)', field: 'mnemonicIcon', selector: '#mnemonics', value: [''] },
+                        {
+                            name: 'multifield (mnemonics)',
+                            field: 'mnemonicIcon',
+                            selector: '.editor-section[data-section="Card header"]',
+                            restore: '.section-reset-all',
+                            value: [''],
+                        },
                     ];
 
-                    restoreTests.forEach(({ name, field, selector, value }) => {
-                        it(`restoring ${name} activates save button`, async () => {
-                            await setupTestEnvironment({ [field]: value }, field);
-                            expect(editor.getFieldState(field)).to.equal('overridden');
-                            expect(saveNavItem.disabled).to.be.true;
+                    restoreTests.forEach(
+                        ({ name, field, selector, restore = '.field-status-indicator .field-status-restore-link', value }) => {
+                            it(`restoring ${name} activates save button`, async () => {
+                                await setupTestEnvironment({ [field]: value }, field);
+                                expect(editor.getFieldState(field)).to.equal('overridden');
+                                expect(saveNavItem.disabled).to.be.true;
 
-                            const indicator = editor.querySelector(
-                                `${selector} .field-status-indicator .field-status-restore-link`,
-                            );
-                            indicator.click();
-                            await editor.updateComplete;
-                            await sideNav.updateComplete;
+                                const indicator = editor.querySelector(`${selector} ${restore}`);
+                                indicator.click();
+                                await editor.updateComplete;
+                                await sideNav.updateComplete;
 
-                            expect(Store.editor.hasChanges).to.be.true;
-                            expect(saveNavItem.disabled).to.be.false;
-                        });
-                    });
+                                expect(Store.editor.hasChanges).to.be.true;
+                                expect(saveNavItem.disabled).to.be.false;
+                            });
+                        },
+                    );
 
                     it('tags field restore activates save', async () => {
                         await setupTestEnvironment({ tags: [{ id: 'mas:product/illustrator', title: 'Illustrator' }] }, 'tags');
@@ -4006,9 +4008,6 @@
                                         [{ name: 'whatsIncluded', values: [whatsIncluded('spectrum-gray-300')] }],
                                     );
                                     expect(dividerIndicator(editor)).to.include('Click to restore');
-                                    expect(
-                                        templateText(editor.renderWhatsIncludedStatusIndicator()).textContent.trim(),
-                                    ).to.equal('');
                                 });
 
                                 it('does not mark What is included as overridden when the locale default explicitly emptied it', () => {
@@ -4017,9 +4016,6 @@
                                     editor.localeDefaultFragment = new Fragment({
                                         fields: [{ name: 'whatsIncluded', values: ['<explicit_empty/>'] }],
                                     });
-                                    expect(
-                                        templateText(editor.renderWhatsIncludedStatusIndicator()).textContent.trim(),
-                                    ).to.equal('');
                                 });
 
                                 it('does not style the disabled divider picker as overridden when the card cleared What is included', async () => {
@@ -4518,9 +4514,6 @@
                                     expect(
                                         templateContainer(editor.renderWhatsIncludedLabelStatusIndicator()).textContent.trim(),
                                     ).to.equal('From baseline');
-                                    expect(
-                                        templateContainer(editor.renderWhatsIncludedStatusIndicator()).textContent.trim(),
-                                    ).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4529,9 +4522,6 @@
                                     ownWhatsIncluded(editor, 'Included', [OWN_BULLET]);
                                     expect(itemStates(editor)).to.deep.equal(['overridden']);
                                     expect(editor.getWhatsIncludedLabelState()).to.equal('inherited');
-                                    expect(
-                                        templateContainer(editor.renderWhatsIncludedStatusIndicator()).textContent.trim(),
-                                    ).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4645,9 +4635,6 @@
                                     ]);
                                     expect(itemStates(editor)).to.deep.equal(['baseline']);
                                     expect(editor.getWhatsIncludedLabelState()).to.equal('inherited');
-                                    expect(
-                                        templateContainer(editor.renderWhatsIncludedStatusIndicator()).textContent.trim(),
-                                    ).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4658,9 +4645,7 @@
                                     ]);
                                     ownWhatsIncluded(editor, 'Included', [BULLET]);
                                     expect(itemStates(editor)).to.deep.equal(['baseline']);
-                                    expect(
-                                        templateContainer(editor.renderWhatsIncludedStatusIndicator()).textContent,
-                                    ).to.include('Click to restore');
+                                    expect(editor.sectionState("What's included").count.overridden).to.be.greaterThan(0);
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4671,9 +4656,7 @@
                                     ]);
                                     ownWhatsIncluded(editor, 'Included', [OWN_BULLET]);
                                     expect(itemStates(editor)).to.deep.equal(['baseline']);
-                                    templateContainer(editor.renderWhatsIncludedStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
-                                        .click();
+                                    editor.resetSectionToParent(SECTION_FIELD_NAMES["What's included"]);
                                     await delay(0);
                                     expect(editor.whatsIncluded.bullets.map(({ alt }) => alt)).to.deep.equal([
                                         'Baseline bullet',
@@ -4692,9 +4675,6 @@
                                         'overridden',
                                     ]);
                                     expect(itemStates(editor)).to.deep.equal(['baseline']);
-                                    expect(
-                                        templateContainer(editor.renderWhatsIncludedStatusIndicator()).textContent.trim(),
-                                    ).to.equal('');
                                     editor.fragmentStore.previewStore.dispose();
                                 });
 
@@ -4729,9 +4709,7 @@
                                     expect(
                                         templateContainer(editor.renderWhatsIncludedLabelStatusIndicator()).textContent.trim(),
                                     ).to.equal('');
-                                    templateContainer(editor.renderWhatsIncludedStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
-                                        .click();
+                                    editor.resetSectionToParent(SECTION_FIELD_NAMES["What's included"]);
                                     await delay(0);
                                     expect(editor.whatsIncluded.label).to.equal('Included');
                                     expect(editor.whatsIncluded.bullets).to.have.length(1);
@@ -4743,9 +4721,7 @@
                                     editor.fragment.getField('variant').values = ['mini-compare-chart'];
                                     ownWhatsIncluded(editor, 'Own label', [BULLET]);
                                     expect(editor.getWhatsIncludedLabelState()).to.equal('overridden');
-                                    templateContainer(editor.renderWhatsIncludedStatusIndicator())
-                                        .querySelector('.field-status-restore-link')
-                                        .click();
+                                    editor.resetSectionToParent(SECTION_FIELD_NAMES["What's included"]);
                                     await delay(0);
                                     expect(editor.fragment.getField('whatsIncluded')).to.be.undefined;
                                     expect(editor.whatsIncluded.label).to.equal('Included');
@@ -4766,9 +4742,7 @@
 
                                     it('offers the section restore and inherits the divider color again', async () => {
                                         const editor = clearedCard('', [BULLET]);
-                                        templateContainer(editor.renderWhatsIncludedStatusIndicator())
-                                            .querySelector('.field-status-restore-link')
-                                            .click();
+                                        editor.resetSectionToParent(SECTION_FIELD_NAMES["What's included"]);
                                         await delay(0);
                                         expect(editor.fragment.getField('whatsIncluded')).to.be.undefined;
                                         expect(editor.whatsIncludedDividerFromMarkup).to.equal(DIVIDER);
@@ -4848,11 +4822,7 @@
                                     editor.baselinesController.mnemonicsParent = baselineVisuals();
                                     return editor;
                                 };
-                                const mnemonicsIndicatorText = (editor) => {
-                                    const container = document.createElement('div');
-                                    render(editor.renderMnemonicsStatusIndicator(), container);
-                                    return container.textContent.replace(/\s+/g, ' ').trim();
-                                };
+                                const mnemonicsOverridden = (editor) => editor.getMnemonicsFieldState() === 'overridden';
                                 const itemStates = (editor) =>
                                     editor.mnemonics.map(({ icon, fieldState }) => [icon, fieldState]);
                                 const ownVisuals = (icons, alts) => [
@@ -4864,7 +4834,7 @@
                                     const editor = withBaselineIcon(makeBaselineCard([]));
                                     expect(editor.getMnemonicsFieldState()).to.equal('inherited');
                                     expect(itemStates(editor)).to.deep.equal([['baseline.svg', 'baseline']]);
-                                    expect(mnemonicsIndicatorText(editor)).to.equal('');
+                                    expect(mnemonicsOverridden(editor)).to.be.false;
                                 });
 
                                 it('keeps marking the baseline visual when the card adds its own', () => {
@@ -4875,7 +4845,7 @@
                                         ['baseline.svg', 'baseline'],
                                         ['own.svg', 'overridden'],
                                     ]);
-                                    expect(mnemonicsIndicatorText(editor)).to.equal('');
+                                    expect(mnemonicsOverridden(editor)).to.be.false;
                                 });
 
                                 it('marks a visual added to a baseline without visuals as overridden', () => {
@@ -4883,7 +4853,6 @@
                                     editor.baselinesController.parent = new Fragment({ fields: ownVisuals([], []) });
                                     editor.baselinesController.mnemonicsParent = editor.baselinesController.parent;
                                     expect(itemStates(editor)).to.deep.equal([['own.svg', 'overridden']]);
-                                    expect(mnemonicsIndicatorText(editor)).to.equal('');
                                 });
 
                                 it('marks a baseline visual whose details changed as overridden', () => {
@@ -4897,7 +4866,6 @@
                                     const editor = withBaselineIcon(makeBaselineCard(ownVisuals(['own.svg'], ['Own'])));
                                     expect(editor.getMnemonicsFieldState()).to.equal('overridden');
                                     expect(itemStates(editor)).to.deep.equal([['own.svg', 'overridden']]);
-                                    expect(mnemonicsIndicatorText(editor)).to.equal('');
                                 });
 
                                 it('keeps the remaining visuals inherited and offers the section restore when one was removed', () => {
@@ -4907,7 +4875,7 @@
                                     });
                                     editor.baselinesController.mnemonicsParent = editor.baselinesController.parent;
                                     expect(itemStates(editor)).to.deep.equal([['second.svg', 'baseline']]);
-                                    expect(mnemonicsIndicatorText(editor)).to.include('Click to restore');
+                                    expect(mnemonicsOverridden(editor)).to.be.true;
                                 });
 
                                 it('marks a visual added while the modal keeps focus as overridden', async () => {
@@ -5063,7 +5031,7 @@
                                     expect(editor.fragment.getFieldValues('mnemonicIcon')).to.deep.equal(['']);
                                     expect(editor.mnemonics).to.deep.equal([]);
                                     expect(editor.getMnemonicsFieldState()).to.equal('overridden');
-                                    expect(mnemonicsIndicatorText(editor)).to.include('Click to restore');
+                                    expect(mnemonicsOverridden(editor)).to.be.true;
                                     editor.remove();
                                     editor.fragmentStore.previewStore.dispose();
                                 });
@@ -5074,7 +5042,7 @@
                                     ]);
                                     expect(editor.getMnemonicsFieldState()).to.equal('no-parent');
                                     expect(itemStates(editor)).to.deep.equal([['own.svg', undefined]]);
-                                    expect(mnemonicsIndicatorText(editor)).to.equal('');
+                                    expect(mnemonicsOverridden(editor)).to.be.false;
                                 });
                             });
 

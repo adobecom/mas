@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import '../../src/swc.js';
 import '../../src/editors/merch-card-editor.js';
 import { SECTION_FIELD_NAMES } from '../../src/editors/merch-card-editor.js';
+import { getFragmentMapping } from '../../src/utils.js';
 import { Fragment } from '../../src/aem/fragment.js';
 import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
 import { buildBaselineParent } from '../../src/baselines/baseline-model.js';
@@ -23,7 +24,10 @@ describe('merch-card-editor section badge', () => {
     const editors = [];
     const stores = [];
 
-    const mount = async (fields, { isVariation = false, baseline = BASELINE, source = 'template' } = {}) => {
+    const mount = async (
+        fields,
+        { isVariation = false, baseline = BASELINE, source = 'template', sources = {}, variant = 'catalog' } = {},
+    ) => {
         const editor = document.createElement('merch-card-editor');
         editor.isVariation = isVariation;
         const store = generateFragmentStore(
@@ -35,7 +39,7 @@ describe('merch-card-editor section badge', () => {
                     ...baseMockData.fields
                         .filter(({ name }) => name !== 'variant' && !fields.some((field) => field.name === name))
                         .map((field) => ({ ...field, values: [] })),
-                    { name: 'variant', values: ['catalog'] },
+                    { name: 'variant', values: [variant] },
                     ...fields,
                 ],
             }),
@@ -46,16 +50,21 @@ describe('merch-card-editor section badge', () => {
         editor.fragmentStore = store;
         editor.baselinesController.hostUpdate = () => {};
         if (baseline) {
-            const { fragment, sources } = buildBaselineParent({ fragmentBaseline: layer('t', baseline) }, editor.fragment);
+            const { fragment, sources: baselineSources } = buildBaselineParent(
+                { fragmentBaseline: layer('t', baseline) },
+                editor.fragment,
+            );
             editor.baselinesController.parent = fragment;
             editor.baselinesController.mnemonicsParent = fragment;
-            editor.baselinesController.sources = Object.fromEntries(Object.keys(sources).map((name) => [name, source]));
+            editor.baselinesController.sources = Object.fromEntries(
+                Object.keys(baselineSources).map((name) => [name, sources[name] ?? source]),
+            );
             store.setBaselineParent?.(fragment);
         }
         if (isVariation) {
             editor.localeDefaultFragment = new Fragment({
                 tags: [],
-                fields: Object.entries(BASELINE).map(([name, value]) => ({ name, values: [value] })),
+                fields: Object.entries(baseline ?? BASELINE).map(([name, value]) => ({ name, values: [value] })),
             });
         }
         document.body.appendChild(editor);
@@ -115,6 +124,64 @@ describe('merch-card-editor section badge', () => {
         expect(text(badge(editor))).to.equal('1 of 2 fields overridden');
         const inherited = await mount([], { isVariation: true, source: 'template' });
         expect(text(badge(inherited))).to.equal('Inherited from default fragment');
+        const mixed = await mount([], { isVariation: true, sources: { cardTitle: 'offer', mnemonicIcon: 'segment' } });
+        expect(text(badge(mixed))).to.equal('Inherited from default fragment');
+    });
+
+    it('names every baseline layer of the counted fields', async () => {
+        const two = await mount([], { sources: { cardTitle: 'offer', mnemonicIcon: 'template' } });
+        expect(text(badge(two))).to.equal('Inherited from product and template baselines');
+
+        const baseline = { description: 'D', shortDescription: 'S', callout: 'C' };
+        const three = await mount([], {
+            variant: 'faq',
+            baseline,
+            sources: { description: 'offer', shortDescription: 'template', callout: 'segment' },
+        });
+        expect(text(badge(three, 'FAQs'))).to.equal('Inherited from product, template and market segment baselines');
+    });
+
+    it('renders no badge or Reset all for Price and Promo and Meta data', async () => {
+        const baseline = { ...BASELINE, promoCode: 'PARENT', cardName: 'parent-name', variant: 'catalog' };
+        const fields = [
+            { name: 'promoCode', values: ['OWN'] },
+            { name: 'cardName', values: ['own-name'] },
+            { name: 'variant', values: ['plans'] },
+        ];
+        for (const isVariation of [false, true]) {
+            const editor = await mount(fields, { isVariation, baseline, variant: 'plans' });
+            for (const title of ['Price and Promo', 'Meta data']) {
+                expect(section(editor, title), title).to.exist;
+                expect(badge(editor, title), title).to.not.exist;
+                expect(resetAll(editor, title), title).to.not.exist;
+            }
+            expect(section(editor, 'Price and Promo').querySelector('.field-status-restore-link')).to.exist;
+        }
+    });
+
+    it('leaves settings out of the badge and Reset all but still restores them on their own', async () => {
+        const editor = await mount([{ name: 'showSecureLabel', values: ['false'] }], {
+            baseline: { ...BASELINE, ctas: '<a>cta</a>', showSecureLabel: 'true' },
+        });
+        expect(editor.getFieldState('showSecureLabel')).to.equal('overridden');
+        expect(editor.sectionState('Call to action').count.overridden).to.equal(0);
+        editor.resetSectionToParent(SECTION_FIELD_NAMES['Call to action']);
+        expect(editor.fragment.getField('showSecureLabel')).to.exist;
+        editor.resetSettingToDefault('showSecureLabel');
+        expect(editor.getFieldState('showSecureLabel')).to.not.equal('overridden');
+    });
+
+    it('Reset all on Card framework applies the template change', async () => {
+        const editor = await mount([], {
+            baseline: { ...BASELINE, variant: 'catalog' },
+            isVariation: true,
+            variant: 'plans',
+        });
+        expect(editor.getEffectiveFieldValue('variant')).to.equal('plans');
+        resetAll(editor, 'Card framework').click();
+        await editor.updateComplete;
+        expect(editor.getEffectiveFieldValue('variant')).to.equal('catalog');
+        expect(editor.currentVariantMapping).to.deep.equal(getFragmentMapping('catalog'));
     });
 
     it('shows Reset all only when count.overridden > 0', async () => {
@@ -164,11 +231,13 @@ describe('merch-card-editor section badge', () => {
         expect(badge(editor)).to.exist;
         expect(resetAll(editor)).to.exist;
 
+        expect(editor.getFieldState('subtitle')).to.equal('overridden');
         const link = editor.querySelector('sp-field-group#subtitle .field-status-restore-link');
         expect(link).to.exist;
         link.click();
         await editor.updateComplete;
         expect(editor.fragment.getField('subtitle')).to.be.undefined;
+        expect(editor.getFieldState('subtitle')).to.equal('inherited');
         expect(editor.fragment.getField('mnemonicIcon')).to.exist;
     });
 

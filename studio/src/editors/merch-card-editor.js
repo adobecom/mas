@@ -143,25 +143,34 @@ export const SECTION_FIELD_NAMES = {
 
 const SOURCE_LABELS = { offer: 'product', template: 'template', segment: 'market segment' };
 const SOURCE_ORDER = ['segment', 'template', 'offer'];
+const LAYER_ORDER = ['offer', 'template', 'segment'];
+const SECTIONS_WITHOUT_STATUS = new Set(['Price and Promo', 'Meta data']);
 
 export function computeSectionState(fieldNames, { getFieldState, sources = {}, isVariation = false }) {
-    const states = fieldNames.map((name) => getFieldState(name));
-    const total = fieldNames.length;
-    const overridden = states.filter((state) => state === 'overridden').length;
+    const counted = fieldNames
+        .map((name) => ({ name, state: getFieldState(name) }))
+        .filter(({ state }) => state !== 'no-parent');
+    const total = counted.length;
+    const overridden = counted.filter(({ state }) => state === 'overridden').length;
     let state = 'inherited';
-    if (states.every((fieldState) => fieldState === 'no-parent')) state = 'none';
+    if (total === 0) state = 'none';
     else if (overridden === total) state = 'all overridden';
     else if (overridden > 0) state = 'partly overridden';
     let source = '';
+    let layers = [];
     if (state !== 'none') {
         if (isVariation) source = 'default fragment';
         else {
-            const layers = fieldNames.filter((name, index) => states[index] !== 'no-parent').map((name) => sources[name]);
-            const layer = SOURCE_ORDER.find((candidate) => layers.includes(candidate));
+            const countedLayers = counted.map(({ name }) => sources[name]);
+            const layer = SOURCE_ORDER.find((candidate) => countedLayers.includes(candidate));
             source = layer ? SOURCE_LABELS[layer] : '';
+            const inheritedLayers = counted
+                .filter(({ state: fieldState }) => fieldState !== 'overridden')
+                .map(({ name }) => sources[name]);
+            layers = LAYER_ORDER.filter((candidate) => inheritedLayers.includes(candidate));
         }
     }
-    return { state, count: { overridden, total }, source };
+    return { state, count: { overridden, total }, source, layers };
 }
 
 /**
@@ -900,11 +909,15 @@ class MerchCardEditor extends LitElement {
     }
 
     sectionState(title, sources = this.baselinesController.sources) {
-        return computeSectionState(SECTION_FIELD_NAMES[title], {
-            getFieldState: (name) => this.getFieldState(name),
-            sources,
-            isVariation: this.effectiveIsVariation,
-        });
+        return computeSectionState(
+            SECTION_FIELD_NAMES[title].filter((name) => !MerchCardEditor.SETTINGS_FIELDS.includes(name)),
+            {
+                getFieldState: (name) =>
+                    hasContent(this.inheritanceParent?.getFieldValues(name)) ? this.getFieldState(name) : 'no-parent',
+                sources,
+                isVariation: this.effectiveIsVariation,
+            },
+        );
     }
 
     isSectionOverridden(fieldNames) {
@@ -916,7 +929,13 @@ class MerchCardEditor extends LitElement {
 
     resetSectionToParent(fieldNames) {
         let restored = false;
-        for (const fieldName of fieldNames) {
+        let variantRestored = false;
+        const previousVariant = this.getEffectiveFieldValue('variant');
+        const names = fieldNames.filter(
+            (name) =>
+                !MerchCardEditor.SETTINGS_FIELDS.includes(name) && hasContent(this.inheritanceParent?.getFieldValues(name)),
+        );
+        for (const fieldName of names) {
             if (fieldName === 'mnemonicIcon') {
                 if (this.getMnemonicsFieldState() === 'overridden') {
                     this.#resetMnemonicFields();
@@ -924,18 +943,25 @@ class MerchCardEditor extends LitElement {
                 }
             } else if (this.getFieldState(fieldName) === 'overridden' && this.fragmentStore.resetFieldToParent(fieldName)) {
                 restored = true;
+                if (fieldName === 'variant') variantRestored = true;
             }
         }
+        if (variantRestored) this.#applyVariantChange(previousVariant);
         if (restored) showToast('Section restored', 'positive');
         this.requestUpdate();
     }
 
     #sectionStatusTemplate(title) {
-        if (!SECTION_FIELD_NAMES[title]) return nothing;
-        const { state, count, source } = this.sectionState(title);
+        if (!SECTION_FIELD_NAMES[title] || SECTIONS_WITHOUT_STATUS.has(title)) return nothing;
+        const { state, count, source, layers } = this.sectionState(title);
         let text = '';
-        if (state === 'inherited' && source) {
-            text = `Inherited from ${source}${source === 'default fragment' ? '' : ' baseline'}`;
+        if (state === 'inherited' && source === 'default fragment') {
+            text = 'Inherited from default fragment';
+        } else if (state === 'inherited' && layers.length) {
+            const labels = layers.map((layer) => SOURCE_LABELS[layer]);
+            const last = labels.pop();
+            const names = labels.length ? `${labels.join(', ')} and ${last} baselines` : `${last} baseline`;
+            text = `Inherited from ${names}`;
         } else if (state === 'partly overridden') {
             text = `${count.overridden} of ${count.total} fields overridden`;
         } else if (state === 'all overridden') {
@@ -952,7 +978,8 @@ class MerchCardEditor extends LitElement {
     }
 
     #sectionResetAllTemplate(title) {
-        if (!SECTION_FIELD_NAMES[title] || this.sectionState(title).count.overridden === 0) return nothing;
+        if (!SECTION_FIELD_NAMES[title] || SECTIONS_WITHOUT_STATUS.has(title)) return nothing;
+        if (this.sectionState(title).count.overridden === 0) return nothing;
         return html`<sp-action-button
             quiet
             class="section-reset-all"
@@ -2562,26 +2589,29 @@ class MerchCardEditor extends LitElement {
                     display: inline-flex;
                     align-items: center;
                     gap: 4px;
-                    padding: 2px 8px;
-                    margin-top: 4px;
-                    border-radius: 4px;
+                    height: 24px;
+                    padding: 0 4px;
+                    margin-top: 6px;
+                    border-radius: 8px;
                     font-size: 12px;
+                    font-weight: 500;
+                    line-height: 16px;
                     width: fit-content;
                 }
 
                 .section-badge--inherited {
-                    background: var(--spectrum-gray-200);
-                    color: var(--spectrum-gray-800);
+                    background: var(--spectrum-transparent-black-100);
+                    color: var(--spectrum-gray-600);
                 }
 
                 .section-badge--overridden {
-                    background: var(--spectrum-blue-100);
+                    background: var(--spectrum-indigo-200);
                     color: var(--spectrum-blue-900);
                 }
 
                 .section-badge sp-icon-link {
-                    width: 12px;
-                    height: 12px;
+                    width: 16px;
+                    height: 16px;
                 }
 
                 .section-header-row > .section-reset-all {
@@ -3292,6 +3322,10 @@ class MerchCardEditor extends LitElement {
     #handleVariantChange(e) {
         const previousVariant = this.getEffectiveFieldValue('variant');
         this.#handleFragmentUpdate(e);
+        this.#applyVariantChange(previousVariant);
+    }
+
+    #applyVariantChange(previousVariant) {
         this.#updateCurrentVariantMapping();
         this.#carryWhatsIncludedToTemplate(previousVariant);
         this.#updateAvailableSizes();

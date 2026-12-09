@@ -438,4 +438,4 @@ async function buildResponse(context, requestKey, cachedMetadata, cachedResponse
     return { id: context.body?.id, hash, lastModified, body };
 }
 
-export { main, resetCache, PIPELINE, handleGarbageCollection };
+export { main, resetCache, PIPELINE, handleGarbageCollection, ACTION_INPUTS };

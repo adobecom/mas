@@ -2,7 +2,8 @@ import zlib from 'zlib';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { CARD_MODEL_ID, COLLECTION_MODEL_ID } from '../../src/fragment/utils/common.js';
-import { resetCache } from '../../src/fragment/pipeline.js';
+import { readFileSync } from 'fs';
+import { resetCache, ACTION_INPUTS } from '../../src/fragment/pipeline.js';
 import { getRequestMetadata } from '../../src/fragment/utils/cache.js';
 import { clearSettingsCache } from '../../src/fragment/transformers/settings.js';
 import { clearPromoCache } from '../../src/fragment/transformers/promotions.js';
@@ -247,6 +248,12 @@ describe('pipeline end to end', () => {
         afterEach(() => {
             delete process.env.__OW_ACTION_NAME;
             Date.now.restore?.();
+        });
+
+        it('should not pass back any of the fragment action inputs declared in app.config.yaml', () => {
+            const config = readFileSync(new URL('../../app.config.yaml', import.meta.url), 'utf8');
+            const inputs = config.match(/ fragment:\n[\s\S]*?inputs:\n((?: +\w+: .*\n)+)/)[1].match(/\w+(?=:)/g);
+            expect(ACTION_INPUTS).to.have.members(inputs);
         });
 
         for (const { title, age, detail } of [

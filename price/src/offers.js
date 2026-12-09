@@ -1,5 +1,6 @@
 import { Commitment, Term } from './constants.js';
 
+// Format-only priceInfo must yield undefined from selectPreformattedPrice to preserve numeric formatting.
 export const withoutPreformattedPrices = (priceInfo) => (priceInfo?.format ? { format: priceInfo.format } : undefined);
 
 const getPlanType = (commitment, term) => {

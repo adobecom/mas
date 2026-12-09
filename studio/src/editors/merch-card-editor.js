@@ -143,25 +143,33 @@ export const SECTION_FIELD_NAMES = {
 
 const SOURCE_LABELS = { offer: 'product', template: 'template', segment: 'market segment' };
 const SOURCE_ORDER = ['segment', 'template', 'offer'];
+const LAYER_ORDER = ['offer', 'template', 'segment'];
+const SECTIONS_WITHOUT_STATUS = new Set(['Price and Promo', 'Meta data']);
 
 export function computeSectionState(fieldNames, { getFieldState, sources = {}, isVariation = false }) {
-    const states = fieldNames.map((name) => getFieldState(name));
-    const total = fieldNames.length;
-    const overridden = states.filter((state) => state === 'overridden').length;
+    const fields = fieldNames.map((name) => ({ name, state: getFieldState(name) }));
+    const total = fields.length;
+    const overridden = fields.filter(({ state }) => state === 'overridden').length;
+    const withParent = fields.filter(({ state }) => state !== 'no-parent');
     let state = 'inherited';
-    if (states.every((fieldState) => fieldState === 'no-parent')) state = 'none';
+    if (withParent.length === 0) state = 'none';
     else if (overridden === total) state = 'all overridden';
     else if (overridden > 0) state = 'partly overridden';
     let source = '';
+    let layers = [];
     if (state !== 'none') {
         if (isVariation) source = 'default fragment';
         else {
-            const layers = fieldNames.filter((name, index) => states[index] !== 'no-parent').map((name) => sources[name]);
-            const layer = SOURCE_ORDER.find((candidate) => layers.includes(candidate));
+            const parentLayers = withParent.map(({ name }) => sources[name]);
+            const layer = SOURCE_ORDER.find((candidate) => parentLayers.includes(candidate));
             source = layer ? SOURCE_LABELS[layer] : '';
+            const inheritedLayers = withParent
+                .filter(({ state: fieldState }) => fieldState !== 'overridden')
+                .map(({ name }) => sources[name]);
+            layers = LAYER_ORDER.filter((candidate) => inheritedLayers.includes(candidate));
         }
     }
-    return { state, count: { overridden, total }, source };
+    return { state, count: { overridden, total }, source, layers };
 }
 
 /**
@@ -747,13 +755,6 @@ class MerchCardEditor extends LitElement {
         this.requestUpdate();
     }
 
-    /** Section-level restore, for overrides no visual shows (e.g. removed or cleared visuals). */
-    renderMnemonicsStatusIndicator() {
-        if (this.getMnemonicsFieldState() !== 'overridden') return nothing;
-        if (this.mnemonics.some(({ fieldState }) => fieldState === 'overridden')) return nothing;
-        return this.#renderOverrideIndicatorLink(() => this.resetMnemonicsToParent());
-    }
-
     async resetFieldToParent(fieldName) {
         const success = this.fragmentStore.resetFieldToParent(fieldName);
         if (success) this.#showRestoredToast(fieldName);
@@ -907,11 +908,14 @@ class MerchCardEditor extends LitElement {
     }
 
     sectionState(title, sources = this.baselinesController.sources) {
-        return computeSectionState(SECTION_FIELD_NAMES[title], {
-            getFieldState: (name) => this.getFieldState(name),
-            sources,
-            isVariation: this.effectiveIsVariation,
-        });
+        return computeSectionState(
+            SECTION_FIELD_NAMES[title].filter((name) => !MerchCardEditor.SETTINGS_FIELDS.includes(name)),
+            {
+                getFieldState: (name) => this.getFieldState(name),
+                sources,
+                isVariation: this.effectiveIsVariation,
+            },
+        );
     }
 
     isSectionOverridden(fieldNames) {
@@ -921,12 +925,75 @@ class MerchCardEditor extends LitElement {
         return fieldNames.some((fieldName) => this.getFieldState(fieldName) === 'overridden');
     }
 
-    async resetSectionToParent(fieldNames) {
-        for (const fieldName of fieldNames) {
-            if (this.getFieldState(fieldName) === 'overridden') {
-                await this.resetFieldToParent(fieldName);
+    resetSectionToParent(fieldNames) {
+        let restored = false;
+        let variantRestored = false;
+        const previousVariant = this.getEffectiveFieldValue('variant');
+        const names = fieldNames.filter((name) => !MerchCardEditor.SETTINGS_FIELDS.includes(name));
+        for (const fieldName of names) {
+            if (fieldName === 'mnemonicIcon') {
+                if (this.getMnemonicsFieldState() === 'overridden') {
+                    this.#resetMnemonicFields();
+                    restored = true;
+                }
+            } else if (this.getFieldState(fieldName) === 'overridden' && this.fragmentStore.resetFieldToParent(fieldName)) {
+                restored = true;
+                if (fieldName === 'variant') variantRestored = true;
             }
         }
+        if (variantRestored) this.#applyVariantChange(previousVariant);
+        if (restored) showToast('Section restored', 'positive');
+        this.requestUpdate();
+    }
+
+    #sectionStatusTemplate(title) {
+        if (!SECTION_FIELD_NAMES[title] || SECTIONS_WITHOUT_STATUS.has(title)) return nothing;
+        const { state, count, source, layers } = this.sectionState(title);
+        let text = '';
+        if (state === 'inherited' && source === 'default fragment') {
+            text = 'Inherited from default fragment';
+        } else if (state === 'inherited' && layers.length) {
+            const labels = layers.map((layer) => SOURCE_LABELS[layer]);
+            const last = labels.pop();
+            const names = labels.length ? `${labels.join(', ')} and ${last} baselines` : `${last} baseline`;
+            text = `Inherited from ${names}`;
+        } else if (state === 'partly overridden') {
+            text = `${count.overridden} of ${count.total} fields overridden`;
+        } else if (state === 'all overridden') {
+            text = 'All fields overridden';
+        }
+        if (!text) return nothing;
+        return html`<span
+            class="section-badge ${state === 'inherited' ? 'section-badge--inherited' : 'section-badge--overridden'}"
+            data-state=${state}
+        >
+            <sp-icon-link></sp-icon-link>
+            <span class="section-badge-text">${text}</span>
+        </span>`;
+    }
+
+    #sectionResetAllTemplate(title) {
+        if (!SECTION_FIELD_NAMES[title] || SECTIONS_WITHOUT_STATUS.has(title)) return nothing;
+        if (this.sectionState(title).count.overridden === 0) return nothing;
+        return html`<sp-action-button
+            quiet
+            class="section-reset-all"
+            aria-label="Reset all ${title}"
+            @click=${() => this.resetSectionToParent(SECTION_FIELD_NAMES[title])}
+        >
+            <sp-icon-undo slot="icon"></sp-icon-undo>
+            Reset all
+        </sp-action-button>`;
+    }
+
+    #sectionTitleTemplate(title) {
+        return html`
+            <div class="section-header-row">
+                <div class="section-title">${title}</div>
+                <div class="section-header-actions">${this.#sectionResetAllTemplate(title)}</div>
+            </div>
+            ${this.#sectionStatusTemplate(title)}
+        `;
     }
 
     renderSectionStatusIndicator(fieldNames) {
@@ -1503,12 +1570,13 @@ class MerchCardEditor extends LitElement {
             <div class="section-header-row">
                 <div class="section-title">${title}</div>
                 <div class="section-header-actions">
-                    ${extra}
+                    ${this.#sectionResetAllTemplate(title)} ${extra}
                     <sp-action-button quiet size="m" aria-label="Remove ${title}" @click=${() => this.#handleRemoveSection(id)}>
                         <sp-icon-delete slot="icon"></sp-icon-delete>
                     </sp-action-button>
                 </div>
             </div>
+            ${this.#sectionStatusTemplate(title)}
         `;
     }
 
@@ -1828,16 +1896,6 @@ class MerchCardEditor extends LitElement {
         return this.fromBaselineIndicator;
     }
 
-    /** Section-level restore, for overrides no item or label shows (e.g. removed or cleared items). */
-    renderWhatsIncludedStatusIndicator() {
-        if (this.getFieldState(WHAT_IS_INCLUDED) !== 'overridden') return nothing;
-        if (this.#isWhatsIncludedLabelRestorable) return nothing;
-        const { values, bullets } = this.whatsIncludedItems;
-        if ([...values, ...bullets].some(({ fieldState }) => fieldState === 'overridden')) return nothing;
-        if (this.#isWhatsIncludedDividerOverridden) return nothing;
-        return this.#renderOverrideIndicatorLink(() => this.resetFieldToParent(WHAT_IS_INCLUDED));
-    }
-
     #toMnemonics(valuesOf) {
         const [alts, links, texts, placements] = MerchCardEditor.MNEMONIC_FIELDS.slice(1).map(valuesOf);
         return valuesOf('mnemonicIcon').map((icon, index) => ({
@@ -2102,8 +2160,7 @@ class MerchCardEditor extends LitElement {
         };
         return html`
             <div class="editor-section" data-section=${section.title}>
-                <div class="section-title">${section.title}</div>
-                ${section.fields.map((field) => renderers[field]())}
+                ${this.#sectionTitleTemplate(section.title)} ${section.fields.map((field) => renderers[field]())}
             </div>
         `;
     }
@@ -2523,6 +2580,43 @@ class MerchCardEditor extends LitElement {
                     gap: 8px;
                 }
 
+                .section-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    height: 24px;
+                    padding: 0 4px;
+                    margin-top: 6px;
+                    border-radius: 8px;
+                    font-size: 12px;
+                    font-weight: 500;
+                    line-height: 16px;
+                    width: fit-content;
+                }
+
+                .section-badge--inherited {
+                    background: var(--spectrum-transparent-black-100);
+                    color: var(--spectrum-gray-600);
+                }
+
+                .section-badge--overridden {
+                    background: var(--spectrum-indigo-200);
+                    color: var(--spectrum-blue-900);
+                }
+
+                .section-badge sp-icon-link {
+                    width: 16px;
+                    height: 16px;
+                }
+
+                .section-header-row > .section-reset-all {
+                    margin-left: auto;
+                }
+
+                .section-reset-all {
+                    color: var(--spectrum-gray-800);
+                }
+
                 .add-section-trigger {
                     display: block;
                     width: 100%;
@@ -2689,6 +2783,7 @@ class MerchCardEditor extends LitElement {
                 <div class="editor-section" data-section="Card framework">
                     <div class="section-title-status">
                         <div class="section-title">Card framework</div>
+                        ${this.#sectionResetAllTemplate('Card framework')}
                         <div class="section-staged-status">
                             <sp-switch id="fragment-staged" ?checked="${this.fragment.isStaged}" @click="${this.#handleStaged}"
                                 >Staged</sp-switch
@@ -2696,6 +2791,7 @@ class MerchCardEditor extends LitElement {
                             <mas-fragment-status quiet variant=${this.fragment.status?.toLowerCase()}></mas-fragment-status>
                         </div>
                     </div>
+                    ${this.#sectionStatusTemplate('Card framework')}
                     <div class="two-column-grid">
                         <sp-field-group id="variant">
                             <sp-field-label for="card-variant" required>Template</sp-field-label>
@@ -2731,6 +2827,7 @@ class MerchCardEditor extends LitElement {
                 <div class="editor-section editor-section--meta" data-section="Meta data">
                     <div class="section-header-row">
                         <div class="section-title">Meta data</div>
+                        ${this.#sectionResetAllTemplate('Meta data')}
                         <sp-action-button
                             quiet
                             class="meta-data-toggle"
@@ -2744,6 +2841,7 @@ class MerchCardEditor extends LitElement {
                                 : html`<sp-icon-chevron-up slot="icon"></sp-icon-chevron-up>`}
                         </sp-action-button>
                     </div>
+                    ${this.#sectionStatusTemplate('Meta data')}
                     <div id="meta-data-body" class="meta-data-body" ?hidden=${this.metaCollapsed}>
                         ${PLANS_TEMPLATES.has(variantValue)
                             ? html`<sp-field-group class="toggle" id="cardName" ?hidden=${this.metaCollapsed}>
@@ -2781,7 +2879,7 @@ class MerchCardEditor extends LitElement {
                 </div>
                 ${this.#templateSectionTemplate(form)}
                 <div class="editor-section" data-section="Card header">
-                    <div class="section-title">Card header</div>
+                    ${this.#sectionTitleTemplate('Card header')}
                     ${this.#claimed('title') ? nothing : this.#renderTitleField(form)}
                     <sp-field-group class="toggle" id="mnemonics">
                         <mas-multifield
@@ -2798,11 +2896,10 @@ class MerchCardEditor extends LitElement {
                                 <mas-mnemonic-field></mas-mnemonic-field>
                             </template>
                         </mas-multifield>
-                        ${this.renderMnemonicsStatusIndicator()}
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Price and Promo">
-                    <div class="section-title">Price and Promo</div>
+                    ${this.#sectionTitleTemplate('Price and Promo')}
                     <sp-field-group>
                         <sp-field-label for="osi">OSI</sp-field-label>
                         <osi-field
@@ -2877,7 +2974,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Product description">
-                    <div class="section-title">Product description</div>
+                    ${this.#sectionTitleTemplate('Product description')}
                     ${this.#claimed('description') ? nothing : this.#renderDescriptionField(form)}
                     <sp-field-group class="toggle" id="subtitle">
                         <sp-field-label for="card-subtitle">Subtitle</sp-field-label>
@@ -2893,7 +2990,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Call to action">
-                    <div class="section-title">Call to action</div>
+                    ${this.#sectionTitleTemplate('Call to action')}
                     ${this.#claimed('ctas') ? nothing : this.#renderCtasField(form)}
                     <sp-field-group id="secureLabel" class="toggle">
                         <secure-text-field
@@ -2909,7 +3006,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Visuals">
-                    <div class="section-title">Visuals</div>
+                    ${this.#sectionTitleTemplate('Visuals')}
                     ${this.currentVariantMapping?.backgrounds
                         ? html`
                               <sp-field-group class="toggle" id="backgrounds">
@@ -3014,7 +3111,7 @@ class MerchCardEditor extends LitElement {
                 </div>
                 <div class="editor-section" data-section="Footer rows">
                     <sp-field-group class="toggle" id="footerRows">
-                        <div class="section-title">Footer rows</div>
+                        ${this.#sectionTitleTemplate('Footer rows')}
                         <mas-multifield
                             button-label="Add application"
                             data-field-state="${this.getFieldState('footerRows')}"
@@ -3030,7 +3127,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-group>
                 </div>
                 <div class="editor-section" data-section="Custom fields">
-                    <div class="section-title">Custom fields</div>
+                    ${this.#sectionTitleTemplate('Custom fields')}
                     <sp-field-group class="toggle" id="customFields">
                         <mas-multifield
                             button-label="Add field"
@@ -3139,7 +3236,6 @@ class MerchCardEditor extends LitElement {
                                       @save=${this.#handleWhatsIncludedSave}
                                       @modal-close=${this.#closeWhatsIncludedPopup}
                                   ></mas-whats-included-modal>
-                                  ${this.renderWhatsIncludedStatusIndicator()}
                               </sp-field-group>
                               ${this.#isMiniCompareChartWhatsIncluded || this.#whatsIncludedUnrecognized
                                   ? nothing
@@ -3157,7 +3253,6 @@ class MerchCardEditor extends LitElement {
                                                 <mas-icon-picker-field></mas-icon-picker-field>
                                             </template>
                                         </mas-multifield>
-                                        ${this.renderWhatsIncludedStatusIndicator()}
                                     </sp-field-group>`}
                           </div>
                       `
@@ -3222,6 +3317,10 @@ class MerchCardEditor extends LitElement {
     #handleVariantChange(e) {
         const previousVariant = this.getEffectiveFieldValue('variant');
         this.#handleFragmentUpdate(e);
+        this.#applyVariantChange(previousVariant);
+    }
+
+    #applyVariantChange(previousVariant) {
         this.#updateCurrentVariantMapping();
         this.#carryWhatsIncludedToTemplate(previousVariant);
         this.#updateAvailableSizes();

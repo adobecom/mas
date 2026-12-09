@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
-import sessionManager from './services/chat-session-manager.js';
-import { showToast } from './utils.js';
-import { confirmation } from './mas-confirm-dialog.js';
+import sessionManager from '../services/chat-session-manager.js';
+import { showToast } from '../utils.js';
+import { confirmation } from '../mas-confirm-dialog.js';
 
 export class MasChatSessionSelector extends LitElement {
     static properties = {

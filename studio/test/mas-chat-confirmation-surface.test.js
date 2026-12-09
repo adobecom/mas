@@ -2,8 +2,8 @@ import { expect } from '@esm-bundle/chai';
 import { fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../src/swc.js';
-import '../src/mas-chat.js';
-import '../src/mas-chat-message.js';
+import '../src/mas-chat/mas-chat.js';
+import '../src/mas-chat/mas-chat-message.js';
 import { spTheme } from './utils.js';
 import { useIsolatedChatSessionStorage } from './helpers/chat-session-storage.js';
 

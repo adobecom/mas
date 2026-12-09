@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import { fixture, html } from '@open-wc/testing';
 import '../src/swc.js';
-import '../src/mas-chat-message.js';
+import '../src/mas-chat/mas-chat-message.js';
 import { spTheme } from './utils.js';
 
 describe('MasChatMessage empty-content fallback', () => {

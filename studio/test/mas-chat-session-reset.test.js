@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/swc.js';
-import '../src/mas-chat.js';
+import '../src/mas-chat/mas-chat.js';
 import { useIsolatedChatSessionStorage } from './helpers/chat-session-storage.js';
 
 describe('MASA release state on session switch', () => {

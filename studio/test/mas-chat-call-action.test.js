@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import '../src/swc.js';
-import '../src/mas-chat.js';
+import '../src/mas-chat/mas-chat.js';
 
 describe('MasChat callAIChatAction response guarding', () => {
     let el;

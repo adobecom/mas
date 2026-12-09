@@ -1,8 +1,8 @@
 import { LitElement, html, nothing } from 'lit';
-import { openOfferSelectorTool, closeOfferSelectorTool } from './rte/ost.js';
-import { EVENT_OST_OFFER_SELECT, EVENT_OST_MULTI_OFFER_SELECT, EVENT_OST_SELECT } from './constants.js';
-import './rte/rte-field.js';
-import { pasteTextFromClipboardHtml } from './utils/chat-paste.js';
+import { openOfferSelectorTool, closeOfferSelectorTool } from '../rte/ost.js';
+import { EVENT_OST_OFFER_SELECT, EVENT_OST_MULTI_OFFER_SELECT, EVENT_OST_SELECT } from '../constants.js';
+import '../rte/rte-field.js';
+import { pasteTextFromClipboardHtml } from '../utils/chat-paste.js';
 
 /**
  * Chat Input Component

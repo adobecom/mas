@@ -268,26 +268,32 @@ describe('Included field', () => {
         expect(valueEl.querySelector('.icon-button')).to.exist;
     });
 
-    it('shows From baseline under an item inherited from the baseline', async () => {
+    it('shows no note under an item inherited from the baseline', async () => {
         const el = await fixture(
             html`<mas-included-field item-status data-field-state="baseline" icon="sp-icon-lock"></mas-included-field>`,
             {
                 parentNode: spTheme(),
             },
         );
-        const indicator = el.shadowRoot.querySelector('.field-status-indicator--baseline');
-        expect(indicator.textContent.trim()).to.equal('From baseline');
+        expect(el.shadowRoot.querySelector('.field-status-indicator')).to.be.null;
     });
 
-    it('fires restore-field from the override link of an overridden item', async () => {
+    it('fires restore-field from the reset button of an overridden item', async () => {
         const el = await fixture(
-            html`<mas-included-field item-status data-field-state="overridden" icon="sp-icon-lock"></mas-included-field>`,
+            html`<mas-included-field
+                item-status
+                data-field-state="overridden"
+                icon="sp-icon-lock"
+                inheritedText="parent.svg"
+            ></mas-included-field>`,
             {
                 parentNode: spTheme(),
             },
         );
         const listener = oneEvent(el, 'restore-field');
-        el.shadowRoot.querySelector('.field-status-restore-link').click();
+        const indicator = el.shadowRoot.querySelector('.field-status-indicator');
+        expect(indicator.textContent.replace(/\s+/g, ' ').trim()).to.equal('Baseline: "parent.svg"');
+        el.shadowRoot.querySelector('sp-action-button.field-status-reset').click();
         const event = await listener;
         expect(event.composed).to.be.true;
     });

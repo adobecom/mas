@@ -16,6 +16,8 @@ class IconPickerField extends LitElement {
             variant: { type: String, reflect: true },
             modalOpen: { type: Boolean, state: true },
             fieldState: { type: String, attribute: 'data-field-state' },
+            inheritedText: { type: String },
+            inheritedPrefix: { type: String },
         };
     }
 
@@ -245,7 +247,7 @@ class IconPickerField extends LitElement {
     }
 
     render() {
-        return html`
+        const preview = html`
             <div class="included-preview">
                 <div class="icon-preview">
                     ${this.icon
@@ -273,7 +275,9 @@ class IconPickerField extends LitElement {
                     </sp-menu>
                 </sp-action-menu>
             </div>
-
+        `;
+        return html`
+            ${itemStatusIndicator(this.fieldState, { prefix: this.inheritedPrefix, text: this.inheritedText, field: preview })}
             <mas-icon-picker-modal
                 ?open=${this.modalOpen}
                 .icon=${this.icon}
@@ -282,7 +286,6 @@ class IconPickerField extends LitElement {
                 @modal-close=${this.#handleModalClose}
                 @save=${this.#handleModalSave}
             ></mas-icon-picker-modal>
-            ${itemStatusIndicator(this.fieldState)}
         `;
     }
 }

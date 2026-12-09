@@ -1258,10 +1258,12 @@
                         expect(counter.color).to.equal(resolveColor(rte, '--spectrum-gray-700'));
                     });
 
-                    it('uses the blue border on the toolbar when overridden', async function () {
+                    it('uses the indigo border on the toolbar and the pale background on the editor when overridden', async function () {
                         const rte = await createFromTemplate('rte-toolbar-overridden', this.test.title);
                         const toolbar = getComputedStyle(rte.shadowRoot.querySelector(TOOLBAR));
-                        expect(toolbar.borderTopColor).to.equal(resolveColor(rte, '--spectrum-blue-400'));
+                        expect(toolbar.borderTopColor).to.equal('rgb(192, 201, 255)');
+                        const editor = getComputedStyle(rte.shadowRoot.querySelector('#editor'));
+                        expect(editor.backgroundColor).to.equal('rgb(247, 248, 255)');
                     });
 
                     it('keeps the editor border without a toolbar (hide-format-buttons)', async function () {

@@ -612,87 +612,85 @@
                         expect(el.querySelector('.field-status-indicator')).to.be.null;
                     });
 
-                    it('shows From baseline under the badge text inherited from the baseline', async () => {
+                    it('shows no note under badge parts inherited from the baseline', async () => {
                         const el = await mount(
                             html`<badge-section
-                                .fromBaseline=${{ text: true }}
-                                .value=${'Badge'}
-                                .fieldStates=${{ text: 'inherited' }}
+                                show-colors
+                                show-icon
+                                .value=${'<merch-badge background-color="spectrum-yellow-300-plans" border-color="spectrum-gray-700-plans" icon="x.svg">Badge</merch-badge>'}
+                                .colors=${BADGE_COLORS}
+                                .borderColors=${BADGE_COLORS}
+                                .fieldStates=${{
+                                    text: 'inherited',
+                                    bgColor: 'inherited',
+                                    borderColor: 'inherited',
+                                    icon: 'inherited',
+                                }}
                             ></badge-section>`,
                         );
                         await el.updateComplete;
-                        const indicator = el.querySelector('sp-field-group#badge .field-status-indicator--baseline');
-                        expect(indicator.textContent.trim()).to.equal('From baseline');
+                        expect(el.querySelector('.field-status-indicator')).to.be.null;
+                        expect(el.querySelector('.field-status-reset')).to.be.null;
                     });
 
-                    it('shows the restore link instead of From baseline once the badge text is overridden', async () => {
+                    it('shows the inherited value and a reset button once the badge text is overridden', async () => {
                         const el = await mount(
                             html`<badge-section
-                                .fromBaseline=${{ text: true }}
                                 .value=${''}
+                                .inheritedPrefix=${'Default'}
+                                .inheritedTexts=${{ text: 'Best value' }}
                                 .fieldStates=${{ text: 'overridden' }}
                             ></badge-section>`,
                         );
                         await el.updateComplete;
-                        expect(el.querySelector('.field-status-indicator--baseline')).to.be.null;
-                        expect(el.querySelector('sp-field-group#badge .field-status-restore-link').textContent).to.include(
-                            'Click to restore',
+                        const group = el.querySelector('sp-field-group#badge');
+                        expect(group.querySelector('.field-status-indicator').textContent.replace(/\s+/g, ' ').trim()).to.equal(
+                            'Default: "Best value"',
+                        );
+                        expect(group.querySelector('sp-action-button.field-status-reset').getAttribute('aria-label')).to.equal(
+                            'Reset to Default value: Best value',
                         );
                     });
 
-                    it('shows From baseline under badge colors inherited from the baseline', async () => {
-                        const el = await mount(
-                            html`<badge-section
-                                show-colors
-                                .value=${'<merch-badge background-color="spectrum-yellow-300-plans" border-color="spectrum-gray-700-plans">Badge</merch-badge>'}
-                                .colors=${BADGE_COLORS}
-                                .borderColors=${BADGE_COLORS}
-                                .fromBaseline=${{ bgColor: true, borderColor: true }}
-                                .fieldStates=${{ text: 'inherited', bgColor: 'inherited', borderColor: 'inherited' }}
-                            ></badge-section>`,
-                        );
-                        await el.updateComplete;
-                        expect(el.querySelector('sp-field-group#badge .field-status-indicator')).to.be.null;
-                        for (const id of ['badgeColor', 'badgeBorderColor']) {
-                            const indicator = el.querySelector(`sp-field-group#${id} .field-status-indicator--baseline`);
-                            expect(indicator.textContent.trim()).to.equal('From baseline');
-                        }
-                    });
-
-                    it('shows the restore link instead of From baseline once a badge color is overridden', async () => {
+                    it('shows the inherited value under an overridden badge color only', async () => {
                         const el = await mount(
                             html`<badge-section
                                 show-colors
                                 .value=${'<merch-badge border-color="spectrum-gray-700-plans">Badge</merch-badge>'}
                                 .colors=${BADGE_COLORS}
                                 .borderColors=${BADGE_COLORS}
-                                .fromBaseline=${{ borderColor: true }}
+                                .inheritedTexts=${{ bgColor: 'spectrum-yellow-300-plans' }}
                                 .fieldStates=${{ bgColor: 'overridden', borderColor: 'inherited' }}
                             ></badge-section>`,
                         );
                         await el.updateComplete;
-                        expect(el.querySelector('sp-field-group#badgeColor .field-status-indicator--baseline')).to.be.null;
-                        expect(el.querySelector('sp-field-group#badgeColor .field-status-restore-link').textContent).to.include(
-                            'Click to restore',
-                        );
-                        expect(el.querySelector('sp-field-group#badgeBorderColor .field-status-indicator--baseline')).to.exist;
+                        expect(
+                            el
+                                .querySelector('sp-field-group#badgeColor .field-status-indicator')
+                                .textContent.replace(/\s+/g, ' ')
+                                .trim(),
+                        ).to.equal('Baseline: "spectrum-yellow-300-plans"');
+                        expect(el.querySelector('sp-field-group#badgeBorderColor .field-status-indicator')).to.be.null;
                     });
 
-                    it('shows From baseline under the badge icon inherited from the baseline', async () => {
+                    it('shows "-" when the overridden badge part has no inherited value', async () => {
                         const el = await mount(
                             html`<badge-section
                                 show-icon
                                 .value=${'Badge'}
-                                .fromBaseline=${{ icon: true }}
-                                .fieldStates=${{ icon: 'inherited' }}
+                                .fieldStates=${{ icon: 'overridden' }}
                             ></badge-section>`,
                         );
                         await el.updateComplete;
-                        const indicator = el.querySelector('sp-field-group#badgeIcon .field-status-indicator--baseline');
-                        expect(indicator.textContent.trim()).to.equal('From baseline');
+                        expect(
+                            el
+                                .querySelector('sp-field-group#badgeIcon .field-status-indicator')
+                                .textContent.replace(/\s+/g, ' ')
+                                .trim(),
+                        ).to.equal('Baseline: "-"');
                     });
 
-                    it('fires a restore event from the override indicator when a component is overridden', async () => {
+                    it('fires a restore event from the reset button when a component is overridden', async () => {
                         const el = await mount(
                             html`<badge-section
                                 show-colors
@@ -704,10 +702,10 @@
                         );
                         await el.updateComplete;
 
-                        const restoreLink = el.querySelector('.field-status-restore-link');
-                        expect(restoreLink).to.exist;
+                        const resetButton = el.querySelector('sp-action-button.field-status-reset');
+                        expect(resetButton).to.exist;
                         const listener = oneEvent(el, 'restore');
-                        restoreLink.click();
+                        resetButton.click();
                         const event = await listener;
 
                         expect(event.detail).to.deep.equal({ field: 'badge', component: 'text' });

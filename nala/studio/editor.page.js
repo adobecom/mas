@@ -150,7 +150,7 @@ export default class EditorPage {
         this.viewSourceFragmentButton = page.locator('#view-source-fragment');
         this.createTranslationProjectButton = page.locator('#create-translation-project');
 
-        this.overrideRestoreLink = 'a:has-text("Overridden. Click to restore.")';
+        this.overrideRestoreLink = 'sp-action-button.field-status-reset';
     }
 
     overrideRestoreIn(fieldGroupLocator) {

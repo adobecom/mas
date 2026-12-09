@@ -155,7 +155,7 @@ describe('merch-card-editor section badge', () => {
                 expect(badge(editor, title), title).to.not.exist;
                 expect(resetAll(editor, title), title).to.not.exist;
             }
-            expect(section(editor, 'Price and Promo').querySelector('.field-status-restore-link')).to.exist;
+            expect(section(editor, 'Price and Promo').querySelector('.field-status-reset')).to.exist;
         }
     });
 
@@ -215,7 +215,7 @@ describe('merch-card-editor section badge', () => {
         expect(editor.querySelector('rte-field#card-title').getAttribute('data-field-state')).to.not.equal('overridden');
     });
 
-    it('section-level Overridden links are replaced while field-level restore links still work', async () => {
+    it('section-level Overridden links are replaced while field-level reset buttons still work', async () => {
         const editor = await mount([
             { name: 'cardTitle', values: ['Base title'] },
             CLEARED_ICON,
@@ -227,19 +227,34 @@ describe('merch-card-editor section badge', () => {
         editor.baselinesController.mnemonicsParent = editor.baselinesController.parent;
         editor.requestUpdate();
         await editor.updateComplete;
-        expect(editor.querySelector('#mnemonics .field-status-restore-link')).to.not.exist;
-        expect(editor.querySelector('#whatsIncluded .field-status-restore-link')).to.not.exist;
+        expect(editor.querySelector('#mnemonics .field-status-reset')).to.not.exist;
+        expect(editor.querySelector('#whatsIncluded .field-status-reset')).to.not.exist;
         expect(badge(editor)).to.exist;
         expect(resetAll(editor)).to.exist;
 
         expect(editor.getFieldState('subtitle')).to.equal('overridden');
-        const link = editor.querySelector('sp-field-group#subtitle .field-status-restore-link');
+        const link = editor.querySelector('sp-field-group#subtitle .field-status-reset');
         expect(link).to.exist;
         link.click();
         await editor.updateComplete;
         expect(editor.fragment.getField('subtitle')).to.be.undefined;
         expect(editor.getFieldState('subtitle')).to.equal('inherited');
         expect(editor.fragment.getField('mnemonicIcon')).to.exist;
+    });
+
+    it('resetting one overridden field updates the badge and count at once and keeps the other override', async () => {
+        const editor = await mount([{ name: 'cardTitle', values: ['Own title'] }, CLEARED_ICON]);
+        expect(editor.sectionState('Card header').count.overridden).to.equal(2);
+        expect(text(badge(editor))).to.equal('All fields overridden');
+        const reset = editor.querySelector('sp-field-group#title .field-status-reset');
+        expect(reset.getAttribute('aria-label')).to.equal('Reset to Baseline value: Base title');
+        reset.click();
+        await editor.updateComplete;
+        expect(editor.fragment.getField('cardTitle')).to.be.undefined;
+        expect(editor.sectionState('Card header').count.overridden).to.equal(1);
+        expect(text(badge(editor))).to.not.equal('All fields overridden');
+        expect(editor.getFieldState('mnemonicIcon')).to.equal('overridden');
+        expect(editor.querySelector('mas-multifield#mnemonics').getAttribute('data-field-state')).to.equal('overridden');
     });
 
     it('Reset all keeps fields that have no parent value', async () => {

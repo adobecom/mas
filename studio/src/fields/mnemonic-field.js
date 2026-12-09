@@ -18,6 +18,8 @@ class MnemonicField extends LitElement {
             badgeIcon: { type: Boolean },
             variant: { type: String },
             fieldState: { type: String, attribute: 'data-field-state' },
+            inheritedText: { type: String },
+            inheritedPrefix: { type: String },
         };
     }
 
@@ -259,8 +261,11 @@ class MnemonicField extends LitElement {
     }
 
     render() {
+        const row = this.badgeIcon && !this.icon ? this.addButtonTemplate : this.rowTemplate;
         return html`
-            ${this.badgeIcon && !this.icon ? this.addButtonTemplate : this.rowTemplate}
+            ${this.iconLibrary
+                ? row
+                : itemStatusIndicator(this.fieldState, { prefix: this.inheritedPrefix, text: this.inheritedText, field: row })}
             <mas-mnemonic-modal
                 ?open=${this.modalOpen}
                 .badgeIcon=${this.badgeIcon}
@@ -272,7 +277,6 @@ class MnemonicField extends LitElement {
                 @modal-close=${this.#handleModalClose}
                 @save=${this.#handleModalSave}
             ></mas-mnemonic-modal>
-            ${this.iconLibrary ? nothing : itemStatusIndicator(this.fieldState)}
         `;
     }
 }

@@ -2,7 +2,8 @@ import zlib from 'zlib';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { CARD_MODEL_ID, COLLECTION_MODEL_ID } from '../../src/fragment/utils/common.js';
-import { resetCache } from '../../src/fragment/pipeline.js';
+import { readFileSync } from 'fs';
+import { resetCache, ACTION_INPUTS } from '../../src/fragment/pipeline.js';
 import { getRequestMetadata } from '../../src/fragment/utils/cache.js';
 import { clearSettingsCache } from '../../src/fragment/transformers/settings.js';
 import { clearPromoCache } from '../../src/fragment/transformers/promotions.js';
@@ -249,6 +250,12 @@ describe('pipeline end to end', () => {
             Date.now.restore?.();
         });
 
+        it('should not pass back any of the fragment action inputs declared in app.config.yaml', () => {
+            const config = readFileSync(new URL('../../app.config.yaml', import.meta.url), 'utf8');
+            const inputs = config.match(/ fragment:\n[\s\S]*?inputs:\n((?: +\w+: .*\n)+)/)[1].match(/\w+(?=:)/g);
+            expect(ACTION_INPUTS).to.have.members(inputs);
+        });
+
         for (const { title, age, detail } of [
             { title: 'a frequent request, 5 minutes after the last refresh', age: 5 * 60 * 1000 + 2000, detail: /5m\d+s/ },
             { title: 'an infrequent request, 59 minutes after the last refresh', age: 59 * 60 * 1000, detail: /59m\d+s/ },
@@ -257,7 +264,15 @@ describe('pipeline end to end', () => {
                 const { state, files } = storeResponse(age);
                 const { result: results, lines } = await logs(async () => [
                     await getFragment(
-                        { ...request, state, files, __ow_method: 'get', __ow_headers: { 'x-request-id': 'some-request' } },
+                        {
+                            ...request,
+                            state,
+                            files,
+                            AOS_URL: 'https://aos.example/offers',
+                            AOS_API_KEY: 'some-aos-key',
+                            __ow_method: 'get',
+                            __ow_headers: { 'x-request-id': 'some-request' },
+                        },
                         deps(),
                     ),
                     await getFragment({ ...request, state, files, __ow_method: 'get' }, deps()),

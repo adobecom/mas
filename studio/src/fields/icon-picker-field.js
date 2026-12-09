@@ -16,6 +16,8 @@ class IconPickerField extends LitElement {
             variant: { type: String, reflect: true },
             modalOpen: { type: Boolean, state: true },
             fieldState: { type: String, attribute: 'data-field-state' },
+            inheritedLabel: { type: String },
+            inheritedValue: { type: String },
         };
     }
 
@@ -85,8 +87,8 @@ class IconPickerField extends LitElement {
             }
 
             :host([data-field-state='overridden']) .included-preview {
-                border: 2px solid var(--spectrum-blue-400);
-                background-color: var(--spectrum-blue-100);
+                border: 2px solid #3b63fb;
+                background-color: #ebeeff;
             }
 
             .value .icon-button {
@@ -282,7 +284,7 @@ class IconPickerField extends LitElement {
                 @modal-close=${this.#handleModalClose}
                 @save=${this.#handleModalSave}
             ></mas-icon-picker-modal>
-            ${itemStatusIndicator(this.fieldState)}
+            ${itemStatusIndicator(this.fieldState, { label: this.inheritedLabel, value: this.inheritedValue })}
         `;
     }
 }

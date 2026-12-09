@@ -335,18 +335,18 @@ describe('Icon picker field', () => {
         expect(valueEl.querySelector('.icon-button')).to.exist;
     });
 
-    it('shows From baseline under an item inherited from the baseline', async () => {
+    it('shows no status under an item inherited from the baseline', async () => {
         const el = await fixture(
             html`<mas-icon-picker-field data-field-state="baseline" icon="sp-icon-lock"></mas-icon-picker-field>`,
             {
                 parentNode: spTheme(),
             },
         );
-        const indicator = el.shadowRoot.querySelector('.field-status-indicator--baseline');
-        expect(indicator.textContent.trim()).to.equal('From baseline');
+        expect(el.shadowRoot.querySelector('.field-inherited-line')).to.be.null;
+        expect(el.shadowRoot.textContent).to.not.include('From baseline');
     });
 
-    it('fires restore-field from the override link of an overridden item', async () => {
+    it('fires restore-field from the reset icon of an overridden item', async () => {
         const el = await fixture(
             html`<mas-icon-picker-field data-field-state="overridden" icon="sp-icon-lock"></mas-icon-picker-field>`,
             {
@@ -354,7 +354,7 @@ describe('Icon picker field', () => {
             },
         );
         const listener = oneEvent(el, 'restore-field');
-        el.shadowRoot.querySelector('.field-status-restore-link').click();
+        el.shadowRoot.querySelector('.field-reset-button').click();
         const event = await listener;
         expect(event.composed).to.be.true;
     });

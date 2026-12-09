@@ -238,8 +238,8 @@ class VariantPicker extends LitElement {
         }
 
         :host([data-field-state='overridden']) sp-picker {
-            --mod-picker-border-color-default: var(--spectrum-blue-400);
-            --mod-picker-background-color-default: var(--spectrum-blue-100);
+            --mod-picker-border-color-default: #3b63fb;
+            --mod-picker-background-color-default: #ebeeff;
         }
 
         .visually-hidden {

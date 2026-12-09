@@ -65,4 +65,48 @@ export const fieldStatusStyles = css`
         color: var(--spectrum-blue-700);
         line-height: 0;
     }
+
+    .field-inherited-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        margin-top: 6px;
+        font-size: 14px;
+        line-height: 18px;
+        color: #3b63fb;
+    }
+
+    .field-inherited-text {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .field-reset-button {
+        flex: none;
+        color: #3b63fb;
+    }
+
+    sp-field-group:has(> .field-reset-button) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 8px;
+    }
+
+    sp-field-group:has(> .field-reset-button) > * {
+        grid-column: 1;
+    }
+
+    sp-field-group:has(> .field-reset-button) > sp-field-label,
+    sp-field-group:has(> .field-reset-button) > .field-inherited-line {
+        grid-column: 1 / -1;
+    }
+
+    sp-field-group:has(> .field-reset-button) > .field-reset-button {
+        grid-column: 2;
+        grid-row: 2;
+        align-self: start;
+    }
 `;

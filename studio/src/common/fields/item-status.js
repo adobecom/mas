@@ -1,10 +1,10 @@
-import { html, nothing } from 'lit';
+import { nothing } from 'lit';
+import { overrideIndicator } from './override-indicator.js';
 
 /** Item state of a multifield item inherited from a baseline (other states are the variation ones, e.g. `overridden`). */
 export const BASELINE_FIELD_STATE = 'baseline';
 
 function dispatchRestore(event) {
-    event.preventDefault();
     event.currentTarget.blur();
     event.currentTarget.dispatchEvent(new CustomEvent('restore-field', { bubbles: true, composed: true }));
 }
@@ -16,20 +16,8 @@ export function blurFocusedElement(root) {
     element?.blur();
 }
 
-/** Status line under a multifield item: "From baseline", or an override link firing a composed `restore-field` event. */
-export function itemStatusIndicator(fieldState) {
-    if (fieldState === BASELINE_FIELD_STATE) {
-        return html`<div class="field-status-indicator field-status-indicator--baseline">
-            <span class="field-status-label">From baseline</span>
-        </div>`;
-    }
+/** Under a multifield item: the reset icon and the inherited value of an overridden item; its reset fires a composed `restore-field` event. */
+export function itemStatusIndicator(fieldState, { label = 'Baseline', value = '' } = {}) {
     if (fieldState !== 'overridden') return nothing;
-    return html`<div class="field-status-indicator">
-        <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-        <span class="field-status-label">Overridden.</span>
-        <a href="#" class="field-status-restore-link" @click=${dispatchRestore}
-            ><span class="field-status-restore-link-prefix" aria-hidden="true">Overridden. </span>
-            <span class="field-status-restore-link-text">Click to restore.</span></a
-        >
-    </div>`;
+    return overrideIndicator({ label, value, onReset: dispatchRestore });
 }

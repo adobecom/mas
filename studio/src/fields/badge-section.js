@@ -1,6 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
 import '../rte/rte-field.js';
 import './mnemonic-field.js';
+import { overrideIndicator } from '../common/fields/override-indicator.js';
 
 const isDarkBadgeBg = (bgColor) =>
     bgColor.includes('-green-900-') || bgColor.includes('-gray-700-') || bgColor === 'gradient-purple-blue';
@@ -83,7 +84,8 @@ class BadgeSection extends LitElement {
         osi: { type: String },
         showIcon: { type: Boolean, attribute: 'show-icon' },
         showColors: { type: Boolean, attribute: 'show-colors' },
-        fromBaseline: { type: Object },
+        inheritedValues: { type: Object },
+        inheritedLabel: { type: String },
         fieldStates: { type: Object },
         heldColors: { state: true },
     };
@@ -100,7 +102,8 @@ class BadgeSection extends LitElement {
         this.osi = '';
         this.showIcon = false;
         this.showColors = false;
-        this.fromBaseline = {};
+        this.inheritedValues = {};
+        this.inheritedLabel = 'Baseline';
         this.fieldStates = {};
         this.heldColors = { bgColor: '', borderColor: '' };
     }
@@ -151,31 +154,13 @@ class BadgeSection extends LitElement {
         );
     }
 
-    #overrideIndicator(component) {
-        return html`
-            <div class="field-status-indicator">
-                <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-                <span class="field-status-label">Overridden.</span>
-                <a
-                    href="#"
-                    class="field-status-restore-link"
-                    @click=${(event) => {
-                        event.preventDefault();
-                        this.#restore(component);
-                    }}
-                    ><span class="field-status-restore-link-prefix" aria-hidden="true">Overridden. </span>
-                    <span class="field-status-restore-link-text">Click to restore.</span></a
-                >
-            </div>
-        `;
-    }
-
     #statusIndicator(component) {
-        if (this.fieldStates?.[component] === 'overridden') return this.#overrideIndicator(component);
-        if (!this.fromBaseline?.[component]) return nothing;
-        return html`<div class="field-status-indicator field-status-indicator--baseline">
-            <span class="field-status-label">From baseline</span>
-        </div>`;
+        if (this.fieldStates?.[component] !== 'overridden') return nothing;
+        return overrideIndicator({
+            label: this.inheritedLabel,
+            value: this.inheritedValues?.[component] ?? '',
+            onReset: () => this.#restore(component),
+        });
     }
 
     #colorPickerValue(color) {

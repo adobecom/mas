@@ -17,6 +17,8 @@ class IncludedField extends LitElement {
             iconLibrary: { type: Boolean, reflect: true },
             variant: { type: String, reflect: true },
             fieldState: { type: String, attribute: 'data-field-state' },
+            inheritedLabel: { type: String },
+            inheritedValue: { type: String },
             itemStatus: { type: Boolean, attribute: 'item-status' },
         };
     }
@@ -92,8 +94,8 @@ class IncludedField extends LitElement {
             }
 
             :host([data-field-state='overridden']) .included-preview {
-                border: 2px solid var(--spectrum-blue-400);
-                background-color: var(--spectrum-blue-100);
+                border: 2px solid #3b63fb;
+                background-color: #ebeeff;
             }
 
             .value .icon-button {
@@ -296,7 +298,9 @@ class IncludedField extends LitElement {
                 @modal-close=${this.#handleModalClose}
                 @save=${this.#handleModalSave}
             ></mas-mnemonic-modal>
-            ${this.itemStatus ? itemStatusIndicator(this.fieldState) : nothing}
+            ${this.itemStatus
+                ? itemStatusIndicator(this.fieldState, { label: this.inheritedLabel, value: this.inheritedValue })
+                : nothing}
         `;
     }
 }

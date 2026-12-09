@@ -33,30 +33,38 @@ describe('Mnemonic field', () => {
         expect(el.shadowRoot.querySelector('.add-button-wrapper--quiet')).to.exist;
     });
 
-    it('shows that a visual comes from the baseline', async () => {
+    it('shows no status for a visual inherited from the baseline', async () => {
         const el = await fixture(
             html`<mas-mnemonic-field icon="baseline.svg" data-field-state="baseline"></mas-mnemonic-field>`,
             {
                 parentNode: spTheme(),
             },
         );
-        const note = el.shadowRoot.querySelector('.field-status-indicator--baseline');
-        expect(note.textContent.trim()).to.equal('From baseline');
+        expect(el.shadowRoot.querySelector('.field-inherited-line')).to.be.null;
+        expect(el.shadowRoot.querySelector('.field-reset-button')).to.be.null;
+        expect(el.shadowRoot.textContent).to.not.include('From baseline');
     });
 
-    it('does not show a baseline note for other visuals', async () => {
-        const el = await fixture(html`<mas-mnemonic-field icon="own.svg" data-field-state="overridden"></mas-mnemonic-field>`, {
-            parentNode: spTheme(),
-        });
-        expect(el.shadowRoot.querySelector('.field-status-indicator--baseline')).to.be.null;
+    it('shows the inherited filename of an overridden visual', async () => {
+        const el = await fixture(
+            html`<mas-mnemonic-field
+                icon="own.svg"
+                data-field-state="overridden"
+                .inheritedLabel=${'Baseline'}
+                .inheritedValue=${'Photoshop.svg'}
+            ></mas-mnemonic-field>`,
+            { parentNode: spTheme() },
+        );
+        expect(el.shadowRoot.querySelector('.field-inherited-text').textContent).to.equal('Baseline: "Photoshop.svg"');
+        expect(el.shadowRoot.querySelector('.field-inherited-line sp-icon-unlink')).to.exist;
     });
 
     it('offers to restore an overridden visual', async () => {
         const el = await fixture(html`<mas-mnemonic-field icon="own.svg" data-field-state="overridden"></mas-mnemonic-field>`, {
             parentNode: spTheme(),
         });
-        const link = el.shadowRoot.querySelector('.field-status-restore-link');
-        expect(link.textContent).to.include('Click to restore');
+        const link = el.shadowRoot.querySelector('.field-reset-button');
+        expect(link.getAttribute('aria-label')).to.equal('Reset to baseline');
         const restore = oneEvent(el, 'restore-field');
         link.click();
         const event = await restore;
@@ -69,7 +77,7 @@ describe('Mnemonic field', () => {
         });
         el.iconLibrary = true;
         await el.updateComplete;
-        expect(el.shadowRoot.querySelector('.field-status-indicator')).to.be.null;
+        expect(el.shadowRoot.querySelector('.field-reset-button')).to.be.null;
     });
 
     it('renders the shared image row style', async () => {
@@ -217,16 +225,14 @@ describe('Mnemonic field', () => {
         expect(el.shadowRoot.querySelector('.image-row-description')).to.be.null;
     });
 
-    it('keeps the blue border when overridden', async () => {
+    it('shows the lavender fill and blue border when overridden', async () => {
         const el = await fixture(html`<mas-mnemonic-field icon="own.svg" data-field-state="overridden"></mas-mnemonic-field>`, {
             parentNode: spTheme(),
         });
-        el.style.setProperty('--spectrum-blue-400', 'rgb(1, 2, 3)');
-        el.style.setProperty('--spectrum-blue-100', 'rgb(4, 5, 6)');
         const preview = getComputedStyle(el.shadowRoot.querySelector('.mnemonic-preview'));
         expect(preview.borderTopWidth).to.equal('2px');
-        expect(preview.borderTopColor).to.equal('rgb(1, 2, 3)');
-        expect(preview.backgroundColor).to.equal('rgb(4, 5, 6)');
+        expect(preview.borderTopColor).to.equal('rgb(59, 99, 251)');
+        expect(preview.backgroundColor).to.equal('rgb(235, 238, 255)');
     });
 
     it('should render without default properties', async () => {

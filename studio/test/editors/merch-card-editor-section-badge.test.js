@@ -5,6 +5,7 @@ import { SECTION_FIELD_NAMES } from '../../src/editors/merch-card-editor.js';
 import { getFragmentMapping } from '../../src/utils.js';
 import { Fragment } from '../../src/aem/fragment.js';
 import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
+import Store from '../../src/store.js';
 import { buildBaselineParent } from '../../src/baselines/baseline-model.js';
 
 const layer = (id, fields) => ({
@@ -155,7 +156,7 @@ describe('merch-card-editor section badge', () => {
                 expect(badge(editor, title), title).to.not.exist;
                 expect(resetAll(editor, title), title).to.not.exist;
             }
-            expect(section(editor, 'Price and Promo').querySelector('.field-status-restore-link')).to.exist;
+            expect(section(editor, 'Price and Promo').querySelector('.field-reset-button')).to.exist;
         }
     });
 
@@ -215,7 +216,7 @@ describe('merch-card-editor section badge', () => {
         expect(editor.querySelector('rte-field#card-title').getAttribute('data-field-state')).to.not.equal('overridden');
     });
 
-    it('section-level Overridden links are replaced while field-level restore links still work', async () => {
+    it('section-level Overridden links are replaced while field-level reset icons still work', async () => {
         const editor = await mount([
             { name: 'cardTitle', values: ['Base title'] },
             CLEARED_ICON,
@@ -227,19 +228,49 @@ describe('merch-card-editor section badge', () => {
         editor.baselinesController.mnemonicsParent = editor.baselinesController.parent;
         editor.requestUpdate();
         await editor.updateComplete;
-        expect(editor.querySelector('#mnemonics .field-status-restore-link')).to.not.exist;
-        expect(editor.querySelector('#whatsIncluded .field-status-restore-link')).to.not.exist;
+        expect(editor.querySelector('#mnemonics .field-reset-button')).to.not.exist;
+        expect(editor.querySelector('#whatsIncluded .field-reset-button')).to.not.exist;
         expect(badge(editor)).to.exist;
         expect(resetAll(editor)).to.exist;
 
         expect(editor.getFieldState('subtitle')).to.equal('overridden');
-        const link = editor.querySelector('sp-field-group#subtitle .field-status-restore-link');
+        const link = editor.querySelector('sp-field-group#subtitle .field-reset-button');
         expect(link).to.exist;
+        expect(editor.querySelector('rte-field#card-title').getAttribute('data-field-state')).to.not.equal('overridden');
         link.click();
         await editor.updateComplete;
         expect(editor.fragment.getField('subtitle')).to.be.undefined;
         expect(editor.getFieldState('subtitle')).to.equal('inherited');
         expect(editor.fragment.getField('mnemonicIcon')).to.exist;
+    });
+
+    it('shows the inherited value under an overridden field, labelled Baseline on a fragment and Default on a variation', async () => {
+        const fields = [{ name: 'cardTitle', values: ['Own title'] }];
+        const fragment = await mount(fields);
+        const variation = await mount(fields, { isVariation: true });
+        const line = (editor) => text(editor.querySelector('sp-field-group#title .field-inherited-text'));
+        expect(line(fragment)).to.equal('Baseline: "Base title"');
+        expect(line(variation)).to.equal('Default: "Base title"');
+        expect(fragment.querySelector('sp-field-group#title .field-inherited-line sp-icon-unlink')).to.exist;
+    });
+
+    it('shows no label under inherited fields', async () => {
+        const editor = await mount([]);
+        expect(editor.querySelector('.field-inherited-line')).to.not.exist;
+        expect(editor.textContent).to.not.include('From baseline');
+    });
+
+    it('keeps the per-field reset icon visible in edit mode', async () => {
+        const previous = Store.viewMode.get();
+        Store.viewMode.set('editing');
+        try {
+            const editor = await mount([{ name: 'subtitle', values: ['Own subtitle'] }], {
+                baseline: { ...BASELINE, subtitle: 'Base subtitle' },
+            });
+            expect(editor.querySelector('sp-field-group#subtitle .field-reset-button')).to.exist;
+        } finally {
+            Store.viewMode.set(previous);
+        }
     });
 
     it('Reset all keeps fields that have no parent value', async () => {

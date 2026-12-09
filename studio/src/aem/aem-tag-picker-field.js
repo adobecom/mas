@@ -142,8 +142,8 @@ class AemTagPickerField extends LitElement {
         }
 
         sp-tag[data-field-state='overridden'] {
-            --mod-tag-border-color: var(--spectrum-blue-400);
-            --mod-tag-background-color: var(--spectrum-blue-100);
+            --mod-tag-border-color: #3b63fb;
+            --mod-tag-background-color: #ebeeff;
             border-width: 2px;
         }
 

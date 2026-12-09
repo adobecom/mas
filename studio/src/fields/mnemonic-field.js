@@ -18,6 +18,8 @@ class MnemonicField extends LitElement {
             badgeIcon: { type: Boolean },
             variant: { type: String },
             fieldState: { type: String, attribute: 'data-field-state' },
+            inheritedLabel: { type: String },
+            inheritedValue: { type: String },
         };
     }
 
@@ -63,8 +65,8 @@ class MnemonicField extends LitElement {
             }
 
             :host([data-field-state='overridden']) .mnemonic-preview {
-                border: 2px solid var(--spectrum-blue-400);
-                background-color: var(--spectrum-blue-100);
+                border: 2px solid #3b63fb;
+                background-color: #ebeeff;
             }
         `,
     ];
@@ -272,7 +274,9 @@ class MnemonicField extends LitElement {
                 @modal-close=${this.#handleModalClose}
                 @save=${this.#handleModalSave}
             ></mas-mnemonic-modal>
-            ${this.iconLibrary ? nothing : itemStatusIndicator(this.fieldState)}
+            ${this.iconLibrary
+                ? nothing
+                : itemStatusIndicator(this.fieldState, { label: this.inheritedLabel, value: this.inheritedValue })}
         `;
     }
 }

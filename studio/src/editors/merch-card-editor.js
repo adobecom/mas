@@ -7,6 +7,7 @@ import '../fields/whats-included-modal.js';
 import { ADOBE_PRODUCTS } from '../constants/adobe-products.js';
 import { ICON_LIBRARY, renderSpIcon } from '../constants/icon-library.js';
 import { BASELINE_FIELD_STATE, itemStatusIndicator } from '../common/fields/item-status.js';
+import { formatInheritedValue, overrideIndicator } from '../common/fields/override-indicator.js';
 import '../aem/aem-tag-picker-field.js';
 import '../promotions/mas-promo-variation-geos.js';
 import { isPromoVariationPath } from '../promotions/promotion-model.js';
@@ -214,7 +215,7 @@ const UNVALIDATED_REQUIRED_FIELDS_MESSAGES = {
     [BASELINE_STATUS.PENDING]: 'Looking for a baseline to validate the required fields. Try again in a moment.',
     [BASELINE_STATUS.ERROR]: 'Baselines could not be looked up to validate the required fields. Reload the page and try again.',
 };
-const SILENT_BASELINE_FIELDS = new Set(['cardName']);
+const FILE_FIELDS = new Set(['backgroundImage', 'mnemonicIcon']);
 /** Only Plans-page collections read the card `name`, so the Deep linking name is shown on these templates only. */
 const PLANS_TEMPLATES = new Set([
     VARIANT_NAMES.PLANS,
@@ -306,6 +307,12 @@ const matchParentItems = (items, parentItems) => {
         return position < 0 ? -1 : unmatched.splice(position, 1)[0];
     });
     return { matches, unmatched };
+};
+
+/** Parent item `restoreParentItem` puts back at `index`: the one at the same position, or the first unpaired one. */
+const pairedParentItem = (items, parentItems, index) => {
+    const { unmatched } = matchParentItems(items, parentItems);
+    return parentItems[unmatched.includes(index) ? index : unmatched[0]];
 };
 
 /** Restores the item at `index` to the parent item at the same position, or the first unpaired one; with none left the item is removed. */
@@ -697,29 +704,30 @@ class MerchCardEditor extends LitElement {
         return ownTags === parentTags ? 'same-as-parent' : 'overridden';
     }
 
-    #renderOverrideIndicatorLink(resetCallback) {
-        return html`
-            <div class="field-status-indicator">
-                <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
-                <span class="field-status-label">Overridden.</span>
-                <a
-                    href="#"
-                    class="field-status-restore-link"
-                    @click=${(event) => {
-                        event.preventDefault();
-                        resetCallback();
-                    }}
-                    ><span class="field-status-restore-link-prefix" aria-hidden="true">Overridden. </span>
-                    <span class="field-status-restore-link-text">Click to restore.</span></a
-                >
-            </div>
-        `;
+    get inheritedLabel() {
+        return this.effectiveIsVariation ? 'Default' : 'Baseline';
+    }
+
+    #renderOverrideIndicator(resetCallback, value, { file = false } = {}) {
+        return overrideIndicator({
+            label: this.inheritedLabel,
+            value: formatInheritedValue(value, { file }),
+            onReset: resetCallback,
+        });
+    }
+
+    /** Value `fieldName` goes back to, as shown in the inherited line; icons and images show their filename. */
+    inheritedValueText(fieldName) {
+        const value = this.inheritanceParent?.getFieldValue(fieldName, 0) ?? '';
+        if (fieldName === 'image') return formatInheritedValue(extractImageUrl(value), { file: true });
+        return formatInheritedValue(value, { file: FILE_FIELDS.has(fieldName) });
     }
 
     renderTagsStatusIndicator() {
         if (!this.effectiveIsVariation) return nothing;
         if (this.getTagsFieldState() !== 'overridden') return nothing;
-        return this.#renderOverrideIndicatorLink(() => this.resetTagsToParent());
+        const parentTitles = (this.localeDefaultFragment?.tags ?? []).map((tag) => tag.title || tag.id).join(', ');
+        return this.#renderOverrideIndicator(() => this.resetTagsToParent(), parentTitles);
     }
 
     async resetTagsToParent() {
@@ -761,12 +769,6 @@ class MerchCardEditor extends LitElement {
         return success;
     }
 
-    get fromBaselineIndicator() {
-        return html`<div class="field-status-indicator field-status-indicator--baseline">
-            <span class="field-status-label">From baseline</span>
-        </div>`;
-    }
-
     #isRequiredFieldMissing(fieldName) {
         return (
             !this.isBaseline &&
@@ -802,11 +804,8 @@ class MerchCardEditor extends LitElement {
 
     #fieldStateIndicator(fieldName) {
         const state = this.getFieldState(fieldName);
-        if (state === 'overridden') return this.#renderOverrideIndicatorLink(() => this.resetFieldToParent(fieldName));
-        if (state !== 'inherited' || SILENT_BASELINE_FIELDS.has(fieldName) || !this.isInheritedFromBaseline(fieldName)) {
-            return nothing;
-        }
-        return this.fromBaselineIndicator;
+        if (state !== 'overridden') return nothing;
+        return this.#renderOverrideIndicator(() => this.resetFieldToParent(fieldName), this.inheritedValueText(fieldName));
     }
 
     renderFieldStatusIndicator(fieldName) {
@@ -996,12 +995,6 @@ class MerchCardEditor extends LitElement {
         `;
     }
 
-    renderSectionStatusIndicator(fieldNames) {
-        if (!this.effectiveIsVariation) return nothing;
-        if (!this.isSectionOverridden(fieldNames)) return nothing;
-        return this.#renderOverrideIndicatorLink(() => this.resetSectionToParent(fieldNames));
-    }
-
     getSettingsContextFragment() {
         if (!this.effectiveIsVariation || !this.localeDefaultFragment) {
             return this.fragment;
@@ -1159,12 +1152,6 @@ class MerchCardEditor extends LitElement {
         this.#handleFragmentUpdate(event);
     };
 
-    get settingFromBaselineIndicator() {
-        return html`<span class="field-status-indicator field-status-indicator--baseline setting-baseline-indicator">
-            <span class="field-status-label">From baseline</span>
-        </span>`;
-    }
-
     get isAnySettingOverridden() {
         return MerchCardEditor.SETTINGS_FIELDS.some((fieldName) => this.isSettingOverridden(fieldName));
     }
@@ -1283,29 +1270,35 @@ class MerchCardEditor extends LitElement {
         return !!this.fragment?.getFieldValue(QUANTITY_MODEL, 0);
     }
 
+    /** Text of the value a setting goes back to: On/Off for toggles, the addon text, the parent quantity subfield. */
+    #settingInheritedText(fieldName) {
+        const parentValue = this.#settingParentValue(fieldName);
+        if (TOGGLE_SETTINGS.has(fieldName)) return isToggleOn(parentValue) ? 'On' : 'Off';
+        if (fieldName === ADDON) return formatInheritedValue(this.#addonText(parentValue));
+        if (fieldName !== QUANTITY_MODEL && fieldName in parseQuantitySelectValue('')) {
+            return `${parseQuantitySelectValue(parentValue || '')[fieldName] ?? ''}`;
+        }
+        if (fieldName === QUANTITY_MODEL) {
+            const { min, step } = parseQuantitySelectValue(parentValue || '');
+            return `Min ${min}, step ${step}`;
+        }
+        return formatInheritedValue(parentValue);
+    }
+
     restoreSettingsToDefault(clickHandler, fieldName) {
-        const label = this.inheritsSettingsFromBaseline
-            ? 'Overridden. Click to restore baseline value'
-            : 'Restore setting to default';
-        return html`
-            <sp-action-button
-                slot="indicator"
-                class="setting-override-indicator"
-                quiet
-                title="${label}"
-                aria-label="${label}"
-                @click=${() => clickHandler(fieldName)}
-            >
-                <sp-icon-unlink slot="icon"></sp-icon-unlink>
-            </sp-action-button>
-        `;
+        return overrideIndicator({
+            label: this.inheritedLabel,
+            value: this.#settingInheritedText(fieldName),
+            onReset: () => clickHandler(fieldName),
+            resetClass: 'field-reset-button setting-override-indicator',
+            slot: 'indicator',
+        });
     }
 
     renderQuantitySelectOverrideIndicator() {
         if (this.isQuantitySelectVariationOverridden()) {
             return this.restoreSettingsToDefault(this.resetSettingToDefault, QUANTITY_MODEL);
         }
-        if (this.isSettingFromBaseline(QUANTITY_MODEL)) return this.settingFromBaselineIndicator;
         return nothing;
     }
 
@@ -1345,7 +1338,6 @@ class MerchCardEditor extends LitElement {
         const overridden =
             (fieldName !== ADDON || this.isAddonSettingVisuallyOverridden()) && this.isSettingVisuallyOverridden(fieldName);
         if (overridden) return this.restoreSettingsToDefault(this.resetSettingToDefault, fieldName);
-        if (this.isSettingFromBaseline(fieldName)) return this.settingFromBaselineIndicator;
         return nothing;
     }
 
@@ -1708,17 +1700,10 @@ class MerchCardEditor extends LitElement {
     renderWhatsIncludedDividerStatusIndicator() {
         if (!this.whatsIncludedElement) return nothing;
         const state = this.getComponentState(WHAT_IS_INCLUDED, parseWhatsIncludedDivider, 'divider');
-        if (state === 'overridden') return this.#renderOverrideIndicatorLink(() => this.#restoreWhatsIncludedDivider());
-        if (!this.#isWhatsIncludedFromBaseline(state)) return nothing;
-        return this.fromBaselineIndicator;
-    }
-
-    /** Like breakpoints: from baseline only while the card stores no copy of What's included, so baseline edits reach it. */
-    #isWhatsIncludedFromBaseline(state) {
-        return (
-            state === 'inherited' &&
-            this.getFieldState(WHAT_IS_INCLUDED) === 'inherited' &&
-            this.isInheritedFromBaseline(WHAT_IS_INCLUDED)
+        if (state !== 'overridden') return nothing;
+        return this.#renderOverrideIndicator(
+            () => this.#restoreWhatsIncludedDivider(),
+            this.#parentWhatsIncludedDivider ? colorDisplayName(this.#parentWhatsIncludedDivider) : 'Default',
         );
     }
 
@@ -1859,16 +1844,27 @@ class MerchCardEditor extends LitElement {
         const inheritedState = this.isInheritedFromBaseline(WHAT_IS_INCLUDED) ? BASELINE_FIELD_STATE : 'inherited';
         const withStates = (items, parentItems) => {
             const { matches } = matchParentItems(items, parentItems);
-            return items.map((item, index) => ({
-                ...item,
-                fieldState: matches[index] < 0 ? 'overridden' : inheritedState,
-            }));
+            return items.map((item, index) => {
+                if (matches[index] >= 0) return { ...item, fieldState: inheritedState };
+                const parentItem = pairedParentItem(items, parentItems, index);
+                return {
+                    ...item,
+                    fieldState: 'overridden',
+                    inheritedLabel: this.inheritedLabel,
+                    inheritedValue: parentItem ? this.#parentItemText(parentItem) : '',
+                };
+            });
         };
         return {
             ...own,
             values: withStates(own.values, parent.values),
             bullets: withStates(own.bullets, parent.bullets),
         };
+    }
+
+    /** Readable parent item: its description, or the icon filename. */
+    #parentItemText({ alt, icon }) {
+        return formatInheritedValue(alt) || formatInheritedValue(icon, { file: true });
     }
 
     getWhatsIncludedLabelState() {
@@ -1888,12 +1884,12 @@ class MerchCardEditor extends LitElement {
 
     renderWhatsIncludedLabelStatusIndicator() {
         if (this.#isWhatsIncludedLabelRestorable) {
-            return this.#renderOverrideIndicatorLink(() =>
-                this.#restoreWhatsIncludedPart({ label: this.parentWhatsIncluded.label }),
+            return this.#renderOverrideIndicator(
+                () => this.#restoreWhatsIncludedPart({ label: this.parentWhatsIncluded.label }),
+                this.parentWhatsIncluded.label,
             );
         }
-        if (!this.whatsIncluded.label || !this.isInheritedFromBaseline(WHAT_IS_INCLUDED)) return nothing;
-        return this.fromBaselineIndicator;
+        return nothing;
     }
 
     #toMnemonics(valuesOf) {
@@ -1921,7 +1917,14 @@ class MerchCardEditor extends LitElement {
         const { matches } = matchParentItems(mnemonics, parentMnemonics);
         return mnemonics.map((mnemonic, index) => {
             if (!mnemonic.icon) return mnemonic;
-            return { ...mnemonic, fieldState: matches[index] < 0 ? 'overridden' : inheritedState };
+            if (matches[index] >= 0) return { ...mnemonic, fieldState: inheritedState };
+            const parentItem = pairedParentItem(mnemonics, parentMnemonics, index);
+            return {
+                ...mnemonic,
+                fieldState: 'overridden',
+                inheritedLabel: this.inheritedLabel,
+                inheritedValue: formatInheritedValue(parentItem?.icon, { file: true }),
+            };
         });
     }
 
@@ -2334,13 +2337,13 @@ class MerchCardEditor extends LitElement {
             <style>
                 /* Override styling using Spectrum's --mod-* tokens */
                 sp-textfield[data-field-state='overridden'] {
-                    --mod-textfield-border-color: #accffd;
-                    --mod-textfield-background-color: #f5f9ff;
+                    --mod-textfield-border-color: #3b63fb;
+                    --mod-textfield-background-color: #ebeeff;
                 }
 
                 sp-field-group sp-picker[data-field-state='overridden'] {
-                    --mod-picker-border-color-default: #accffd;
-                    --mod-picker-background-color-default: #f5f9ff;
+                    --mod-picker-border-color-default: #3b63fb;
+                    --mod-picker-background-color-default: #ebeeff;
                 }
 
                 sp-switch[data-field-state='overridden'][checked] {
@@ -2686,8 +2689,8 @@ class MerchCardEditor extends LitElement {
                     flex: none;
                 }
 
-                .settings-toggle-field .setting-baseline-indicator {
-                    flex: none;
+                .settings-toggle-field .field-row .field-inherited-line {
+                    flex: 1 1 0;
                     margin-top: 0;
                 }
 
@@ -2718,8 +2721,8 @@ class MerchCardEditor extends LitElement {
                 }
 
                 .settings-toggle-field--addon[data-field-state='overridden'] sp-combobox {
-                    --mod-combobox-border-color-default: var(--spectrum-blue-400);
-                    --mod-combobox-background-color-default: var(--spectrum-blue-100);
+                    --mod-combobox-border-color-default: #3b63fb;
+                    --mod-combobox-background-color-default: #ebeeff;
                 }
 
                 .fragment-validation-banner {
@@ -3732,9 +3735,9 @@ class MerchCardEditor extends LitElement {
     }
 
     /** The item note sits below the row, not inside it, so its restore link doesn't open the popup. */
-    #withItemStatus(row, listName, index, fieldState) {
+    #withItemStatus(row, listName, index, { fieldState, inheritedValue }) {
         return html`<div class="feature-row-item" @restore-field=${() => this.#restoreWhatsIncludedItemAt(listName, index)}>
-            ${row} ${itemStatusIndicator(fieldState)}
+            ${row} ${itemStatusIndicator(fieldState, { label: this.inheritedLabel, value: inheritedValue })}
         </div>`;
     }
 
@@ -3747,22 +3750,12 @@ class MerchCardEditor extends LitElement {
         return html`
             <div class="feature-rows">
                 ${items.map((item, index) =>
-                    this.#withItemStatus(
-                        this.#renderFeatureRow(item, index),
-                        listName,
-                        index,
-                        states[listName][index]?.fieldState,
-                    ),
+                    this.#withItemStatus(this.#renderFeatureRow(item, index), listName, index, states[listName][index] ?? {}),
                 )}
                 ${this.#isProWhatsIncluded || mcc
                     ? nothing
                     : values.map((logo, index) =>
-                          this.#withItemStatus(
-                              this.#renderLogoRow(logo, index),
-                              'values',
-                              index,
-                              states.values[index]?.fieldState,
-                          ),
+                          this.#withItemStatus(this.#renderLogoRow(logo, index), 'values', index, states.values[index] ?? {}),
                       )}
             </div>
             <sp-action-button
@@ -4306,20 +4299,21 @@ class MerchCardEditor extends LitElement {
         return ownValue === parentValue ? 'inherited' : 'overridden';
     }
 
-    isComponentFromBaseline(fieldName, parser, component) {
-        return (
-            this.getComponentState(fieldName, parser, component) === 'inherited' &&
-            Boolean(parser(this.getEffectiveFieldValue(fieldName, 0) || '')[component]) &&
-            this.isInheritedFromBaseline(fieldName)
-        );
+    /** Readable value of one part of the parent's HTML field, e.g. the badge text or a color name. */
+    #parentComponentText(fieldName, parser, component, fallbackHtml = '') {
+        const parentHtml = this.inheritanceParent?.getFieldValue(fieldName, 0);
+        const value = parser((isExplicitEmptySentinel(parentHtml) ? '' : parentHtml) || fallbackHtml)[component] ?? '';
+        return formatInheritedValue(value, { file: component === 'icon' });
     }
 
     renderComponentStatusIndicator(fieldName, parser, component, restore, fallbackHtml = '') {
         if (this.getComponentState(fieldName, parser, component, fallbackHtml) === 'overridden') {
-            return this.#renderOverrideIndicatorLink(restore);
+            return this.#renderOverrideIndicator(
+                restore,
+                this.#parentComponentText(fieldName, parser, component, fallbackHtml),
+            );
         }
-        if (!this.isComponentFromBaseline(fieldName, parser, component)) return nothing;
-        return this.fromBaselineIndicator;
+        return nothing;
     }
 
     #showRestoredToast(fieldName) {
@@ -4363,13 +4357,16 @@ class MerchCardEditor extends LitElement {
         return this.getFieldState(dataField);
     }
 
-    getBadgeFromBaseline(fieldName) {
-        return Object.fromEntries(
-            ['text', 'icon', 'bgColor', 'borderColor'].map((component) => [
-                component,
-                this.isComponentFromBaseline(fieldName, parseBadgeHtml, component),
-            ]),
-        );
+    /** Readable parent value of each badge part, shown under the part when it is overridden. */
+    getBadgeInheritedValues(fieldName) {
+        const parentHtml = this.inheritanceParent?.getFieldValue(fieldName, 0);
+        const { text, icon, bgColor, borderColor } = parseBadgeHtml(parentHtml || '');
+        return {
+            text: formatInheritedValue(text),
+            icon: formatInheritedValue(icon, { file: true }),
+            bgColor: bgColor ? colorDisplayName(bgColor) : 'Default',
+            borderColor: borderColor ? colorDisplayName(borderColor) : 'Default',
+        };
     }
 
     async resetBadgeComponentToParent(fieldName, component) {
@@ -4419,7 +4416,8 @@ class MerchCardEditor extends LitElement {
                       .showColors=${this.supportsBadgeColors}
                       .variant=${variant}
                       .osi=${osi}
-                      .fromBaseline=${this.getBadgeFromBaseline('badge')}
+                      .inheritedLabel=${this.inheritedLabel}
+                      .inheritedValues=${this.getBadgeInheritedValues('badge')}
                       .fieldStates=${{
                           text: this.getBadgeComponentState('badge', 'text'),
                           icon: this.getBadgeComponentState('badge', 'icon'),
@@ -4439,7 +4437,8 @@ class MerchCardEditor extends LitElement {
                       .showColors=${this.supportsBadgeColors}
                       .variant=${variant}
                       .osi=${osi}
-                      .fromBaseline=${this.getBadgeFromBaseline('trialBadge')}
+                      .inheritedLabel=${this.inheritedLabel}
+                      .inheritedValues=${this.getBadgeInheritedValues('trialBadge')}
                       .fieldStates=${{
                           text: this.getBadgeComponentState('trialBadge', 'text'),
                           bgColor: this.getBadgeComponentState('trialBadge', 'bgColor'),
@@ -4625,11 +4624,12 @@ class MerchCardEditor extends LitElement {
 
     renderBackgroundStatusIndicator(key) {
         const state = this.#getBackgroundBreakpointState(key);
-        if (state === 'overridden')
-            return this.#renderOverrideIndicatorLink(() => this.#resetBackgroundBreakpointToParent(key));
-        if (state !== 'inherited' || !parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]) return nothing;
-        if (!this.isInheritedFromBaseline('backgrounds')) return nothing;
-        return this.fromBaselineIndicator;
+        if (state !== 'overridden') return nothing;
+        return this.#renderOverrideIndicator(
+            () => this.#resetBackgroundBreakpointToParent(key),
+            parseBackgroundsUrls(this.#parentBackgroundsHtml)[key] ?? '',
+            { file: true },
+        );
     }
 
     static #ADDON_DEFAULT = 'transparent';

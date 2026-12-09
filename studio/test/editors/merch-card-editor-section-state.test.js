@@ -39,10 +39,10 @@ describe('merch-card-editor section state', () => {
             expect(result.count).to.deep.equal({ overridden: 1, total: 2 });
         });
 
-        it('excludes a field without parent value from the total', () => {
+        it('counts a field without parent value in the total', () => {
             const result = compute('Card header', { cardTitle: 'overridden' });
-            expect(result.state).to.equal('all overridden');
-            expect(result.count).to.deep.equal({ overridden: 1, total: 1 });
+            expect(result.state).to.equal('partly overridden');
+            expect(result.count).to.deep.equal({ overridden: 1, total: 2 });
         });
 
         it('is all overridden when every field is overridden', () => {
@@ -53,7 +53,7 @@ describe('merch-card-editor section state', () => {
 
         it('is none when no field has a parent', () => {
             const result = compute('Card header', {});
-            expect(result).to.deep.equal({ state: 'none', count: { overridden: 0, total: 0 }, source: '', layers: [] });
+            expect(result).to.deep.equal({ state: 'none', count: { overridden: 0, total: 2 }, source: '', layers: [] });
         });
     });
 
@@ -82,6 +82,17 @@ describe('merch-card-editor section state', () => {
                 { sources: { cardTitle: 'segment', mnemonicIcon: 'offer' } },
             );
             expect(result.layers).to.deep.equal(['offer']);
+        });
+
+        it('leaves no-parent and overridden fields out of the layers', () => {
+            const result = compute(
+                'FAQs',
+                { description: 'overridden', shortDescription: 'inherited' },
+                { sources: { description: 'segment', shortDescription: 'template', callout: 'offer' } },
+            );
+            expect(result.layers).to.deep.equal(['template']);
+            expect(result.source).to.equal('market segment');
+            expect(result.count).to.deep.equal({ overridden: 1, total: 3 });
         });
 
         it('has no layers for a variation', () => {
@@ -229,12 +240,13 @@ describe('merch-card-editor section state', () => {
             expect(result.state).to.equal('partly overridden');
         });
 
-        it('excludes a field the default fragment leaves empty on a variation', () => {
+        it('counts every section field on a variation', () => {
             const editor = makeEditor([{ name: 'cardTitle', values: ['Own title'] }], true);
             editor.localeDefaultFragment = new Fragment({ fields: [{ name: 'cardTitle', values: ['Default title'] }] });
             const result = editor.sectionState('Card header');
-            expect(result.count).to.deep.equal({ overridden: 1, total: 1 });
-            expect(result.state).to.equal('all overridden');
+            expect(editor.getFieldState('mnemonicIcon')).to.not.equal('no-parent');
+            expect(result.count).to.deep.equal({ overridden: 1, total: 2 });
+            expect(result.state).to.equal('partly overridden');
         });
 
         it('leaves settings out of the section count', () => {
@@ -242,8 +254,8 @@ describe('merch-card-editor section state', () => {
             editor.localeDefaultFragment = new Fragment({ fields: [{ name: 'showSecureLabel', values: ['true'] }] });
             expect(editor.getFieldState('showSecureLabel')).to.equal('overridden');
             const result = editor.sectionState('Call to action');
-            expect(result.count).to.deep.equal({ overridden: 0, total: 0 });
-            expect(result.state).to.equal('none');
+            expect(result.count).to.deep.equal({ overridden: 0, total: 1 });
+            expect(result.state).to.equal('inherited');
         });
     });
 });

@@ -210,6 +210,7 @@ describe('merch-card-editor section badge', () => {
             expect(editor.fragment.getField(name), name).to.be.undefined;
         }
         expect(text(badge(editor))).to.equal('Inherited from template baseline');
+        expect(editor.sectionState('Card header').count.overridden).to.equal(0);
         expect(resetAll(editor)).to.not.exist;
         expect(editor.querySelector('rte-field#card-title').getAttribute('data-field-state')).to.not.equal('overridden');
     });
@@ -244,7 +245,33 @@ describe('merch-card-editor section badge', () => {
     it('Reset all keeps fields that have no parent value', async () => {
         const editor = await mount([{ name: 'size', values: ['wide'] }]);
         const variant = editor.fragment.getField('variant').values[0];
+        expect(editor.getFieldState('size')).to.equal('no-parent');
         editor.resetSectionToParent(SECTION_FIELD_NAMES['Card framework']);
+        expect(editor.fragment.getField('size').values[0]).to.equal('wide');
         expect(editor.fragment.getField('variant').values[0]).to.equal(variant);
+    });
+
+    it('counts a field the default fragment leaves empty but the variation fills, and Reset all restores it', async () => {
+        const editor = await mount([{ name: 'subtitle', values: ['Own subtitle'] }], {
+            isVariation: true,
+            baseline: { ...BASELINE, subtitle: '' },
+        });
+        expect(editor.getFieldState('subtitle')).to.equal('overridden');
+        expect(editor.sectionState('Product description').count).to.deep.equal({ overridden: 1, total: 2 });
+        expect(text(badge(editor, 'Product description'))).to.equal('1 of 2 fields overridden');
+        resetAll(editor, 'Product description').click();
+        await editor.updateComplete;
+        expect(editor.fragment.getField('subtitle')).to.be.undefined;
+        expect(editor.getEffectiveFieldValue('subtitle')).to.be.empty;
+        expect(editor.sectionState('Product description').count.overridden).to.equal(0);
+    });
+
+    it('counts an empty Subtitle in Product description', async () => {
+        const editor = await mount([{ name: 'description', values: ['Own description'] }], {
+            baseline: { ...BASELINE, description: 'Base description' },
+        });
+        expect(editor.getFieldState('subtitle')).to.equal('no-parent');
+        expect(text(badge(editor, 'Product description'))).to.equal('1 of 2 fields overridden');
+        expect(resetAll(editor, 'Product description')).to.exist;
     });
 });

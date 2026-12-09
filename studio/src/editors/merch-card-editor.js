@@ -147,13 +147,12 @@ const LAYER_ORDER = ['offer', 'template', 'segment'];
 const SECTIONS_WITHOUT_STATUS = new Set(['Price and Promo', 'Meta data']);
 
 export function computeSectionState(fieldNames, { getFieldState, sources = {}, isVariation = false }) {
-    const counted = fieldNames
-        .map((name) => ({ name, state: getFieldState(name) }))
-        .filter(({ state }) => state !== 'no-parent');
-    const total = counted.length;
-    const overridden = counted.filter(({ state }) => state === 'overridden').length;
+    const fields = fieldNames.map((name) => ({ name, state: getFieldState(name) }));
+    const total = fields.length;
+    const overridden = fields.filter(({ state }) => state === 'overridden').length;
+    const withParent = fields.filter(({ state }) => state !== 'no-parent');
     let state = 'inherited';
-    if (total === 0) state = 'none';
+    if (withParent.length === 0) state = 'none';
     else if (overridden === total) state = 'all overridden';
     else if (overridden > 0) state = 'partly overridden';
     let source = '';
@@ -161,10 +160,10 @@ export function computeSectionState(fieldNames, { getFieldState, sources = {}, i
     if (state !== 'none') {
         if (isVariation) source = 'default fragment';
         else {
-            const countedLayers = counted.map(({ name }) => sources[name]);
-            const layer = SOURCE_ORDER.find((candidate) => countedLayers.includes(candidate));
+            const parentLayers = withParent.map(({ name }) => sources[name]);
+            const layer = SOURCE_ORDER.find((candidate) => parentLayers.includes(candidate));
             source = layer ? SOURCE_LABELS[layer] : '';
-            const inheritedLayers = counted
+            const inheritedLayers = withParent
                 .filter(({ state: fieldState }) => fieldState !== 'overridden')
                 .map(({ name }) => sources[name]);
             layers = LAYER_ORDER.filter((candidate) => inheritedLayers.includes(candidate));
@@ -912,8 +911,7 @@ class MerchCardEditor extends LitElement {
         return computeSectionState(
             SECTION_FIELD_NAMES[title].filter((name) => !MerchCardEditor.SETTINGS_FIELDS.includes(name)),
             {
-                getFieldState: (name) =>
-                    hasContent(this.inheritanceParent?.getFieldValues(name)) ? this.getFieldState(name) : 'no-parent',
+                getFieldState: (name) => this.getFieldState(name),
                 sources,
                 isVariation: this.effectiveIsVariation,
             },
@@ -931,10 +929,7 @@ class MerchCardEditor extends LitElement {
         let restored = false;
         let variantRestored = false;
         const previousVariant = this.getEffectiveFieldValue('variant');
-        const names = fieldNames.filter(
-            (name) =>
-                !MerchCardEditor.SETTINGS_FIELDS.includes(name) && hasContent(this.inheritanceParent?.getFieldValues(name)),
-        );
+        const names = fieldNames.filter((name) => !MerchCardEditor.SETTINGS_FIELDS.includes(name));
         for (const fieldName of names) {
             if (fieldName === 'mnemonicIcon') {
                 if (this.getMnemonicsFieldState() === 'overridden') {

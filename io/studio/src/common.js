@@ -507,5 +507,6 @@ module.exports = {
     getFragmentWithEtag,
     deleteFragmentById,
     parseOdinHttpStatus,
+    parseRetryAfter,
     isOdinRateLimitError,
 };

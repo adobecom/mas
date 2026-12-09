@@ -11,6 +11,7 @@ function seedExportFiles(writes, jobId) {
 }
 
 function load({ existing = null, userCsv = null, allowed = true, seedExports = undefined } = {}) {
+    const createApply = sinon.stub().resolves({ statusCode: 202, body: { operationId: 'snapshot-operation' } });
     const invokeAsyncAction = sinon.stub().resolves({ activationId: 'act-1' });
     const writeJob = sinon.stub().resolves();
     const readJob = sinon.stub().resolves(existing);
@@ -68,11 +69,13 @@ function load({ existing = null, userCsv = null, allowed = true, seedExports = u
             JOB_CACHE_TTL: 7 * 24 * 60 * 60,
             '@noCallThru': true,
         },
+        './operations.js': { createApply, '@noCallThru': true },
         '@adobe/aio-lib-files': { init: async () => files },
         '@adobe/aio-sdk': { Core: { Logger: () => ({ info() {}, error() {} }) }, '@noCallThru': true },
     });
     return {
         mod,
+        createApply,
         invokeAsyncAction,
         writeJob,
         readJob,
@@ -589,6 +592,18 @@ describe('bulk-edit: handleReplacePost', () => {
         const res = await ctx.mod.handlePost({ ...replaceParams, dryRun: true });
         expect(res.body.dryRun).to.equal(true);
         expect(ctx.writeJob.firstCall.args[1].dryRun).to.equal(true);
+    });
+    it('opts into durable snapshots without creating or changing a legacy replace job', async () => {
+        const ctx = loadReplace();
+        const res = await ctx.mod.handlePost({
+            ...replaceParams,
+            undoEnabled: true,
+            projectId: 'project',
+            requestId: 'request',
+        });
+        expect(res.body.operationId).to.equal('snapshot-operation');
+        expect(ctx.writeJob.called).to.equal(false);
+        expect(ctx.createApply.firstCall.args[2].map(({ id }) => id)).to.deep.equal(['frag-1']);
     });
     it('404s when the find job is missing', async () => {
         const ctx = load({ userCsv: replaceCsv });

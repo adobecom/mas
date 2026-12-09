@@ -107,6 +107,8 @@ const RESPONSE_HEADERS = {
 // action inputs that must never be logged
 const SECRET_INPUTS = ['AOS_API_KEY'];
 const withoutSecrets = (key, value) => (SECRET_INPUTS.includes(key) ? undefined : value);
+// action inputs (app.config.yaml): the action is `final`, so an invocation passing them back is rejected with a 400
+const ACTION_INPUTS = ['AOS_URL', 'AOS_API_KEY'];
 
 async function main(params, { openwhiskFactory = openwhisk } = {}) {
     // only a non-web invocation (see triggerRefresh) can ask for a refresh, passing the id of the request triggering it
@@ -235,7 +237,9 @@ const STALE_RESPONSE_MARGIN = 100;
  * The invocation is awaited up to REFRESH_TRIGGER_TIMEOUT, and never past the request `deadline` (minus a margin).
  */
 async function triggerRefresh(params, requestId, openwhiskFactory, deadline) {
-    const refreshParams = Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith('__ow_')));
+    const refreshParams = Object.fromEntries(
+        Object.entries(params).filter(([key]) => !key.startsWith('__ow_') && !ACTION_INPUTS.includes(key)),
+    );
     const invocation = openwhiskFactory().actions.invoke({
         name: process.env.__OW_ACTION_NAME,
         params: { ...refreshParams, refresh: requestId },

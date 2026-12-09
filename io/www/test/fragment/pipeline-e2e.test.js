@@ -257,7 +257,15 @@ describe('pipeline end to end', () => {
                 const { state, files } = storeResponse(age);
                 const { result: results, lines } = await logs(async () => [
                     await getFragment(
-                        { ...request, state, files, __ow_method: 'get', __ow_headers: { 'x-request-id': 'some-request' } },
+                        {
+                            ...request,
+                            state,
+                            files,
+                            AOS_URL: 'https://aos.example/offers',
+                            AOS_API_KEY: 'some-aos-key',
+                            __ow_method: 'get',
+                            __ow_headers: { 'x-request-id': 'some-request' },
+                        },
                         deps(),
                     ),
                     await getFragment({ ...request, state, files, __ow_method: 'get' }, deps()),

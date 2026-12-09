@@ -1185,6 +1185,188 @@ describe('processFeatures', () => {
 describe('hydrate', () => {
     let merchCard;
 
+    for (const displayPlanType of [true, false, undefined]) {
+        it(`replaces Plans manual price copy only when plan type is off (${displayPlanType})`, async () => {
+            const card = document.createElement('merch-card');
+            card.id = `plans-cancellation-${displayPlanType}`;
+            document.body.append(card);
+            const prices =
+                '<s><span is="inline-price" data-template="strikethrough" data-wcs-osi="abm"></span></s><strong><span is="inline-price" data-template="price" data-wcs-osi="abm"></span></strong><br><em>Manual billing terms</em> <span class="icon-button" data-tooltip="Manual details"></span>';
+            const fragment = {
+                settings: { displayPlanType },
+                priceLiterals: {
+                    'cancellationPolicy-abm':
+                        'Offer-specific cancellation terms',
+                },
+                fields: {
+                    variant: 'plans',
+                    prices,
+                    description: '<p>Product description stays</p>',
+                    callout: '<p>Separate disclaimer stays</p>',
+                },
+            };
+            try {
+                for (const enabled of [false, true, false]) {
+                    await hydrate(
+                        {
+                            ...fragment,
+                            settings: {
+                                ...fragment.settings,
+                                displayCancellationPolicy: enabled,
+                            },
+                        },
+                        card,
+                    );
+                    await card.updateComplete;
+                    await card.variantLayoutPromise;
+                    await Promise.all(
+                        card.prices.map((price) => price.onceSettled()),
+                    );
+                    const priceBlock = card.querySelector('[slot="heading-m"]');
+                    const replaced = enabled && !displayPlanType;
+                    expect(
+                        priceBlock.textContent.includes('Manual billing terms'),
+                    ).to.equal(!replaced);
+                    expect(!!priceBlock.querySelector('.icon-button')).to.equal(
+                        !replaced,
+                    );
+                    expect(
+                        priceBlock.textContent.includes(
+                            'Offer-specific cancellation terms',
+                        ),
+                    ).to.equal(enabled);
+                    expect(
+                        priceBlock.querySelector(
+                            's [data-template="strikethrough"]',
+                        ),
+                    ).to.exist;
+                    expect(
+                        priceBlock.querySelector(
+                            'strong [data-template="price"]',
+                        ),
+                    ).to.exist;
+                    expect(
+                        card.querySelector('[slot="body-xs"]').textContent,
+                    ).to.equal('Product description stays');
+                    expect(
+                        card.querySelector('[slot="callout-content"]')
+                            .textContent,
+                    ).to.equal('Separate disclaimer stays');
+                    expect(fragment.fields.prices).to.equal(prices);
+                    if (enabled) {
+                        const policies = priceBlock.querySelectorAll(
+                            '[data-display-cancellation-policy="true"]',
+                        );
+                        expect(policies).to.have.length(1);
+                        expect(
+                            policies[0].getClientRects().length,
+                        ).to.be.greaterThan(0);
+                    } else {
+                        expect(
+                            priceBlock.querySelector('.icon-button').dataset
+                                .tooltip,
+                        ).to.equal('Manual details');
+                    }
+                    await card.updateComplete;
+                    await card.variantLayoutPromise;
+                }
+            } finally {
+                card.remove();
+            }
+        });
+    }
+
+    for (const displayPlanType of [true, false]) {
+        it(`replaces Pro short description only in the rendered price with plan type ${displayPlanType}`, async () => {
+            const card = document.createElement('merch-card');
+            card.id = `pro-cancellation-${displayPlanType}`;
+            document.body.append(card);
+            const shortDescription =
+                '<p><strong>Save 30% off</strong></p><p><em>Original cancellation terms</em> <span class="icon-button" data-tooltip="Original details"></span></p>';
+            const fragment = {
+                settings: {
+                    displayCancellationPolicy: true,
+                    displayPlanType,
+                },
+                priceLiterals: {
+                    'cancellationPolicy-abm':
+                        'Offer-specific cancellation terms',
+                },
+                fields: {
+                    variant: 'pro',
+                    prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span>',
+                    description: '<p>Product description stays</p>',
+                    shortDescription,
+                },
+            };
+            try {
+                for (const enabled of [true, false, true]) {
+                    await hydrate(
+                        {
+                            ...fragment,
+                            settings: {
+                                ...fragment.settings,
+                                displayCancellationPolicy: enabled,
+                            },
+                        },
+                        card,
+                    );
+                    await card.updateComplete;
+                    await card.variantLayout.postCardUpdateHook();
+                    await Promise.all(
+                        card.prices.map((price) => price.onceSettled()),
+                    );
+                    const priceBlock = card.querySelector('[slot="heading-m"]');
+                    const policy = priceBlock.querySelector(
+                        '[data-display-cancellation-policy="true"]',
+                    );
+                    expect(
+                        priceBlock.textContent.includes('Save 30% off'),
+                    ).to.equal(!enabled);
+                    expect(
+                        priceBlock.textContent.includes(
+                            'Original cancellation terms',
+                        ),
+                    ).to.equal(!enabled);
+                    expect(
+                        priceBlock.textContent.includes(
+                            'Offer-specific cancellation terms',
+                        ),
+                    ).to.equal(enabled);
+                    if (enabled) {
+                        expect(
+                            policy.getClientRects().length,
+                        ).to.be.greaterThan(0);
+                        expect(priceBlock.querySelector('.icon-button')).to.not
+                            .exist;
+                    } else {
+                        expect(policy).to.not.exist;
+                        expect(
+                            priceBlock.querySelector('strong').textContent,
+                        ).to.equal('Save 30% off');
+                        expect(
+                            priceBlock.querySelector('.icon-button').dataset
+                                .tooltip,
+                        ).to.equal('Original details');
+                    }
+                    expect(
+                        card.querySelector('[slot="legal-text"]').innerHTML,
+                    ).to.equal(shortDescription);
+                    expect(fragment.fields.shortDescription).to.equal(
+                        shortDescription,
+                    );
+                    expect(card.querySelector('[data-template="price"]')).to
+                        .exist;
+                    expect(
+                        card.querySelector('[slot="body-xs"]').textContent,
+                    ).to.equal('Product description stays');
+                }
+            } finally {
+                card.remove();
+            }
+        });
+    }
+
     it('renders cancellation when enabled after the commerce service is replaced', async () => {
         const card = document.createElement('merch-card');
         document.body.append(card);

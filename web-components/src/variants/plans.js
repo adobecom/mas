@@ -264,6 +264,7 @@ export class Plans extends VariantLayout {
             await this.adjustEduLists();
         }
         await super.postCardUpdateHook();
+        this.adjustCancellationPolicy();
         if (window.matchMedia('(min-width: 768px)').matches) {
             if (this.card === this.card.parentElement.firstElementChild) {
                 requestAnimationFrame(() => {
@@ -271,6 +272,35 @@ export class Plans extends VariantLayout {
                 });
             }
         }
+    }
+
+    adjustCancellationPolicy() {
+        if (
+            this.card.variant !== 'plans' ||
+            !this.card.settings?.displayCancellationPolicy ||
+            this.card.settings.displayPlanType
+        )
+            return;
+        const container = this.headingM;
+        if (
+            !container?.querySelector(
+                '[data-display-cancellation-policy="true"]',
+            )
+        )
+            return;
+        const removeCopy = (parent) => {
+            for (const node of [...parent.childNodes]) {
+                if (node.nodeType === Node.ELEMENT_NODE) {
+                    if (node.matches(SELECTOR_MAS_INLINE_PRICE)) continue;
+                    if (node.querySelector(SELECTOR_MAS_INLINE_PRICE)) {
+                        removeCopy(node);
+                        continue;
+                    }
+                }
+                node.remove();
+            }
+        };
+        removeCopy(container);
     }
 
     get headingM() {

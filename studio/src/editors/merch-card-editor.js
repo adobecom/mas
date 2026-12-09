@@ -2589,7 +2589,7 @@ class MerchCardEditor extends LitElement {
                 }
 
                 .section-reset-all {
-                    color: var(--spectrum-blue-900);
+                    color: var(--spectrum-gray-800);
                 }
 
                 .add-section-trigger {

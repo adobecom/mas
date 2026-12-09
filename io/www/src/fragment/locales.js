@@ -548,6 +548,7 @@ const COMMERCE = [
     { lang: 'zh', country: 'TW' },
 ];
 
+// Default locales per surface. `regions` lists the countries (also called regions or markets, e.g. `US`) a default locale serves.
 const DEFAULT_LOCALES = {
     acom: ACOM,
     'acom-cc': ACOM,

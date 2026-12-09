@@ -10,7 +10,13 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Refresh cache
-              run: curl $OST_PRODUCTS_URL$OST_WRITE_API_KEY
+              run: |
+                  curl --fail-with-body --silent --show-error \
+                    -H "X-OST-Caller: github-actions" \
+                    -H "X-GitHub-Run-Id: ${GITHUB_RUN_ID}" \
+                    -H "X-GitHub-Run-Attempt: ${GITHUB_RUN_ATTEMPT}" \
+                    -H "X-GitHub-Event-Name: ${GITHUB_EVENT_NAME}" \
+                    "${OST_PRODUCTS_URL}${OST_WRITE_API_KEY}"
               env:
                   OST_PRODUCTS_URL: ${{ vars.OST_PRODUCTS_URL }}
                   OST_WRITE_API_KEY: ${{ secrets.OST_WRITE_API_KEY }}

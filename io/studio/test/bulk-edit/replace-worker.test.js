@@ -2,6 +2,7 @@ const { expect } = require('chai');
 const proxyquire = require('proxyquire');
 const sinon = require('sinon');
 const common = require('../../src/common.js');
+const realManifest = require('../../src/bulk-edit/undo-manifest.js');
 
 function frag(id, value = 'School offer') {
     return {
@@ -14,7 +15,7 @@ function frag(id, value = 'School offer') {
 
 function load(overrides = {}) {
     delete require.cache[require.resolve('../../src/bulk-edit/replace-worker.js')];
-    const calls = { patch: [], get: [], dryRun: [], reports: [], invokes: [] };
+    const calls = { patch: [], get: [], dryRun: [], reports: [], invokes: [], order: [] };
     const patches = [];
     const job = {
         type: 'replace',
@@ -57,6 +58,7 @@ function load(overrides = {}) {
                 return { fragment: frag(id), etag: overrides.serverEtags?.[id] ?? etag };
             },
             patchToOdin: async (endpoint, id, authToken, patchBody, etag, userAgent) => {
+                calls.order.push(`patch:${id}`);
                 calls.patch.push({ id, patchBody, etag, userAgent });
                 calls.patchAttempts = (calls.patchAttempts || 0) + 1;
                 if (overrides.patch429Always) {
@@ -121,6 +123,22 @@ function load(overrides = {}) {
             ],
             writeJobExports: async () => ({ exportedAt: '2026-01-01T00:00:00.000Z' }),
             writeFullExport: async () => {},
+            '@noCallThru': true,
+        },
+        './undo-snapshot.js': {
+            writeSnapshot: async (operationId, item) => {
+                calls.order.push(`snapshot:${item.id}`);
+                if (overrides.snapshotFails?.includes(item.id)) throw new Error('snapshot write failed');
+                return { snapshotId: `snap-${item.id}` };
+            },
+            '@noCallThru': true,
+        },
+        './undo-manifest.js': {
+            ...realManifest,
+            readManifest: async () => calls.manifest || null,
+            writeManifest: async (manifest) => {
+                calls.manifest = JSON.parse(JSON.stringify(manifest));
+            },
             '@noCallThru': true,
         },
         '@adobe/aio-sdk': { Core: { Logger: () => ({ info() {}, error() {}, warn() {} }) }, '@noCallThru': true },
@@ -459,5 +477,44 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
         const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
         expect(result.status).to.equal('SUPERSEDED');
         expect(patches.some((p) => p.status === 'DONE')).to.equal(false);
+    });
+});
+
+describe('bulk-edit/replace-worker: undo baselines', () => {
+    const run = (mod) => mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+
+    it('snapshots each fragment before its PATCH and records the manifest', async () => {
+        const { mod, calls, patches } = load({ job: { operationId: 'op-1' } });
+        await run(mod);
+        for (const id of ['a', 'b']) {
+            expect(calls.order.indexOf(`snapshot:${id}`)).to.be.within(0, calls.order.indexOf(`patch:${id}`) - 1);
+        }
+        expect(calls.manifest.status).to.equal('applied');
+        expect(calls.manifest.fragments.a).to.deep.include({
+            applyOutcome: 'applied',
+            snapshotId: 'snap-a',
+            snapshotAvailable: true,
+            originalRevision: 'etag-a',
+            postApplyRevision: 'etag-a',
+        });
+        const done = patches[patches.length - 1];
+        expect(done.operationId).to.equal('op-1');
+        expect(calls.results.map((item) => item.snapshotId)).to.deep.equal(['snap-a', 'snap-b']);
+    });
+
+    it('does not PATCH a fragment whose snapshot failed and reports snapshot_failed', async () => {
+        const { mod, calls } = load({ job: { operationId: 'op-1' }, snapshotFails: ['a'] });
+        const result = await run(mod);
+        expect(result.failed).to.equal(1);
+        expect(calls.patch.map((entry) => entry.id)).to.deep.equal(['b']);
+        expect(calls.results.find((item) => item.id === 'a')).to.deep.include({ status: 'FAILED', reason: 'snapshot_failed' });
+        expect(calls.manifest.fragments.a).to.deep.include({ applyOutcome: 'failed', snapshotAvailable: false });
+    });
+
+    it('writes no snapshot or manifest for a dry run', async () => {
+        const { mod, calls } = load({ dryRun: true, job: { operationId: 'op-1' } });
+        await run(mod);
+        expect(calls.order).to.deep.equal([]);
+        expect(calls.manifest).to.equal(undefined);
     });
 });

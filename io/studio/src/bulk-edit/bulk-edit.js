@@ -30,6 +30,7 @@ const {
     isCsvUpload,
 } = require('./csv.js');
 const { exposeRequestId } = require('../response-headers.js');
+const { handleUndoRequest } = require('./undo.js');
 
 const logger = Core.Logger('bulk-edit', { level: 'info' });
 
@@ -65,10 +66,11 @@ function buildCsvFromItems(items, userRows) {
 async function writeJobExports(jobId, payload) {
     const files = await filesInit();
     const paths = buildExportPaths(jobId);
-    const { items, report, type, filteredByUpload, dryRun, userRows } = payload;
+    const { items, report, type, filteredByUpload, dryRun, userRows, operationId } = payload;
     const exportedAt = new Date().toISOString();
     const document = {
         jobId,
+        ...(operationId ? { operationId } : {}),
         type,
         exportedAt,
         filteredByUpload: !!filteredByUpload,
@@ -359,13 +361,18 @@ async function handleReplacePost(params, authToken) {
 
     const existing = await readJob(jobId);
     if (existing && !existing.cancelled && (existing.status === 'RUNNING' || existing.status === 'DONE')) {
-        return { statusCode: 202, body: { jobId, reused: true, dryRun } };
+        return {
+            statusCode: 202,
+            body: { jobId, reused: true, dryRun, ...(existing.operationId ? { operationId: existing.operationId } : {}) },
+        };
     }
 
     const now = new Date().toISOString();
     const runId = crypto.randomUUID();
+    const operationId = dryRun ? undefined : `op-${crypto.randomUUID()}`;
     await writeJob(jobId, {
         type: 'replace',
+        operationId,
         findJobId: params.findJobId,
         findRunId: findJob.runId,
         dryRun,
@@ -387,7 +394,7 @@ async function handleReplacePost(params, authToken) {
     const workerAction = buildSiblingActionName(params, WORKER_ACTIONS.replace);
     await invokeAsyncAction(workerAction, { jobId, authToken, runId }, params);
 
-    return { statusCode: 202, body: { jobId, reused: false, dryRun } };
+    return { statusCode: 202, body: { jobId, reused: false, dryRun, ...(operationId ? { operationId } : {}) } };
 }
 
 function isJobTerminalForDownload(job) {
@@ -411,6 +418,13 @@ async function buildProgressResponse(jobId, job, extras = {}) {
         body.skipped = job.skipped;
         body.failed = job.failed;
         body.conflicts = job.conflicts;
+        if (job.operationId) {
+            body.operationId = job.operationId;
+            const snapshotSource = job.results?.length ? job.results : (await readResults(jobId)) || [];
+            body.snapshots = snapshotSource
+                .filter((result) => result.snapshotId)
+                .map((result) => ({ id: result.id, snapshotId: result.snapshotId }));
+        }
     }
     if (job.exportReady) {
         body.exportReady = true;
@@ -497,6 +511,7 @@ async function refreshReplaceExports(jobId, job) {
         filteredByUpload: false,
         dryRun: !!resolvedJob?.dryRun,
         userRows: null,
+        operationId: resolvedJob?.operationId,
     });
     if (resolvedJob?.dryRun) {
         const modifiedFragments = items.filter((result) => result.status === 'WOULD_REPLACE');
@@ -672,15 +687,18 @@ function resolveActionSegment(params) {
 function resolveBulkEditMode(params) {
     if (params.bulkEditMode === 'replace') return 'replace';
     if (params.bulkEditMode === 'find') return 'find';
+    if (params.bulkEditMode === 'undo') return 'undo';
     const segment = resolveActionSegment(params);
     if (segment === 'bulk-edit-replace') return 'replace';
     if (segment === 'bulk-edit-find') return 'find';
+    if (segment === 'bulk-edit-undo') return 'undo';
     return null;
 }
 
 function createModeMain(mode) {
     return async function modeMain(params) {
         try {
+            if (mode === 'undo') return await handleUndoRequest(params);
             const method = (params.__ow_method || '').toLowerCase();
             if (method === 'post') {
                 if (isCsvUpload(params)) {

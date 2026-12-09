@@ -1,0 +1,65 @@
+@host = https://14257-masstudio-yesil.adobeioruntime.net/api/v1/web/MerchAtScaleStudio
+@token = <IMS access token>
+
+### Find
+POST {{host}}/bulk-edit-find
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "find": "School",
+    "replace": "Campus",
+    "surface": "acom"
+}
+
+### Find - poll
+GET {{host}}/bulk-edit-find?jobId=<findJobId>
+Authorization: Bearer {{token}}
+
+### Replace - dry run
+POST {{host}}/bulk-edit-replace
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "findJobId": "<findJobId>",
+    "dryRun": true
+}
+
+### Replace - live (returns operationId)
+POST {{host}}/bulk-edit-replace
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "findJobId": "<findJobId>"
+}
+
+### Replace - poll (operationId and snapshots)
+GET {{host}}/bulk-edit-replace?jobId=<replaceJobId>
+Authorization: Bearer {{token}}
+
+### Undo - availability
+GET {{host}}/bulk-edit-undo?operationId=<operationId>&view=availability
+Authorization: Bearer {{token}}
+
+### Undo - conflicts
+GET {{host}}/bulk-edit-undo?operationId=<operationId>&view=conflicts
+Authorization: Bearer {{token}}
+
+### Undo - submit restore
+POST {{host}}/bulk-edit-undo
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "operationId": "<operationId>"
+}
+
+### Undo - restore progress
+GET {{host}}/bulk-edit-undo?restoreId=<restoreId>
+Authorization: Bearer {{token}}
+
+### Undo - restore per-fragment results
+GET {{host}}/bulk-edit-undo?restoreId=<restoreId>&view=results
+Authorization: Bearer {{token}}

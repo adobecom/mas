@@ -21,6 +21,9 @@ const {
     JOB_RUNNING_TTL,
 } = require('./state.js');
 
+const { writeSnapshot } = require('./undo-snapshot.js');
+const { createManifest, recordApplyResult, markApplied, readManifest, writeManifest } = require('./undo-manifest.js');
+
 const logger = Core.Logger('bulk-edit-replace-worker', { level: 'info' });
 
 const WORKER_ACTION = 'bulk-edit-replace-worker';
@@ -150,7 +153,25 @@ async function patchOrThrow(odinEndpoint, id, authToken, patchBody, etag, gate =
     });
 }
 
-async function processFragment(item, { odinEndpoint, authToken, matchCase, dryRun, gate = createRateLimitGate() }) {
+// The post-Apply etag is what a later Undo compares against to detect edits made after Apply.
+async function readPostApplyRevision(item, { odinEndpoint, authToken, gate }) {
+    try {
+        const { etag } = await runGated(gate, () =>
+            getFragmentWithEtag(odinEndpoint, item.id, authToken, BULK_EDIT_USER_AGENT),
+        );
+        return etag ?? null;
+    } catch (error) {
+        logger.warn(
+            JSON.stringify({ event: 'bulk-edit-replace-post-revision-failed', fragmentId: item.id, error: error.message }),
+        );
+        return null;
+    }
+}
+
+async function processFragment(
+    item,
+    { odinEndpoint, authToken, matchCase, dryRun, operationId, gate = createRateLimitGate() },
+) {
     try {
         const { fragment, etag: serverEtag } = await runGated(gate, () =>
             getFragmentWithEtag(odinEndpoint, item.id, authToken, BULK_EDIT_USER_AGENT),
@@ -164,9 +185,30 @@ async function processFragment(item, { odinEndpoint, authToken, matchCase, dryRu
         if (!applied.changed) return buildResult(item, 'SKIPPED', { reason: 'unchanged' });
         if (dryRun) return buildDryRunResult(item, fragment, applied);
 
+        let undoExtras = {};
+        if (operationId) {
+            // The baseline must be durable before the fragment is touched; no snapshot, no PATCH.
+            try {
+                const { snapshotId } = await writeSnapshot(operationId, item, fragment, serverEtag);
+                undoExtras = { snapshotId, originalRevision: serverEtag };
+            } catch (error) {
+                logger.error(
+                    JSON.stringify({ event: 'bulk-edit-replace-snapshot-failed', fragmentId: item.id, error: error.message }),
+                );
+                return buildResult(item, 'FAILED', {
+                    reason: 'snapshot_failed',
+                    error: error.message,
+                    originalRevision: serverEtag,
+                });
+            }
+        }
+
         try {
             await patchOrThrow(odinEndpoint, item.id, authToken, applied.patches, csvEtag, gate);
-            return buildResult(item, 'REPLACED');
+            if (operationId) {
+                undoExtras.postApplyRevision = await readPostApplyRevision(item, { odinEndpoint, authToken, gate });
+            }
+            return buildResult(item, 'REPLACED', undoExtras);
         } catch (error) {
             if (isConflict(error)) return etagMismatchResult(item, csvEtag, serverEtag);
             throw error;
@@ -177,7 +219,7 @@ async function processFragment(item, { odinEndpoint, authToken, matchCase, dryRu
     }
 }
 
-async function finalizeReplaceExport(jobId, results, status, report, { dryRun, totalRows }) {
+async function finalizeReplaceExport(jobId, results, status, report, { dryRun, totalRows, operationId }) {
     await writeResults(jobId, results);
     const { exportedAt } = await writeJobExports(jobId, {
         items: results,
@@ -186,6 +228,7 @@ async function finalizeReplaceExport(jobId, results, status, report, { dryRun, t
         filteredByUpload: false,
         dryRun,
         userRows: null,
+        operationId,
     });
     if (dryRun) {
         const modifiedFragments = results.filter((result) => result.status === 'WOULD_REPLACE');
@@ -201,6 +244,7 @@ async function finalizeReplaceExport(jobId, results, status, report, { dryRun, t
             exportReady: true,
             exportedAt,
             results: [],
+            ...(operationId ? { operationId } : {}),
             ...countCounters(results),
         },
         JOB_CACHE_TTL,
@@ -245,7 +289,26 @@ async function runReplaceWorker(jobId, { odinEndpoint, authToken, runId, params 
         results = (await readDryRun(jobId)) || results;
     }
     const gate = createRateLimitGate();
-    logger.info(JSON.stringify({ event: 'bulk-edit-replace-worker-start', jobId, total: items.length, dryRun, cursor }));
+    // Only live Apply runs carry an operationId; dry-runs never snapshot or write a manifest.
+    const operationId = dryRun ? null : job.operationId || null;
+    let manifest = null;
+    if (operationId) {
+        manifest = cursor > 0 ? await readManifest(operationId) : null;
+        if (!manifest) {
+            const selectedIds = new Set(items.map((item) => item.id));
+            manifest = createManifest({
+                operationId,
+                jobId,
+                findJobId: job.findJobId,
+                selectedItems: items,
+                unselectedItems: findItems.filter((item) => !selectedIds.has(item.id)),
+                retentionDays: params.undoRetentionDays,
+            });
+        }
+    }
+    logger.info(
+        JSON.stringify({ event: 'bulk-edit-replace-worker-start', jobId, operationId, total: items.length, dryRun, cursor }),
+    );
 
     try {
         for (let i = cursor; i < items.length; i += batchSize) {
@@ -253,17 +316,28 @@ async function runReplaceWorker(jobId, { odinEndpoint, authToken, runId, params 
             const batch = items.slice(i, i + batchSize);
 
             const batchResults = await Promise.all(
-                batch.map((item) => processFragment(item, { odinEndpoint, authToken, matchCase, dryRun, gate })),
+                batch.map((item) => processFragment(item, { odinEndpoint, authToken, matchCase, dryRun, operationId, gate })),
             );
             results = [...results, ...batchResults];
             cursor = i + batch.length;
+
+            // The manifest is the durable resume point, so it is written before any stop check.
+            if (manifest) {
+                batchResults.forEach((result) => recordApplyResult(manifest, result));
+                await writeManifest(manifest);
+            }
 
             const stop = await resolveStop(jobId, runId);
             if (stop) {
                 if (stop === 'CANCELLED') {
                     const report = buildReport(results, { dryRun, totalRows: userRows.length, startedAt });
                     await writeReport(jobId, report);
-                    await finalizeReplaceExport(jobId, results, 'CANCELLED', report, { dryRun, totalRows: userRows.length });
+                    await finalizeReplaceExport(jobId, results, 'CANCELLED', report, {
+                        dryRun,
+                        totalRows: userRows.length,
+                        operationId,
+                    });
+                    if (manifest) await writeManifest(markApplied(manifest));
                 }
                 return { status: stop, ...countCounters(results) };
             }
@@ -310,7 +384,8 @@ async function runReplaceWorker(jobId, { odinEndpoint, authToken, runId, params 
 
         const report = buildReport(results, { dryRun, totalRows: userRows.length, startedAt });
         await writeReport(jobId, report);
-        await finalizeReplaceExport(jobId, results, 'DONE', report, { dryRun, totalRows: userRows.length });
+        await finalizeReplaceExport(jobId, results, 'DONE', report, { dryRun, totalRows: userRows.length, operationId });
+        if (manifest) await writeManifest(markApplied(manifest));
         logger.info(JSON.stringify({ event: 'bulk-edit-replace-worker-done', jobId, ...countCounters(results) }));
         return { status: 'DONE', ...countCounters(results) };
     } catch (error) {
@@ -343,6 +418,7 @@ module.exports = {
     etagMismatchResult,
     finalizeReplaceExport,
     patchOrThrow,
+    runGated,
     createRateLimitGate,
     tripRateLimitGate,
 };

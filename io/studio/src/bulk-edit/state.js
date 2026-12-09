@@ -6,6 +6,7 @@ const JOB_RUNNING_TTL = 30 * 60;
 const JOB_CACHE_TTL = 7 * 24 * 60 * 60;
 const USER_CSV_TTL = JOB_CACHE_TTL;
 const JOB_TTL = JOB_RUNNING_TTL;
+const UNDO_LEASE_TTL = JOB_RUNNING_TTL;
 
 function buildJobKey(jobId) {
     return `bulk-edit.${jobId}`;
@@ -25,6 +26,14 @@ function buildDryRunKey(jobId) {
 
 function buildResultsKey(jobId) {
     return `bulk-edit.${jobId}.results`;
+}
+
+function buildUndoLeaseKey(operationId) {
+    return `bulk-edit.undo.${operationId}.lease`;
+}
+
+function buildRestoreProgressKey(restoreId) {
+    return `bulk-edit.undo.${restoreId}.progress`;
 }
 
 function encodeStateValue(value) {
@@ -125,7 +134,52 @@ async function touchJobCache(jobId, job) {
     }
 }
 
+async function readUndoLease(operationId) {
+    const state = await init();
+    const result = await state.get(buildUndoLeaseKey(operationId));
+    if (!result?.value) return null;
+    return JSON.parse(result.value);
+}
+
+// aio-lib-state has no compare-and-set, so this is check-then-set; the PATCH If-Match guard in the
+// restore worker is what ultimately prevents a double write.
+async function acquireUndoLease(operationId, restoreId, ttl = UNDO_LEASE_TTL) {
+    const current = await readUndoLease(operationId);
+    if (current && current.restoreId !== restoreId) return false;
+    const state = await init();
+    await state.put(buildUndoLeaseKey(operationId), JSON.stringify({ restoreId }), { ttl });
+    return true;
+}
+
+async function releaseUndoLease(operationId, restoreId) {
+    const current = await readUndoLease(operationId);
+    if (!current || current.restoreId !== restoreId) return;
+    const state = await init();
+    await state.delete(buildUndoLeaseKey(operationId));
+}
+
+async function writeRestoreProgress(restoreId, value, ttl = JOB_CACHE_TTL) {
+    const state = await init();
+    await state.put(buildRestoreProgressKey(restoreId), encodeStateValue(value), { ttl });
+    return value;
+}
+
+async function readRestoreProgress(restoreId) {
+    const state = await init();
+    const result = await state.get(buildRestoreProgressKey(restoreId));
+    if (!result?.value) return null;
+    return decodeStateValue(result.value);
+}
+
 module.exports = {
+    UNDO_LEASE_TTL,
+    buildUndoLeaseKey,
+    buildRestoreProgressKey,
+    readUndoLease,
+    acquireUndoLease,
+    releaseUndoLease,
+    writeRestoreProgress,
+    readRestoreProgress,
     JOB_TTL,
     JOB_RUNNING_TTL,
     JOB_CACHE_TTL,

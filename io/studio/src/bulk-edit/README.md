@@ -174,7 +174,7 @@ Apply replacements for a completed find job. Replace values are computed from th
 | `findJobId` | yes      | Completed find job (`DONE`)      |
 | `dryRun`    | no       | `true` / `"true"` — preview only |
 
-Response: `202 { jobId, reused, dryRun }`
+Response: `202 { jobId, reused, dryRun }`. A live run also returns `operationId` (`op-<uuid>`), the stable ID of the Apply operation used by [Undo](#undo). Dry runs have no `operationId`.
 
 ### Replace — poll
 
@@ -208,6 +208,40 @@ Progress response:
 ```
 
 Poll until `done: true` and `exportReady: true`. Export URLs appear when `status` is `DONE`.
+
+Live runs additionally return `operationId` and a compact `snapshots: [{ id, snapshotId }]` list (one entry per fragment whose original content was captured). The export JSON document also carries `operationId`, and each exported item carries its `snapshotId`.
+
+---
+
+## Undo
+
+Before a live Apply modifies a fragment, the worker stores the fragment's original restorable content (`title`, `description` and `fields`; `tags` are recorded for reference only) in Runtime Files under `private/bulk-edit/undo/{operationId}/snapshots/{fragmentId}.json`. The snapshot is read back and its sha256 checksum verified **before** the fragment is patched. If that fails, the fragment is not modified and is reported as `FAILED` with `reason: "snapshot_failed"`; the rest of the Apply continues.
+
+An operation manifest (`private/bulk-edit/undo/{operationId}/manifest.json`) records, per fragment: whether it was selected, the verified original revision, `snapshotId` and `snapshotAvailable`, the Apply outcome (`applied`, `skipped`, `failed` or `not_selected`) and the post-Apply revision. It is rewritten after every batch. Undo reads only Files, never the job cache, so it keeps working after the job cache has expired. Restore writes the stored content, not an older AEM version.
+
+### Studio persistence
+
+Studio persists only the `operationId` and, per fragment, the `snapshotId` (optionally the transient `restoreId`). It never stores fragment content or manifests.
+
+### Undo endpoints — `bulk-edit-undo`
+
+All requests need the same IMS bearer token as the other bulk-edit actions (`401` otherwise).
+
+- `GET /bulk-edit-undo?operationId={id}&view=availability` returns `200 { operationId, available, reason, expiresAt, counts }`. `reason` is `null` when available, otherwise one of `no_snapshots`, `expired`, `already_restored`, `still_applying`, `restore_in_progress`. `404` when the operation is unknown.
+- `GET /bulk-edit-undo?operationId={id}&view=conflicts` re-reads every restorable fragment and returns `200 { operationId, checked, conflicts: [{ id, path, postApplyRevision, currentRevision, reason? }] }`. A fragment is a conflict when its current etag differs from its post-Apply revision. `reason` is `revision_unknown` when the post-Apply revision could not be captured and `fetch_failed` when the fragment could not be read. The call runs inside a web action, so very large operations may hit the action time limit.
+- `POST /bulk-edit-undo` with `{ "operationId": "op-…" }` returns `202 { operationId, restoreId, reused }`. When Undo is unavailable it returns `409 { error, reason }` with the reasons above. If a restore is already running, its `restoreId` is returned with `reused: true`.
+- `GET /bulk-edit-undo?restoreId={id}` returns progress: `{ restoreId, operationId, status, total, processed, restored, conflicts, failed, done }`. `status` is `RUNNING`, `DONE`, `PARTIAL` or `FAILED`.
+- `GET /bulk-edit-undo?restoreId={id}&view=results` returns `{ restoreId, operationId, status, results: [{ id, path, status, written, reason?, error? }] }`, where `status` is `restored`, `conflict` or `failed`.
+
+### Restore behavior and recovery
+
+- A fragment whose content already equals the snapshot is marked `restored` without a write.
+- A fragment edited after Apply (etag differs from the post-Apply revision) is marked `conflict`, skipped and reported. There is no force overwrite.
+- Writes use `If-Match` with the post-Apply revision, so the same fragment can never be written twice. A `412` becomes `conflict`.
+- A fragment is marked `writing` in the manifest before its PATCH. After an interruption it is reconciled on retry by the content check above.
+- After a partial failure, `POST` again. Only fragments not yet `restored` are reprocessed; conflicts and failures are re-evaluated.
+- Snapshots and the manifest are kept for `undoRetentionDays` (default 30, input `UNDO_RETENTION_DAYS`) and deleted when an expired operation is accessed.
+- Publish state and tags are not restored.
 
 ---
 
@@ -316,6 +350,15 @@ The `logger.*` calls above land in `splunk-us.corp.adobe.com`, index `adobeio_ev
 ```spl
 index="adobeio_events_processing_nonprod" action="/14257-masstudio-yesil/MerchAtScaleStudio/bulk-edit-replace-worker"
 ```
+
+Undo adds these events (loggers `bulk-edit-undo` in `undo.js` and `bulk-edit-restore-worker` in `restore-worker.js`):
+
+- `bulk-edit-replace-snapshot-failed` (error): a fragment's snapshot could not be stored, so it was not patched.
+- `bulk-edit-replace-post-revision-failed` (warn): the post-Apply revision could not be read.
+- `bulk-edit-undo-submitted` (info): a restore was submitted.
+- `bulk-edit-undo-conflict-fetch-failed` (warn): conflict inspection could not read a fragment.
+- `bulk-edit-restore-worker-start`, `bulk-edit-restore-continued`, `bulk-edit-restore-worker-done` (info) and `bulk-edit-restore-worker-error` (error): restore worker lifecycle.
+- `bulk-edit-restore-snapshot-unavailable` and `bulk-edit-restore-fragment-error` (error): per-fragment restore failures.
 
 Add `"*<jobId>*"` or `"*bulk-edit-replace-429-cooldown*"` to narrow to a specific job or event.
 

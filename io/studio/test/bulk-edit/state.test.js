@@ -180,3 +180,29 @@ describe('bulk-edit/state: dry-run list', () => {
         expect(await mod.readDryRun('missing')).to.equal(null);
     });
 });
+
+describe('bulk-edit/state: undo lease and restore progress', () => {
+    it('names the undo keys by operation and restore id', () => {
+        const { mod } = load();
+        expect(mod.buildUndoLeaseKey('op-1')).to.equal('bulk-edit.undo.op-1.lease');
+        expect(mod.buildRestoreProgressKey('restore-1')).to.equal('bulk-edit.undo.restore-1.progress');
+        expect(mod.UNDO_LEASE_TTL).to.equal(mod.JOB_RUNNING_TTL);
+    });
+    it('refuses a lease held by a different restore id, and lets the holder renew it', async () => {
+        const { mod, store } = load();
+        expect(await mod.acquireUndoLease('op-1', 'restore-a')).to.equal(true);
+        expect(await mod.acquireUndoLease('op-1', 'restore-b')).to.equal(false);
+        expect(await mod.acquireUndoLease('op-1', 'restore-a')).to.equal(true);
+        expect(await mod.readUndoLease('op-1')).to.deep.equal({ restoreId: 'restore-a' });
+        await mod.releaseUndoLease('op-1', 'restore-b');
+        expect(store['bulk-edit.undo.op-1.lease']).to.not.equal(undefined);
+        await mod.releaseUndoLease('op-1', 'restore-a');
+        expect(await mod.readUndoLease('op-1')).to.equal(null);
+    });
+    it('round-trips restore progress', async () => {
+        const { mod } = load();
+        await mod.writeRestoreProgress('restore-1', { status: 'RUNNING', total: 2 });
+        expect(await mod.readRestoreProgress('restore-1')).to.deep.equal({ status: 'RUNNING', total: 2 });
+        expect(await mod.readRestoreProgress('missing')).to.equal(null);
+    });
+});

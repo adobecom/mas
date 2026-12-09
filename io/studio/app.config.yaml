@@ -94,6 +94,29 @@ application:
                         annotations:
                             require-adobe-auth: false
                             final: true
+                    bulk-edit-undo:
+                        function: src/bulk-edit/bulk-edit.js
+                        web: 'yes'
+                        runtime: nodejs:22
+                        inputs:
+                            bulkEditMode: undo
+                            undoRetentionDays: $UNDO_RETENTION_DAYS
+                            batchSize: $BATCH_SIZE
+                            rpsLimit: $RPS_LIMIT
+                        annotations:
+                            require-adobe-auth: false
+                            final: true
+                    bulk-edit-restore-worker:
+                        function: src/bulk-edit/restore-worker.js
+                        runtime: nodejs:22
+                        inputs:
+                            batchSize: $BATCH_SIZE
+                            rpsLimit: $RPS_LIMIT
+                        limits:
+                            timeout: 3600000 # ms — 60 min (async worker max 3 h)
+                        annotations:
+                            require-adobe-auth: false
+                            final: true
                     bulk-edit-find-worker:
                         function: src/bulk-edit/find-worker.js
                         runtime: nodejs:22
@@ -108,6 +131,7 @@ application:
                         inputs:
                             batchSize: $BATCH_SIZE
                             rpsLimit: $RPS_LIMIT
+                            undoRetentionDays: $UNDO_RETENTION_DAYS
                         limits:
                             timeout: 3600000 # ms — 60 min (async worker max 3 h)
                         annotations:

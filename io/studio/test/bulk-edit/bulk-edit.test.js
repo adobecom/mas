@@ -590,6 +590,29 @@ describe('bulk-edit: handleReplacePost', () => {
         expect(res.body.dryRun).to.equal(true);
         expect(ctx.writeJob.firstCall.args[1].dryRun).to.equal(true);
     });
+    it('assigns an operationId to a live run only', async () => {
+        const live = loadReplace();
+        const liveRes = await live.mod.handlePost(replaceParams);
+        expect(liveRes.body.operationId).to.match(/^op-/);
+        expect(live.writeJob.firstCall.args[1].operationId).to.equal(liveRes.body.operationId);
+
+        const dry = loadReplace();
+        const dryRes = await dry.mod.handlePost({ ...replaceParams, dryRun: true });
+        expect(dryRes.body).to.not.have.property('operationId');
+        expect(dry.writeJob.firstCall.args[1].operationId).to.equal(undefined);
+    });
+    it('returns the stored operationId when a running job is reused', async () => {
+        const ctx = load({ userCsv: replaceCsv });
+        ctx.readJob.withArgs('find-1').resolves(findJobDone);
+        const replaceJobId = ctx.mod.computeReplaceJobId('find-1', {
+            dryRun: false,
+            actionableRows: [{ fragment_id: 'frag-1', field: 'subtitle', find: 'school', replace: 'academy', etag: 'e1' }],
+            findRunId: findJobDone.runId,
+        });
+        ctx.readJob.withArgs(replaceJobId).resolves({ type: 'replace', status: 'RUNNING', operationId: 'op-existing' });
+        const res = await ctx.mod.handlePost(replaceParams);
+        expect(res.body).to.deep.include({ reused: true, operationId: 'op-existing' });
+    });
     it('404s when the find job is missing', async () => {
         const ctx = load({ userCsv: replaceCsv });
         ctx.readJob.withArgs('find-1').resolves(null);
@@ -778,6 +801,11 @@ describe('bulk-edit: resolveBulkEditMode', () => {
     it('derives replace from __ow_action_name', () => {
         const { mod } = load();
         expect(mod.resolveBulkEditMode(replaceActionParams)).to.equal('replace');
+    });
+    it('derives undo from bulkEditMode input and from __ow_action_name', () => {
+        const { mod } = load();
+        expect(mod.resolveBulkEditMode({ bulkEditMode: 'undo' })).to.equal('undo');
+        expect(mod.resolveBulkEditMode({ __ow_action_name: '/14257-MerchAtScaleStudio/bulk-edit-undo' })).to.equal('undo');
     });
     it('returns null when action name is missing', () => {
         const { mod } = load();

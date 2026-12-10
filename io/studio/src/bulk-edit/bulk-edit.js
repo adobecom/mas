@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { Core } = require('@adobe/aio-sdk');
 const { init: filesInit } = require('@adobe/aio-lib-files');
-const { errorResponse, getBearerToken, isAllowed, parseOwBody } = require('../../utils.js');
+const { errorResponse, getBearerToken, isAllowed, parseOwBody, rejectSuspiciousParams } = require('../../utils.js');
 const { invokeAsyncAction, buildSiblingActionName } = require('../common.js');
 const {
     readJob,
@@ -315,8 +315,8 @@ async function handlePost(params) {
         requestedAt: new Date().toISOString(),
     });
 
-    const workerAction = buildSiblingActionName(params, WORKER_ACTIONS[params.type]);
-    await invokeAsyncAction(workerAction, { jobId, authToken, runId }, params);
+    const workerAction = buildSiblingActionName(WORKER_ACTIONS[params.type]);
+    await invokeAsyncAction(workerAction, { jobId, authToken, runId });
 
     return { statusCode: 202, body: { jobId, reused: false } };
 }
@@ -384,8 +384,8 @@ async function handleReplacePost(params, authToken) {
         requestedAt: now,
     });
 
-    const workerAction = buildSiblingActionName(params, WORKER_ACTIONS.replace);
-    await invokeAsyncAction(workerAction, { jobId, authToken, runId }, params);
+    const workerAction = buildSiblingActionName(WORKER_ACTIONS.replace);
+    await invokeAsyncAction(workerAction, { jobId, authToken, runId });
 
     return { statusCode: 202, body: { jobId, reused: false, dryRun } };
 }
@@ -681,6 +681,8 @@ function resolveBulkEditMode(params) {
 function createModeMain(mode) {
     return async function modeMain(params) {
         try {
+            const rejected = rejectSuspiciousParams(params);
+            if (rejected) return rejected;
             const method = (params.__ow_method || '').toLowerCase();
             if (method === 'post') {
                 if (isCsvUpload(params)) {

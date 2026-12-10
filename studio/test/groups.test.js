@@ -373,6 +373,40 @@ describe('groups', () => {
         }
     });
 
+    for (const [surface, group] of [
+        ['genuine', 'GRP-ODIN-MAS-GENUINE-POWERUSERS'],
+        ['elements', 'GRP-ODIN-MAS-ELEMENTS-POWERUSERS'],
+        ['dalp', 'GRP-ODIN-MAS-DALP-POWERUSERS'],
+    ]) {
+        it(`canAccessSettings allows ${surface} powerusers on their own surface only`, () => {
+            Store.profile.set({ email: 'a@adobe.com' });
+            Store.users.set([{ userPrincipalName: 'a@adobe.com', groups: [group] }]);
+            expect(canAccessSettings(surface)).to.be.true;
+            expect(canAccessSettings(`/${surface}/en_US`)).to.be.true;
+            expect(canAccessMasks(surface)).to.be.true;
+            expect(canAccessOfferMapping(surface)).to.be.true;
+
+            const others = ['genuine', 'elements', 'dalp', 'acom', 'ccd', 'commerce'].filter((s) => s !== surface);
+            for (const other of others) {
+                expect(canAccessSettings(other)).to.be.false;
+            }
+        });
+
+        it(`canAccessSettings on ${surface} allows admins and denies other non-admins`, () => {
+            Store.profile.set({ email: 'a@adobe.com' });
+            Store.users.set([{ userPrincipalName: 'a@adobe.com', groups: ['GRP-ODIN-MAS-ADMINS'] }]);
+            expect(canAccessSettings(surface)).to.be.true;
+
+            Store.users.set([
+                {
+                    userPrincipalName: 'a@adobe.com',
+                    groups: ['GRP-ODIN-MAS-ACOM-POWERUSERS', `GRP-ODIN-MAS-${surface.toUpperCase()}-EDITORS`],
+                },
+            ]);
+            expect(canAccessSettings(surface)).to.be.false;
+        });
+    }
+
     it('canAccessSettings allows global admins on brand-concierge', () => {
         Store.profile.set({ email: 'a@adobe.com' });
         Store.users.set([{ userPrincipalName: 'a@adobe.com', groups: ['GRP-ODIN-MAS-ADMINS'] }]);

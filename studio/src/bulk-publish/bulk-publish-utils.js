@@ -1,6 +1,7 @@
 import { BULK_PUBLISH_PROJECT_MODEL_ID, COLLECTION_MODEL_PATH, DICTIONARY_MODEL_PATH } from '../constants.js';
 import { normalizeKey } from '../utils.js';
 
+/** Builds the standard Bulk Publish project configuration. */
 export function buildProjectPayload({ parentPath, title, status, urls, fragments, locales, items }) {
     return {
         title,

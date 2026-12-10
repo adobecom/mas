@@ -1,0 +1,329 @@
+<!doctype html>
+<html>
+    <head>
+        <title>Resizable Find and replace results</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script type="module">
+            window.process = { env: {} };
+            window.__swc = { warn: () => {} };
+        </script>
+        <script src="../../src/swc.js" type="module"></script>
+        <style>
+            body {
+                margin: 0;
+                font-family: Arial, sans-serif;
+            }
+            h2 {
+                margin: 24px 32px;
+            }
+        </style>
+    </head>
+    <body>
+        <sp-theme system="spectrum-two" color="light" scale="medium">
+            <h2>Drag a header edge to reveal replacement previews in parent and variation rows</h2>
+            <div id="editor-host"></div>
+        </sp-theme>
+        <script type="module">
+            import { expect, waitUntil } from '@open-wc/testing';
+            import { ignoreWindowResizeObserverLoopErrors } from '@lit-labs/virtualizer/support/resize-observer-errors.js';
+            import Store from '../../src/store.js';
+            import { BULK_EDIT_PROJECT_MODEL_ID } from '../../src/constants.js';
+            import { __tagCacheStores } from '../../src/aem/tag-cache.js';
+            import { buildSearchRow } from '../../src/bulk-edit/bulk-edit-search.js';
+            import {
+                COLUMN_RESIZE_STEP,
+                MAX_COLUMN_WIDTH,
+                MIN_COLUMN_WIDTH,
+            } from '../../src/common/column-resize-controller.js';
+            import '../../src/bulk-edit/mas-bulk-edit-editor.js';
+
+            const makeRow = (id, path) =>
+                buildSearchRow({
+                    id,
+                    path,
+                    title: 'School offer',
+                    fields: [
+                        { name: 'cardTitle', values: ['Photoshop'] },
+                        { name: 'callout', values: ['Back to school offer: Get 3 months free with your plan.'] },
+                    ],
+                });
+            const parent = makeRow('parent', '/content/dam/mas/acom/en_US/school');
+            const variation = {
+                ...makeRow('variation', '/content/dam/mas/acom/en_GB/school'),
+                parentId: 'parent',
+            };
+            let editor;
+            __tagCacheStores.data.set('/content/cq:tags/mas', new Map());
+            const createEditor = async () => {
+                editor?.remove();
+                Store.bulkEditProjects.projectId.set(null);
+                Store.search.set({ ...Store.search.get(), path: 'acom' });
+                Store.filters.set({ ...Store.filters.get(), locale: 'en_US' });
+                editor = document.createElement('mas-bulk-edit-editor');
+                document.querySelector('#editor-host').append(editor);
+                await editor.updateComplete;
+            };
+            const populate = async () => {
+                editor.findText = 'school';
+                await editor.updateComplete;
+                editor.searchedQuery = 'school';
+                editor.replaceText = 'university';
+                editor.searchResults = [parent];
+                editor.fragmentPickerOpen = true;
+                editor.expandedRows = new Set([parent.id]);
+                editor.variationStates = new Map([
+                    [
+                        parent.id,
+                        {
+                            controller: new AbortController(),
+                            tab: 'locale',
+                            rows: { locale: [variation], promotion: [], grouped: [] },
+                        },
+                    ],
+                ]);
+                editor.handleFragmentSelection({ target: { checked: true } }, parent);
+                editor.handleFragmentSelection({ target: { checked: true } }, variation);
+                editor.addSelectedFragments();
+                editor.selectedExpandedRows = new Set([parent.id]);
+                await editor.updateComplete;
+                editor.scrollIntoView({ block: 'start' });
+                await waitUntil(() => editor.shadowRoot.querySelectorAll('sp-table-cell.callout').length === 2);
+            };
+            const table = () => editor.shadowRoot.querySelector('sp-table');
+            const header = (key) => table().querySelector(`sp-table-head-cell.${key}`);
+            const handle = (key) => header(key).querySelector('.column-resize-handle');
+            const assertAligned = (key, width) => {
+                const head = header(key).getBoundingClientRect();
+                expect(head.width).to.be.closeTo(width, 1);
+                for (const cell of table().querySelectorAll(`sp-table-cell.${key}`)) {
+                    const bounds = cell.getBoundingClientRect();
+                    expect(bounds.width).to.be.closeTo(width, 1);
+                    expect(bounds.left).to.be.closeTo(head.left, 1);
+                }
+            };
+
+            await createEditor();
+            await populate();
+
+            if (window.__WTR_CONFIG__) {
+                const { runTests } = await import('@web/test-runner-mocha');
+                const { sendKeys, sendMouse, setViewport } = await import('@web/test-runner-commands');
+                runTests(() => {
+                    describe('Resizable Find results', () => {
+                        let restoreResizeErrors;
+                        beforeEach(async () => {
+                            restoreResizeErrors = ignoreWindowResizeObserverLoopErrors();
+                            await createEditor();
+                        });
+                        afterEach(() => {
+                            editor.remove();
+                            restoreResizeErrors();
+                        });
+
+                        it('matches the two-panel layout and stacks panels on narrow screens', async () => {
+                            const viewport = { width: innerWidth, height: innerHeight };
+                            try {
+                                await setViewport({ width: 1280, height: 900 });
+                                await new Promise(requestAnimationFrame);
+                                const root = editor.shadowRoot;
+                                const download = root.querySelector('header .download-report');
+                                expect(download.textContent.trim()).to.equal('Download report');
+                                expect(download.disabled).to.be.true;
+                                const findPanel = root.querySelector('.find-panel').getBoundingClientRect();
+                                const replacePanel = root.querySelector('.replace-panel').getBoundingClientRect();
+                                expect(findPanel.top).to.be.closeTo(replacePanel.top, 1);
+                                expect(replacePanel.left - findPanel.right).to.be.closeTo(32, 1);
+                                const find = root.querySelector('#find-text').getBoundingClientRect();
+                                const replace = root.querySelector('#replace-text').getBoundingClientRect();
+                                expect(find.top).to.be.closeTo(replace.top, 1);
+                                expect(
+                                    root.querySelector('[data-testid="find-fragments"]').getBoundingClientRect().top,
+                                ).to.be.closeTo(find.top, 2);
+                                await setViewport({ width: 520, height: 900 });
+                                await new Promise(requestAnimationFrame);
+                                const narrowFind = root.querySelector('.find-panel').getBoundingClientRect();
+                                const narrowReplace = root.querySelector('.replace-panel').getBoundingClientRect();
+                                expect(narrowReplace.top).to.be.at.least(narrowFind.bottom);
+                                for (const selector of ['#find-text', '#search-in', '#replace-text']) {
+                                    const bounds = root.querySelector(selector).getBoundingClientRect();
+                                    expect(bounds.left).to.be.at.least(editor.getBoundingClientRect().left);
+                                    expect(bounds.right).to.be.at.most(editor.getBoundingClientRect().right);
+                                }
+                            } finally {
+                                await setViewport(viewport);
+                            }
+                        });
+
+                        it('provides accessible resize handles for result columns, not fixed gutters', async () => {
+                            await populate();
+                            const handles = table().querySelectorAll('.column-resize-handle');
+                            expect(handles).to.have.lengthOf(18);
+                            expect(handle('callout').getAttribute('aria-label')).to.equal('Resize Callout text column');
+                            expect(handle('callout').getAttribute('role')).to.equal('separator');
+                            expect(handle('callout').tabIndex).to.equal(0);
+                            expect(header('remove').querySelector('.column-resize-handle')).to.not.exist;
+                            expect(header('expansion').querySelector('.column-resize-handle')).to.not.exist;
+                        });
+
+                        it('previews raw backend fields safely, expands scopes, and keeps tags read-only', async () => {
+                            await populate();
+                            const raw = {
+                                ...parent.fragment,
+                                fields: [
+                                    { name: 'prices', values: ['School price'] },
+                                    { name: 'ctas', values: ['<a href="/school">Buy now</a>'] },
+                                    { name: 'callout', values: ['<img src=x onerror=alert(1)>school'] },
+                                    { name: 'cardTitle', values: ['School plan'] },
+                                    { name: 'description', values: ['School details'] },
+                                    { name: 'features', values: ['School features'] },
+                                    { name: 'compareChart', values: ['School chart'] },
+                                    { name: 'shortDescription', values: ['School summary'] },
+                                    { name: 'promoCode', values: ['SCHOOL10'] },
+                                    { name: 'tags', values: ['mas:school'] },
+                                ],
+                            };
+                            editor.fragmentPickerOpen = true;
+                            editor.handleFragmentSelection({ target: { checked: true } }, buildSearchRow(raw));
+                            editor.addSelectedFragments();
+                            editor.selectedExpandedRows = new Set();
+                            await editor.updateComplete;
+                            const root = editor.shadowRoot;
+                            await waitUntil(() => root.querySelector('.promoCode ins'));
+                            expect(root.querySelector('.ctas .title-clamp').textContent).to.include('href="/school');
+                            expect(root.querySelector('.callout .title-clamp img')).to.not.exist;
+                            expect(root.querySelector('.tags mark').textContent).to.equal('school');
+                            expect(root.querySelector('.tags ins')).to.not.exist;
+                            for (const field of [
+                                'prices',
+                                'cardTitle',
+                                'description',
+                                'features',
+                                'compareChart',
+                                'shortDescription',
+                                'promoCode',
+                            ]) {
+                                expect(root.querySelector(`.${field} ins`).textContent).to.equal('university');
+                            }
+                            editor.searchFields = ['productDescription'];
+                            await editor.updateComplete;
+                            await waitUntil(() => !root.querySelector('.promoCode ins'));
+                            expect(root.querySelector('.features ins')).to.exist;
+                            expect(root.querySelector('.prices ins')).to.not.exist;
+                            expect(raw.fields.find(({ name }) => name === 'promoCode').values).to.deep.equal(['SCHOOL10']);
+                        });
+
+                        it('restores legacy scopes using backend names and removes Badge with a warning', async () => {
+                            Store.bulkEditProjects.projectId.set('legacy-scopes');
+                            Object.defineProperty(editor, 'repository', {
+                                value: {
+                                    async getFragmentById() {
+                                        return {
+                                            id: 'legacy-scopes',
+                                            model: { id: BULK_EDIT_PROJECT_MODEL_ID },
+                                            fields: [
+                                                { name: 'title', values: ['School-MWPW-1'] },
+                                                { name: 'fieldNames', values: ['badge', 'callout', 'description'] },
+                                            ],
+                                        };
+                                    },
+                                },
+                            });
+                            await editor.connectedCallback();
+                            await editor.updateComplete;
+                            expect(editor.loadFailed).to.be.false;
+                            expect(editor.searchFields).to.deep.equal(['calloutText', 'productDescription']);
+                            expect(editor.searchSourceFields).to.include.members([
+                                'callout',
+                                'features',
+                                'compareChart',
+                                'shortDescription',
+                            ]);
+                            expect(editor.hasChanges).to.be.false;
+                            const fields = editor.shadowRoot.querySelector('.search-in-popover');
+                            expect(fields.querySelector('[value="badge"]')).to.not.exist;
+                            expect(fields.querySelector('[value="prices"]')).to.exist;
+                            expect(fields.querySelector('[value="calloutText"]').checked).to.be.true;
+                            expect(fields.querySelector('[value="productDescription"]').checked).to.be.true;
+                        });
+
+                        it('drags a column wider to reveal previews while keeping parent and variation cells aligned', async () => {
+                            await populate();
+                            editor.hasChanges = false;
+                            await editor.updateComplete;
+                            const resize = handle('callout');
+                            resize.scrollIntoView({ block: 'center', inline: 'center' });
+                            await new Promise(requestAnimationFrame);
+                            const width = header('callout').getBoundingClientRect().width;
+                            const bounds = resize.getBoundingClientRect();
+                            const position = [
+                                Math.round(bounds.left + bounds.width / 2),
+                                Math.round(bounds.top + bounds.height / 2),
+                            ];
+                            await sendMouse({ type: 'move', position });
+                            await sendMouse({ type: 'down' });
+                            await sendMouse({ type: 'move', position: [position[0] + 180, position[1]] });
+                            await sendMouse({ type: 'up' });
+                            await editor.updateComplete;
+                            assertAligned('callout', width + 180);
+                            for (const cell of table().querySelectorAll('sp-table-cell.callout')) {
+                                expect(cell.querySelector('del').textContent).to.equal('school');
+                                expect(cell.querySelector('ins').textContent).to.equal('university');
+                                const preview = cell.querySelector('ins').getBoundingClientRect();
+                                expect(preview.right).to.be.at.most(cell.getBoundingClientRect().right);
+                            }
+                            expect(parent.text.callout).to.equal('Back to school offer: Get 3 months free with your plan.');
+                            expect(editor.hasChanges).to.be.false;
+                        });
+
+                        it('resizes by keyboard and preserves widths when results clear and return', async () => {
+                            await populate();
+                            const width = header('fragmentTitle').getBoundingClientRect().width;
+                            handle('fragmentTitle').focus();
+                            await sendKeys({ press: 'ArrowRight' });
+                            await editor.updateComplete;
+                            assertAligned('fragmentTitle', width + COLUMN_RESIZE_STEP);
+                            expect(handle('fragmentTitle').getAttribute('aria-valuenow')).to.equal(
+                                String(width + COLUMN_RESIZE_STEP),
+                            );
+                            editor.resetSearch();
+                            await editor.updateComplete;
+                            expect(header('fragmentTitle').getBoundingClientRect().width).to.be.closeTo(
+                                width + COLUMN_RESIZE_STEP,
+                                1,
+                            );
+                            await populate();
+                            assertAligned('fragmentTitle', width + COLUMN_RESIZE_STEP);
+                            editor.columnResize.setWidth('callout', 0);
+                            await editor.updateComplete;
+                            assertAligned('callout', MIN_COLUMN_WIDTH);
+                            editor.columnResize.setWidth('callout', 10000);
+                            await editor.updateComplete;
+                            assertAligned('callout', MAX_COLUMN_WIDTH);
+                        });
+
+                        it('keeps Offer sticky and horizontal scrolling inside the results area after resizing', async () => {
+                            await populate();
+                            editor.columnResize.setWidth('offer', 260);
+                            editor.columnResize.setWidth('callout', 500);
+                            await editor.updateComplete;
+                            assertAligned('offer', 260);
+                            const root = editor.shadowRoot;
+                            const scroller = root.querySelector('.results-scroll');
+                            const offer = table().querySelector('sp-table-cell.offer');
+                            const offerLeft = offer.getBoundingClientRect().left;
+                            const footerLeft = root.querySelector('.picker-pagination').getBoundingClientRect().left;
+                            expect(getComputedStyle(table()).overflowX).to.equal('visible');
+                            scroller.scrollLeft = 600;
+                            await new Promise(requestAnimationFrame);
+                            expect(scroller.scrollLeft).to.equal(600);
+                            expect(offer.getBoundingClientRect().left).to.be.closeTo(offerLeft, 1);
+                            expect(header('offer').getBoundingClientRect().left).to.be.closeTo(offerLeft, 1);
+                            expect(root.querySelector('.picker-pagination').getBoundingClientRect().left).to.equal(footerLeft);
+                            assertAligned('callout', 500);
+                        });
+                    });
+                });
+            }
+        </script>
+    </body>
+</html>

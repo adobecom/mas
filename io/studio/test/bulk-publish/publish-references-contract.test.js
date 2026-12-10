@@ -3,7 +3,7 @@ const sinon = require('sinon');
 const { main } = require('../../src/bulk-publish/bulk-publish-worker.js');
 
 describe('bulk-publish — reference publishing pipeline contract', () => {
-    const odinEndpoint = 'https://odin.example';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const publishUrl = `${odinEndpoint}/adobe/sites/cf/fragments/publish`;
     const basePath = '/content/dam/mas/acom/en_US/collection';
     const cardPath = '/content/dam/mas/acom/en_US/card';

@@ -128,6 +128,8 @@ function load(overrides = {}) {
     return { mod: proxyquire('../../src/bulk-edit/replace-worker.js', stubs), calls, patches, job };
 }
 
+const ODIN = 'https://author-p22655-test.adobeaemcloud.com';
+
 describe('bulk-edit/replace-worker: patchOrThrow', () => {
     it('attempts once, trips the shared gate, and logs the cooldown on a 429', async () => {
         let calls = 0;
@@ -142,7 +144,7 @@ describe('bulk-edit/replace-worker: patchOrThrow', () => {
         });
         const gate = mod.createRateLimitGate();
         try {
-            await mod.patchOrThrow('https://odin', 'a', 'token', [], 'etag-a', gate);
+            await mod.patchOrThrow(ODIN, 'a', 'token', [], 'etag-a', gate);
             expect.fail('expected throw');
         } catch (error) {
             expect(calls).to.equal(1);
@@ -166,7 +168,7 @@ describe('bulk-edit/replace-worker: patchOrThrow', () => {
         });
         const gate = mod.createRateLimitGate();
         try {
-            await mod.patchOrThrow('https://odin', 'a', 'token', [], 'etag-a', gate);
+            await mod.patchOrThrow(ODIN, 'a', 'token', [], 'etag-a', gate);
             expect.fail('expected throw');
         } catch (error) {
             expect(calls).to.equal(1);
@@ -187,7 +189,7 @@ describe('bulk-edit/replace-worker: patchOrThrow', () => {
             });
             const gate = mod.createRateLimitGate();
             mod.tripRateLimitGate(gate);
-            await mod.patchOrThrow('https://odin', 'a', 'token', [], 'etag-a', gate);
+            await mod.patchOrThrow(ODIN, 'a', 'token', [], 'etag-a', gate);
             const delays = setTimeoutStub.getCalls().map((call) => call.args[1]);
             expect(delays.some((ms) => ms >= 60000)).to.equal(true);
         } finally {
@@ -245,7 +247,7 @@ describe('bulk-edit/replace-worker: processFragment', () => {
             rows: [{ field: 'subtitle', find: 'School offer', replace: 'Campus offer' }],
         };
         const result = await mod.processFragment(item, {
-            odinEndpoint: 'https://odin',
+            odinEndpoint: ODIN,
             authToken: 'token',
             matchCase: false,
             dryRun: false,
@@ -291,7 +293,7 @@ describe('bulk-edit/replace-worker: buildDryRunResult', () => {
 describe('bulk-edit/replace-worker: runReplaceWorker', () => {
     it('patches each fragment and finishes DONE', async () => {
         const { mod, calls, patches } = load();
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(result.status).to.equal('DONE');
         expect(result.succeeded).to.equal(2);
         expect(calls.patch.map((entry) => entry.id)).to.deep.equal(['a', 'b']);
@@ -301,14 +303,14 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
 
     it('attributes Odin GET and PATCH to the bulk-edit user agent', async () => {
         const { mod, calls } = load();
-        await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(calls.getUserAgent).to.equal('mas-bulk-edit');
         expect(calls.patch.every((entry) => entry.userAgent === 'mas-bulk-edit')).to.equal(true);
     });
 
     it('dry-run applies replacements in memory, makes no PATCH, and exports modified fragments', async () => {
         const { mod, calls } = load({ dryRun: true });
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(result.status).to.equal('DONE');
         expect(calls.patch).to.deep.equal([]);
         expect(calls.dryRun.length).to.be.greaterThan(0);
@@ -319,7 +321,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
 
     it('records SKIPPED on 412 without retrying', async () => {
         const { mod, calls } = load({ patchThrows: 'PATCH /x failed with status 412: Precondition Failed' });
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(result.status).to.equal('DONE');
         expect(result.skipped).to.equal(2);
         expect(calls.patch).to.have.length(2);
@@ -327,7 +329,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
 
     it('marks fragments FAILED on 429 without retrying (no doomed backoff attempts)', async () => {
         const { mod, calls } = load({ patch429Always: true });
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(result.status).to.equal('DONE');
         expect(result.failed).to.equal(2);
         expect(calls.patchAttempts).to.equal(2);
@@ -343,7 +345,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
         try {
             const { mod, calls } = load({ patch429Always: true });
             const result = await mod.runReplaceWorker('job1', {
-                odinEndpoint: 'https://odin',
+                odinEndpoint: ODIN,
                 runId: 'run1',
                 params: { batchSize: '1' },
             });
@@ -357,7 +359,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
 
     it('isolates a single fragment failure and keeps going', async () => {
         const { mod, patches } = load({ getThrows: { a: 'boom' } });
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(result.status).to.equal('DONE');
         expect(result.failed).to.equal(1);
         expect(result.succeeded).to.equal(1);
@@ -368,7 +370,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
     it('resumes from the stored cursor, skipping processed fragments', async () => {
         const prior = { id: 'a', path: '/p/a', locale: 'en_US', status: 'REPLACED', matches: [] };
         const { mod, calls } = load({ cursor: 1, results: [prior] });
-        await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(calls.get).to.deep.equal(['b']);
         expect(calls.patch.map((entry) => entry.id)).to.deep.equal(['b']);
     });
@@ -383,7 +385,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
             matches: [{ field: 'subtitle', value: 'School offer' }],
         };
         const { mod, calls } = load({ dryRun: true, cursor: 1, results: [], dryRunStore: [priorA] });
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(calls.get).to.deep.equal(['b']);
         expect(result.processed).to.equal(2);
         expect(calls.results.map((item) => item.id)).to.deep.equal(['a', 'b']);
@@ -393,7 +395,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
     it('self-continues when the soft time budget is exceeded', async () => {
         const { mod, calls } = load();
         const result = await mod.runReplaceWorker('job1', {
-            odinEndpoint: 'https://odin',
+            odinEndpoint: ODIN,
             runId: 'run1',
             params: { batchSize: '1', softBudgetMs: '0' },
         });
@@ -412,7 +414,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
         try {
             const { mod } = load();
             const result = await mod.runReplaceWorker('job1', {
-                odinEndpoint: 'https://odin',
+                odinEndpoint: ODIN,
                 runId: 'run1',
                 params: { batchSize: '1', rpsLimit: '1' },
             });
@@ -433,7 +435,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
         try {
             const { mod } = load();
             await mod.runReplaceWorker('job1', {
-                odinEndpoint: 'https://odin',
+                odinEndpoint: ODIN,
                 runId: 'run1',
                 params: { batchSize: '1' },
             });
@@ -456,7 +458,7 @@ describe('bulk-edit/replace-worker: runReplaceWorker', () => {
                 };
             },
         });
-        const result = await mod.runReplaceWorker('job1', { odinEndpoint: 'https://odin', runId: 'run1' });
+        const result = await mod.runReplaceWorker('job1', { odinEndpoint: ODIN, runId: 'run1' });
         expect(result.status).to.equal('SUPERSEDED');
         expect(patches.some((p) => p.status === 'DONE')).to.equal(false);
     });

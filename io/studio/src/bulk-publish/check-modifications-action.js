@@ -1,5 +1,12 @@
 const { Core } = require('@adobe/aio-sdk');
-const { errorResponse, checkMissingRequestInputs, getBearerToken, isAllowed, parseOwBody } = require('../../utils.js');
+const {
+    errorResponse,
+    resolveOdinEndpoint,
+    checkMissingRequestInputs,
+    getBearerToken,
+    isAllowed,
+    parseOwBody,
+} = require('../../utils.js');
 const { checkModifications } = require('./snapshot.js');
 const { exposeRequestId } = require('../response-headers.js');
 
@@ -8,7 +15,7 @@ const logger = Core.Logger('bulk-check-modifications', { level: 'info' });
 async function main(params) {
     if (!params.entries) params = parseOwBody(params);
     try {
-        const odinEndpoint = params.aemOdinEndpoint || params.odinEndpoint;
+        const odinEndpoint = resolveOdinEndpoint(params);
         if (!odinEndpoint) {
             return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
         }
@@ -17,7 +24,7 @@ async function main(params) {
         if (missing) return errorResponse(400, missing, logger);
 
         const authToken = getBearerToken(params);
-        if (!(await isAllowed(authToken, params.allowedClientId))) {
+        if (!(await isAllowed(authToken))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
 

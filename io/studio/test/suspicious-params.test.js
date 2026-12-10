@@ -32,6 +32,11 @@ describe('utils.js suspicious request tripwire', () => {
         expect(logged().actionNames).to.deep.equal({ translationProjectStartDispatcherActionName: 'other-ns/zzprobe' });
     });
 
+    it('returns 401 when the request names another client id', () => {
+        expect(utils.rejectSuspiciousParams({ allowedClientId: 'other-client' }).error.statusCode).to.equal(401);
+        expect(logged().allowedClientId).to.equal('other-client');
+    });
+
     it('lets clean requests through without logging', () => {
         expect(
             utils.rejectSuspiciousParams({ projectId: 'p', allowedClientId: 'mas-studio', __ow_body: encode({ a: 1 }) }),

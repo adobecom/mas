@@ -9,6 +9,16 @@ This action generate will:
   Action is autotriggered by Github daily (see ost-products.yaml in .github/workflows)
   Action has a simple api key security mechanism.
 
+The action requires a non-empty configured `OST_WRITE_API_KEY` and a matching request `key`. Missing or empty configuration rejects the request before fetching products or writing State.
+
+The configured `AOS_API_KEY` must also be non-empty; otherwise the action logs an error and returns HTTP 500 before fetching products or writing State. The key value is not logged.
+
+If the generated product list is empty, the action returns HTTP 500 and leaves the existing `ostResult` cache and its expiration unchanged.
+
+Each invocation logs an `ost-products-write-request` JSON event before authorization with available Runtime activation/namespace, HTTP method, request ID, forwarded IP chain, user agent, origin, caller label, and GitHub run metadata. Header values are length-limited; credentials, cookies, referrers, query strings, and full request URLs are not logged. Forwarded IPs and caller labels are diagnostic hints, not authenticated caller identities.
+
+The refresh workflow supplies `X-OST-Caller: github-actions` and GitHub run ID, attempt, and event headers, and fails on HTTP errors. An `ost-products-write-saved` event records the product count and catalog timestamp only after State confirms the write.
+
 Sample AOS query: https://aos.adobe.io/offers?api_key=wcms-commerce-ims-user-prod&country=US&merchant=ADOBE&service_providers=MERCHANDISING,PRODUCT_ARRANGEMENT_V2&locale=en_US&landscape=PUBLISHED&page_size=2&page=1
 
 # ost-products-read

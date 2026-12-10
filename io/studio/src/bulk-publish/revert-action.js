@@ -85,12 +85,12 @@ async function revertWithProject(params, odinEndpoint, authToken, access) {
     try {
         revertResult = await revertSnapshot({ entries, odinEndpoint, authToken, access });
     } catch (err) {
-        if (err.statusCode === 403) throw err;
         const lastError = `REVERT:\n${err.message}`;
         await updateProjectFragment(odinEndpoint, projectId, authToken, {
             status: PROJECT_STATUS.PUBLISHED,
             lastError,
         }).catch(() => {});
+        if (err.statusCode === 403) throw err;
         return { statusCode: 200, body: { status: PROJECT_STATUS.PUBLISHED, lastError } };
     }
 

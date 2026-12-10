@@ -3,6 +3,7 @@ const { exposeRequestId } = require('../response-headers.js');
 const { fetchOdin, processBatchWithConcurrency } = require('../common.js');
 const { readProjectFragment, getProjectPaths, getProjectLocales, getProjectSnapshots } = require('./project.js');
 const { resolvePaths } = require('./resolver.js');
+const { init } = require('@adobe/aio-lib-state');
 
 const STUDIO_ORG_ID = '3B962FB55F5F922E0A495C88';
 const BULK_PUBLISH_GROUPS = new Set(['GRP-ODIN-MAS-ACOM-CURATORS', 'GRP-ODIN-MAS-ADMINS']);
@@ -10,7 +11,30 @@ const SCOPED_CURATOR_GROUP = 'GRP-ODIN-MAS-CCDAH-CURATORS';
 const CURATOR_SURFACES = ['ccd', 'adobe-home'];
 const AUTHORIZATION_CONCURRENCY = 5;
 
-async function getBulkPublishAccess(token) {
+async function getCallerEmail(token) {
+    try {
+        const response = await fetch('https://ims-na1.adobelogin.com/ims/profile/v1', {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+            redirect: 'error',
+            signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+            throw Object.assign(new Error('Unable to verify IMS identity'), {
+                statusCode: [401, 403].includes(response.status) ? response.status : 502,
+            });
+        }
+        const profile = await response.json();
+        const email = profile.email?.toLowerCase();
+        if (!email) throw Object.assign(new Error('Verified IMS identity required'), { statusCode: 401 });
+        return email;
+    } catch (error) {
+        throw Object.assign(new Error('Unable to verify IMS identity'), {
+            statusCode: [401, 403].includes(error.statusCode) ? error.statusCode : 502,
+        });
+    }
+}
+
+async function getTestAccountGroups(token) {
     try {
         const response = await fetch('https://ims-na1.adobelogin.com/ims/organizations/v5', {
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -26,19 +50,41 @@ async function getBulkPublishAccess(token) {
             ({ orgRef }) =>
                 orgRef?.authSrc === 'AdobeOrg' && [STUDIO_ORG_ID, `${STUDIO_ORG_ID}@AdobeOrg`].includes(orgRef.ident),
         );
-        const groups = organization?.groups?.map(({ groupName }) => groupName?.toUpperCase()) ?? [];
-        const unrestricted = groups.some((group) => BULK_PUBLISH_GROUPS.has(group));
-        const scopedCurator = groups.includes(SCOPED_CURATOR_GROUP);
-        return {
-            allowed: unrestricted || scopedCurator,
-            ...(scopedCurator ? { scopedCurator: true } : {}),
-            ...(scopedCurator && !unrestricted ? { surfaces: CURATOR_SURFACES } : {}),
-        };
+        return organization?.groups?.map(({ groupName }) => groupName?.toUpperCase()) ?? [];
     } catch (error) {
         throw Object.assign(new Error('Unable to verify IMS membership'), {
             statusCode: [401, 403].includes(error.statusCode) ? error.statusCode : 502,
         });
     }
+}
+
+async function getLdapGroups(email) {
+    try {
+        const state = await init();
+        const cached = await state.get('mas-users');
+        const users = JSON.parse(cached?.value ?? 'null');
+        if (!Array.isArray(users)) throw new Error('Membership cache unavailable');
+        const user = users.find((entry) => entry.userPrincipalName?.toLowerCase() === email);
+        const groups = user?.groups ?? [];
+        if (!Array.isArray(groups) || groups.some((group) => typeof group !== 'string')) {
+            throw new Error('Invalid cached membership');
+        }
+        return groups.map((group) => group.toUpperCase());
+    } catch {
+        throw Object.assign(new Error('Bulk publishing permissions are temporarily unavailable'), { statusCode: 503 });
+    }
+}
+
+async function getBulkPublishAccess(token) {
+    const email = await getCallerEmail(token);
+    const groups = email.endsWith('@adobetest.com') ? await getTestAccountGroups(token) : await getLdapGroups(email);
+    const unrestricted = groups.some((group) => BULK_PUBLISH_GROUPS.has(group));
+    const scopedCurator = groups.includes(SCOPED_CURATOR_GROUP);
+    return {
+        allowed: unrestricted || scopedCurator,
+        ...(scopedCurator ? { scopedCurator: true } : {}),
+        ...(scopedCurator && !unrestricted ? { surfaces: CURATOR_SURFACES } : {}),
+    };
 }
 
 async function requireBulkPublishAccess(token) {

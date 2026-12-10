@@ -294,7 +294,7 @@ async function main(params, deps = {}) {
         return { statusCode: 200, body: result };
     } catch (error) {
         logger.error(JSON.stringify({ event: 'worker-error', error: error.message || String(error) }));
-        if (started && error.statusCode !== 403) await recoverStuckProject(error, input, deps, logger);
+        if (started) await recoverStuckProject(error, input, deps, logger);
         const statusCode = !started || error.statusCode === 403 ? error.statusCode || 500 : 500;
         return { statusCode, body: { error: error.message } };
     }

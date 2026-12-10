@@ -64,6 +64,9 @@ describe('bulk-publish server-side authorization', function () {
         dispatch = sinon.stub().resolves({ activationId: 'activation' });
         mutations = sinon.stub().resolves({ entries: [], failures: [] });
         fetchStub = sinon.stub().callsFake(async (url, options = {}) => {
+            if (url === 'https://ims-na1.adobelogin.com/ims/profile/v1') {
+                return new Response(JSON.stringify({ email: 'curator@adobetest.com' }));
+            }
             if (url === 'https://ims-na1.adobelogin.com/ims/organizations/v5') {
                 return new Response(
                     JSON.stringify([
@@ -274,5 +277,66 @@ describe('bulk-publish server-side authorization', function () {
         expect(result.statusCode).to.equal(403);
         expect(dispatch.called).to.equal(false);
         expect(mutations.called).to.equal(false);
+    });
+
+    it('recovers Publishing when a localized expanded target fails a later scope check', async () => {
+        const root = '/content/dam/mas/ccd/en_US/collection';
+        const localizedChild = CCD_PATH.replace('en_US', 'fr_FR');
+        fragments.get('project').fields[0].values = [root];
+        fragments.get('project').fields[1].values = ['fr_FR'];
+        fragments.set('root', {
+            id: 'root',
+            path: root,
+            fields: [{ name: 'cards', type: 'content-fragment', values: [CCD_PATH] }],
+        });
+        fragments.set('root-fr', { id: 'root-fr', path: root.replace('en_US', 'fr_FR'), fields: [] });
+        fragments.set('child-fr', {
+            id: 'child-fr',
+            path: localizedChild,
+            fields: [{ name: 'related', type: 'content-fragment', values: [ACOM_PATH] }],
+        });
+        const entries = [root, CCD_PATH].map((path, index) =>
+            JSON.stringify({ fragmentId: `fragment-${index}`, path, versionId: 'v1', wasPublished: true }),
+        );
+        const updateProject = sinon.stub().resolves();
+        const publish = sinon.stub();
+        const result = await runWorker(
+            { projectId: 'project', odinEndpoint: ODIN, authToken: 'caller-token', includeCards: true },
+            {
+                requireBulkPublishAccess: async () => SCOPED_ACCESS,
+                readProjectFragment: async () => ({ fragment: fragments.get('project') }),
+                recordSnapshot: async () => ({ entries, failures: [] }),
+                createSnapshot: async () => ({ entries, expandedPaths: [root, CCD_PATH], failures: [] }),
+                updateProjectFragment: updateProject,
+                publishResolved: publish,
+            },
+        );
+        expect(result.statusCode).to.equal(403);
+        expect(updateProject.firstCall.args[3].status).to.equal('Publishing');
+        expect(updateProject.lastCall.args[3]).to.deep.equal({
+            status: 'Failed',
+            lastError: 'Bulk operation is outside the curator surfaces',
+        });
+        expect(publish.called).to.equal(false);
+    });
+
+    it('restores project status when a scope denial happens after revert starts', async () => {
+        fragments.get('project').fields[2].values = [
+            JSON.stringify({ fragmentId: 'card', path: CCD_PATH, versionId: 'v1', wasPublished: true }),
+        ];
+        mutations.callsFake(async () => {
+            throw Object.assign(new Error('Bulk operation is outside the curator surfaces'), { statusCode: 403 });
+        });
+        const updates = sinon.stub().resolves();
+        const revertAction = proxyquire('../../src/bulk-publish/revert-action.js', {
+            '../../utils.js': { isAllowed: async () => true },
+            './snapshot.js': { revertSnapshot: mutations },
+            './project.js': { updateProjectFragment: updates },
+        });
+        const result = await revertAction.main(request({ projectId: 'project' }));
+        expect(result.error.statusCode).to.equal(403);
+        expect(updates.firstCall.args[3].status).to.equal('Reverting');
+        expect(updates.lastCall.args[3].status).to.equal('Published');
+        expect(updates.lastCall.args[3].lastError).to.include('outside the curator surfaces');
     });
 });

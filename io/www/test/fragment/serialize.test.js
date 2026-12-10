@@ -112,6 +112,22 @@ describe('serialize transformer', () => {
         expect(prices.value).to.equal('US$39/mo US$29');
     });
 
+    // SNYK-JS-PARSE5-22742152: parse5 < 8.1.1 throws a RangeError on consecutive low surrogates
+    it('serializes consecutive low surrogates in text, attributes and comments for every type', async () => {
+        const malformed = '<!--\uDC00\uDC00--><p>a\uDC00\uDC00b <a href="https://adobe.com/\uDC00\uDC00">link</a></p>';
+        for (const type of ['html', 'json', 'text']) {
+            const { description } = await run(type, { description: html(malformed) });
+            expect(JSON.stringify(description), type).to.include('a\\udc00\\udc00b');
+        }
+        const { description } = await run('text', { description: html('<p>a\uDC00\uDC00b</p>') });
+        expect(description.value).to.equal('a\uDC00\uDC00b');
+    });
+
+    it('keeps valid surrogate pairs and lone surrogates', async () => {
+        const { description } = await run('text', { description: html('<p>\uD83D\uDE00 ok</p><p>\uD800</p>') });
+        expect(description.value).to.equal('\uD83D\uDE00 ok\n\uD800');
+    });
+
     it('groups loose inline content in paragraphs and drops empty blocks', async () => {
         const { description } = await run('json', {
             description: '  loose <b>text</b><p> </p><div>unwrapped</div><p><a href="tel:123">call</a><br></p>',

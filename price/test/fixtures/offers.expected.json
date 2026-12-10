@@ -136,6 +136,14 @@
                         "usePrecision": true,
                         "taxDisplay": "TAX_EXCLUSIVE",
                         "taxTerm": "VAT"
+                    },
+                    "priceInfo": {
+                        "format": {
+                            "currencySymbol": "$",
+                            "isCurrencyFirst": true,
+                            "hasCurrencySpace": false,
+                            "decimalsDelimiter": "."
+                        }
                     }
                 }
             ],
@@ -517,6 +525,14 @@
                     "usePrecision": true,
                     "taxDisplay": "TAX_INCLUSIVE_DETAILS",
                     "taxTerm": "VAT"
+                },
+                "priceInfo": {
+                    "format": {
+                        "currencySymbol": "$",
+                        "isCurrencyFirst": true,
+                        "hasCurrencySpace": false,
+                        "decimalsDelimiter": "."
+                    }
                 }
             },
             "input": [

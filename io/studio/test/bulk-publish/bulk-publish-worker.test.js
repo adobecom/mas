@@ -640,7 +640,9 @@ describe('bulk-publish-worker — terminalStatus', () => {
 });
 
 describe('bulk-publish-worker — main', () => {
-    const { main } = require('../../src/bulk-publish/bulk-publish-worker.js');
+    const { main: runAction } = require('../../src/bulk-publish/bulk-publish-worker.js');
+    const main = (params, deps) =>
+        runAction(params, { requireBulkPublishAccess: sinon.stub().resolves({ allowed: true }), ...deps });
 
     it('recovers the project when a worker failure carries an HTTP status', async () => {
         const updateProjectFragment = sinon.stub().resolves();
@@ -714,7 +716,9 @@ describe('bulk-publish-worker — main', () => {
 });
 
 describe('bulk-publish-worker — main recovers a stuck project', () => {
-    const { main } = require('../../src/bulk-publish/bulk-publish-worker.js');
+    const { main: runAction } = require('../../src/bulk-publish/bulk-publish-worker.js');
+    const main = (params, deps) =>
+        runAction(params, { requireBulkPublishAccess: sinon.stub().resolves({ allowed: true }), ...deps });
     const { PROJECT_STATUS } = require('../../src/bulk-publish/project.js');
 
     const PENDING = JSON.stringify({ path: '/a', versionId: 'v1', publishComplete: false });

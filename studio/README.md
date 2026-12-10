@@ -30,7 +30,9 @@ This starts the proxy and `aem up`. Use `npm run studio:qa` or `npm run studio:s
 
 ## Delete impact
 
-When reference checks fail in the delete dialog, **Retry failed reference checks** checks only those failed fragments or variations again. Successful reference results, promo project results, and live-page data are retained. Delete is disabled while the retry runs; any remaining failures keep their warning.
+The **Other** tab shows the full path and known model of references outside the supported Studio types. Resolved fragments link to their details in the configured AEM author environment. A 404 is shown as **Not found - may have been deleted.**, not proof of deletion. Failed or unattempted lookups show **Could not verify fragment availability.**
+
+When reference checks fail in the delete dialog, the **Retry** button next to the "Couldn't check…" warning checks only those failed fragments or variations again. While it runs, the current results stay visible, the button shows **Retrying…**, and Delete is disabled. Successful reference results, promo project results, and live-page data are retained; any remaining failures keep their warning.
 
 ## Publishing promotions
 

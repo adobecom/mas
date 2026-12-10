@@ -80,10 +80,10 @@ function getReferrerGroupKey(reference) {
     return surface ? `${surface}/${fragmentPath}` : reference.path;
 }
 
-function createLimitedRequest(signal, timeoutMs) {
+function createLimitedRequest(timeoutMs) {
     let active = 0;
     const queue = [];
-    return async (work) => {
+    return async (signal, work) => {
         signal.throwIfAborted();
         await new Promise((resolve) => {
             if (active < VARIATIONS_CONCURRENCY_LIMIT) {
@@ -113,6 +113,7 @@ function addReferrers(referrers, items, viaPath) {
             const value = referrer.item[key] || known[key] || item[key];
             if (value) referrer.item = { ...referrer.item, [key]: value };
         }
+        if (item.availability) referrer.item = { ...referrer.item, availability: item.availability };
         if (viaPath) referrer.via.add(viaPath);
         else referrer.direct = true;
     }
@@ -158,9 +159,11 @@ async function resolveReferrerGroup(aem, group, fragmentTokens, openLocale, dead
                 id: fragment.id,
                 title: fragment.title ?? reference.title,
                 fields: fragment.fields ?? reference.fields,
+                availability: 'available',
             });
             model = fragment.model ?? model;
         } catch (error) {
+            reference.availability = error.status === 404 ? 'not-found' : 'unverified';
             if (error.status !== 404) failure = error;
             if (error.name === 'AbortError' || error.name === 'TimeoutError') break;
             console.error('Delete impact: parent resolution failed for', reference.path, error);
@@ -206,17 +209,27 @@ export async function withDeadline(abortController, timeoutMs, work) {
  * resolved once per locale group for `id` and `model`. Locale copies inherit a known sibling's
  * model; unresolved projects use their folder model. A locale variation of the fragment
  * is dropped by its path before resolving, since the POST gives it no model to exclude it by.
+ * Parents in `settledReferences`, resolved by a previous attempt, are reused without resolving them again.
  *
- * @returns {Promise<{ items: Array<Object>, error?: Error }>}
+ * @returns {Promise<{ items: Array<Object>, settledReferences: Map<string, Object>, error?: Error }>}
  */
-async function resolveMissingReferrers(aem, parentReferences, knownPaths, fragmentTokens, openLocale, found, deadline) {
+async function resolveMissingReferrers(
+    aem,
+    parentReferences,
+    knownPaths,
+    fragmentTokens,
+    openLocale,
+    found,
+    deadline,
+    settledReferences,
+) {
     const missing = parentReferences
         .filter(({ path }) => {
             if (knownPaths.has(path)) return false;
             knownPaths.add(path);
             return true;
         })
-        .map(({ path, title }) => ({ path, title, model: getProjectModelFromFolder(path) }))
+        .map(({ path, title }) => settledReferences.get(path) ?? { path, title, model: getProjectModelFromFolder(path) })
         .filter(
             (reference) =>
                 !isExcludedReference(reference, fragmentTokens) &&
@@ -224,32 +237,48 @@ async function resolveMissingReferrers(aem, parentReferences, knownPaths, fragme
         );
     const groups = new Map();
     for (const reference of missing) {
+        if (settledReferences.has(reference.path)) continue;
         const key = getReferrerGroupKey(reference);
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(reference);
     }
     for (const reference of found) groups.get(getReferrerGroupKey(reference))?.push(reference);
+    const settledKeys = new Set();
     let error;
     await processConcurrently(
-        [...groups.values()],
-        async (group) => {
-            error = (await resolveReferrerGroup(aem, group, fragmentTokens, openLocale, deadline)) ?? error;
+        [...groups],
+        async ([key, group]) => {
+            const failure = await resolveReferrerGroup(aem, group, fragmentTokens, openLocale, deadline);
+            if (failure) error = failure;
+            else settledKeys.add(key);
         },
         VARIATIONS_CONCURRENCY_LIMIT,
     );
-    return { items: missing.filter((reference) => !isExcludedReference(reference, fragmentTokens)), error };
+    const settled = missing.filter(
+        (reference) => settledReferences.has(reference.path) || settledKeys.has(getReferrerGroupKey(reference)),
+    );
+    return {
+        items: missing.filter((reference) => !isExcludedReference(reference, fragmentTokens)),
+        settledReferences: new Map(settled.map((reference) => [reference.path, reference])),
+        error,
+    };
 }
 
 /**
  * Looks up the fragment being deleted with both `referencedBy` endpoints, adding the parents only
  * the POST finds. Either endpoint failing is reported as `error`, keeping what the other found.
+ * A retry reuses the `parentReferences` and `settledReferences` of the previous attempt, so it neither
+ * repeats a POST that answered nor resolves the parents that attempt already resolved. The parents are
+ * resolved with `resolutionDeadline`, which is not bound by the load's total timeout.
  *
- * @returns {Promise<{ items: Array<Object>, error?: Error }>}
+ * @returns {Promise<{ items: Array<Object>, parentReferences?: Array<Object>, settledReferences?: Map<string, Object>, error?: Error }>}
  */
-async function lookUpFragment(aem, fragment, ignoredPaths, parentPath, deadline) {
+async function lookUpFragment(aem, fragment, ignoredPaths, parentPath, deadline, resolutionDeadline, previous) {
     const [byId, byPath] = await Promise.allSettled([
         deadline((controller) => getReferencingItems(aem, fragment, { signal: controller.signal })),
-        deadline((controller) => aem.sites.cf.fragments.getReferencedBy(fragment.path, controller)),
+        previous?.parentReferences
+            ? { parentReferences: previous.parentReferences }
+            : deadline((controller) => aem.sites.cf.fragments.getReferencedBy(fragment.path, controller)),
     ]);
     const found = byId.status === 'fulfilled' ? byId.value : [];
     const error = byId.reason ?? byPath.reason;
@@ -259,16 +288,23 @@ async function lookUpFragment(aem, fragment, ignoredPaths, parentPath, deadline)
     const settledParentPath = await Promise.race([parentPath, undefined]);
     const knownPaths = new Set([...ignoredPaths, settledParentPath, ...found.map(({ path }) => path)]);
     const fragmentTokens = getFragmentTokens(fragment);
+    const parentReferences = byPath.value?.parentReferences ?? [];
     const resolved = await resolveMissingReferrers(
         aem,
-        byPath.value?.parentReferences ?? [],
+        parentReferences,
         knownPaths,
         fragmentTokens,
         fragment.locale ?? fragmentTokens.parsedLocale,
         found,
-        deadline,
+        resolutionDeadline,
+        previous?.settledReferences ?? new Map(),
     );
-    return { items: [...found, ...resolved.items], error: error ?? resolved.error };
+    return {
+        items: [...found, ...resolved.items],
+        parentReferences,
+        settledReferences: resolved.settledReferences,
+        error: error ?? resolved.error,
+    };
 }
 
 /**
@@ -445,8 +481,10 @@ async function findPromotionProjects(repository, fragment, variationsToDelete, d
  * failed. It is skipped, leaving `usage` null, when Studio has no IO backend.
  *
  * The AEM lookups share a five-wide request limiter; the live page requests, sent to IO rather than AEM,
- * use their own five-wide limiter. Every request is aborted after `timeoutMs` from dispatch, and the whole load after `totalTimeoutMs`: the lookups still pending or not yet started
- * then fail like a timed-out request. Resolved variation display data is keyed by path in
+ * use their own five-wide limiter. Every request is aborted after `timeoutMs` from dispatch, and the whole load after
+ * `totalTimeoutMs`: the lookups still pending or not yet started then fail like a timed-out request. Resolving the
+ * parents only the POST finds is exempt from `totalTimeoutMs`, since a heavily referenced fragment has too many to
+ * resolve in time; each of those requests is still bounded by `timeoutMs`. Resolved variation display data is keyed by path in
  * `variationsByPath`. A target whose lookup fails is listed in
  * `failedTargets` instead of failing the whole load, so the result is always usable. Once
  * `abortController` aborts, the remaining targets are skipped and none is reported as failed.
@@ -478,7 +516,10 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
     const { aem } = repository;
     const { signal } = abortController;
     const loadSignal = AbortSignal.any([signal, AbortSignal.timeout(totalTimeoutMs)]);
-    const deadline = createLimitedRequest(loadSignal, timeoutMs);
+    const aemRequest = createLimitedRequest(timeoutMs);
+    const deadline = (work) => aemRequest(loadSignal, work);
+    const resolutionDeadline = (work) => aemRequest(signal, work);
+    const usageRequest = createLimitedRequest(timeoutMs);
     const fragmentTokens = getFragmentTokens(fragment);
     const ignoredPaths = new Set([fragment.path, ...variationsToDelete]);
     const referencesByPath = new Map((fragment.references ?? []).map((reference) => [reference.path, reference]));
@@ -496,13 +537,14 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
 
     onProgress?.({ checked, total });
     const checkTarget = async (path, lookup) => {
-        const { items, variation, error } = await lookup;
+        const { items, error, ...retryState } = await lookup;
         if (signal.aborted) return;
         const target = path ?? fragment.path;
         const result = {
+            ...retryState,
             items: error ? [...(referenceResults.get(target)?.items ?? []), ...items] : items,
-            variation,
         };
+        const { variation } = result;
         referenceResults.set(target, result);
         addReferrers(referrers, result.items, path);
         if (variation) variationsByPath.set(path, variation);
@@ -516,7 +558,15 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
     const fragmentCheck = checkTarget(
         null,
         needsLookup(fragment.path)
-            ? lookUpFragment(aem, fragment, ignoredPaths, parentPath, deadline)
+            ? lookUpFragment(
+                  aem,
+                  fragment,
+                  ignoredPaths,
+                  parentPath,
+                  deadline,
+                  resolutionDeadline,
+                  referenceResults.get(fragment.path),
+              )
             : referenceResults.get(fragment.path),
     );
     const resolvedVariations = variationsToDelete.map((path) =>
@@ -556,15 +606,31 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
         : findLivePages(
               fetchUsage,
               [...knownUsageBatches, ...resolvingUsageTargets],
-              createLimitedRequest(loadSignal, timeoutMs),
+              (work) => usageRequest(loadSignal, work),
               signal,
           );
     await Promise.all([fragmentCheck, ...variationChecks]);
     const [promotion, usage] = await Promise.all([promotionLookup, liveLookup]);
     for (const { item, via } of promotion.referrers) addReferrers(referrers, [item], via);
     const items = normalizeReferrers(referrers, ignoredPaths, await parentPath);
+    const itemsByPath = new Map(items.map((item) => [item.path, item]));
+    const buckets = bucketReferences(items, fragmentTokens, fragment.locale ?? fragmentTokens.parsedLocale);
+    const other = buckets.find(({ key }) => key === 'other');
+    if (other) {
+        other.rows = other.rows.map((row) => {
+            const reference = itemsByPath.get(row.path);
+            return {
+                ...row,
+                modelPath: reference.model?.path,
+                availability: reference.id ? 'available' : (reference.availability ?? 'unverified'),
+                link: reference.id
+                    ? `${aem.baseUrl}/assetdetails.html${row.path.split('/').map(encodeURIComponent).join('/')}`
+                    : null,
+            };
+        });
+    }
     return {
-        buckets: bucketReferences(items, fragmentTokens, fragment.locale ?? fragmentTokens.parsedLocale),
+        buckets,
         usage,
         variationsByPath,
         checked,

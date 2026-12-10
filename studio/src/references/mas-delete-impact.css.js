@@ -122,8 +122,16 @@ export const styles = [
             color: var(--spectrum-gray-700);
         }
 
-        .impact-row-via {
+        .impact-row-via,
+        .impact-row-path,
+        .impact-row-model,
+        .impact-row-availability {
             font-size: var(--spectrum-font-size-75, 12px);
+        }
+
+        .impact-row-path,
+        .impact-row-model {
+            overflow-wrap: anywhere;
         }
 
         .impact-footnote {
@@ -139,6 +147,12 @@ export const styles = [
 
         .impact-warning p {
             margin: 0;
+        }
+
+        .impact-warning-retry {
+            display: flex;
+            align-items: center;
+            gap: var(--spectrum-spacing-200);
         }
 
         .irreversible {

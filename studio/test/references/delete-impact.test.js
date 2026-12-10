@@ -58,10 +58,15 @@ describe('loadDeleteImpact', () => {
     };
 
     const load = (variationsToDelete = [], options = {}) =>
-        loadDeleteImpact({ aem: { sites: { cf: { fragments } } } }, fragment, variationsToDelete, {
-            abortController: new AbortController(),
-            ...options,
-        });
+        loadDeleteImpact(
+            { aem: { baseUrl: 'https://author.example.com', sites: { cf: { fragments } } } },
+            fragment,
+            variationsToDelete,
+            {
+                abortController: new AbortController(),
+                ...options,
+            },
+        );
 
     const bucket = (impact, key) => impact.buckets.find((b) => b.key === key);
 
@@ -91,6 +96,90 @@ describe('loadDeleteImpact', () => {
     afterEach(() => {
         clearReferencesCache();
         sandbox.restore();
+    });
+
+    it('links an Other fragment to its configured AEM author and retains its model', async () => {
+        const path = `${ROOT}/en_US/custom fragment`;
+        parentReferences = [{ path, title: 'Custom fragment' }];
+        fragmentsByPath[path] = { id: 'custom-id', model: { path: '/conf/mas/settings/dam/cfm/models/custom' } };
+        const impact = await loadDeleteImpact(
+            { aem: { baseUrl: 'https://author.example.com', sites: { cf: { fragments } } } },
+            fragment,
+            [],
+            { abortController: new AbortController(), fetchUsage: null },
+        );
+
+        expect(bucket(impact, 'other').rows[0]).to.include({
+            title: 'Custom fragment',
+            modelPath: '/conf/mas/settings/dam/cfm/models/custom',
+            availability: 'available',
+            link: `https://author.example.com/assetdetails.html${ROOT}/en_US/custom%20fragment`,
+        });
+    });
+
+    it('retains a not-found outcome only for the exact Other path checked', async () => {
+        parentReferences = ['en_US', 'en_CA', 'en_IE'].map((locale) => ({ path: `${ROOT}/${locale}/missing` }));
+
+        const impact = await load();
+        const rows = bucket(impact, 'other').rows;
+
+        expect(rows.map(({ availability }) => availability)).to.deep.equal(['not-found', 'not-found', 'unverified']);
+        expect(rows.every(({ link }) => link === null)).to.be.true;
+    });
+
+    for (const status of [403, 500]) {
+        it(`does not classify an Other lookup failing with ${status} as deleted`, async () => {
+            parentReferences = [{ path: `${ROOT}/en_US/unavailable` }];
+            fragments.getByPath.rejects(Object.assign(new Error('Lookup failed'), { status }));
+
+            const impact = await load();
+
+            expect(bucket(impact, 'other').rows[0]).to.include({ availability: 'unverified', link: null });
+            expect(impact.failedTargets).to.deep.equal([CARD_PATH]);
+        });
+    }
+
+    it('does not borrow availability or a link from an existing locale sibling', async () => {
+        const missing = `${ROOT}/en_US/custom`;
+        const existing = `${ROOT}/en_CA/custom`;
+        parentReferences = [{ path: missing }, { path: existing }];
+        fragmentsByPath[existing] = { id: 'custom-ca', model: { path: '/conf/mas/settings/dam/cfm/models/custom' } };
+
+        const impact = await load();
+        const rows = bucket(impact, 'other').rows;
+
+        expect(rows.find(({ path }) => path === missing)).to.include({ availability: 'not-found', link: null });
+        expect(rows.find(({ path }) => path === existing)).to.include({
+            availability: 'available',
+            link: `https://author.example.com/assetdetails.html${existing}`,
+        });
+    });
+
+    it('shows an Other lookup timeout as unverified, not deleted', async () => {
+        parentReferences = [{ path: `${ROOT}/en_US/timeout` }];
+        fragments.getByPath.rejects(Object.assign(new Error('Timed out'), { name: 'TimeoutError' }));
+
+        const impact = await load();
+
+        expect(bucket(impact, 'other').rows[0]).to.include({ availability: 'unverified', link: null });
+        expect(impact.failedTargets).to.deep.equal([CARD_PATH]);
+    });
+
+    it('updates Other availability and its link when a failed lookup succeeds on retry', async () => {
+        const path = `${ROOT}/en_US/retry`;
+        parentReferences = [{ path }];
+        fragments.getByPath.onFirstCall().rejects(Object.assign(new Error('Server error'), { status: 500 }));
+        fragmentsByPath[path] = { id: 'retry-id', model: { path: '/conf/mas/settings/dam/cfm/models/custom' } };
+        const previousImpact = await load();
+
+        const impact = await load([], { previousImpact });
+
+        expect(bucket(previousImpact, 'other').rows[0]).to.include({ availability: 'unverified', link: null });
+        expect(bucket(impact, 'other').rows[0]).to.include({
+            availability: 'available',
+            link: `https://author.example.com/assetdetails.html${path}`,
+        });
+        expect(impact.failedTargets).to.deep.equal([]);
     });
 
     it('looks up the card and every variation, resolving a variation id missing from the references by path', async () => {
@@ -621,6 +710,33 @@ describe('loadDeleteImpact', () => {
         expect(bucket(third, 'collections').rows.map(({ title }) => title)).to.deep.equal(['updated-plans']);
     });
 
+    it('retries the card without repeating its POST or resolving the parents already resolved', async () => {
+        const plans = collection('en_US', 'plans');
+        const allApps = collection('en_US', 'all-apps');
+        parentReferences = [
+            { path: plans.path, title: 'plans' },
+            { path: allApps.path, title: 'all-apps' },
+        ];
+        fragmentsByPath[plans.path] = plans;
+        fragments.getByPath.callsFake(async (path) => {
+            if (path === allApps.path) throw Object.assign(new Error('Server error'), { status: 500 });
+            return fragmentsByPath[path];
+        });
+        const previousImpact = await load();
+        clearReferencesCache();
+        fragments.getReferencedBy.resetHistory();
+        fragments.getByPath.resetHistory();
+        fragments.getByPath.callsFake(async (path) => (path === allApps.path ? allApps : fragmentsByPath[path]));
+
+        const impact = await load([], { previousImpact });
+
+        expect(previousImpact.failedTargets).to.deep.equal([CARD_PATH]);
+        expect(fragments.getReferencedBy.called).to.be.false;
+        expect(fragments.getByPath.args.map(([path]) => path)).to.deep.equal([allApps.path]);
+        expect(impact.failedTargets).to.deep.equal([]);
+        expect(bucket(impact, 'collections').rows.map(({ title }) => title)).to.have.members(['plans', 'all-apps']);
+    });
+
     it('retries resolving a failed variation without repeating successful variation resolution', async () => {
         const missingPath = `${ROOT}/en_NZ/my-card`;
         const previousImpact = await load([missingPath, EN_IE_PATH]);
@@ -702,6 +818,26 @@ describe('loadDeleteImpact', () => {
 
             expect(impact.failedTargets).to.have.members([CARD_PATH, EN_CA_PATH, EN_IE_PATH]);
             expect(impact.checked).to.equal(3);
+        });
+
+        it('keeps resolving POST-only parents after the whole load runs out of time', async () => {
+            parentReferences = ['plans', 'all-apps', 'photo', 'video', 'design', 'acrobat'].map((name) => ({
+                path: `${ROOT}/en_US/${name}`,
+                title: name,
+            }));
+            fragments.getByPath = sandbox
+                .stub()
+                .callsFake(
+                    (path) =>
+                        new Promise((resolve) => setTimeout(() => resolve(collection('en_US', path.split('/').pop())), 80)),
+                );
+
+            const loading = load([], { timeoutMs: 100, totalTimeoutMs: 150 });
+            await clock.tickAsync(200);
+            const impact = await loading;
+
+            expect(impact.failedTargets).to.deep.equal([]);
+            expect(bucket(impact, 'collections').rows).to.have.lengthOf(6);
         });
 
         it('bounds every page of a paginated reference lookup with one deadline', async () => {

@@ -57,6 +57,35 @@ describe('mas-delete-impact', () => {
         __tagCacheStores.data.clear();
     });
 
+    describe('Other entry details', () => {
+        it('shows the full path, model and link for an existing fragment', async () => {
+            const entry = row('Custom fragment', {
+                availability: 'available',
+                modelPath: '/conf/mas/settings/dam/cfm/models/custom',
+                link: 'https://author.example.com/assetdetails.html/content/dam/mas/acom/en_US/custom',
+            });
+            const el = await mount({ value: impact([{ key: 'other', label: 'Other', rows: [entry] }]) });
+
+            expect(text(el, '.impact-row-path')).to.equal(entry.path);
+            expect(text(el, '.impact-row-model')).to.equal(`Model: ${entry.modelPath}`);
+            expect(el.shadowRoot.querySelector('.impact-row-link').href).to.equal(entry.link);
+        });
+
+        for (const [availability, label] of [
+            ['not-found', 'Not found - may have been deleted.'],
+            ['unverified', 'Could not verify fragment availability.'],
+        ]) {
+            it(`explains ${availability} without linking to a missing fragment`, async () => {
+                const entry = row('Unknown fragment', { availability });
+                const el = await mount({ value: impact([{ key: 'other', label: 'Other', rows: [entry] }]) });
+
+                expect(text(el, '.impact-row-path')).to.equal(entry.path);
+                expect(text(el, '.impact-row-availability')).to.equal(label);
+                expect(el.shadowRoot.querySelector('.impact-row-link')).to.be.null;
+            });
+        }
+    });
+
     describe('summary', () => {
         it('says nothing else uses a card without impact, and renders no sections', async () => {
             const el = await mount();
@@ -756,6 +785,39 @@ describe('mas-delete-impact', () => {
             'Promo project lookup unavailable.',
             'Parent lookup unavailable. The impact list may be incomplete.',
         ]);
+    });
+
+    it('requests a retry from the button next to the failed-checks warning', async () => {
+        const el = await mount({
+            variationsToDelete: [EN_CA_PATH],
+            value: impact([], { total: 2, failedTargets: [EN_CA_PATH] }),
+        });
+        let retries = 0;
+        el.addEventListener('retry-failed-references', () => retries++);
+        const retry = el.shadowRoot.querySelector('.impact-warning-retry sp-button');
+
+        retry.click();
+
+        expect(retry.textContent.trim()).to.equal('Retry');
+        expect(retries).to.equal(1);
+    });
+
+    it('shows Retrying… and ignores clicks while the retry runs', async () => {
+        const el = await mount({
+            variationsToDelete: [EN_CA_PATH],
+            value: impact([], { total: 2, failedTargets: [EN_CA_PATH] }),
+        });
+        let retries = 0;
+        el.addEventListener('retry-failed-references', () => retries++);
+        el.retrying = true;
+        await el.updateComplete;
+        const retry = el.shadowRoot.querySelector('.impact-warning-retry sp-button');
+
+        retry.click();
+
+        expect(retry.textContent.trim()).to.equal('Retrying…');
+        expect(retry.pending).to.be.true;
+        expect(retries).to.equal(0);
     });
 
     describe('live pages', () => {

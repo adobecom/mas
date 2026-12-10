@@ -2701,16 +2701,20 @@ describe('MasFragmentEditor', () => {
                 getReferencedByFragmentId.returns(retryLookup.promise);
                 const container = document.createElement('div');
                 render(el.deleteConfirmationDialog, container);
-                const retry = [...container.querySelectorAll('sp-button')].find((button) =>
-                    button.textContent.includes('Retry failed reference checks'),
-                );
-                expect(retry).to.exist;
+                const requestRetry = () =>
+                    container.querySelector('mas-delete-impact').dispatchEvent(new CustomEvent('retry-failed-references'));
 
-                retry.click();
+                requestRetry();
                 const retryPromise = el.deleteImpactPromise;
-                retry.click();
+                requestRetry();
                 expect(el.deleteImpactPromise).to.equal(retryPromise);
                 expect(el.deleteImpactLoading).to.be.true;
+                expect(el.deleteImpactRetrying).to.be.true;
+                expect(el.deleteImpact.failedTargets).to.deep.equal(['/content/dam/mas/sandbox/en_US/card']);
+                render(el.deleteConfirmationDialog, container);
+                const impactElement = container.querySelector('mas-delete-impact');
+                expect(impactElement.retrying).to.be.true;
+                expect(impactElement.loading).to.be.false;
                 expect(deleteButton().hasAttribute('disabled')).to.be.true;
                 await el.confirmDelete();
                 expect(mockRepo.deleteFragmentWithVariations.called).to.be.false;
@@ -2720,9 +2724,8 @@ describe('MasFragmentEditor', () => {
                 expect(getReferencedByFragmentId.callCount).to.equal(2);
                 expect(el.deleteImpact.failedTargets).to.deep.equal([]);
                 expect(el.deleteImpactLoading).to.be.false;
+                expect(el.deleteImpactRetrying).to.be.false;
                 expect(deleteButton().hasAttribute('disabled')).to.be.false;
-                render(el.deleteConfirmationDialog, container);
-                expect(container.textContent).not.to.include('Retry failed reference checks');
                 render(nothing, container);
             });
 
@@ -2734,9 +2737,7 @@ describe('MasFragmentEditor', () => {
                 getReferencedByFragmentId.returns(retryLookup.promise);
                 const container = document.createElement('div');
                 render(el.deleteConfirmationDialog, container);
-                [...container.querySelectorAll('sp-button')]
-                    .find((button) => button.textContent.includes('Retry failed reference checks'))
-                    .click();
+                container.querySelector('mas-delete-impact').dispatchEvent(new CustomEvent('retry-failed-references'));
                 const retryPromise = el.deleteImpactPromise;
 
                 await waitUntil(() => getReferencedByFragmentId.calledTwice);

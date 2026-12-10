@@ -80,6 +80,7 @@ export class MasDeleteImpact extends LitElement {
         variationsToDelete: { type: Array },
         impact: { type: Object },
         loading: { type: Boolean },
+        retrying: { type: Boolean },
         isVariation: { type: Boolean },
         selectedTab: { state: true },
     };
@@ -97,6 +98,7 @@ export class MasDeleteImpact extends LitElement {
         this.variationsToDelete = [];
         this.impact = null;
         this.loading = false;
+        this.retrying = false;
         this.isVariation = false;
     }
 
@@ -282,6 +284,19 @@ export class MasDeleteImpact extends LitElement {
             <sp-table-row class="impact-row">
                 <sp-table-cell class="impact-row-name">
                     ${this.#linkTemplate(row.link, title)} ${via ? html`<span class="impact-row-via">${via}</span>` : nothing}
+                    ${this.selectedTab === 'other'
+                        ? html`
+                              <span class="impact-row-path">${row.path}</span>
+                              ${row.modelPath ? html`<span class="impact-row-model">Model: ${row.modelPath}</span>` : nothing}
+                              ${row.availability !== 'available'
+                                  ? html`<span class="impact-row-availability"
+                                        >${row.availability === 'not-found'
+                                            ? 'Not found - may have been deleted.'
+                                            : 'Could not verify fragment availability.'}</span
+                                    >`
+                                  : nothing}
+                          `
+                        : nothing}
                 </sp-table-cell>
                 ${row.locales
                     ? html`<sp-table-cell class="impact-row-meta">
@@ -375,18 +390,39 @@ export class MasDeleteImpact extends LitElement {
         return hasDeleteImpactFailures(this.impact);
     }
 
-    get #warnings() {
+    get #failedTargetsWarning() {
         const failedCount = this.impact?.failedTargets?.length ?? 0;
+        if (!failedCount) return nothing;
+        return html`<div class="impact-warning-retry">
+            <p>Couldn't check ${failedCount} of ${this.impact.total} items. The impact list may be incomplete.</p>
+            <sp-button
+                variant="secondary"
+                treatment="outline"
+                size="s"
+                ?pending=${this.retrying}
+                pending-label="Retrying…"
+                @click=${this.#handleRetry}
+                >${this.retrying ? 'Retrying…' : 'Retry'}</sp-button
+            >
+        </div>`;
+    }
+
+    #handleRetry() {
+        if (this.retrying) return;
+        this.dispatchEvent(new CustomEvent('retry-failed-references'));
+    }
+
+    get #warnings() {
         const messages = [];
-        if (failedCount) {
-            messages.push(`Couldn't check ${failedCount} of ${this.impact.total} items. The impact list may be incomplete.`);
-        }
         if (this.impact?.promotionLookupFailed) messages.push('Promo project lookup unavailable.');
         if (this.impact?.parentLookupFailed) messages.push('Parent lookup unavailable. The impact list may be incomplete.');
         if (this.impact?.usage?.available === false) messages.push('Live page data unavailable.');
         if (this.impact?.usage?.incomplete) messages.push('Live page data may be incomplete.');
-        if (!messages.length) return nothing;
-        return html`<div class="impact-warning">${messages.map((message) => html`<p>${message}</p>`)}</div>`;
+        const failedTargetsWarning = this.#failedTargetsWarning;
+        if (!messages.length && failedTargetsWarning === nothing) return nothing;
+        return html`<div class="impact-warning">
+            ${failedTargetsWarning}${messages.map((message) => html`<p>${message}</p>`)}
+        </div>`;
     }
 
     get #loadingBox() {

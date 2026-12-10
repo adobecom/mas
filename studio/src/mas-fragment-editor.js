@@ -686,6 +686,7 @@ export default class MasFragmentEditor extends LitElement {
         variationsToDelete: { type: Array, state: true },
         deleteImpact: { type: Object, state: true },
         deleteImpactLoading: { type: Boolean, state: true },
+        deleteImpactRetrying: { type: Boolean, state: true },
         initState: { type: String, state: true },
         groupedVariationOrphanMessage: { type: String, state: true },
         promotionGeoOptions: { type: Array, state: true },
@@ -752,6 +753,7 @@ export default class MasFragmentEditor extends LitElement {
         this.variationsToDelete = [];
         this.deleteImpact = null;
         this.deleteImpactLoading = false;
+        this.deleteImpactRetrying = false;
         this.deleteImpactPromise = null;
         this.initState = MasFragmentEditor.INIT_STATE.IDLE;
         this.groupedVariationOrphanMessage = null;
@@ -1789,7 +1791,9 @@ export default class MasFragmentEditor extends LitElement {
         )
             return;
         const isVariation = this.editorContextStore.isVariation(this.fragment.id);
+        const retryingImpact = this.deleteImpact;
         const load = this.#startDeleteImpactLoad(isVariation, this.variationsToDelete, true);
+        load.retryingImpact = retryingImpact;
         this.deleteImpactPromise = load.promise;
         this.#updateDeleteImpact(load, { loading: true });
     }
@@ -1797,8 +1801,10 @@ export default class MasFragmentEditor extends LitElement {
     #updateDeleteImpact(load, changes) {
         Object.assign(load, changes);
         if (this.#deleteImpactLoad !== load || !this.showDeleteDialog) return;
-        this.deleteImpact = load.impact;
+        const retrying = load.loading && Boolean(load.retryingImpact);
+        this.deleteImpact = retrying ? load.retryingImpact : load.impact;
         this.deleteImpactLoading = load.loading;
+        this.deleteImpactRetrying = retrying;
     }
 
     async #loadDeleteImpact(load, isVariation, variationsToDelete) {
@@ -1864,6 +1870,7 @@ export default class MasFragmentEditor extends LitElement {
         this.#deleteImpactLoad = null;
         this.deleteImpact = null;
         this.deleteImpactLoading = false;
+        this.deleteImpactRetrying = false;
     }
 
     async confirmDelete() {
@@ -2171,7 +2178,7 @@ export default class MasFragmentEditor extends LitElement {
                     variant="confirmation"
                     aria-labelledby="delete-dialog-heading"
                     aria-describedby="delete-dialog-impact"
-                    size=${this.deleteImpactLoading ? nothing : 'l'}
+                    size=${this.deleteImpactLoading && !this.deleteImpactRetrying ? nothing : 'l'}
                     @sp-dialog-confirm="${this.confirmDelete}"
                     @sp-dialog-dismiss="${this.cancelDelete}"
                 >
@@ -2181,8 +2188,10 @@ export default class MasFragmentEditor extends LitElement {
                         .fragment=${this.fragment}
                         .variationsToDelete=${this.variationsToDelete}
                         .impact=${this.deleteImpact}
-                        .loading=${this.deleteImpactLoading}
+                        .loading=${this.deleteImpactLoading && !this.deleteImpactRetrying}
+                        .retrying=${this.deleteImpactRetrying}
                         .isVariation=${this.editorContextStore.isVariation(this.fragment?.id)}
+                        @retry-failed-references=${() => this.#retryDeleteImpact()}
                     ></mas-delete-impact>
                     <sp-button
                         slot="button"
@@ -2193,17 +2202,6 @@ export default class MasFragmentEditor extends LitElement {
                     >
                         Cancel
                     </sp-button>
-                    ${this.deleteImpact?.failedTargets?.length
-                        ? html`<sp-button
-                              slot="button"
-                              variant="secondary"
-                              treatment="outline"
-                              ?disabled=${deleteDisabled}
-                              @click=${() => this.#retryDeleteImpact()}
-                          >
-                              Retry failed reference checks
-                          </sp-button>`
-                        : nothing}
                     <sp-button slot="button" variant="negative" ?disabled=${deleteDisabled} @click="${this.confirmDelete}">
                         Delete
                     </sp-button>

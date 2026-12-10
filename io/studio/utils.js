@@ -131,6 +131,7 @@ function errorResponse(statusCode, message, logger) {
 }
 
 const { Ims } = require('@adobe/aio-lib-ims');
+const { Core } = require('@adobe/aio-sdk');
 
 async function isAllowed(token, allowedClientId, ims = new Ims('prod')) {
     if (!token || !allowedClientId) return false;
@@ -138,8 +139,50 @@ async function isAllowed(token, allowedClientId, ims = new Ims('prod')) {
     return !!(imsValidation && imsValidation.valid);
 }
 
-function parseOwBody(params) {
-    if (!params.__ow_body) return params;
+const securityLogger = Core.Logger('security', { level: 'info' });
+
+// Request params that legitimate callers never send: runtime client settings and former worker overrides.
+const SUSPICIOUS_PARAMS = [
+    '__ow_api_host',
+    '__ow_api_key',
+    '__ow_namespace',
+    'bulkPublishWorkerActionName',
+    'translationProjectStartWorkerActionName',
+    'translationProjectStartDispatcherActionName',
+];
+
+/**
+ * Logs a likely attack attempt as one `suspicious-request` error line, so it can be found and alerted on.
+ * Never pass secret values in details.
+ * @param {string} reason short reason code
+ * @param {object} details extra context
+ */
+function logSuspicious(reason, details = {}) {
+    const { __OW_ACTION_NAME: action, __OW_ACTIVATION_ID: activationId } = process.env;
+    securityLogger.error(JSON.stringify({ event: 'suspicious-request', reason, action, activationId, ...details }));
+}
+
+/**
+ * Rejects requests carrying runtime or worker override params.
+ * @param {object} params action params
+ * @returns {object|null} a 401 error response, or null when the request is clean
+ */
+function rejectSuspiciousParams(params = {}) {
+    const input = { ...decodeOwBody(params), ...params };
+    const keys = SUSPICIOUS_PARAMS.filter((key) => input[key] !== undefined);
+    if (!keys.length) return null;
+    logSuspicious('injected-params', {
+        keys,
+        apiHost: input.__ow_api_host,
+        namespace: input.__ow_namespace,
+        actionNames: Object.fromEntries(keys.filter((key) => key.endsWith('ActionName')).map((key) => [key, input[key]])),
+        forwardedFor: params.__ow_headers?.['x-forwarded-for'],
+    });
+    return errorResponse(401, 'Authorization failed');
+}
+
+function decodeOwBody(params) {
+    if (!params.__ow_body) return null;
     try {
         let bodyStr = params.__ow_body;
         if (typeof bodyStr === 'string') {
@@ -147,18 +190,24 @@ function parseOwBody(params) {
                 bodyStr = Buffer.from(bodyStr, 'base64').toString();
             } catch {}
         }
-        const body = typeof bodyStr === 'object' ? bodyStr : JSON.parse(bodyStr);
-        return { ...params, ...body };
+        return typeof bodyStr === 'object' ? bodyStr : JSON.parse(bodyStr);
     } catch {
-        return params;
+        return null;
     }
+}
+
+function parseOwBody(params) {
+    const body = decodeOwBody(params);
+    return body ? { ...params, ...body } : params;
 }
 
 module.exports = {
     errorResponse,
     getBearerToken,
     isAllowed,
+    logSuspicious,
     parseOwBody,
+    rejectSuspiciousParams,
     stringParameters,
     checkMissingRequestInputs,
 };

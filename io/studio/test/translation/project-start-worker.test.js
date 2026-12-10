@@ -183,10 +183,9 @@ describe('Translation project-start worker', function () {
             projectId: 'project-1',
             activationId: 'activation-1',
         });
-        expect(invokeAsyncAction).to.have.been.calledOnceWith(
+        expect(invokeAsyncAction).to.have.been.calledOnceWithExactly(
             '/ns/MerchAtScaleStudio/translation-project-dispatcher',
             {},
-            sinon.match.any,
         );
         expect(deleteJobPayload).to.have.been.calledOnceWith('job-1');
         expect(result).to.deep.equal({
@@ -513,9 +512,7 @@ describe('Translation project-start worker', function () {
     it('should warn and return null when triggering the dispatcher fails', async () => {
         invokeAsyncAction.rejects(new Error('dispatch invoke failed'));
 
-        const result = await worker.triggerDispatcher({
-            __ow_action_name: '/ns/MerchAtScaleStudio/translation-project-start-worker',
-        });
+        const result = await worker.triggerDispatcher();
 
         expect(result).to.equal(null);
         expect(mockLogger.warn).to.have.been.calledOnce;

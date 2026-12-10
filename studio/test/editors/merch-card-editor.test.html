@@ -732,6 +732,33 @@
                     const statusLine = (root) =>
                         root.querySelector('.field-status-indicator').textContent.replace(/\s+/g, ' ').trim();
 
+                    it('keeps the same description rte-field connected and focused when typing makes it overridden', async () => {
+                        await setupTestEnvironment({}, 'focus-description');
+                        expect(editor.getFieldState('description')).to.equal('inherited');
+                        const rte = editor.querySelector('rte-field#description');
+                        await rte.updateComplete;
+
+                        rte.editorView.focus();
+                        const { state } = rte.editorView;
+                        rte.editorView.dispatch(state.tr.setSelection(state.selection.constructor.atEnd(state.doc)));
+                        await sendKeys({ type: 'X' });
+                        await waitFor(() => editor.getFieldState('description') === 'overridden');
+                        await editor.updateComplete;
+                        await rte.updateComplete;
+
+                        expect(editor.getFieldState('description')).to.equal('overridden');
+                        expect(editor.querySelector('rte-field#description')).to.equal(rte);
+                        expect(rte.isConnected).to.be.true;
+                        let active = document.activeElement;
+                        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+                        expect(rte.shadowRoot.contains(active)).to.be.true;
+                        expect(rte.matches(':focus-within')).to.be.true;
+
+                        await sendKeys({ type: 'Y' });
+                        await waitFor(() => fragmentStore.get().getFieldValue('description', 0)?.includes('XY'));
+                        expect(fragmentStore.get().getFieldValue('description', 0)).to.include('XY');
+                    });
+
                     it('shows the default value under an overridden field of a variation, with its own reset button', async () => {
                         await setupTestEnvironment(
                             {
@@ -1063,6 +1090,18 @@
 
                             return { store, editor };
                         }
+
+                        it('shows "Off" for an overridden variation addon whose default addon is off', async () => {
+                            await setupSettingsTest({
+                                isVariation: true,
+                                parentOverrides: { addon: ['{{}}'] },
+                                variationOverrides: { addon: ['{{addon-x}}'] },
+                                testId: 'addon-off-variation',
+                            });
+                            const container = document.createElement('div');
+                            render(editor.renderSettingOverrideIndicator('addon'), container);
+                            expect(statusLine(container)).to.equal('Default: "Off"');
+                        });
 
                         it('shows global defaults when no card-level override exists', async () => {
                             await setupSettingsTest({ isVariation: false, testId: 'global-shown' });
@@ -4330,6 +4369,19 @@
                                     render(editor.renderSettingOverrideIndicator(fieldName), container);
                                     return container;
                                 };
+
+                                it('shows "Off" for an overridden addon whose baseline addon is off', () => {
+                                    const editor = withBaselineSettings(makeBaselineCard([{ name: 'addon', values: ['{{own}}'] }]), [
+                                        { name: 'addon', values: ['{{}}'] },
+                                    ]);
+                                    const text = indicator(editor, 'addon')
+                                        .querySelector('.field-status-indicator')
+                                        .textContent.replace(/\s+/g, ' ')
+                                        .trim();
+                                    expect(text).to.equal('Baseline: "Off"');
+                                    expect(text).to.not.include('{{}}');
+                                    editor.fragmentStore.previewStore.dispose();
+                                });
 
                                 it('marks a setting the card does not set as inherited from the baseline', () => {
                                     const editor = withBaselineSettings(makeBaselineCard([]), [

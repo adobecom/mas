@@ -8,6 +8,8 @@ import { ADOBE_PRODUCTS } from '../constants/adobe-products.js';
 import { ICON_LIBRARY, renderSpIcon } from '../constants/icon-library.js';
 import {
     BASELINE_FIELD_STATE,
+    EMPTY_INHERITED_TEXT,
+    fieldStatus,
     inheritedText,
     inheritedValueLine,
     itemStatusIndicator,
@@ -718,17 +720,32 @@ class MerchCardEditor extends LitElement {
     #inheritedFieldText(fieldName) {
         const values = this.inheritanceParent?.getFieldValues(fieldName) ?? [];
         const texts = values.map((value) => inheritedText(fieldName === 'image' ? extractImageUrl(value) : value));
-        return texts.filter((text) => text !== '-').join(', ') || '-';
+        return texts.filter((text) => text !== EMPTY_INHERITED_TEXT).join(', ') || EMPTY_INHERITED_TEXT;
     }
 
     #overrideStatus(text, onReset, field = nothing) {
         return overrideStatus({ prefix: this.#inheritedPrefix, text, onReset, field });
     }
 
+    /** Same template whether or not the field is overridden, so Lit keeps the field element (and its focus). */
+    #fieldStatus(overridden, getText, onReset, field = nothing) {
+        return fieldStatus({
+            overridden,
+            prefix: this.#inheritedPrefix,
+            text: overridden ? getText() : EMPTY_INHERITED_TEXT,
+            onReset,
+            field,
+        });
+    }
+
     renderTagsStatusIndicator(field = nothing) {
-        if (!this.effectiveIsVariation) return field;
-        if (this.getTagsFieldState() !== 'overridden') return field;
-        return this.#overrideStatus(inheritedText(this.localeDefaultFragment?.tags), () => this.resetTagsToParent(), field);
+        const overridden = this.effectiveIsVariation && this.getTagsFieldState() === 'overridden';
+        return this.#fieldStatus(
+            overridden,
+            () => inheritedText(this.localeDefaultFragment?.tags),
+            () => this.resetTagsToParent(),
+            field,
+        );
     }
 
     async resetTagsToParent() {
@@ -804,8 +821,12 @@ class MerchCardEditor extends LitElement {
     }
 
     #fieldStateIndicator(fieldName, field) {
-        if (this.getFieldState(fieldName) !== 'overridden') return field;
-        return this.#overrideStatus(this.#inheritedFieldText(fieldName), () => this.resetFieldToParent(fieldName), field);
+        return this.#fieldStatus(
+            this.getFieldState(fieldName) === 'overridden',
+            () => this.#inheritedFieldText(fieldName),
+            () => this.resetFieldToParent(fieldName),
+            field,
+        );
     }
 
     /** The field with its inherited value and reset button when overridden; a missing required value is flagged under it. */
@@ -1284,7 +1305,9 @@ class MerchCardEditor extends LitElement {
         if (QUANTITY_FIELDS.includes(fieldName))
             return inheritedText(parseQuantitySelectValue(this.#quantityParentHtml)[fieldName]);
         const parentValue = this.#settingParentValue(fieldName);
-        return inheritedText(fieldName === ADDON ? this.#addonText(parentValue) : parentValue);
+        if (fieldName !== ADDON) return inheritedText(parentValue);
+        const addonText = this.#addonText(parentValue);
+        return addonText?.trim() === ADDON_OFF ? 'Off' : inheritedText(addonText);
     }
 
     restoreSettingsToDefault(clickHandler, fieldName) {
@@ -1700,11 +1723,12 @@ class MerchCardEditor extends LitElement {
     /** The divider color lives on the `<merch-whats-included>` markup, so it can't be set or restored without it.
      *  Unlike other components, an empty divider is the "Default" picker option, so it still counts as from baseline. */
     renderWhatsIncludedDividerStatusIndicator(field = nothing) {
-        if (!this.whatsIncludedElement) return field;
-        const state = this.getComponentState(WHAT_IS_INCLUDED, parseWhatsIncludedDivider, 'divider');
-        if (state !== 'overridden') return field;
-        return this.#overrideStatus(
-            inheritedText(this.#parentWhatsIncludedDivider),
+        const overridden =
+            Boolean(this.whatsIncludedElement) &&
+            this.getComponentState(WHAT_IS_INCLUDED, parseWhatsIncludedDivider, 'divider') === 'overridden';
+        return this.#fieldStatus(
+            overridden,
+            () => inheritedText(this.#parentWhatsIncludedDivider),
             () => this.#restoreWhatsIncludedDivider(),
             field,
         );
@@ -1890,11 +1914,10 @@ class MerchCardEditor extends LitElement {
     }
 
     renderWhatsIncludedLabelStatusIndicator(field = nothing) {
-        if (!this.#isWhatsIncludedLabelRestorable) return field;
-        const parentLabel = this.parentWhatsIncluded.label;
-        return this.#overrideStatus(
-            inheritedText(parentLabel),
-            () => this.#restoreWhatsIncludedPart({ label: parentLabel }),
+        return this.#fieldStatus(
+            this.#isWhatsIncludedLabelRestorable,
+            () => inheritedText(this.parentWhatsIncluded.label),
+            () => this.#restoreWhatsIncludedPart({ label: this.parentWhatsIncluded.label }),
             field,
         );
     }
@@ -4370,10 +4393,12 @@ class MerchCardEditor extends LitElement {
     }
 
     renderComponentStatusIndicator(fieldName, parser, component, restore, fallbackHtml = '', field = nothing) {
-        if (this.getComponentState(fieldName, parser, component, fallbackHtml) !== 'overridden') return field;
-        const parentHtml = this.inheritanceParent.getFieldValue(fieldName, 0);
-        const parentValue = parser((isExplicitEmptySentinel(parentHtml) ? '' : parentHtml) || fallbackHtml)[component];
-        return this.#overrideStatus(inheritedText(parentValue), restore, field);
+        const parentText = () => {
+            const parentHtml = this.inheritanceParent.getFieldValue(fieldName, 0);
+            return inheritedText(parser((isExplicitEmptySentinel(parentHtml) ? '' : parentHtml) || fallbackHtml)[component]);
+        };
+        const overridden = this.getComponentState(fieldName, parser, component, fallbackHtml) === 'overridden';
+        return this.#fieldStatus(overridden, parentText, restore, field);
     }
 
     #showRestoredToast(fieldName) {
@@ -4686,9 +4711,9 @@ class MerchCardEditor extends LitElement {
     }
 
     renderBackgroundStatusIndicator(key, field = nothing) {
-        if (this.#getBackgroundBreakpointState(key) !== 'overridden') return field;
-        return this.#overrideStatus(
-            inheritedText(parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]),
+        return this.#fieldStatus(
+            this.#getBackgroundBreakpointState(key) === 'overridden',
+            () => inheritedText(parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]),
             () => this.#resetBackgroundBreakpointToParent(key),
             field,
         );

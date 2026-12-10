@@ -755,6 +755,7 @@
                         // Measure only once the button has rendered; under CI load it can still be 0x0 here.
                         await customElements.whenDefined('sp-action-button');
                         await reset.updateComplete;
+                        await waitFor(() => reset.getBoundingClientRect().width > 0, 5000);
                         const resetBox = reset.getBoundingClientRect();
                         expect(resetBox.width).to.be.closeTo(32, 0.5);
                         expect(resetBox.height).to.be.closeTo(32, 0.5);

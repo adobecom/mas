@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
 import '../rte/rte-field.js';
 import './mnemonic-field.js';
-import { overrideStatus } from '../common/fields/item-status.js';
+import { EMPTY_INHERITED_TEXT, fieldStatus } from '../common/fields/item-status.js';
 
 const isDarkBadgeBg = (bgColor) =>
     bgColor.includes('-green-900-') || bgColor.includes('-gray-700-') || bgColor === 'gradient-purple-blue';
@@ -154,12 +154,12 @@ class BadgeSection extends LitElement {
         );
     }
 
-    /** The field with its inherited value and reset button when overridden; just the field otherwise. */
+    /** The field in its status row, with the inherited value and reset button when overridden. */
     #statusIndicator(component, field = nothing) {
-        if (this.fieldStates?.[component] !== 'overridden') return field;
-        return overrideStatus({
+        return fieldStatus({
+            overridden: this.fieldStates?.[component] === 'overridden',
             prefix: this.inheritedPrefix,
-            text: this.inheritedTexts?.[component] ?? '-',
+            text: this.inheritedTexts?.[component] ?? EMPTY_INHERITED_TEXT,
             onReset: () => this.#restore(component),
             field,
         });

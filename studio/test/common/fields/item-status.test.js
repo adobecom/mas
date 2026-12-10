@@ -1,8 +1,13 @@
 import { expect } from '@esm-bundle/chai';
-import { html } from 'lit';
+import { html, render as litRender } from 'lit';
 import { fixture, oneEvent } from '@open-wc/testing-helpers/pure';
 import '../../../src/swc.js';
-import { inheritedText, itemStatusIndicator, overrideStatus } from '../../../src/common/fields/item-status.js';
+import {
+    inheritedText,
+    inheritedValueLine,
+    itemStatusIndicator,
+    overrideStatus,
+} from '../../../src/common/fields/item-status.js';
 import { fieldStatusStyles } from '../../../src/common/fields/field-status.css.js';
 import { spTheme } from '../../utils.js';
 
@@ -24,7 +29,7 @@ describe('item-status', () => {
     describe('inheritedText', () => {
         it('turns HTML into plain text', () => {
             expect(inheritedText('<p>Get <b>10,000</b> credits</p>')).to.equal('Get 10,000 credits');
-            expect(inheritedText('<p></p>')).to.equal('-');
+            expect(inheritedText('<p></p>')).to.equal('');
         });
 
         it('turns an icon or image URL into its file name', () => {
@@ -44,13 +49,38 @@ describe('item-status', () => {
             expect(inheritedText(['a', 'b'])).to.equal('a, b');
         });
 
-        it('turns an empty value into a dash', () => {
-            for (const value of ['', '  ', null, undefined, []]) expect(inheritedText(value)).to.equal('-');
+        it('turns an empty value into the empty marker', () => {
+            for (const value of ['', '  ', null, undefined, []]) expect(inheritedText(value)).to.equal('');
         });
 
         it('keeps plain and long text whole', () => {
             expect(inheritedText('  Own text ')).to.equal('Own text');
             expect(inheritedText(LONG_TEXT)).to.equal(LONG_TEXT);
+        });
+    });
+
+    describe('empty inherited value', () => {
+        it('reads "empty" without quotes', async () => {
+            const el = await render(inheritedValueLine({ prefix: 'Baseline', text: '' }));
+            expect(el.querySelector('.field-status-indicator').textContent.replace(/\s+/g, ' ').trim()).to.equal(
+                'Baseline: empty',
+            );
+        });
+    });
+
+    describe('itemStatusIndicator', () => {
+        it('keeps the same field element when it becomes overridden', async () => {
+            const container = document.createElement('div');
+            document.body.append(container);
+            const field = html`<sp-textfield id="f"></sp-textfield>`;
+            litRender(itemStatusIndicator('inherited', { field }), container);
+            const first = container.querySelector('#f');
+            expect(first.closest('.field-status-row')).to.exist;
+            expect(container.querySelector('.field-status-reset')).to.not.exist;
+            litRender(itemStatusIndicator('overridden', { field }), container);
+            expect(container.querySelector('#f')).to.equal(first);
+            expect(container.querySelector('.field-status-reset')).to.exist;
+            container.remove();
         });
     });
 
@@ -77,7 +107,7 @@ describe('item-status', () => {
             const el = await render(
                 overrideStatus({
                     prefix: 'Default',
-                    text: '-',
+                    text: '',
                     onReset: () => (resets += 1),
                     field: html`<sp-textfield id="field"></sp-textfield>`,
                 }),
@@ -85,7 +115,7 @@ describe('item-status', () => {
             const button = el.querySelector('sp-action-button.field-status-reset');
             expect(button.hasAttribute('quiet')).to.be.true;
             expect(button.querySelector('sp-icon-undo')).to.exist;
-            expect(button.getAttribute('aria-label')).to.equal('Reset to Default value: -');
+            expect(button.getAttribute('aria-label')).to.equal('Reset to Default value: empty');
             await button.updateComplete;
             const box = button.getBoundingClientRect();
             expect(box.width).to.be.closeTo(32, 0.5);

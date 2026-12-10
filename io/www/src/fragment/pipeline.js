@@ -11,7 +11,6 @@ import {
 import {
     getApiKeyDefaults,
     loadConfiguration,
-    withoutConfiguration,
     resetCache as resetConfiguration,
     validateApiKey,
 } from './utils/configuration.js';
@@ -109,8 +108,28 @@ const SECRET_INPUTS = ['AOS_API_KEY'];
 const withoutSecrets = (key, value) => (SECRET_INPUTS.includes(key) ? undefined : value);
 // action inputs (app.config.yaml): the action is `final`, so an invocation passing them back is rejected with a 400
 const ACTION_INPUTS = ['AOS_URL', 'AOS_API_KEY'];
+// the request parameters the pipeline accepts: any other one, e.g. pipeline state, is ignored
+const REQUEST_PARAMETERS = [
+    'id',
+    'locale',
+    'country',
+    'api_key',
+    'pzn',
+    'mask',
+    'offer',
+    'template',
+    'surface',
+    'type',
+    'serveLatest',
+    'instant',
+    'preview',
+];
+const requestParameters = (params) =>
+    Object.fromEntries(Object.entries(params).filter(([key]) => REQUEST_PARAMETERS.includes(key)));
+const actionParameters = (params) =>
+    Object.fromEntries(Object.entries(params).filter(([key]) => ACTION_INPUTS.includes(key) || key.startsWith('__ow_')));
 
-async function main(params, { openwhiskFactory = openwhisk } = {}) {
+async function main(params, { openwhiskFactory = openwhisk, state, files } = {}) {
     // only a non-web invocation (see triggerRefresh) can ask for a refresh, passing the id of the request triggering it
     const refresh = !params.__ow_method && Boolean(params.refresh);
     const requestId = refresh
@@ -124,7 +143,10 @@ async function main(params, { openwhiskFactory = openwhisk } = {}) {
         'X-Correlation-ID': requestId,
     };
     let context = {
-        ...withoutConfiguration(params),
+        ...requestParameters(params),
+        ...actionParameters(params),
+        state,
+        files,
         requestId,
         loggedTransformer: 'pipeline',
         DEFAULT_HEADERS,
@@ -237,12 +259,9 @@ const STALE_RESPONSE_MARGIN = 100;
  * The invocation is awaited up to REFRESH_TRIGGER_TIMEOUT, and never past the request `deadline` (minus a margin).
  */
 async function triggerRefresh(params, requestId, openwhiskFactory, deadline) {
-    const refreshParams = Object.fromEntries(
-        Object.entries(params).filter(([key]) => !key.startsWith('__ow_') && !ACTION_INPUTS.includes(key)),
-    );
     const invocation = openwhiskFactory().actions.invoke({
         name: process.env.__OW_ACTION_NAME,
-        params: { ...refreshParams, refresh: requestId },
+        params: { ...requestParameters(params), refresh: requestId },
         blocking: false,
     });
     const wait = Math.floor(

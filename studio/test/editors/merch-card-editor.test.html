@@ -4371,9 +4371,10 @@
                                 };
 
                                 it('shows "Off" for an overridden addon whose baseline addon is off', () => {
-                                    const editor = withBaselineSettings(makeBaselineCard([{ name: 'addon', values: ['{{own}}'] }]), [
-                                        { name: 'addon', values: ['{{}}'] },
-                                    ]);
+                                    const editor = withBaselineSettings(
+                                        makeBaselineCard([{ name: 'addon', values: ['{{own}}'] }]),
+                                        [{ name: 'addon', values: ['{{}}'] }],
+                                    );
                                     const text = indicator(editor, 'addon')
                                         .querySelector('.field-status-indicator')
                                         .textContent.replace(/\s+/g, ' ')

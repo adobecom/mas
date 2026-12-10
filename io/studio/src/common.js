@@ -2,7 +2,7 @@ const { Core } = require('@adobe/aio-sdk');
 const openwhisk = require('openwhisk');
 const logger = Core.Logger('common', { level: 'info' });
 
-const DEFAULT_PACKAGE_NAME = 'MerchAtScaleStudio';
+const DEFAULT_PACKAGE_NAME = 'MerchAtScaleStudios';
 const PATH_TOKENS = /\/content\/dam\/mas\/(?<surface>[\w-_]+)\/(?<parsedLocale>[\w-_]+)\/(?<fragmentPath>.+)/;
 const CARD_MODEL_ID = 'L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2NhcmQ';
 const COLLECTION_MODEL_ID = 'L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2NvbGxlY3Rpb24';

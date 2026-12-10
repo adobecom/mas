@@ -217,4 +217,11 @@ describe('MasOfferField', () => {
         expect(el.shadowRoot.querySelector('sp-field-label').required).to.be.false;
         expect(el.shadowRoot.querySelector('sp-action-button').textContent.trim()).to.equal('Select trial offer…');
     });
+
+    it('shows a dash instead of the offer selector button when readonly without an offer', async () => {
+        const el = await mount(html`<mas-offer-field label="Trial offer" optional readonly></mas-offer-field>`);
+
+        expect(el.shadowRoot.querySelector('sp-action-button')).to.be.null;
+        expect(el.shadowRoot.querySelector('[role="group"]').textContent.trim()).to.equal('—');
+    });
 });

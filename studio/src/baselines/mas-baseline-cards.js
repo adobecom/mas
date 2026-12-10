@@ -769,8 +769,8 @@ export class MasBaselineCards extends LitElement {
         return html`<section class="form-field step" ?inert=${this.running}>
             <h2>1 · ABM cards</h2>
             <p class="hint">
-                A Free card gets no baseline nor plan cards: it is added as is to the collections of its template & market
-                segment.
+                ABM cards are reused as the ABM plan cards, with baselines enabled, so their ABM offers are read-only. A Free
+                card gets no baseline nor plan cards: it is added as is to the collections of its template & market segment.
             </p>
             <sp-field-label for="links">Links to the ABM cards</sp-field-label>
             <sp-textfield
@@ -794,20 +794,22 @@ export class MasBaselineCards extends LitElement {
         const { productArrangementCode } = product;
         const osi = this.#offersOf(product)[plan]?.[role] ?? '';
         const PLAN = plan.toUpperCase();
+        const readonly = plan === 'abm';
         let error = '';
         if (role === 'osi') error = checked?.error ?? '';
-        else if (checked?.removedTrialOsi)
+        else if (checked?.removedTrialOsi && !readonly)
             error = `Wrong ${PLAN} trial for ${productArrangementCode}: the Free trial CTA is removed.`;
         return html`<div class="offer" data-role=${role}>
             <mas-offer-field
                 label=${label(PLAN)}
                 placeholder=${placeholder(PLAN)}
                 optional
+                ?readonly=${readonly}
                 .osi=${osi}
                 .error=${error}
                 @change=${({ detail }) => this.#setOffer(product, plan, role, detail.osi)}
             ></mas-offer-field>
-            ${osi
+            ${osi && !readonly
                 ? html`<sp-action-button
                       quiet
                       size="s"

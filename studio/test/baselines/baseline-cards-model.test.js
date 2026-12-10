@@ -525,10 +525,7 @@ describe('baseline-cards-model', () => {
             });
 
             expect(items.filter(({ type }) => type === 'collection').map(({ title, cards }) => [title, cards])).to.deep.equal([
-                [
-                    `CC: Mini Compare Mweb: ${LABEL}: ABM`,
-                    [reader.path, `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`],
-                ],
+                [`CC: Mini Compare Mweb: ${LABEL}: ABM`, [reader.path, ccProCard().path]],
                 [
                     `CC: Mini Compare Mweb: ${LABEL}: M2M`,
                     [reader.path, `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-m2m-default`],
@@ -537,26 +534,37 @@ describe('baseline-cards-model', () => {
                     `CC: Mini Compare Mweb: ${LABEL}: PUF`,
                     [reader.path, `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-puf-default`],
                 ],
-                [
-                    `CC: Mini Compare Mweb: ${LABEL}: EDU: ABM`,
-                    [`${FOLDER}/cc-mini-compare-mweb-cc-pro-students-abm-default`, eduReader.path],
-                ],
+                [`CC: Mini Compare Mweb: ${LABEL}: EDU: ABM`, [ccProEduCard().path, eduReader.path]],
             ]);
             expect(items.filter(({ type }) => type !== 'collection')).to.have.length(6);
         });
 
-        it('builds the Illustrator Team baseline, ABM card without trial and ABM collection', async () => {
+        it('builds the Illustrator Team baseline and ABM collection, reusing the ABM card with baselines enabled', async () => {
+            const card = illustratorTeamCard();
             const items = await buildPlan([illustratorTeamProduct()]);
 
             expect(items.map(({ type, path }) => [type, path])).to.deep.equal([
                 ['baseline', `${BASELINES}/${TEMPLATE}/${ILST_TEAM}/baseline`],
-                ['card', `${FOLDER}/cc-mini-compare-mweb-illustrator-team-abm-default`],
+                ['card', card.path],
                 ['collection', `${FOLDER}/cc-mini-compare-mweb-illustrator-and-cc-pro-plans-abm`],
             ]);
-            expect(getField(items[1].fields, 'ctas').values).to.deep.equal([
-                `<p slot="footer">${buyNow(ILST_TEAM_OSI)}${SEE_TERMS}</p>`,
+            expect(items[1]).to.deep.include({ plan: 'abm', title: card.title, baseline: items[0].path });
+            expect(items[1].fields).to.deep.equal([
+                ...card.fields,
+                { name: 'enableBaselines', type: 'boolean', multiple: false, values: [true] },
             ]);
-            expect(items[1].baseline).to.equal(items[0].path);
+            expect(items[2].cards).to.deep.equal([card.path]);
+        });
+
+        it('enables baselines on an ABM card that has them disabled, without another enableBaselines field', async () => {
+            const product = illustratorTeamProduct();
+            product.cards[0].fields.push(field('enableBaselines', [false], { type: 'boolean' }));
+
+            const [, abmCard] = await buildPlan([product]);
+
+            expect(abmCard.fields.filter(({ name }) => name === 'enableBaselines')).to.deep.equal([
+                field('enableBaselines', [true], { type: 'boolean' }),
+            ]);
         });
 
         it('builds the baseline for createBaseline with the card content as seed fields', async () => {
@@ -579,8 +587,8 @@ describe('baseline-cards-model', () => {
             const items = await buildPlan([ccProProduct(ALL_CC_PRO_OFFERS)]);
             const cards = items.filter(({ type }) => type === 'card');
 
-            expect(cards.map(({ plan, title, tags }) => [plan, title, tags.at(-1)])).to.deep.equal([
-                ['abm', 'CC: Mini Compare Mweb: CC Pro: Individual: ABM: default', 'mas:plan_type/abm'],
+            expect(cards.map(({ plan, title, tags }) => [plan, title, tags?.at(-1)])).to.deep.equal([
+                ['abm', 'CC: Mini Compare Mweb: CC Pro: Individual: default', undefined],
                 ['m2m', 'CC: Mini Compare Mweb: CC Pro: Individual: M2M: default', 'mas:plan_type/m2m'],
                 ['puf', 'CC: Mini Compare Mweb: CC Pro: Individual: PUF: default', 'mas:plan_type/puf'],
             ]);
@@ -591,13 +599,7 @@ describe('baseline-cards-model', () => {
             const collections = items.filter(({ type }) => type === 'collection');
 
             expect(collections.map(({ title, cards }) => [title, cards])).to.deep.equal([
-                [
-                    `CC: Mini Compare Mweb: ${LABEL}: ABM`,
-                    [
-                        `${FOLDER}/cc-mini-compare-mweb-illustrator-team-abm-default`,
-                        `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`,
-                    ],
-                ],
+                [`CC: Mini Compare Mweb: ${LABEL}: ABM`, [illustratorTeamCard().path, ccProCard().path]],
                 [`CC: Mini Compare Mweb: ${LABEL}: M2M`, [`${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-m2m-default`]],
                 [`CC: Mini Compare Mweb: ${LABEL}: PUF`, [`${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-puf-default`]],
             ]);
@@ -613,8 +615,8 @@ describe('baseline-cards-model', () => {
             const items = await buildPlan([ccProProduct({ abm: ALL_CC_PRO_OFFERS.abm }), ccProEduProduct()]);
 
             expect(items.filter(({ type }) => type === 'collection').map(({ title, cards }) => [title, cards])).to.deep.equal([
-                [`CC: Mini Compare Mweb: ${LABEL}: ABM`, [`${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`]],
-                [`CC: Mini Compare Mweb: ${LABEL}: EDU: ABM`, [`${FOLDER}/cc-mini-compare-mweb-cc-pro-students-abm-default`]],
+                [`CC: Mini Compare Mweb: ${LABEL}: ABM`, [ccProCard().path]],
+                [`CC: Mini Compare Mweb: ${LABEL}: EDU: ABM`, [ccProEduCard().path]],
             ]);
         });
 
@@ -655,18 +657,18 @@ describe('baseline-cards-model', () => {
         });
 
         it('suffixes the plan card of a second card with the same title in the folder', async () => {
-            const product = ccProProduct({ abm: ALL_CC_PRO_OFFERS.abm });
+            const product = ccProProduct({ m2m: ALL_CC_PRO_OFFERS.m2m });
             product.cards.push({ ...ccProCard(), id: 'same-title', path: `${ccProCard().path}-1` });
 
             const items = await buildPlan([product]);
             const planCards = [
-                `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`,
-                `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default-1`,
+                `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-m2m-default`,
+                `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-m2m-default-1`,
             ];
 
             expect(items.filter(({ type }) => type === 'card').map(({ path, name }) => [path, name])).to.deep.equal([
-                [planCards[0], 'cc-mini-compare-mweb-cc-pro-individual-abm-default'],
-                [planCards[1], 'cc-mini-compare-mweb-cc-pro-individual-abm-default-1'],
+                [planCards[0], 'cc-mini-compare-mweb-cc-pro-individual-m2m-default'],
+                [planCards[1], 'cc-mini-compare-mweb-cc-pro-individual-m2m-default-1'],
             ]);
             expect(items.find(({ type }) => type === 'collection').cards).to.deep.equal(planCards);
         });
@@ -674,12 +676,12 @@ describe('baseline-cards-model', () => {
         it('suffixes a plan card whose name is the one of a free card', async () => {
             const reader = {
                 ...freeCard({ id: 'reader' }),
-                path: `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-abm-default`,
+                path: `${FOLDER}/cc-mini-compare-mweb-cc-pro-individual-m2m-default`,
             };
 
             const items = buildBaselineCardsPlan({
                 surface: 'acom-cc',
-                products: await checkedProducts([ccProProduct({ abm: ALL_CC_PRO_OFFERS.abm })]),
+                products: await checkedProducts([ccProProduct({ m2m: ALL_CC_PRO_OFFERS.m2m })]),
                 freeCards: [reader],
                 cardIds: [ccProCard().id, reader.id],
                 label: LABEL,
@@ -689,13 +691,13 @@ describe('baseline-cards-model', () => {
             expect(items.find(({ type }) => type === 'collection').cards).to.deep.equal([`${reader.path}-1`, reader.path]);
         });
 
-        it('does not map an ABM card with a plan title onto its own path', async () => {
+        it('does not map a plan card onto the path of an ABM card with that plan in its title', async () => {
             const card = createCard({
-                title: 'CC: Mini Compare Mweb: CC Pro: Individual: ABM: default',
+                title: 'CC: Mini Compare Mweb: CC Pro: Individual: M2M: default',
                 osi: 'ccpro-abm',
                 trialOsi: 'ccpro-abm-trial',
             });
-            const product = { ...ccProProduct({ abm: ALL_CC_PRO_OFFERS.abm }), cards: [card] };
+            const product = { ...ccProProduct({ m2m: ALL_CC_PRO_OFFERS.m2m }), cards: [card] };
 
             const items = await buildPlan([product]);
 

@@ -45,6 +45,12 @@ describe('bulk-publish/check-modifications-action.js', function () {
         expect(callArg.authToken).to.equal('token');
     });
 
+    it('returns 400 and does not call AEM when the endpoint is not a MAS author host', async () => {
+        const res = await action.main({ ...valid, odinEndpoint: 'https://attacker.example.com' });
+        expect(res.statusCode).to.equal(400);
+        expect(checkModificationsStub).to.not.have.been.called;
+    });
+
     it('returns 400 when neither aemOdinEndpoint nor odinEndpoint is provided', async () => {
         const { odinEndpoint, ...withoutEndpoint } = valid;
         const res = await action.main(withoutEndpoint);

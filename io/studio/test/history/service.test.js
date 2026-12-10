@@ -2036,6 +2036,7 @@ describe('Promotion project versions', () => {
 
     it('rejects invalid configured AEM endpoints and does not send authorization to them', async () => {
         await expectError(call('list', { odinEndpoint: 'http://attacker.example.com/path' }), 500);
+        await expectError(call('list', { odinEndpoint: 'https://attacker.example.com' }), 500);
         expect(fetchStub.getCalls().some(({ args: [url] }) => url.includes('attacker'))).to.equal(false);
     });
 });

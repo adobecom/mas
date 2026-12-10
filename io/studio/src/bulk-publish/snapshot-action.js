@@ -1,12 +1,12 @@
 const { Core } = require('@adobe/aio-sdk');
-const { errorResponse, checkMissingRequestInputs, getBearerToken, isAllowed } = require('../../utils.js');
+const { errorResponse, resolveOdinEndpoint, checkMissingRequestInputs, getBearerToken, isAllowed } = require('../../utils.js');
 const { createSnapshot } = require('./snapshot.js');
 
 const logger = Core.Logger('bulk-snapshot', { level: 'info' });
 
 async function main(params) {
     try {
-        const odinEndpoint = params.aemOdinEndpoint || params.odinEndpoint;
+        const odinEndpoint = resolveOdinEndpoint(params);
         if (!odinEndpoint) {
             return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
         }

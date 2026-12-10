@@ -43,4 +43,12 @@ describe('ost-products-write — authentication and outbound host', function () 
         expect(error).to.be.instanceOf(Error);
         expect(fetchStub).to.not.have.been.called;
     });
+
+    it('does not follow redirects away from the AOS host', async () => {
+        await write.getProducts({ AOS_URL: 'https://aos.adobe.io/offers', AOS_API_KEY: 'test-aos-key' });
+        expect(fetchStub).to.have.been.called;
+        for (const [, options] of fetchStub.args) {
+            expect(options).to.deep.equal({ redirect: 'error' });
+        }
+    });
 });

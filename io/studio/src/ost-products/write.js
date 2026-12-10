@@ -61,7 +61,7 @@ const paginatedOffers = (allProducts, landscape, locale, params, page = 0) => {
     }
     const [, country] = locale.split('_');
     const offersEndpoint = `${AOS_URL}?country=${country}&merchant=ADOBE&service_providers=MERCHANDISING,PRODUCT_ARRANGEMENT_V2&locale=${locale}&api_key=${AOS_API_KEY}&landscape=${landscape}&page_size=100&page=${page}`;
-    return fetch(offersEndpoint)
+    return fetch(offersEndpoint, { redirect: 'error' })
         .then((response) => response.json())
         .then((offers) => {
             console.log(`received ${landscape} - ${page}`);

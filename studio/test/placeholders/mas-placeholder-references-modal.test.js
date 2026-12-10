@@ -28,46 +28,11 @@ describe('mas-placeholder-references-modal', () => {
                 .mode=${'remove'}
                 .placeholderKey=${'buy-now'}
                 .references=${references}
-                .allowProceed=${false}
             ></mas-placeholder-references-modal>
         `);
         await el.updateComplete;
 
         expect(el.shadowRoot.querySelectorAll('a')).to.have.lengthOf(2);
-        const wrapper = el.shadowRoot.querySelector('sp-dialog-wrapper');
-        expect(wrapper.getAttribute('cancel-label')).to.equal('Cancel');
-        expect(wrapper.getAttribute('confirm-label')).to.equal(null);
-    });
-
-    it('renders Cancel and Proceed for publish mode when allowProceed is true', async () => {
-        const el = await fixture(html`
-            <mas-placeholder-references-modal
-                .open=${true}
-                .mode=${'publish'}
-                .placeholderKey=${'buy-now'}
-                .references=${references}
-                .allowProceed=${true}
-            ></mas-placeholder-references-modal>
-        `);
-        await el.updateComplete;
-
-        const wrapper = el.shadowRoot.querySelector('sp-dialog-wrapper');
-        expect(wrapper.getAttribute('cancel-label')).to.equal('Cancel');
-        expect(wrapper.getAttribute('confirm-label')).to.equal('Proceed');
-    });
-
-    it('renders Cancel only for publish mode when allowProceed is false', async () => {
-        const el = await fixture(html`
-            <mas-placeholder-references-modal
-                .open=${true}
-                .mode=${'publish'}
-                .placeholderKey=${'buy-now'}
-                .references=${references}
-                .allowProceed=${false}
-            ></mas-placeholder-references-modal>
-        `);
-        await el.updateComplete;
-
         const wrapper = el.shadowRoot.querySelector('sp-dialog-wrapper');
         expect(wrapper.getAttribute('cancel-label')).to.equal('Cancel');
         expect(wrapper.getAttribute('confirm-label')).to.equal(null);
@@ -80,7 +45,6 @@ describe('mas-placeholder-references-modal', () => {
                 .mode=${'remove'}
                 .placeholderKey=${'buy-now'}
                 .references=${[]}
-                .allowProceed=${false}
             ></mas-placeholder-references-modal>
         `);
         await el.updateComplete;
@@ -105,7 +69,6 @@ describe('mas-placeholder-references-modal', () => {
                 .mode=${'remove'}
                 .placeholderKey=${'buy-now'}
                 .references=${[]}
-                .allowProceed=${false}
             ></mas-placeholder-references-modal>
         `);
         await el.updateComplete;
@@ -124,7 +87,6 @@ describe('mas-placeholder-references-modal', () => {
                 .mode=${'remove'}
                 .placeholderKey=${'buy-now'}
                 .references=${references}
-                .allowProceed=${false}
             ></mas-placeholder-references-modal>
         `);
         await el.updateComplete;

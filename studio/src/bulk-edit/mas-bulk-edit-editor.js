@@ -38,14 +38,12 @@ import {
     loadBulkEditProjects,
     prepareBulkEditReplacement,
     startBulkEditReplacement,
-    readBulkEditReplacement,
+    readBulkEditOperation,
+    pollBulkEditOperation,
+    submitBulkEditOperationAction,
     publishBulkEditProject,
     createBulkEditPublishProject,
     readBulkEditPublication,
-    getBulkEditUndoTargets,
-    getBulkEditModifiedFragments,
-    saveBulkEditFragmentVersions,
-    restoreBulkEditFragment,
 } from './bulk-edit-repository.js';
 import { SAVE_SVG, DELETE_SVG } from '../bulk-publish/bulk-publish-icons.js';
 import '../bulk-publish/mas-bulk-publish-delete-dialog.js';
@@ -63,6 +61,9 @@ const EXECUTION_TITLES = {
     'publish-failed': 'Publication could not be verified',
     undoing: 'Reverting changes',
     'undo-failed': 'Revert incomplete',
+    expired: 'Undo snapshots expired',
+    'publication-started': 'Publication has started',
+    legacy: 'Legacy operation requires manual recovery',
 };
 const RESULT_COLUMNS = [
     { value: 'offer', label: 'Offer' },
@@ -116,7 +117,6 @@ class MasBulkEditEditor extends LitElement {
         expandedRows: { state: true },
         variationStates: { state: true },
         selectedFragments: { state: true },
-        fragmentVersions: { state: true },
         resultFilters: { state: true },
         fragmentPickerOpen: { state: true },
         pickerSelection: { state: true },
@@ -134,6 +134,9 @@ class MasBulkEditEditor extends LitElement {
         undoing: { state: true },
         undoConfirming: { state: true },
         publishConfirming: { state: true },
+        operation: { state: true },
+        operationError: { state: true },
+        checkingOperation: { state: true },
     };
 
     inEdit = new StoreController(this, Store.bulkEditProjects.inEdit);
@@ -182,7 +185,6 @@ class MasBulkEditEditor extends LitElement {
         this.expandedRows = new Set();
         this.variationStates = new Map();
         this.selectedFragments = new Map();
-        this.fragmentVersions = new Map();
         this.pickerSelection = new Map();
         this.fragmentPickerOpen = false;
         this.pickerQuery = '';
@@ -199,6 +201,9 @@ class MasBulkEditEditor extends LitElement {
         this.undoing = false;
         this.undoConfirming = false;
         this.publishConfirming = false;
+        this.operation = null;
+        this.operationError = '';
+        this.checkingOperation = false;
         this.modifiedFragments = [];
         this.resultFilters = { tagPaths: {}, tags: [], statuses: [], locales: null };
         this.#savedConfiguration = JSON.stringify(this.configurationFields);
@@ -249,8 +254,16 @@ class MasBulkEditEditor extends LitElement {
                 }
             }
             const items = JSON.parse(project.getFieldValue('items') || '{}');
-            this.fragmentVersions = new Map((items.fragmentVersions ?? []).map((version) => [version.id, version]));
             this.execution = items.execution ?? null;
+            const publicationOnly =
+                ['publishing', 'published', 'publish-failed'].includes(this.execution?.phase) &&
+                this.execution.bulkPublishProjectId;
+            if (this.execution && !this.execution.requestId && !this.execution.operationId && !publicationOnly) {
+                this.execution = {
+                    phase: 'legacy',
+                    error: 'This older execution has no backend Undo operation. Do not reapply or restore from browser snapshots; use the original workflow or manual recovery.',
+                };
+            }
             this.matchCase = items.matchCase ?? false;
             this.resultFilters = items.resultFilters ?? this.resultFilters;
             const selection = items.selection ?? [];
@@ -261,8 +274,11 @@ class MasBulkEditEditor extends LitElement {
                         selection
                             .slice(start, start + 8)
                             .map(
-                                async ({ id }) =>
-                                    (await getFromFragmentCache(id)) ?? (await this.repository.getFragmentById(id)),
+                                async ({ id, path }) =>
+                                    (await getFromFragmentCache(id)) ??
+                                    (this.execution
+                                        ? { id, path, title: id, fields: [] }
+                                        : await this.repository.getFragmentById(id)),
                             ),
                     )),
                 );
@@ -272,6 +288,7 @@ class MasBulkEditEditor extends LitElement {
             this.#savedConfiguration = JSON.stringify(this.configurationFields);
             this.loading = false;
             await this.updateComplete;
+            if (!signal.aborted && this.execution?.operationId) await this.checkOperation();
             if (!signal.aborted && !this.editLocked) await this.searchFragments();
         } catch (err) {
             if (signal.aborted) return;
@@ -333,7 +350,6 @@ class MasBulkEditEditor extends LitElement {
                 'matchCase',
                 'resultFilters',
                 'selectedFragments',
-                'fragmentVersions',
                 'execution',
             ].some((key) => changed.has(key))
         ) {
@@ -788,7 +804,7 @@ class MasBulkEditEditor extends LitElement {
     }
 
     openSaveDialog() {
-        if (this.editLocked || this.saving || (!this.hasChanges && !this.needsVersionSave)) return;
+        if (this.editLocked || this.saving || !this.hasChanges) return;
         if (!this.projectTitle) this.projectTitle = this.project?.get().getFieldValue('title') ?? '';
         this.saveDialogOpen = true;
     }
@@ -818,7 +834,6 @@ class MasBulkEditEditor extends LitElement {
             selectedFragments: new Map(this.selectedFragments),
         };
         const project = this.project;
-        let recordedVersions = false;
         this.saving = true;
         try {
             const title = this.projectTitle.trim();
@@ -828,13 +843,7 @@ class MasBulkEditEditor extends LitElement {
                 showToast(TITLE_TAKEN_MESSAGE, 'negative');
                 return;
             }
-            const fragmentVersions = await saveBulkEditFragmentVersions(
-                configuration.selectedFragments,
-                this.repository,
-                signal,
-            );
-            recordedVersions = true;
-            const configurationFields = buildBulkEditConfigurationFields({ ...configuration, fragmentVersions });
+            const configurationFields = buildBulkEditConfigurationFields(configuration);
             const savedConfiguration = JSON.stringify(configurationFields);
             if (!project) {
                 const raw = await this.repository.createFragment(
@@ -865,7 +874,6 @@ class MasBulkEditEditor extends LitElement {
                 this.refreshSavedProject(project, draft);
             }
             this.projectTitle = title;
-            this.fragmentVersions = fragmentVersions;
             this.#savedTitle = title;
             this.#savedConfiguration = savedConfiguration;
             this.hasChanges = JSON.stringify(this.configurationFields) !== savedConfiguration;
@@ -874,15 +882,8 @@ class MasBulkEditEditor extends LitElement {
         } catch (err) {
             if (signal.aborted) return;
             console.error('Failed to save bulk edit project:', err);
-            const isConflict = recordedVersions && err.message?.includes(': 409');
-            showToast(
-                isConflict
-                    ? TITLE_TAKEN_MESSAGE
-                    : recordedVersions
-                      ? 'Failed to save the project.'
-                      : `Failed to save the project: ${err.message}`,
-                'negative',
-            );
+            const isConflict = err.message?.includes(': 409');
+            showToast(isConflict ? TITLE_TAKEN_MESSAGE : `Failed to save the project: ${err.message}`, 'negative');
         } finally {
             this.saving = false;
         }
@@ -924,8 +925,7 @@ class MasBulkEditEditor extends LitElement {
 
     get disabledActions() {
         const disabled = new Set();
-        if (this.editLocked || this.saving || (!this.hasChanges && !this.needsVersionSave) || this.saveDialogOpen)
-            disabled.add(QUICK_ACTION.SAVE);
+        if (this.editLocked || this.saving || !this.hasChanges || this.saveDialogOpen) disabled.add(QUICK_ACTION.SAVE);
         if (this.editLocked || this.saving || this.isNewProject) disabled.add(QUICK_ACTION.DELETE);
         if (!this.canPublish) disabled.add(QUICK_ACTION.PUBLISH);
         if (!this.canUndo) disabled.add(QUICK_ACTION.REVERT);
@@ -941,7 +941,6 @@ class MasBulkEditEditor extends LitElement {
             !this.editLocked &&
             !this.isNewProject &&
             !this.hasChanges &&
-            this.hasSavedFragmentVersions &&
             !this.saving &&
             !this.searching &&
             !this.fragmentPickerOpen &&
@@ -956,38 +955,33 @@ class MasBulkEditEditor extends LitElement {
     get canPublish() {
         return (
             this.execution?.phase === 'applied' &&
+            this.operation?.status === 'APPLIED' &&
+            this.operation.phase === 'READY' &&
+            this.operation.publicationBlocked === false &&
+            this.operation.applied > 0 &&
+            !this.operationError &&
             !this.hasChanges &&
             !this.saving &&
             !this.applying &&
             !this.publishing &&
             !this.undoing &&
             !this.undoConfirming &&
-            !this.publishConfirming
+            !this.publishConfirming &&
+            !this.checkingOperation
         );
-    }
-
-    get hasSavedFragmentVersions() {
-        return (
-            this.selectedFragments.size > 0 &&
-            [...this.selectedFragments.values()].every(({ id, path }) => {
-                const version = this.fragmentVersions.get(id);
-                return !!(version?.versionId || version?.snapshot) && version.path === path;
-            })
-        );
-    }
-
-    get needsVersionSave() {
-        return !this.editLocked && this.selectedFragments.size > 0 && !this.hasSavedFragmentVersions;
     }
 
     get showUndo() {
-        return ['applied', 'undoing', 'undo-failed'].includes(this.execution?.phase);
+        return !!this.execution?.operationId && !['publishing', 'published', 'publish-failed'].includes(this.execution.phase);
     }
 
     get canUndo() {
         return (
             this.showUndo &&
-            this.selectedFragments.size > 0 &&
+            this.operation?.undoAvailable === true &&
+            this.operation.unknown === 0 &&
+            !this.operationError &&
+            !this.checkingOperation &&
             !this.saving &&
             !this.applying &&
             !this.publishing &&
@@ -995,6 +989,41 @@ class MasBulkEditEditor extends LitElement {
             !this.undoConfirming &&
             !this.publishConfirming
         );
+    }
+
+    get operationBusy() {
+        return (
+            this.applying ||
+            this.undoing ||
+            this.publishing ||
+            this.checkingOperation ||
+            this.undoConfirming ||
+            this.publishConfirming
+        );
+    }
+
+    get canResumeOperation() {
+        if (this.operationBusy || (!this.execution?.requestId && !this.execution?.operationId)) return false;
+        if (!this.execution.operationId) return true;
+        if (!this.operation || this.operationError) return false;
+        if (this.operation.workerLeaseUntil && Date.parse(this.operation.workerLeaseUntil) > Date.now()) return false;
+        return (
+            !['PUBLISHED', 'CLEANUP', 'EXPIRED'].includes(this.operation.phase) &&
+            !(
+                this.operation.status === 'RESTORED' &&
+                this.operation.restorationComplete &&
+                this.operation.phase === 'RESTORED'
+            ) &&
+            !(this.operation.status === 'APPLIED' && ['READY', 'RESTORED'].includes(this.operation.phase)) &&
+            (this.operation.undoUnavailableReason !== 'expired' || this.operation.retentionPinned)
+        );
+    }
+
+    get publishSelection() {
+        const applied = new Set(
+            this.operation.items.filter(({ applyStatus }) => applyStatus === 'APPLIED').map(({ id }) => id),
+        );
+        return new Map([...this.selectedFragments].filter(([id]) => applied.has(id)));
     }
 
     refreshSavedProject(project, draft) {
@@ -1053,61 +1082,138 @@ class MasBulkEditEditor extends LitElement {
         this.applying = true;
         const { signal } = this.#abortController;
         try {
-            await this.persistExecution({ phase: 'preparing' });
-            const prepared = await prepareBulkEditReplacement(this, signal);
-            await this.persistExecution({ phase: 'applying', ...prepared });
-            const replaceJobId = await startBulkEditReplacement(prepared.findJobId, signal);
-            await this.persistExecution({ ...this.execution, replaceJobId });
-            await this.finishReplacement(signal);
+            await this.persistExecution({ phase: 'preparing', requestId: crypto.randomUUID() });
+            await this.continueApply(signal);
         } catch (error) {
             if (signal.aborted) return;
-            this.execution = { ...this.execution, phase: 'failed', error: error.message };
+            this.operationError = error.message;
+            this.operation = null;
             this.repository.processError(error, 'Could not apply replacements. Publishing is blocked.');
         } finally {
             this.applying = false;
         }
     }
 
-    async finishReplacement(signal) {
-        const result = await readBulkEditReplacement(this.execution.replaceJobId, signal);
-        const expected = new Set(this.execution.fragmentIds);
-        const outcomes = new Map(result.items.map((item) => [item.id, item]));
-        const complete =
-            result.dryRun === false &&
-            expected.size > 0 &&
-            result.items.length === expected.size &&
-            outcomes.size === expected.size &&
-            [...expected].every((id) => {
-                const item = outcomes.get(id);
-                return item?.status === 'REPLACED' || (item?.status === 'SKIPPED' && item.reason === 'unchanged');
-            });
-        const execution = {
-            ...this.execution,
-            phase: complete ? 'applied' : 'failed',
-            report: result.report,
-            outcomes: result.items.map(({ id, status, reason, error }) => ({ id, status, reason, error })),
-            error: complete ? null : 'Some replacements failed, were skipped, or could not be verified. Publishing is blocked.',
-        };
-        await this.persistExecution(execution);
-        if (!complete) throw new Error(execution.error);
-        showToast('Replacements applied to authored content. Nothing has been published.', 'positive');
+    async continueApply(signal) {
+        if (!this.execution.findJobId) {
+            const prepared = await prepareBulkEditReplacement(this, signal);
+            await this.persistExecution({ ...this.execution, phase: 'applying', ...prepared });
+        }
+        const accepted = await startBulkEditReplacement(
+            this.execution.findJobId,
+            { projectId: this.project.id, requestId: this.execution.requestId },
+            signal,
+        );
+        signal.throwIfAborted();
+        await this.persistExecution({ ...this.execution, phase: 'applying', operationId: accepted.operationId });
+        await this.monitorOperation(signal);
     }
 
-    async checkReplacement() {
+    receiveOperation(progress) {
+        const expected = new Set(this.execution.fragmentIds);
+        const ids = new Set(progress.items.map(({ id }) => id));
         if (
-            !this.execution?.replaceJobId ||
-            !['applying', 'failed'].includes(this.execution.phase) ||
-            this.applying ||
-            this.publishing
-        )
+            !expected.size ||
+            ids.size !== expected.size ||
+            ids.size !== progress.items.length ||
+            [...ids].some((id) => !expected.has(id))
+        ) {
+            throw new Error('Backend results do not match the saved Apply scope. Editing and publishing remain locked.');
+        }
+        this.operation = progress;
+        this.operationError = '';
+    }
+
+    async currentOperation(signal) {
+        const progress = await readBulkEditOperation(this.execution.operationId, signal);
+        signal.throwIfAborted();
+        this.receiveOperation(progress);
+        return progress;
+    }
+
+    async monitorOperation(signal) {
+        const progress = await pollBulkEditOperation(this.execution.operationId, signal, (value) =>
+            this.receiveOperation(value),
+        );
+        const unchanged =
+            progress.status === 'APPLIED' &&
+            progress.phase === 'RESTORED' &&
+            progress.items.every(({ applyStatus }) => applyStatus === 'SKIPPED');
+        const restored =
+            progress.status === 'RESTORED' && progress.phase === 'RESTORED' && progress.restorationComplete === true;
+        if (restored || unchanged) {
+            await this.refreshRestoredSelection(signal);
+            await this.persistExecution(null);
+            this.operation = null;
+            showToast(
+                unchanged
+                    ? 'No changes were needed. The project is editable again.'
+                    : 'All backend-confirmed changes were restored. The project is editable again.',
+                'positive',
+            );
             return;
-        this.applying = true;
+        }
+        const publication = ['publishing', 'published', 'publish-failed'].includes(this.execution.phase);
+        const restoring = progress.phase === 'UNDO' || progress.status.startsWith('UNDO_') || progress.status === 'RESTORED';
+        const phase = publication
+            ? this.execution.phase
+            : progress.phase === 'PUBLISHED'
+              ? 'publication-started'
+              : progress.status === 'EXPIRED'
+                ? 'expired'
+                : progress.status === 'APPLIED' && progress.phase === 'READY'
+                  ? 'applied'
+                  : restoring
+                    ? progress.status === 'UNDO_PARTIAL'
+                        ? 'undo-failed'
+                        : 'undoing'
+                    : progress.status === 'APPLY_PARTIAL'
+                      ? 'failed'
+                      : 'applying';
+        const execution = {
+            ...this.execution,
+            phase,
+            error:
+                progress.error ||
+                (['failed', 'undo-failed'].includes(phase)
+                    ? 'Some targets failed, conflicted or have an uncertain outcome. Review the backend results before continuing.'
+                    : null),
+        };
+        if (JSON.stringify(execution) !== JSON.stringify(this.execution)) await this.persistExecution(execution);
+    }
+
+    async checkOperation() {
+        if (!this.execution?.operationId || this.operationBusy) return;
+        this.checkingOperation = true;
         try {
-            await this.finishReplacement(this.#abortController.signal);
+            await this.monitorOperation(this.#abortController.signal);
         } catch (error) {
-            if (!this.#abortController.signal.aborted) this.repository.processError(error, 'Could not verify replacements.');
+            if (this.#abortController.signal.aborted) return;
+            this.operation = null;
+            this.operationError = error.message;
+            this.repository.processError(error, 'Could not verify the operation. Editing and publishing remain locked.');
         } finally {
-            this.applying = false;
+            this.checkingOperation = false;
+        }
+    }
+
+    async resumeOperation() {
+        if (!this.canResumeOperation) return;
+        this.checkingOperation = true;
+        const { signal } = this.#abortController;
+        try {
+            if (!this.execution.operationId) await this.continueApply(signal);
+            else {
+                await submitBulkEditOperationAction(this.execution.operationId, 'resume', {}, signal);
+                await this.monitorOperation(signal);
+            }
+        } catch (error) {
+            if (signal.aborted) return;
+            this.operation = null;
+            this.operationError = error.message;
+            this.repository.processError(error, 'Could not resume the operation. Completed writes will not be repeated.');
+        } finally {
+            this.checkingOperation = false;
         }
     }
 
@@ -1116,11 +1222,16 @@ class MasBulkEditEditor extends LitElement {
         this.publishConfirming = true;
         const { signal } = this.#abortController;
         try {
-            this.modifiedFragments = await getBulkEditModifiedFragments(
-                this.selectedFragments,
-                this.repository,
-                this.execution.report?.finishedAt,
-                this.#abortController,
+            const progress = await this.currentOperation(signal);
+            if (progress.status !== 'APPLIED' || progress.phase !== 'READY' || progress.publicationBlocked !== false) {
+                throw new Error('Backend recovery must complete before publication.');
+            }
+            const selected = this.publishSelection;
+            if (!selected.size || progress.items.some((item) => selected.has(item.id) && item.unavailable)) {
+                throw new Error('Some modified fragments are unavailable. Verify their current status before publishing.');
+            }
+            this.modifiedFragments = progress.items.filter(
+                (item) => selected.has(item.id) && (item.changed || item.metadataUnavailable || item.unavailable),
             );
             signal.throwIfAborted();
             const fields = SEARCH_FIELDS.filter(({ value }) => value !== 'tags' && this.searchFields.includes(value));
@@ -1140,7 +1251,7 @@ class MasBulkEditEditor extends LitElement {
                             ${fields.length > 2 ? `+${fields.length - 2}` : nothing}
                         </dd>
                         <dt>Fragments</dt>
-                        <dd>${this.selectedFragments.size} selected</dd>
+                        <dd>${selected.size} modified fragments</dd>
                     </dl>
                     ${this.modifiedFragmentsWarning}
                 `,
@@ -1151,7 +1262,7 @@ class MasBulkEditEditor extends LitElement {
             if (!confirmed || signal.aborted) return;
             this.publishing = true;
             await this.persistExecution({ ...this.execution, phase: 'publishing' });
-            const project = await createBulkEditPublishProject(this.project, this.selectedFragments, this.repository, signal);
+            const project = await createBulkEditPublishProject(this.project, selected, this.repository, signal);
             await this.persistExecution({
                 ...this.execution,
                 bulkPublishProjectId: project.id,
@@ -1163,6 +1274,8 @@ class MasBulkEditEditor extends LitElement {
         } catch (error) {
             if (signal.aborted) return;
             if (this.publishing) this.execution = { ...this.execution, phase: 'publish-failed', error: error.message };
+            this.operation = null;
+            this.operationError = error.message;
             this.repository.processError(error, 'Could not publish the selected fragments. Review the project status.');
         } finally {
             this.publishing = false;
@@ -1180,6 +1293,7 @@ class MasBulkEditEditor extends LitElement {
             const raw = await this.repository.getFragmentById(this.execution.bulkPublishProjectId);
             await readBulkEditPublication(new FragmentStore(new Fragment(raw)), this.repository, this.#abortController.signal);
             await this.persistExecution({ ...this.execution, phase: 'published', error: null });
+            this.operationError = '';
         } catch (error) {
             if (!this.#abortController.signal.aborted) this.repository.processError(error, 'Could not verify publication.');
         } finally {
@@ -1190,35 +1304,52 @@ class MasBulkEditEditor extends LitElement {
     async confirmUndo() {
         if (!this.canUndo) return;
         this.undoConfirming = true;
+        const { signal } = this.#abortController;
         try {
-            this.modifiedFragments = await getBulkEditModifiedFragments(
-                this.selectedFragments,
-                this.repository,
-                this.execution.report?.finishedAt,
-                this.#abortController,
-            );
-            this.#abortController.signal.throwIfAborted();
+            const progress = await this.currentOperation(signal);
+            if (!progress.undoAvailable || progress.unknown)
+                throw new Error('Review or reconcile the backend operation before Undo.');
+            const inspection = await submitBulkEditOperationAction(this.execution.operationId, 'inspect', {}, signal);
+            signal.throwIfAborted();
+            if (
+                inspection.operationId !== this.execution.operationId ||
+                !inspection.inspectionId ||
+                !inspection.targets?.length ||
+                inspection.targets.some(
+                    (target) => target.unavailable || !target.etag || !this.execution.fragmentIds.includes(target.id),
+                )
+            ) {
+                throw new Error('Some Undo targets are unavailable or could not be verified. No restoration was submitted.');
+            }
+            this.modifiedFragments = inspection.targets.filter((target) => target.changed || target.metadataUnavailable);
+            const acknowledgeChanges = this.modifiedFragments.length > 0;
             const confirmed = await confirmation({
                 title: 'Revert changes?',
                 variant: 'warning',
                 content: html`
                     <p class="warning-summary">
-                        The project-saved content will be restored in ${this.selectedFragments.size}
-                        ${this.selectedFragments.size === 1 ? 'fragment' : 'fragments'}. Changes will be applied immediately.
+                        The exact pre-Apply title, description and captured field values will be restored in
+                        ${inspection.targets.length} ${inspection.targets.length === 1 ? 'fragment' : 'fragments'}. Restoration
+                        runs in the backend. Editing and publishing remain locked until completion.
                     </p>
                     ${this.modifiedFragmentsWarning}
                 `,
+                approvalLabel: acknowledgeChanges
+                    ? 'I acknowledge that subsequent edits or unverified captured values will be overwritten.'
+                    : undefined,
                 confirmLabel: 'Revert changes',
                 cancelLabel: 'Cancel',
             });
-            if (!confirmed || this.#abortController.signal.aborted) return;
+            if (!confirmed || signal.aborted) return;
             this.undoConfirming = false;
-            await this.undo();
+            await this.undo(inspection, acknowledgeChanges);
         } catch (error) {
-            if (!this.#abortController.signal.aborted) {
+            if (!signal.aborted) {
+                this.operation = null;
+                this.operationError = error.message;
                 this.repository.processError(
                     error,
-                    'Could not check for changes after Apply to preview. Undo was not started.',
+                    'Could not inspect current revisions. Undo was not started; check the operation before retrying.',
                 );
             }
         } finally {
@@ -1241,13 +1372,13 @@ class MasBulkEditEditor extends LitElement {
                           <div>
                               <strong>
                                   ${modifiedFragments.length}
-                                  ${modifiedFragments.length === 1 ? 'fragment was' : 'fragments were'} edited after this
-                                  change.
+                                  ${modifiedFragments.length === 1 ? 'fragment has' : 'fragments have'} later edits or
+                                  unavailable modification metadata.
                               </strong>
                               <p>
                                   ${this.publishConfirming
                                       ? 'Their newer edits will also be published.'
-                                      : 'Their newer edits will be overwritten by the project-saved content.'}
+                                      : 'Their captured values will be overwritten by the exact pre-Apply content.'}
                               </p>
                           </div>
                       </div>
@@ -1260,17 +1391,19 @@ class MasBulkEditEditor extends LitElement {
                                               ${fragment.title || fragment.id}
                                           </div>
                                           <div class="warning-fragment-metadata">
-                                              edited by
-                                              ${fragment.modified.fullName || fragment.modified.by || 'Unknown author'} on
-                                              <time
-                                                  datetime=${fragment.modified.at}
-                                                  title=${new Date(fragment.modified.at).toLocaleString()}
-                                              >
-                                                  ${new Date(fragment.modified.at).toLocaleDateString(undefined, {
-                                                      month: 'short',
-                                                      day: 'numeric',
-                                                  })}
-                                              </time>
+                                              edited by ${fragment.modifiedBy || 'Unknown author'}
+                                              ${fragment.modifiedAt && Number.isFinite(Date.parse(fragment.modifiedAt))
+                                                  ? html`on
+                                                        <time
+                                                            datetime=${fragment.modifiedAt}
+                                                            title=${new Date(fragment.modifiedAt).toLocaleString()}
+                                                        >
+                                                            ${new Date(fragment.modifiedAt).toLocaleDateString(undefined, {
+                                                                month: 'short',
+                                                                day: 'numeric',
+                                                            })}
+                                                        </time>`
+                                                  : '— modification date unavailable'}
                                           </div>
                                       </div>
                                       <sp-link
@@ -1293,60 +1426,33 @@ class MasBulkEditEditor extends LitElement {
               : html`<p>No fragments were modified after Apply to preview.</p>`}`;
     }
 
-    async undo() {
+    async undo(inspection, acknowledgeChanges) {
         if (!this.canUndo) return;
+        if (!inspection?.inspectionId) throw new Error('Inspect and confirm current revisions before submitting Undo.');
         this.undoing = true;
         const { signal } = this.#abortController;
-        let execution = this.execution;
         try {
-            const targets = getBulkEditUndoTargets(this.selectedFragments, this.fragmentVersions);
-            const progress = new Map((execution.undoTargets ?? []).map((target) => [target.id, target]));
-            for (const target of targets) {
-                const previous = progress.get(target.id);
-                if (
-                    previous?.path === target.path &&
-                    (target.versionId
-                        ? previous.versionId === target.versionId
-                        : JSON.stringify(previous.snapshot) === JSON.stringify(target.snapshot))
-                )
-                    target.restored = previous.restored;
-            }
-            signal.throwIfAborted();
-            execution = { ...execution, phase: 'undoing', undoTargets: targets, error: null };
-            await this.persistExecution(execution);
-            for (const target of targets) {
-                if (target.restored) continue;
-                signal.throwIfAborted();
-                await restoreBulkEditFragment(target, this.repository, signal);
-                signal.throwIfAborted();
-                const undoTargets = execution.undoTargets.map((item) =>
-                    item.id === target.id ? { ...item, restored: true } : item,
-                );
-                execution = { ...execution, undoTargets };
-                await this.persistExecution(execution);
-            }
-            const fragments = new Map();
-            for (const { id } of execution.undoTargets) {
-                signal.throwIfAborted();
-                await removeFromFragmentCache(id);
-                const fragment = await this.repository.getFragmentById(id);
-                signal.throwIfAborted();
-                fragments.set(id, fragment);
-            }
-            this.resetSearch();
-            this.#selectedPreviewRows = new Map();
-            for (const state of this.selectedVariationStates.values()) state.controller.abort();
-            this.selectedVariationStates = new Map();
-            this.selectedExpandedRows = new Set();
-            this.selectedFragments = fragments;
-            await this.persistExecution(null);
-            showToast(
-                'Selected fragments restored to the baselines saved with this project. The project is editable again.',
-                'positive',
+            await this.persistExecution({
+                ...this.execution,
+                phase: 'undoing',
+                inspectionId: inspection.inspectionId,
+                acknowledgeChanges,
+                error: null,
+            });
+            await submitBulkEditOperationAction(
+                this.execution.operationId,
+                'undo',
+                {
+                    inspectionId: inspection.inspectionId,
+                    acknowledgeChanges,
+                },
+                signal,
             );
+            await this.monitorOperation(signal);
         } catch (error) {
             if (signal.aborted) return;
-            this.execution = { ...execution, phase: 'undo-failed', error: error.message };
+            this.operation = null;
+            this.operationError = error.message;
             this.repository.processError(
                 error,
                 'Could not undo bulk editing. The project remains locked and publishing is blocked.',
@@ -1356,11 +1462,91 @@ class MasBulkEditEditor extends LitElement {
         }
     }
 
+    async refreshRestoredSelection(signal) {
+        const fragments = new Map();
+        const selected = [...this.selectedFragments.values()];
+        for (let start = 0; start < selected.length; start += 8) {
+            const refreshed = await Promise.all(
+                selected.slice(start, start + 8).map(async ({ id }) => {
+                    signal.throwIfAborted();
+                    await removeFromFragmentCache(id);
+                    return this.repository.getFragmentById(id);
+                }),
+            );
+            signal.throwIfAborted();
+            for (const fragment of refreshed) fragments.set(fragment.id, fragment);
+        }
+        this.resetSearch();
+        this.#selectedPreviewRows = new Map();
+        for (const state of this.selectedVariationStates.values()) state.controller.abort();
+        this.selectedVariationStates = new Map();
+        this.selectedExpandedRows = new Set();
+        this.selectedFragments = fragments;
+    }
+
+    async reconcileTarget(target) {
+        if (this.operationBusy || !this.execution?.operationId) return;
+        this.checkingOperation = true;
+        const { signal } = this.#abortController;
+        try {
+            const progress = await this.currentOperation(signal);
+            const current = progress.items.find(({ id }) => id === target.id);
+            const field = progress.phase === 'UNDO' || progress.status.startsWith('UNDO_') ? 'restoreStatus' : 'applyStatus';
+            if (
+                !current?.etag ||
+                current.unavailable ||
+                !['UNKNOWN', 'WRITING'].includes(current[field]) ||
+                (progress.workerLeaseUntil && Date.parse(progress.workerLeaseUntil) > Date.now())
+            ) {
+                throw new Error(
+                    'The target cannot be reconciled while unavailable, already resolved, or owned by an active worker.',
+                );
+            }
+            const confirmed = await confirmation({
+                title: 'Reconcile uncertain result?',
+                variant: 'warning',
+                content: html`<p>
+                        Review ${current.title || current.id} at revision ${current.etag} first. The backend will accept this
+                        observation only if it matches the intended result. Reconciliation does not modify fragment content. Use
+                        Resume afterward to finish recovery.
+                    </p>
+                    <sp-link href=${buildEditorHref(current)} target="_blank" rel="noopener noreferrer"
+                        >Open fragment</sp-link
+                    >`,
+                approvalLabel: 'I reviewed the current fragment and confirm the observed result.',
+                confirmLabel: 'Reconcile result',
+            });
+            if (!confirmed || signal.aborted) return;
+            await submitBulkEditOperationAction(
+                this.execution.operationId,
+                'reconcile',
+                {
+                    fragmentId: current.id,
+                    expectedEtag: current.etag,
+                    acknowledgeResult: true,
+                },
+                signal,
+            );
+            await this.currentOperation(signal);
+            showToast('Observed result reconciled. Resume the operation to finish recovery.', 'positive');
+        } catch (error) {
+            if (signal.aborted) return;
+            this.operation = null;
+            this.operationError = error.message;
+            this.repository.processError(error, 'Could not reconcile this result. No fragment content was changed.');
+        } finally {
+            this.checkingOperation = false;
+        }
+    }
+
     get executionNotice() {
         if (!this.execution) return nothing;
         const { phase } = this.execution;
-        const success = ['applied', 'published'].includes(phase);
-        const failed = this.execution.error || ['failed', 'publish-failed', 'undo-failed'].includes(phase);
+        const progress = this.operation;
+        const success =
+            phase === 'published' || (phase === 'applied' && progress?.status === 'APPLIED' && !this.operationError);
+        const failed =
+            this.operationError || this.execution.error || ['failed', 'publish-failed', 'undo-failed'].includes(phase);
         const variant = failed ? 'negative' : success ? 'positive' : 'info';
         return html`<section class="execution-notice ${variant}" aria-live="polite">
             <div class="execution-heading">
@@ -1372,28 +1558,29 @@ class MasBulkEditEditor extends LitElement {
                 <strong>${EXECUTION_TITLES[phase] ?? 'Project locked'}</strong>
             </div>
             <p class="execution-summary">
-                ${this.execution.error ||
+                ${this.operationError ||
+                this.execution.error ||
                 (phase === 'undoing'
-                    ? this.undoing
-                        ? 'Restoring project-saved content. Editing and publishing remain locked until every selected fragment is restored.'
-                        : 'Undo is incomplete. Use Undo to continue restoring the recorded versions. Editing and publishing remain locked.'
-                    : phase === 'applied'
-                      ? 'Replacements are saved in authored content, but not published. Publish is now available.'
-                      : phase === 'published'
-                        ? html`"${this.findText}" was replaced with "${this.replaceText}" in ${this.selectedFragments.size}
-                          selected ${this.selectedFragments.size === 1 ? 'fragment' : 'fragments'}.
-                          ${this.project?.get().modified?.at ? html`Last updated ${this.projectLastUpdated}.` : nothing}`
-                        : 'Editing is locked. This operation is running or its outcome is unverified. Publishing is blocked until replacement results are verified.')}
+                    ? 'Restoration is managed by the backend. Editing and publishing remain locked until every confirmed modification is restored.'
+                    : phase === 'expired'
+                      ? 'The retained Undo snapshots have expired. Undo is unavailable; no browser restoration will be attempted.'
+                      : phase === 'publication-started'
+                        ? 'Publication has started and disabled Undo. Verify its outcome through Bulk Publish.'
+                        : phase === 'applied'
+                          ? progress
+                              ? 'Replacements are saved in authored content, but not published. Review backend availability before publishing or undoing.'
+                              : 'Checking the backend operation. Editing and publishing remain locked until its current state is verified.'
+                          : phase === 'published'
+                            ? html`"${this.findText}" was replaced with "${this.replaceText}" in ${this.selectedFragments.size}
+                              selected ${this.selectedFragments.size === 1 ? 'fragment' : 'fragments'}.
+                              ${this.project?.get().modified?.at ? html`Last updated ${this.projectLastUpdated}.` : nothing}`
+                            : 'Editing is locked. This operation is running or its outcome is unverified. Publishing is blocked until replacement results are verified.')}
             </p>
-            ${this.execution.findJobId ||
-            this.execution.replaceJobId ||
-            this.execution.bulkPublishProjectId ||
-            this.execution.undoTargets ||
-            this.execution.outcomes
+            ${this.execution.findJobId || this.execution.operationId || this.execution.bulkPublishProjectId
                 ? html`<details class="execution-details">
                       <summary>Execution details</summary>
                       ${this.execution.findJobId ? html`<p>Find job: ${this.execution.findJobId}</p>` : nothing}
-                      ${this.execution.replaceJobId ? html`<p>Replacement job: ${this.execution.replaceJobId}</p>` : nothing}
+                      ${this.execution.operationId ? html`<p>Operation: ${this.execution.operationId}</p>` : nothing}
                       ${this.execution.bulkPublishProjectId
                           ? html`<p>
                                 <sp-link
@@ -1411,25 +1598,70 @@ class MasBulkEditEditor extends LitElement {
                                 to review or revert this publication.
                             </p>`
                           : nothing}
-                      ${this.execution.undoTargets
-                          ? html`<p>
-                                Restored ${this.execution.undoTargets.filter(({ restored }) => restored).length} of
-                                ${this.execution.undoTargets.length} fragments.
-                            </p>`
-                          : nothing}
-                      ${this.execution.outcomes
-                          ? html`<ul aria-label="Replacement results">
-                                ${this.execution.outcomes.map(
-                                    (item) => html`<li>${item.id}: ${item.status} ${item.reason || item.error || ''}</li>`,
-                                )}
-                            </ul>`
+                      ${progress
+                          ? html`
+                                <p>Backend status: ${progress.status}; phase: ${progress.phase}.</p>
+                                <p>
+                                    Applied ${progress.applied} of ${progress.total}; restored ${progress.restored}; skipped
+                                    ${progress.skipped}; failed ${progress.failed}; conflicts ${progress.conflicts}; uncertain
+                                    ${progress.unknown}.
+                                </p>
+                                ${progress.expiresAt
+                                    ? html`<p>
+                                          Undo expires: ${new Date(progress.expiresAt).toLocaleString()}.
+                                          ${progress.retentionPinned
+                                              ? 'Snapshots are retained until the unfinished Undo completes.'
+                                              : nothing}
+                                      </p>`
+                                    : nothing}
+                                ${progress.undoUnavailableReason
+                                    ? html`<p>Undo unavailable: ${progress.undoUnavailableReason}.</p>`
+                                    : nothing}
+                                ${progress.workerLeaseUntil
+                                    ? html`<p>Worker lease: ${new Date(progress.workerLeaseUntil).toLocaleString()}.</p>`
+                                    : nothing}
+                                <ul aria-label="Backend target results">
+                                    ${progress.items.map(
+                                        (item) =>
+                                            html`<li>
+                                                <sp-link href=${buildEditorHref(item)} target="_blank" rel="noopener noreferrer"
+                                                    >${item.title || item.id}</sp-link
+                                                >: ${item.applyStatus}${item.restoreStatus ? ` / ${item.restoreStatus}` : ''}
+                                                ${item.error || (item.unavailable ? 'Current content unavailable' : '')}
+                                                ${['UNKNOWN', 'WRITING'].includes(item.applyStatus) ||
+                                                ['UNKNOWN', 'WRITING'].includes(item.restoreStatus)
+                                                    ? html`<sp-button
+                                                          variant="secondary"
+                                                          size="s"
+                                                          ?disabled=${this.operationBusy ||
+                                                          !!(
+                                                              progress.workerLeaseUntil &&
+                                                              Date.parse(progress.workerLeaseUntil) > Date.now()
+                                                          )}
+                                                          @click=${() => this.reconcileTarget(item)}
+                                                          >Reconcile observed result</sp-button
+                                                      >`
+                                                    : nothing}
+                                            </li>`,
+                                    )}
+                                </ul>
+                            `
                           : nothing}
                   </details>`
                 : nothing}
-            ${this.execution.replaceJobId && ['applying', 'failed'].includes(this.execution.phase)
-                ? html`<sp-button variant="secondary" ?disabled=${this.applying} @click=${this.checkReplacement}
-                      >Check replacement status</sp-button
+            ${this.execution.operationId
+                ? html`<sp-button variant="secondary" ?disabled=${this.operationBusy} @click=${this.checkOperation}
+                      >Check operation status</sp-button
                   >`
+                : nothing}
+            ${this.canResumeOperation
+                ? html`<sp-button variant="secondary" @click=${this.resumeOperation}>
+                      ${this.execution.operationId
+                          ? 'Resume operation'
+                          : this.execution.findJobId
+                            ? 'Retry Apply request'
+                            : 'Retry preparation'}
+                  </sp-button>`
                 : nothing}
             ${['publishing', 'publish-failed'].includes(this.execution.phase)
                 ? html`<sp-button variant="secondary" ?disabled=${this.publishing} @click=${this.checkPublication}
@@ -1664,9 +1896,9 @@ class MasBulkEditEditor extends LitElement {
                         >
                     </div>
                     <sp-help-text class="replace-help">
-                        Typing only previews changes. Saving records existing history versions or snapshots unversioned content
-                        for Undo without creating new AEM versions. Save the project before applying. Apply to preview writes
-                        authored content but does not publish it, and locks this project.
+                        Typing only previews changes. Saving stores the project configuration, not Undo content. Save the
+                        project before applying. The backend captures exact pre-Apply snapshots for Undo. Apply to preview
+                        writes authored content but does not publish it, and locks this project.
                     </sp-help-text>
                 </section>
             </div>

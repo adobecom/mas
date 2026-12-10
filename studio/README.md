@@ -28,6 +28,42 @@ npm run studio
 
 This starts the proxy and `aem up`. Use `npm run studio:qa` or `npm run studio:stage` for the corresponding author environment.
 
+## Bulk Find and Replace Undo
+
+The editor requires the backend-managed Undo API implemented on `MWPW-217766`. Deploy its `bulk-edit-replace`,
+`bulk-edit-undo`, operation workers, retention cleanup and coordinated Bulk Publish actions before testing this UI.
+Select the deployed IO namespace with `?io.studio.env=<namespace-suffix>` before the URL hash; add `&aem.env=qa`
+when that deployment uses QA AEM.
+
+Save stores only project configuration and selection identities. Apply persists a stable request ID and the exact
+prepared Find scope before submission, then records the accepted backend operation ID. The backend captures immutable
+pre-Apply content and performs all replacement and restoration writes. Project configuration never stores Undo content
+or AEM history versions.
+
+Acceptance is not completion. The editor polls authenticated operation status and keeps editing and publication locked
+for incomplete, uncertain or unverifiable outcomes. Leaving the page stops browser monitoring, not backend work.
+Reopening a project checks its recorded operation. **Check operation status** is read-only; **Resume operation** explicitly
+continues interrupted backend work. An uncertain Apply acceptance can be retried with its saved request and Find IDs
+without preparing a different scope. Recovering a lost initial acceptance as a different author is not guaranteed;
+retain the operation ID whenever available.
+
+Undo first inspects current target revisions. Later edits or unavailable modification metadata require explicit
+acknowledgement before restoring the exact pre-Apply title, description and captured field values. Partial restoration
+does not unlock the project. Uncertain writes require a separately acknowledged, revision-bound **Reconcile observed result**
+action, followed by Resume; reconciliation itself does not change content. Any authorized author with current
+project/fragment access can inspect or recover a recorded operation.
+
+Snapshots normally expire 30 days after the completed Apply attempt; unfinished Undo retains its snapshots until
+recovery completes. Expired snapshots do not enable browser-side restoration. Legacy executions without backend
+operation IDs remain locked for their original workflow or manual recovery; existing linked Bulk Publish projects
+remain available for publication verification.
+
+Publishing requires fresh backend confirmation and includes only confirmed modified targets, with `publishReferences: false`.
+Publication disables backend Undo; use the linked Bulk Publish project to inspect or revert publication.
+
+The visually inspectable test page is [Find and replace UI preview](./test/bulk-edit/find-and-replace.test.html).
+It includes completed Apply, partial/uncertain Undo, expired snapshots and revision-acknowledgement examples.
+
 ## Publishing promotions
 
 Publishing a promotion keeps the **Publish promo variations** checkbox. When selected, Studio creates one existing Bulk Publish project per surface containing all attached unpublished promo variations, including modified variations. Known content validation errors are warnings, not reasons to omit a variation.

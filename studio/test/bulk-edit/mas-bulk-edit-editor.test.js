@@ -1,4 +1,5 @@
-import { fixture, html, expect, waitUntil } from '@open-wc/testing';
+import { fixture, fixtureCleanup, html, expect, waitUntil } from '@open-wc/testing';
+import { setupIgnoreWindowResizeObserverLoopErrors } from '@lit-labs/virtualizer/support/resize-observer-errors.js';
 import sinon from 'sinon';
 import Store from '../../src/store.js';
 import router from '../../src/router.js';
@@ -22,6 +23,7 @@ import {
 } from '../../src/bulk-edit/bulk-edit-repository.js';
 import { buildSearchRow } from '../../src/bulk-edit/bulk-edit-search.js';
 import '@adobecom/mas';
+import '../../src/swc.js';
 import '../../src/bulk-edit/mas-bulk-edit-editor.js';
 
 const rawProject = (title = 'Existing') => ({
@@ -71,6 +73,8 @@ const openNamingDialog = async (el) => {
 };
 
 describe('mas-bulk-edit-editor', () => {
+    setupIgnoreWindowResizeObserverLoopErrors(before, after);
+
     let navigate;
     let repositoryQuery;
     let previousTagCache;
@@ -106,43 +110,8 @@ describe('mas-bulk-edit-editor', () => {
         return el;
     };
 
-    const replacementRequests = (el, status = 'REPLACED', reason) => {
-        const response = (body) => new Response(JSON.stringify(body));
-        const ready = (name) => ({
-            status: 'DONE',
-            done: true,
-            exportReady: true,
-            exports: { json: `https://files.example.com/${name}.json` },
-        });
-        const fetch = sinon.stub(window, 'fetch');
-        fetch.onCall(0).resolves(response({ jobId: 'find-job' }));
-        fetch.onCall(1).resolves(response(ready('find')));
-        fetch.onCall(2).resolves(
-            response({
-                items: [
-                    {
-                        ...el.selectedFragments.get('chosen'),
-                        locale: 'en_US',
-                        etag: '"e1"',
-                        matches: [{ field: 'subtitle', value: 'school offer' }],
-                    },
-                ],
-            }),
-        );
-        fetch.onCall(3).resolves(response({ total: 1 }));
-        fetch.onCall(4).resolves(response({ jobId: 'replace-job' }));
-        fetch.onCall(5).resolves(response(ready('replace')));
-        fetch.onCall(6).resolves(
-            response({
-                dryRun: false,
-                items: [{ id: 'chosen', status, reason }],
-                report: { processed: 1, finishedAt: '2026-12-01T10:00:00Z' },
-            }),
-        );
-        return fetch;
-    };
-
     beforeEach(() => {
+        Store.confirmDialogOptions.set(null);
         previousTagCache = __tagCacheStores.data.get('/content/cq:tags/mas');
         __tagCacheStores.data.set('/content/cq:tags/mas', new Map());
         navigate = sinon.stub(router, 'navigateToPage').returns(() => {});
@@ -154,7 +123,12 @@ describe('mas-bulk-edit-editor', () => {
     });
 
     afterEach(() => {
+        for (const dialog of document.querySelectorAll('mas-confirm-dialog')) {
+            if (Store.confirmDialogOptions.get()) dialog.handleDialogAction(false);
+        }
+        fixtureCleanup();
         for (const el of connected.splice(0)) el.disconnectedCallback();
+        Store.confirmDialogOptions.set(null);
         Store.bulkEditProjects.projectId.set(null);
         Store.bulkEditProjects.inEdit.set(null);
         Store.bulkEditProjects.list.data.set([]);
@@ -164,8 +138,138 @@ describe('mas-bulk-edit-editor', () => {
         sinon.restore();
     });
 
-    describe('Apply to preview, Undo, and Publish', () => {
+    describe('backend Apply, Undo, recovery, and publication', () => {
         let meta;
+
+        const status = (overrides = {}) => ({
+            operationId: 'operation-1',
+            status: 'APPLIED',
+            phase: 'READY',
+            total: 1,
+            applied: 1,
+            restored: 0,
+            skipped: 0,
+            failed: 0,
+            conflicts: 0,
+            unknown: 0,
+            restorationComplete: false,
+            publicationBlocked: false,
+            undoAvailable: true,
+            expiresAt: '2099-12-01T10:00:00Z',
+            workerLeaseUntil: null,
+            items: [
+                {
+                    id: 'chosen',
+                    path: '/content/dam/mas/acom/en_US/chosen',
+                    title: 'School offer',
+                    etag: '"applied"',
+                    applyStatus: 'APPLIED',
+                    restoreStatus: 'PENDING',
+                    eligible: true,
+                    changed: false,
+                    metadataUnavailable: false,
+                },
+            ],
+            ...overrides,
+        });
+
+        const backend = (el) => {
+            const api = {
+                progress: status(),
+                replacementError: null,
+                actionError: null,
+                onAction: () => {},
+                inspection: {
+                    operationId: 'operation-1',
+                    inspectionId: 'inspection-1',
+                    targets: status().items,
+                },
+            };
+            const json = (body) => new Response(JSON.stringify(body));
+            api.fetch = sinon.stub(window, 'fetch').callsFake(async (url, init = {}) => {
+                const endpoint = new URL(url).pathname.split('/').pop();
+                if (endpoint === 'bulk-edit-find') {
+                    if (init.method === 'POST') {
+                        return json(new URL(url).search ? { total: 1 } : { jobId: 'find-job' });
+                    }
+                    return json({
+                        status: 'DONE',
+                        done: true,
+                        exportReady: true,
+                        exports: { json: 'https://files.example.com/find.json' },
+                    });
+                }
+                if (url === 'https://files.example.com/find.json') {
+                    return json({
+                        items: [
+                            {
+                                ...el.selectedFragments.get('chosen'),
+                                locale: 'en_US',
+                                etag: '"before"',
+                                matches: [{ field: 'subtitle', value: 'school offer' }],
+                            },
+                        ],
+                    });
+                }
+                if (endpoint === 'bulk-edit-replace') {
+                    if (api.replacementError) throw api.replacementError;
+                    return json({ operationId: 'operation-1', status: 'APPLY_QUEUED' });
+                }
+                if (endpoint === 'bulk-edit-undo') {
+                    if (init.method !== 'POST') return json(api.progress);
+                    const action = JSON.parse(init.body);
+                    if (api.actionError) return new Response(api.actionError, { status: 409 });
+                    api.onAction(action);
+                    return json(action.action === 'inspect' ? api.inspection : { accepted: true });
+                }
+                if (endpoint === 'bulk-save-snapshot') {
+                    return json({
+                        entries: [JSON.stringify({ path: status().items[0].path, versionId: 'v1', wasPublished: true })],
+                    });
+                }
+                if (endpoint === 'bulk-publish') return json({ accepted: true });
+                throw new Error(`Unexpected request: ${init.method ?? 'GET'} ${url}`);
+            });
+            api.actions = () =>
+                api.fetch
+                    .getCalls()
+                    .filter(({ args: [url, init] }) => url.endsWith('/bulk-edit-undo') && init.method === 'POST')
+                    .map(({ args: [, init] }) => JSON.parse(init.body));
+            return api;
+        };
+
+        const appliedEditor = async () => {
+            const el = await savedApplyEditor();
+            const api = backend(el);
+            await el.applyToPreview();
+            await el.updateComplete;
+            return { el, api };
+        };
+
+        const approve = (dialog) => {
+            dialog.approved = true;
+            dialog.handleDialogAction(true);
+        };
+
+        const reopen = async (el, repo = {}) => {
+            const raw = { ...el.project.get().initialValue, model: { id: BULK_EDIT_PROJECT_MODEL_ID } };
+            await removeFromFragmentCache('p1');
+            await removeFromFragmentCache('chosen');
+            Store.bulkEditProjects.projectId.set('p1');
+            const getFragmentById = sinon.stub().callsFake(async (id) => {
+                expect(id).to.equal('p1');
+                return raw;
+            });
+            const reopened = connectEditor({
+                getFragmentById,
+                saveFragment: sinon.stub().resolves(true),
+                searchBulkEditFragmentPages: sinon.stub(),
+                ...repo,
+            });
+            await reopened.connectedCallback();
+            await reopened.updateComplete;
+            return reopened;
+        };
 
         beforeEach(() => {
             meta = document.createElement('meta');
@@ -177,152 +281,361 @@ describe('mas-bulk-edit-editor', () => {
 
         afterEach(() => meta.remove());
 
-        const undoEditor = async (withSecondFragment = false) => {
+        it('saves configuration without reading history or persisting baseline content', async () => {
             const el = await savedApplyEditor();
-            if (withSecondFragment) {
-                el.updateSelection(
-                    new Map([
-                        ...el.selectedFragments,
-                        ['second', { id: 'second', path: '/content/dam/mas/acom/en_US/second', fields: [] }],
-                    ]),
-                );
-                await el.updateComplete;
-                await el.save();
-            }
-            replacementRequests(el);
-            await el.applyToPreview();
-            await el.updateComplete;
-            const getVersions = sinon.stub().resolves({ items: [{ id: 'later-unrelated-version' }] });
-            const restoreVersion = sinon.stub().resolves();
-            const getById = sinon.stub().callsFake(async (id) => ({
-                id,
-                title: `${id} offer`,
-                path: `/content/dam/mas/acom/en_US/${id}`,
-                modified: { at: '2026-12-01T10:00:00Z', by: 'apply-service' },
-            }));
-            el.repository.aem = { sites: { cf: { fragments: { getVersions, restoreVersion, getById } } } };
-            el.repository.getFragmentById = sinon.stub().callsFake(async (id) => ({
-                id,
-                path: `/content/dam/mas/acom/en_US/${id}`,
-                fields: [{ name: 'subtitle', values: ['Restored school offer'] }],
-            }));
-            return { el, getVersions, restoreVersion, getById };
-        };
+            const fragments = el.repository.aem.sites.cf.fragments;
+            expect(fragments.getVersions.called).to.be.false;
+            expect(fragments.getById.called).to.be.false;
+            expect(fragments.createVersion.called).to.be.false;
+            const items = JSON.parse(el.project.get().getFieldValue('items'));
+            expect(items.selection).to.deep.equal([{ id: 'chosen', path: status().items[0].path }]);
+            expect(items).not.to.have.property('fragmentVersions');
+            expect(JSON.stringify(items)).not.to.include('school offer');
+            expect(el.canApply).to.be.true;
+        });
 
-        it('offers Undo only after Apply and warns before making any restoration requests', async () => {
-            const { el, getVersions, restoreVersion } = await undoEditor();
-            const actions = el.shadowRoot.querySelector('mas-quick-actions');
-            expect(actions.actions).to.include(QUICK_ACTION.REVERT);
-            expect(actions.iconOverrides[QUICK_ACTION.REVERT].title).to.equal('Undo');
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
-            const pending = el.confirmUndo();
-            await waitUntil(() => Store.confirmDialogOptions.get());
-            await dialog.updateComplete;
-            expect(Store.confirmDialogOptions.get().title).to.equal('Revert changes?');
-            expect(Store.confirmDialogOptions.get().confirmLabel).to.equal('Revert changes');
-            expect(dialog.shadowRoot.textContent).to.include('The project-saved content will be restored in 1');
-            expect(dialog.shadowRoot.textContent).to.include('Changes will be applied immediately.');
-            expect(dialog.shadowRoot.textContent).to.include('No fragments were modified after Apply to preview.');
-            expect(dialog.shadowRoot.querySelector('.warning-panel')).to.be.null;
-            expect(el.canPublish).to.be.false;
-            expect(el.canUndo).to.be.false;
-            expect(getVersions.called).to.be.false;
-            dialog.handleDialogAction(false);
-            await pending;
-            expect(restoreVersion.called).to.be.false;
+        it('freezes intent before Find and reuses the saved request and Find IDs after an uncertain Apply', async () => {
+            const el = await savedApplyEditor();
+            const api = backend(el);
+            api.replacementError = new Error('Connection lost after acceptance');
+            await el.applyToPreview();
+            const intent = { ...el.execution };
+            expect(intent.requestId).to.match(/^[0-9a-f-]{36}$/);
+            expect(intent.findJobId).to.equal('find-job');
+            expect(intent.fragmentIds).to.deep.equal(['chosen']);
+            expect(el.operationError).to.include('Connection lost');
+            expect(el.editLocked).to.be.true;
+            const saves = el.repository.saveFragment.getCalls();
+            expect(JSON.parse(saves[0].args[0].get().getFieldValue('items')).execution).to.deep.equal({
+                phase: 'preparing',
+                requestId: intent.requestId,
+            });
+            expect(saves[0].calledBefore(api.fetch.firstCall)).to.be.true;
+            const replacements = () => api.fetch.getCalls().filter(({ args: [url] }) => url.endsWith('/bulk-edit-replace'));
+            expect(saves[1].calledBefore(replacements()[0])).to.be.true;
+            const findCount = api.fetch.getCalls().filter(({ args: [url] }) => url.includes('bulk-edit-find')).length;
+            api.replacementError = null;
+            await el.resumeOperation();
+            expect(replacements()).to.have.lengthOf(2);
+            expect(replacements()[0].args[1].body).to.equal(replacements()[1].args[1].body);
+            expect(api.fetch.getCalls().filter(({ args: [url] }) => url.includes('bulk-edit-find'))).to.have.lengthOf(
+                findCount,
+            );
             expect(el.execution.phase).to.equal('applied');
             expect(el.canPublish).to.be.true;
+            const saved = JSON.parse(el.project.get().getFieldValue('items'));
+            expect(saved.execution.operationId).to.equal('operation-1');
+            expect(saved.execution).not.to.have.property('items');
+            expect(saved).not.to.have.property('operation');
+            expect(el.repository.aem.sites.cf.fragments.getVersions.called).to.be.false;
         });
 
-        it('restores the project-saved versions even when newer history exists, refreshes the list, and unlocks the project', async () => {
-            const { el, getVersions, restoreVersion } = await undoEditor();
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
-            const pending = el.confirmUndo();
-            await waitUntil(() => Store.confirmDialogOptions.get());
-            dialog.handleDialogAction(true);
-            await pending;
-            await el.updateComplete;
-            expect(restoreVersion.calledOnceWithExactly('chosen', 'chosen-saved-version')).to.be.true;
-            expect(getVersions.called).to.be.false;
+        it('blocks backend writes when the initial execution lock cannot be saved', async () => {
+            const el = await savedApplyEditor();
+            el.repository.saveFragment.resolves(false);
+            const api = backend(el);
+            await el.applyToPreview();
+            expect(api.fetch.called).to.be.false;
+            expect(el.editLocked).to.be.true;
+            expect(el.canPublish).to.be.false;
+        });
+
+        it('does not confuse acceptance or completed counts with completed Undo', async () => {
+            const { el, api } = await appliedEditor();
+            api.progress = status({
+                status: 'UNDO_QUEUED',
+                phase: 'UNDO',
+                restored: 1,
+                publicationBlocked: true,
+                error: 'Worker dispatch failed',
+            });
+            await el.undo(api.inspection, false);
+            expect(api.actions()[0]).to.include({ action: 'undo', inspectionId: 'inspection-1', acknowledgeChanges: false });
+            expect(el.execution.phase).to.equal('undoing');
+            expect(el.editLocked).to.be.true;
+            expect(el.canPublish).to.be.false;
+            api.progress = status({ status: 'RESTORED', phase: 'RESTORED', restored: 1, restorationComplete: false });
+            await el.checkOperation();
+            expect(el.execution).not.to.be.null;
+            const getFragmentById = sinon.stub().resolves({
+                id: 'chosen',
+                path: status().items[0].path,
+                fields: [{ name: 'subtitle', values: ['Restored school offer'] }],
+            });
+            el.repository.getFragmentById = getFragmentById;
+            api.progress = status({
+                status: 'RESTORED',
+                phase: 'RESTORED',
+                restored: 1,
+                restorationComplete: true,
+                publicationBlocked: true,
+                undoAvailable: false,
+                items: [{ ...status().items[0], restoreStatus: 'RESTORED' }],
+            });
+            await el.checkOperation();
+            expect(getFragmentById.calledOnceWithExactly('chosen')).to.be.true;
             expect(el.selectedFragments.get('chosen').fields[0].values).to.deep.equal(['Restored school offer']);
             expect(el.execution).to.be.null;
-            expect(el.project.get().getFieldValue('status')).to.equal(BULK_EDIT_STATUS.DRAFT);
-            expect(JSON.parse(el.project.get().getFieldValue('items'))).to.not.have.property('execution');
             expect(el.editLocked).to.be.false;
-            expect(el.hasChanges).to.be.false;
-            expect(el.canPublish).to.be.false;
             expect(el.canApply).to.be.true;
-            expect(el.shadowRoot.querySelector('#find-text').disabled).to.be.false;
-            expect(el.shadowRoot.querySelector('mas-quick-actions').actions).to.not.include(QUICK_ACTION.REVERT);
+            expect(JSON.parse(el.project.get().getFieldValue('items'))).not.to.have.property('execution');
         });
 
-        it('lists fresh post-Apply edits with fragment identity, modified date, and author before Undo', async () => {
-            const { el, getById, restoreVersion } = await undoEditor(true);
-            getById.withArgs('second').resolves({
-                id: 'second',
-                title: 'Updated hidden variation',
-                path: '/content/dam/mas/acom/en_US/second',
-                modified: { at: '2026-12-01T10:05:00Z', fullName: 'Test Author', by: 'author-id' },
-            });
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
+        it('freshly inspects Undo and requires acknowledgment for unavailable modification metadata', async () => {
+            const { el, api } = await appliedEditor();
+            api.inspection.targets = [
+                {
+                    ...status().items[0],
+                    metadataUnavailable: true,
+                    changed: true,
+                    modifiedAt: '2026-12-01T10:05:00Z',
+                    modifiedBy: 'Test Author',
+                },
+            ];
+            const dialog = document.createElement('mas-confirm-dialog');
             const pending = el.confirmUndo();
             await waitUntil(() => Store.confirmDialogOptions.get());
-            await dialog.updateComplete;
-            const rows = dialog.shadowRoot.querySelectorAll('.warning-fragment');
-            expect(rows.length).to.equal(1);
-            expect(rows[0].textContent).to.include('Updated hidden variation');
-            expect(rows[0].querySelector('.warning-fragment-title').title).to.equal('/content/dam/mas/acom/en_US/second');
-            expect(rows[0].textContent).to.include('Test Author');
-            expect(rows[0].querySelector('time').dateTime).to.equal('2026-12-01T10:05:00Z');
-            expect(rows[0].querySelector('time').title).to.equal(new Date('2026-12-01T10:05:00Z').toLocaleString());
-            const link = rows[0].querySelector('sp-link');
-            const params = new URLSearchParams(link.getAttribute('href').slice(1));
-            expect(params.get('fragmentId')).to.equal('second');
-            expect(params.get('page')).to.equal(PAGE_NAMES.FRAGMENT_EDITOR);
-            expect(link.getAttribute('target')).to.equal('_blank');
-            expect(link.getAttribute('rel')).to.equal('noopener noreferrer');
-            expect(dialog.shadowRoot.textContent).to.include('fragment was edited after');
-            expect(dialog.shadowRoot.textContent).to.include('Their newer edits will be overwritten');
-            const buttons = dialog.shadowRoot.querySelectorAll('sp-button');
-            expect(buttons[0].textContent.trim()).to.equal('Cancel');
-            expect(buttons[1].textContent.trim()).to.equal('Revert changes');
-            expect(buttons[1].getAttribute('variant')).to.equal('primary');
-            expect(getById.callCount).to.equal(2);
-            expect(getById.secondCall.args[2]).to.deep.equal({ references: null });
-            expect(restoreVersion.called).to.be.false;
-            dialog.handleDialogAction(false);
+            expect(api.actions().map(({ action }) => action)).to.deep.equal(['inspect']);
+            expect(api.fetch.getCalls().at(-2).args[0]).to.equal(`${meta.content}/bulk-edit-undo?operationId=operation-1`);
+            expect(api.fetch.getCalls().at(-2).args[1].method).to.equal(undefined);
+            expect(el.modifiedFragments[0]).to.include({ modifiedBy: 'Test Author', metadataUnavailable: true });
+            expect(Store.confirmDialogOptions.get().approvalLabel).to.include('subsequent edits');
+            expect(dialog.approved).to.be.false;
+            dialog.handleDialogAction(true);
+            expect(api.actions()).to.have.lengthOf(1);
+            api.progress = status({
+                status: 'UNDO_PARTIAL',
+                phase: 'UNDO',
+                failed: 1,
+                publicationBlocked: true,
+                items: [{ ...status().items[0], restoreStatus: 'FAILED' }],
+            });
+            await approve(dialog);
             await pending;
-            expect(restoreVersion.called).to.be.false;
-            expect(el.execution.phase).to.equal('applied');
+            expect(api.actions()[1]).to.include({ action: 'undo', inspectionId: 'inspection-1', acknowledgeChanges: true });
+            expect(el.execution.inspectionId).to.equal('inspection-1');
+            expect(el.execution.acknowledgeChanges).to.be.true;
+            expect(el.execution.phase).to.equal('undo-failed');
+            expect(el.editLocked).to.be.true;
+            expect(el.canPublish).to.be.false;
+            expect(el.repository.aem.sites.cf.fragments.getById.called).to.be.false;
         });
 
-        it('does not open confirmation or restore if a fresh modification check fails', async () => {
-            const { el, getById, restoreVersion } = await undoEditor();
-            const error = new Error('Fragment unavailable');
-            getById.rejects(error);
+        it('locks stale inspection failures without a browser restoration fallback', async () => {
+            const { el, api } = await appliedEditor();
+            api.actionError = 'Inspection expired; inspect current revisions again';
+            await el.undo(api.inspection, false);
+            expect(el.operationError).to.include('Inspection expired');
+            expect(el.editLocked).to.be.true;
+            expect(el.canUndo).to.be.false;
+            expect(el.canPublish).to.be.false;
+            expect(el.repository.aem.sites.cf.fragments.getById.called).to.be.false;
+        });
+
+        it('does not submit Undo when fresh inspection identifies an unavailable target', async () => {
+            const { el, api } = await appliedEditor();
+            api.inspection.targets = [{ ...status().items[0], unavailable: true }];
             await el.confirmUndo();
             expect(Store.confirmDialogOptions.get()).to.be.null;
-            expect(restoreVersion.called).to.be.false;
-            expect(el.repository.processError.calledWith(error)).to.be.true;
-            expect(el.execution.phase).to.equal('applied');
-            expect(el.undoConfirming).to.be.false;
+            expect(api.actions().map(({ action }) => action)).to.deep.equal(['inspect']);
+            expect(el.operationError).to.include('unavailable');
+            expect(el.editLocked).to.be.true;
         });
 
-        it('cancels Undo when the warning modal is dismissed', async () => {
-            const { el, restoreVersion } = await undoEditor();
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
-            const pending = el.confirmUndo();
+        it('reopens partial Undo from backend identities without AEM reads or automatic resume', async () => {
+            const { el, api } = await appliedEditor();
+            api.progress = status({
+                status: 'UNDO_PARTIAL',
+                phase: 'UNDO',
+                unknown: 1,
+                publicationBlocked: true,
+                items: [{ ...status().items[0], restoreStatus: 'UNKNOWN' }],
+            });
+            const reopened = await reopen(el);
+            expect(reopened.execution.phase).to.equal('undo-failed');
+            expect(reopened.selectedFragments.get('chosen').path).to.equal(status().items[0].path);
+            expect(reopened.repository.getFragmentById.calledOnceWithExactly('p1')).to.be.true;
+            expect(reopened.repository.searchBulkEditFragmentPages.called).to.be.false;
+            expect(reopened.canUndo).to.be.false;
+            expect(reopened.canPublish).to.be.false;
+            expect(reopened.editLocked).to.be.true;
+            expect(api.actions()).to.deep.equal([]);
+        });
+
+        it('reconciles an explicit fresh ETag observation then requires independent Resume', async () => {
+            const { el, api } = await appliedEditor();
+            api.progress = status({
+                status: 'UNDO_PARTIAL',
+                phase: 'UNDO',
+                unknown: 1,
+                publicationBlocked: true,
+                items: [{ ...status().items[0], etag: '"current"', restoreStatus: 'UNKNOWN' }],
+            });
+            await el.checkOperation();
+            const dialog = document.createElement('mas-confirm-dialog');
+            const pending = el.reconcileTarget({ ...api.progress.items[0], etag: '"stale"' });
             await waitUntil(() => Store.confirmDialogOptions.get());
-            await dialog.updateComplete;
-            dialog.shadowRoot.querySelector('sp-overlay').dispatchEvent(new Event('sp-closed'));
+            expect(Store.confirmDialogOptions.get().approvalLabel).to.include('reviewed the current fragment');
+            dialog.handleDialogAction(true);
+            expect(api.actions()).to.deep.equal([]);
+            api.onAction = ({ action }) => {
+                if (action === 'reconcile') {
+                    api.progress = {
+                        ...api.progress,
+                        unknown: 0,
+                        items: [{ ...api.progress.items[0], restoreStatus: 'RESTORED' }],
+                    };
+                }
+            };
+            await approve(dialog);
             await pending;
-            expect(Store.confirmDialogOptions.get()).to.be.null;
-            expect(restoreVersion.called).to.be.false;
-            expect(el.undoConfirming).to.be.false;
-            expect(el.execution.phase).to.equal('applied');
+            expect(api.actions()).to.deep.equal([
+                {
+                    operationId: 'operation-1',
+                    action: 'reconcile',
+                    fragmentId: 'chosen',
+                    expectedEtag: '"current"',
+                    acknowledgeResult: true,
+                },
+            ]);
+            expect(el.execution.phase).to.equal('undo-failed');
+            expect(el.editLocked).to.be.true;
+            expect(el.canResumeOperation).to.be.true;
+            await el.resumeOperation();
+            expect(api.actions().map(({ action }) => action)).to.deep.equal(['reconcile', 'resume']);
+            expect(el.editLocked).to.be.true;
         });
 
-        it('preserves the existing layout and actions for other confirmations', async () => {
+        it('refuses reconciliation while a fresh backend worker lease is active', async () => {
+            const { el, api } = await appliedEditor();
+            api.progress = status({
+                status: 'UNDO_RUNNING',
+                phase: 'UNDO',
+                unknown: 1,
+                publicationBlocked: true,
+                workerLeaseUntil: '2099-12-01T10:00:00Z',
+                items: [{ ...status().items[0], restoreStatus: 'UNKNOWN' }],
+            });
+            await el.reconcileTarget(api.progress.items[0]);
+            expect(api.actions()).to.deep.equal([]);
+            expect(Store.confirmDialogOptions.get()).to.be.null;
+            expect(el.operationError).to.include('active worker');
+        });
+
+        it('keeps reopened status failures locked and rejects backend scope mismatches', async () => {
+            const { el, api } = await appliedEditor();
+            api.progress = status({ items: [{ ...status().items[0], id: 'outside-saved-scope' }] });
+            const reopened = await reopen(el);
+            expect(reopened.operationError).to.include('saved Apply scope');
+            expect(reopened.editLocked).to.be.true;
+            expect(reopened.canPublish).to.be.false;
+            expect(reopened.canUndo).to.be.false;
+            expect(reopened.operation).to.be.null;
+        });
+
+        it('marks browser-era executions as manual recovery rather than reapplying or restoring', async () => {
+            const el = await savedApplyEditor();
+            await el.persistExecution({ phase: 'applied', replaceJobId: 'old-replace' });
+            const api = backend(el);
+            const reopened = await reopen(el);
+            expect(reopened.execution.phase).to.equal('legacy');
+            expect(reopened.execution.error).to.include('manual recovery');
+            expect(reopened.canUndo).to.be.false;
+            expect(reopened.canResumeOperation).to.be.false;
+            expect(reopened.editLocked).to.be.true;
+            expect(api.fetch.called).to.be.false;
+        });
+
+        it('freshly guards publication and only publishes applied paths with reference expansion off after QA approval', async () => {
+            const { el, api } = await appliedEditor();
+            el.repository.getBulkPublishParentPath = sinon.stub().returns('/content/dam/mas/acom/bulk-publish-projects');
+            el.repository.createFragment = sinon.stub().callsFake(async (payload) => ({
+                id: 'publish-project',
+                path: `${payload.parentPath}/${payload.name}`,
+                fields: payload.fields,
+            }));
+            el.repository.refreshFragment = sinon.stub().callsFake(async (project) => {
+                project.refreshFrom({
+                    ...project.get().initialValue,
+                    fields: project
+                        .get()
+                        .fields.map((field) => (field.name === 'status' ? { ...field, values: ['Published'] } : field)),
+                });
+            });
+            const skipped = { id: 'skipped', path: '/content/dam/mas/acom/en_US/skipped', fields: [] };
+            el.selectedFragments = new Map([...el.selectedFragments, [skipped.id, skipped]]);
+            await el.persistExecution({ ...el.execution, fragmentIds: ['chosen', 'skipped'] });
+            api.progress = status({
+                total: 2,
+                skipped: 1,
+                items: [...status().items, { ...status().items[0], ...skipped, applyStatus: 'SKIPPED' }],
+            });
+            await el.checkOperation();
+            const dialog = document.createElement('mas-confirm-dialog');
+            for (let attempt = 0; attempt < 2; attempt++) {
+                expect(el.canPublish).to.be.true;
+                const pending = el.publish();
+                await waitUntil(() => Store.confirmDialogOptions.get());
+                dialog.willUpdate();
+                expect(dialog.approved).to.be.false;
+                expect(Store.confirmDialogOptions.get().approvalLabel).to.equal('Project has been approved by QA');
+                dialog.handleDialogAction(true);
+                expect(el.repository.createFragment.called).to.be.false;
+                if (!attempt) dialog.handleDialogAction(false);
+                else await approve(dialog);
+                await pending;
+            }
+            const payload = el.repository.createFragment.firstCall.args[0];
+            expect(payload.modelId).to.equal(BULK_PUBLISH_PROJECT_MODEL_ID);
+            expect(payload.fields.find(({ name }) => name === 'fragments').values).to.deep.equal([status().items[0].path]);
+            const publish = api.fetch.getCalls().find(({ args: [url] }) => url.endsWith('/bulk-publish'));
+            expect(JSON.parse(publish.args[1].body)).to.include({
+                projectId: 'publish-project',
+                includeCards: false,
+                includeVariations: false,
+                publishReferences: false,
+            });
+            expect(el.execution.phase).to.equal('published');
+            expect(el.execution.bulkPublishProjectId).to.equal('publish-project');
+            expect(el.canUndo).to.be.false;
+        });
+
+        it('does not open Publish if a fresh backend read blocks publication', async () => {
+            const { el, api } = await appliedEditor();
+            expect(el.canPublish).to.be.true;
+            api.progress = status({ publicationBlocked: true });
+            await el.publish();
+            expect(Store.confirmDialogOptions.get()).to.be.null;
+            expect(el.canPublish).to.be.false;
+            expect(el.operationError).to.include('recovery');
+            expect(api.fetch.getCalls().some(({ args: [url] }) => /bulk-publish|bulk-save-snapshot/.test(url))).to.be.false;
+        });
+
+        it('checks a linked legacy publication on reopen without dispatching it again', async () => {
+            const el = await savedApplyEditor();
+            await el.persistExecution({ phase: 'publish-failed', bulkPublishProjectId: 'linked-publish' });
+            const getFragmentById = sinon.stub().resolves({
+                id: 'linked-publish',
+                fields: [{ name: 'status', values: ['Publishing'] }],
+            });
+            const refreshFragment = sinon.stub().callsFake(async (project) =>
+                project.refreshFrom({
+                    id: 'linked-publish',
+                    fields: [{ name: 'status', values: ['Published'] }],
+                }),
+            );
+            const api = backend(el);
+            const reopened = await reopen(el, { refreshFragment });
+            reopened.repository.getFragmentById = getFragmentById;
+            reopened.operationError = 'Previous status read failed';
+            await reopened.checkPublication();
+            expect(reopened.execution.phase).to.equal('published');
+            expect(reopened.operationError).to.equal('');
+            expect(getFragmentById.calledOnceWithExactly('linked-publish')).to.be.true;
+            expect(api.fetch.called).to.be.false;
+        });
+
+        it('preserves the layout and actions of unrelated confirmations', async () => {
             const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
             const pending = confirmation({ title: 'Existing confirmation', content: 'Keep the default dialog.' });
             await dialog.updateComplete;
@@ -333,479 +646,6 @@ describe('mas-bulk-edit-editor', () => {
             expect(dialog.shadowRoot.querySelector('sp-overlay')).to.be.null;
             wrapper.dispatchEvent(new Event('cancel'));
             expect(await pending).to.be.false;
-        });
-
-        it('restores nothing when any selected fragment lacks a project-saved version', async () => {
-            const { el, restoreVersion } = await undoEditor(true);
-            el.fragmentVersions = new Map([['chosen', el.fragmentVersions.get('chosen')]]);
-            await el.undo();
-            expect(restoreVersion.called).to.be.false;
-            expect(el.editLocked).to.be.true;
-            expect(el.canPublish).to.be.false;
-            expect(el.execution.error).to.include('second has no version saved with this project');
-            expect(el.repository.processError.calledOnce).to.be.true;
-        });
-
-        it('resumes a partial Undo after reopening with the same targets, without reverting successful fragments again', async () => {
-            const { el, getVersions, restoreVersion } = await undoEditor(true);
-            restoreVersion.withArgs('second').onFirstCall().rejects(new Error('Restore unavailable'));
-            await el.undo();
-            expect(el.execution.phase).to.equal('undo-failed');
-            expect(el.canPublish).to.be.false;
-            const raw = { ...el.project.get().initialValue, model: { id: BULK_EDIT_PROJECT_MODEL_ID } };
-            expect(JSON.parse(raw.fields.find(({ name }) => name === 'items').values[0]).execution.undoTargets).to.deep.equal([
-                { id: 'chosen', path: '/content/dam/mas/acom/en_US/chosen', versionId: 'chosen-saved-version', restored: true },
-                {
-                    id: 'second',
-                    path: '/content/dam/mas/acom/en_US/second',
-                    versionId: 'second-saved-version',
-                    restored: false,
-                },
-            ]);
-            await removeFromFragmentCache('p1');
-            Store.bulkEditProjects.projectId.set('p1');
-            const reopened = connectEditor({
-                ...el.repository,
-                getFragmentById: sinon.stub().callsFake(async (id) => (id === 'p1' ? raw : el.repository.getFragmentById(id))),
-            });
-            await reopened.connectedCallback();
-            expect(reopened.editLocked).to.be.true;
-            expect(reopened.canPublish).to.be.false;
-            await reopened.undo();
-            expect(reopened.editLocked).to.be.false;
-            expect(getVersions.called).to.be.false;
-            expect(restoreVersion.withArgs('chosen').calledOnce).to.be.true;
-            expect(restoreVersion.withArgs('second').calledTwice).to.be.true;
-        });
-
-        it('does not restore content if the Undo targets cannot be saved', async () => {
-            const { el, restoreVersion } = await undoEditor();
-            el.repository.saveFragment.resolves(false);
-            await el.undo();
-            expect(restoreVersion.called).to.be.false;
-            expect(el.editLocked).to.be.true;
-            expect(el.canPublish).to.be.false;
-            expect(el.repository.processError.calledOnce).to.be.true;
-        });
-
-        it('records the latest existing version on every Save without creating history entries', async () => {
-            const el = await savedApplyEditor();
-            const versions = el.repository.aem.sites.cf.fragments.getVersions;
-            expect(el.fragmentVersions.get('chosen').versionId).to.equal('chosen-saved-version');
-            versions.onSecondCall().resolves({ items: [{ id: 'chosen-resaved-version' }] });
-            el.replaceText = 'college';
-            await el.updateComplete;
-            await el.save();
-            const stored = JSON.parse(el.project.get().getFieldValue('items'));
-            expect(stored.fragmentVersions).to.deep.equal([
-                { id: 'chosen', path: '/content/dam/mas/acom/en_US/chosen', versionId: 'chosen-resaved-version' },
-            ]);
-            expect(versions.secondCall.calledBefore(el.repository.saveFragment.firstCall)).to.be.true;
-            expect(el.repository.aem.sites.cf.fragments.createVersion.called).to.be.false;
-            expect(el.hasChanges).to.be.false;
-            expect(el.canApply).to.be.true;
-        });
-
-        it('retains the saved project and old baseline when history lookup fails', async () => {
-            const el = await savedApplyEditor();
-            const original = JSON.stringify(el.project.get().initialValue);
-            el.repository.aem.sites.cf.fragments.getVersions.rejects(new Error('Version service unavailable'));
-            el.replaceText = 'college';
-            await el.updateComplete;
-            await el.save();
-            expect(el.repository.saveFragment.called).to.be.false;
-            expect(JSON.stringify(el.project.get().initialValue)).to.equal(original);
-            expect(el.fragmentVersions.get('chosen').versionId).to.equal('chosen-saved-version');
-            expect(el.hasChanges).to.be.true;
-            expect(el.canApply).to.be.false;
-        });
-
-        it('saves an unversioned content snapshot without creating an AEM version and enables Apply', async () => {
-            const el = await savedApplyEditor();
-            el.repository.aem.sites.cf.fragments.getVersions.resolves({ items: [] });
-            const fragment = {
-                id: 'chosen',
-                path: '/content/dam/mas/acom/en_US/chosen',
-                title: 'Unversioned fragment',
-                fields: [{ name: 'description', values: ['School offer'] }],
-            };
-            el.repository.aem.sites.cf.fragments.getById = sinon.stub().resolves(fragment);
-            el.replaceText = 'college';
-            await el.updateComplete;
-            await el.save();
-            expect(el.repository.saveFragment.calledOnce).to.be.true;
-            expect(el.repository.aem.sites.cf.fragments.createVersion.called).to.be.false;
-            expect(el.fragmentVersions.get('chosen').snapshot.fields).to.deep.equal(fragment.fields);
-            expect(el.hasChanges).to.be.false;
-            expect(el.canApply).to.be.true;
-        });
-
-        it('restores an unversioned snapshot without calling version restoration and unlocks the project', async () => {
-            const { el, getById, restoreVersion } = await undoEditor();
-            const snapshot = { title: 'Saved content', fields: [{ name: 'description', values: ['School offer'] }] };
-            const path = '/content/dam/mas/acom/en_US/chosen';
-            el.fragmentVersions = new Map([['chosen', { id: 'chosen', path, snapshot }]]);
-            getById.resolves({ id: 'chosen', path, etag: '"fresh"', fields: [] });
-            const save = sinon.stub().resolves();
-            el.repository.aem.sites.cf.fragments.save = save;
-            await el.undo();
-            expect(save.firstCall.args).to.deep.equal([
-                { id: 'chosen', path, etag: '"fresh"', ...snapshot },
-                { refetchEtag: false },
-            ]);
-            expect(restoreVersion.called).to.be.false;
-            expect(el.editLocked).to.be.false;
-        });
-
-        it('does not replace the active baseline when project saving fails after history lookup', async () => {
-            const el = await savedApplyEditor();
-            el.repository.aem.sites.cf.fragments.getVersions.resolves({ items: [{ id: 'uncommitted-version' }] });
-            el.repository.saveFragment.resolves(false);
-            el.replaceText = 'college';
-            await el.updateComplete;
-            await el.save();
-            expect(el.fragmentVersions.get('chosen').versionId).to.equal('chosen-saved-version');
-            expect(JSON.parse(el.project.get().getFieldValue('items')).fragmentVersions[0].versionId).to.equal(
-                'chosen-saved-version',
-            );
-            expect(el.hasChanges).to.be.true;
-        });
-
-        it('offers Save for an unchanged older project and blocks Apply until existing versions are recorded', async () => {
-            const el = await savedApplyEditor();
-            const raw = { ...el.project.get().initialValue, model: { id: BULK_EDIT_PROJECT_MODEL_ID } };
-            const items = JSON.parse(raw.fields.find(({ name }) => name === 'items').values[0]);
-            delete items.fragmentVersions;
-            raw.fields = raw.fields.map((field) =>
-                field.name === 'items' ? { ...field, values: [JSON.stringify(items)] } : field,
-            );
-            await removeFromFragmentCache('p1');
-            Store.bulkEditProjects.projectId.set('p1');
-            const reopened = connectEditor({
-                getFragmentById: sinon.stub().callsFake(async (id) => (id === 'p1' ? raw : el.selectedFragments.get(id))),
-                saveFragment: sinon.stub().resolves(true),
-                searchBulkEditFragmentPages: async function* () {
-                    yield [];
-                },
-            });
-            await reopened.connectedCallback();
-            await reopened.updateComplete;
-            expect(reopened.hasChanges).to.be.false;
-            expect(reopened.canApply).to.be.false;
-            expect(reopened.disabledActions.has(QUICK_ACTION.SAVE)).to.be.false;
-            reopened.openSaveDialog();
-            expect(reopened.saveDialogOpen).to.be.true;
-            await reopened.save();
-            await reopened.updateComplete;
-            expect(reopened.canApply).to.be.true;
-            expect(reopened.hasChanges).to.be.false;
-        });
-
-        it('keeps selection changes made during history lookup unsaved rather than attaching the wrong baseline', async () => {
-            const el = await savedApplyEditor();
-            const versions = el.repository.aem.sites.cf.fragments.getVersions;
-            versions.resetHistory();
-            let finishCapture;
-            versions.callsFake(
-                () =>
-                    new Promise((resolve) => {
-                        finishCapture = resolve;
-                    }),
-            );
-            el.replaceText = 'college';
-            await el.updateComplete;
-            const saving = el.save();
-            await waitUntil(() => versions.called);
-            el.updateSelection(
-                new Map([
-                    ...el.selectedFragments,
-                    ['later', { id: 'later', path: '/content/dam/mas/acom/en_US/later', fields: [] }],
-                ]),
-            );
-            await el.updateComplete;
-            finishCapture({ items: [{ id: 'chosen-existing-version' }] });
-            await saving;
-            await el.updateComplete;
-            const stored = JSON.parse(el.project.get().getFieldValue('items'));
-            expect(stored.selection.map(({ id }) => id)).to.deep.equal(['chosen']);
-            expect(stored.fragmentVersions.map(({ versionId }) => versionId)).to.deep.equal(['chosen-existing-version']);
-            expect(el.selectedFragments.has('later')).to.be.true;
-            expect(el.hasChanges).to.be.true;
-            expect(el.canApply).to.be.false;
-        });
-
-        it('requires a clean saved project and keeps typing a local-only preview', async () => {
-            const el = await savedApplyEditor();
-            const fetch = sinon.stub(window, 'fetch');
-            expect(el.canApply).to.be.true;
-            el.replaceText = 'college';
-            await el.updateComplete;
-            expect(el.canApply).to.be.false;
-            expect(el.disabledActions.has(QUICK_ACTION.SAVE)).to.be.false;
-            expect(el.canPublish).to.be.false;
-            expect(fetch.called).to.be.false;
-            await el.applyToPreview();
-            expect(fetch.called).to.be.false;
-            await el.save();
-            await el.updateComplete;
-            expect(el.canApply).to.be.true;
-        });
-
-        it('persists the lock before writing, verifies results, then publishes exactly the saved selection', async () => {
-            const el = await savedApplyEditor();
-            const fetch = replacementRequests(el);
-            await el.applyToPreview();
-            await el.updateComplete;
-            const saves = el.repository.saveFragment.getCalls().map(({ args }) => args[0].get());
-            expect(saves.map((project) => JSON.parse(project.getFieldValue('items')).execution.phase)).to.deep.equal([
-                'preparing',
-                'applying',
-                'applying',
-                'applied',
-            ]);
-            expect(el.repository.saveFragment.firstCall.calledBefore(fetch.firstCall)).to.be.true;
-            expect(JSON.parse(fetch.getCall(4).args[1].body)).to.deep.equal({ findJobId: 'find-job', dryRun: false });
-            expect(el.execution.phase).to.equal('applied');
-            expect(el.canPublish).to.be.true;
-            expect(el.hasChanges).to.be.false;
-            for (const selector of [
-                '#project-title',
-                '#find-text',
-                '#search-in',
-                '#replace-text',
-                '[data-testid="find-fragments"]',
-            ]) {
-                expect(el.shadowRoot.querySelector(selector)).to.be.null;
-            }
-            expect(el.shadowRoot.querySelector('.project-title-value').textContent).to.equal('School-MWPW-191345');
-            expect(el.shadowRoot.querySelector('.replacement-details')).to.exist;
-            el.handleTitleInput({ target: { value: 'Changed-MWPW-1' } });
-            el.removeFragment({ id: 'chosen' });
-            el.handleSearchFieldChange({ target: { checked: false } }, 'subtitle');
-            await el.save();
-            expect(el.projectTitle).to.equal('School-MWPW-191345');
-            expect(el.selectedFragments.has('chosen')).to.be.true;
-            expect(el.searchFields).to.deep.equal(['subtitle']);
-            expect(el.repository.saveFragment.callCount).to.equal(4);
-            expect(saves[3].getFieldValues('fragments')).to.deep.equal(['/content/dam/mas/acom/en_US/chosen']);
-            expect(saves[3].getFieldValues('locales')).to.deep.equal([]);
-            fetch.onCall(7).resolves(
-                new Response(
-                    JSON.stringify({
-                        entries: [
-                            JSON.stringify({
-                                path: '/content/dam/mas/acom/en_US/chosen',
-                                versionId: 'original-version',
-                                wasPublished: true,
-                            }),
-                        ],
-                    }),
-                ),
-            );
-            fetch.onCall(8).resolves(new Response(JSON.stringify({ accepted: true })));
-            el.repository.getBulkPublishParentPath = sinon.stub().returns('/content/dam/mas/acom/bulk-publish-projects');
-            el.repository.createFragment = sinon.stub().callsFake(async (payload) => ({
-                id: 'bulk-publish-project',
-                path: `${payload.parentPath}/${payload.name}`,
-                model: { id: payload.modelId },
-                fields: payload.fields,
-            }));
-            el.repository.refreshFragment = sinon.stub().callsFake(async (store) => {
-                store.refreshFrom({
-                    ...store.get().initialValue,
-                    fields: store
-                        .get()
-                        .fields.map((field) => (field.name === 'status' ? { ...field, values: ['Published'] } : field)),
-                });
-            });
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
-            const pending = el.publish();
-            await waitUntil(() => Store.confirmDialogOptions.get());
-            await dialog.updateComplete;
-            const checkbox = dialog.shadowRoot.querySelector('sp-checkbox');
-            const publishButton = dialog.shadowRoot.querySelector('sp-button[variant="accent"]');
-            expect(Store.confirmDialogOptions.get().title).to.equal('Publish changes?');
-            expect(checkbox.textContent.trim()).to.equal('Project has been approved by QA');
-            expect(checkbox.checked).to.be.false;
-            expect(publishButton.disabled).to.be.true;
-            dialog.handleDialogAction(true);
-            expect(el.repository.createFragment.called).to.be.false;
-            expect(fetch.callCount).to.equal(7);
-            expect(el.canUndo).to.be.false;
-            checkbox.checked = true;
-            checkbox.dispatchEvent(new Event('change'));
-            await dialog.updateComplete;
-            expect(publishButton.disabled).to.be.false;
-            publishButton.click();
-            await pending;
-            expect(fetch.lastCall.args[0]).to.equal(`${meta.content}/bulk-publish`);
-            expect(JSON.parse(fetch.lastCall.args[1].body)).to.include({
-                projectId: 'bulk-publish-project',
-                includeVariations: false,
-                includeCards: false,
-            });
-            expect(el.execution.phase).to.equal('published');
-            expect(el.execution.bulkPublishProjectId).to.equal('bulk-publish-project');
-            const payload = el.repository.createFragment.firstCall.args[0];
-            expect(payload.modelId).to.equal(BULK_PUBLISH_PROJECT_MODEL_ID);
-            expect(payload.title).to.equal('School-MWPW-191345');
-            expect(payload.fields.find(({ name }) => name === 'fragments').values).to.deep.equal([
-                '/content/dam/mas/acom/en_US/chosen',
-            ]);
-            expect(el.repository.refreshFragment.firstCall.args[0].id).to.equal('bulk-publish-project');
-            const linkedState = el.repository.saveFragment
-                .getCalls()
-                .find(({ args }) => JSON.parse(args[0].get().getFieldValue('items')).execution.bulkPublishProjectId);
-            expect(linkedState.calledBefore(fetch.getCall(7))).to.be.true;
-            expect(el.project.get().getFieldValue('status')).to.equal('Published');
-            expect(el.editLocked).to.be.true;
-            expect(el.canPublish).to.be.false;
-            expect(el.showUndo).to.be.false;
-            expect(el.canUndo).to.be.false;
-            const requests = fetch.callCount;
-            await el.undo();
-            expect(fetch.callCount).to.equal(requests);
-        });
-
-        it('does not contact publication APIs if the linked Bulk Publish project cannot be recorded', async () => {
-            const el = await savedApplyEditor();
-            const fetch = replacementRequests(el);
-            await el.applyToPreview();
-            el.repository.getBulkPublishParentPath = sinon.stub().returns('/content/dam/mas/acom/bulk-publish-projects');
-            el.repository.createFragment = sinon.stub().callsFake(async (payload) => ({
-                id: 'bulk-publish-project',
-                path: `${payload.parentPath}/${payload.name}`,
-                fields: payload.fields,
-            }));
-            el.repository.saveFragment.onCall(5).resolves(false);
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
-            const pending = el.publish();
-            await waitUntil(() => Store.confirmDialogOptions.get());
-            await dialog.updateComplete;
-            const checkbox = dialog.shadowRoot.querySelector('sp-checkbox');
-            checkbox.checked = true;
-            checkbox.dispatchEvent(new Event('change'));
-            await dialog.updateComplete;
-            dialog.handleDialogAction(true);
-            await pending;
-            expect(el.repository.createFragment.calledOnce).to.be.true;
-            expect(fetch.callCount).to.equal(7);
-            expect(el.execution.phase).to.equal('publish-failed');
-            expect(el.repository.processError.calledOnce).to.be.true;
-        });
-
-        it('resets QA approval each time Publish opens and Cancel never creates or publishes a project', async () => {
-            const el = await savedApplyEditor();
-            const fetch = replacementRequests(el);
-            await el.applyToPreview();
-            const dialog = await fixture(html`<mas-confirm-dialog></mas-confirm-dialog>`);
-            for (let attempt = 0; attempt < 2; attempt++) {
-                const pending = el.publish();
-                await waitUntil(() => Store.confirmDialogOptions.get());
-                await dialog.updateComplete;
-                const checkbox = dialog.shadowRoot.querySelector('sp-checkbox');
-                expect(checkbox.checked).to.be.false;
-                expect(dialog.shadowRoot.querySelector('sp-button[variant="accent"]').disabled).to.be.true;
-                checkbox.checked = true;
-                checkbox.dispatchEvent(new Event('change'));
-                await dialog.updateComplete;
-                expect(dialog.shadowRoot.querySelector('sp-button[variant="accent"]').disabled).to.be.false;
-                dialog.handleDialogAction(false);
-                await pending;
-                expect(el.execution.phase).to.equal('applied');
-                expect(el.canUndo).to.be.true;
-                expect(fetch.callCount).to.equal(7);
-            }
-        });
-
-        it('verifies a linked Bulk Publish project after reopening without dispatching publication again', async () => {
-            const el = await savedApplyEditor();
-            el.execution = {
-                phase: 'publish-failed',
-                bulkPublishProjectId: 'linked-publish',
-                bulkPublishProjectPath: '/content/dam/mas/acom/bulk-publish-projects/school',
-            };
-            const raw = { ...el.project.get().initialValue, model: { id: BULK_EDIT_PROJECT_MODEL_ID } };
-            raw.fields = raw.fields.map((field) =>
-                field.name === 'items'
-                    ? {
-                          ...field,
-                          values: [
-                              JSON.stringify({
-                                  selection: [...el.selectedFragments.values()].map(({ id, path }) => ({ id, path })),
-                                  execution: el.execution,
-                              }),
-                          ],
-                      }
-                    : field,
-            );
-            const publishRaw = { id: 'linked-publish', fields: [{ name: 'status', values: ['Publishing'] }] };
-            const getFragmentById = sinon
-                .stub()
-                .callsFake(async (id) =>
-                    id === 'p1' ? raw : id === 'linked-publish' ? publishRaw : el.selectedFragments.get(id),
-                );
-            const refreshFragment = sinon
-                .stub()
-                .callsFake(async (store) =>
-                    store.refreshFrom({ ...publishRaw, fields: [{ name: 'status', values: ['Published'] }] }),
-                );
-            await removeFromFragmentCache('p1');
-            Store.bulkEditProjects.projectId.set('p1');
-            const reopened = connectEditor({ getFragmentById, refreshFragment, saveFragment: sinon.stub().resolves(true) });
-            await reopened.connectedCallback();
-            const fetch = sinon.stub(window, 'fetch');
-            await reopened.checkPublication();
-            expect(getFragmentById.calledWith('linked-publish')).to.be.true;
-            expect(refreshFragment.firstCall.args[0].id).to.equal('linked-publish');
-            expect(reopened.execution.phase).to.equal('published');
-            expect(fetch.called).to.be.false;
-        });
-
-        it('keeps stale fragments locked, persists their outcome, and blocks Publish', async () => {
-            const el = await savedApplyEditor();
-            const fetch = replacementRequests(el, 'SKIPPED', 'etag_mismatch');
-            await el.applyToPreview();
-            await el.updateComplete;
-            expect(el.execution.phase).to.equal('failed');
-            expect(el.execution.outcomes[0].reason).to.equal('etag_mismatch');
-            expect(el.editLocked).to.be.true;
-            expect(el.canPublish).to.be.false;
-            expect(JSON.parse(el.project.get().getFieldValue('items')).execution.phase).to.equal('failed');
-            expect(el.repository.processError.calledOnce).to.be.true;
-            await el.publish();
-            expect(fetch.callCount).to.equal(7);
-        });
-
-        it('does not contact the replacement API if persisting the initial lock fails', async () => {
-            const el = await savedApplyEditor();
-            el.repository.saveFragment.resolves(false);
-            const fetch = sinon.stub(window, 'fetch');
-            await el.applyToPreview();
-            expect(fetch.called).to.be.false;
-            expect(el.canPublish).to.be.false;
-            expect(el.repository.processError.calledOnce).to.be.true;
-        });
-
-        it('restores a saved execution as locked without rerunning Find or reapplying content', async () => {
-            const el = await savedApplyEditor();
-            replacementRequests(el);
-            await el.applyToPreview();
-            const raw = { ...el.project.get().initialValue, model: { id: BULK_EDIT_PROJECT_MODEL_ID } };
-            const fragment = el.selectedFragments.get('chosen');
-            await removeFromFragmentCache('p1');
-            Store.bulkEditProjects.projectId.set('p1');
-            const find = sinon.stub();
-            const reopened = connectEditor({
-                getFragmentById: sinon.stub().callsFake(async (id) => (id === 'p1' ? raw : fragment)),
-                searchBulkEditFragmentPages: find,
-            });
-            await reopened.connectedCallback();
-            await reopened.updateComplete;
-            expect(reopened.editLocked).to.be.true;
-            expect(reopened.hasChanges).to.be.false;
-            expect(reopened.canPublish).to.be.true;
-            expect(find.called).to.be.false;
         });
     });
 
@@ -957,7 +797,9 @@ describe('mas-bulk-edit-editor', () => {
             el.execution = {
                 phase,
                 findJobId: 'find-job',
-                replaceJobId: 'replace-job',
+                operationId: 'operation-1',
+                requestId: 'request-1',
+                fragmentIds: ['chosen'],
                 ...(phase === 'failed' ? { error: 'The replacement report could not be verified.' } : {}),
                 ...(phase === 'published'
                     ? {
@@ -965,6 +807,24 @@ describe('mas-bulk-edit-editor', () => {
                           bulkPublishProjectPath: '/content/dam/mas/acom/bulk-publish-projects/school',
                       }
                     : {}),
+            };
+            el.operation = {
+                operationId: 'operation-1',
+                status: phase === 'failed' ? 'APPLY_PARTIAL' : 'APPLIED',
+                phase: 'READY',
+                total: 1,
+                applied: 1,
+                restored: 0,
+                skipped: 0,
+                failed: 0,
+                conflicts: 0,
+                unknown: 0,
+                restorationComplete: false,
+                publicationBlocked: phase !== 'applied',
+                undoAvailable: phase === 'applied',
+                expiresAt: '2099-12-01T10:00:00Z',
+                workerLeaseUntil: null,
+                items: [],
             };
             await el.updateComplete;
             const root = el.shadowRoot;
@@ -989,7 +849,7 @@ describe('mas-bulk-edit-editor', () => {
             const details = root.querySelector('.execution-details');
             expect(details.open).to.be.false;
             expect(details.textContent).to.include('Find job: find-job');
-            expect(details.textContent).to.include('Replacement job: replace-job');
+            expect(details.textContent).to.include('Operation: operation-1');
             if (phase === 'published') {
                 expect(details.querySelector('sp-link').textContent).to.equal('Open Bulk Publish project');
                 expect(root.querySelector('.execution-summary').textContent).to.include('selected fragment.');
@@ -1001,7 +861,7 @@ describe('mas-bulk-edit-editor', () => {
                 );
                 expect(
                     [...root.querySelectorAll('sp-button')].some((button) =>
-                        button.textContent.includes('Check replacement status'),
+                        button.textContent.includes('Check operation status'),
                     ),
                 ).to.be.true;
             }
@@ -1120,7 +980,15 @@ describe('mas-bulk-edit-editor', () => {
         ];
         el.expandedRows = new Set(['parent']);
         el.variationStates = new Map([
-            ['parent', { tab: 'locale', loading: false, rows: { locale: [], promotion: [], grouped: [] } }],
+            [
+                'parent',
+                {
+                    controller: new AbortController(),
+                    tab: 'locale',
+                    loading: false,
+                    rows: { locale: [], promotion: [], grouped: [] },
+                },
+            ],
         ]);
         await el.updateComplete;
         expect(el.hasChanges).to.be.false;
@@ -1169,7 +1037,6 @@ describe('mas-bulk-edit-editor', () => {
             matchCase: true,
             resultFilters: el.resultFilters,
             selection,
-            fragmentVersions: selection.map(({ id, path }) => ({ id, path, versionId: `${id}-saved-version` })),
         });
         const searchBulkEditFragmentPages = sinon.stub().callsFake(async function* () {
             yield [{ ...selection[0], title: 'School offer', fields: [{ name: 'prices', values: ['school'] }] }];
@@ -1196,7 +1063,6 @@ describe('mas-bulk-edit-editor', () => {
             selection.map(({ id }) => id),
         );
         expect(reopened.hasChanges).to.be.false;
-        expect(reopened.hasSavedFragmentVersions).to.be.true;
         expect(reopened.searchedQuery).to.equal('school');
         expect(searchBulkEditFragmentPages.calledOnce).to.be.true;
         expect(searchBulkEditFragmentPages.firstCall.args[0]).to.include({ query: 'school' });

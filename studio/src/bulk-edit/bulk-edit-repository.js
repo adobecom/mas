@@ -128,17 +128,79 @@ export async function prepareBulkEditReplacement(
 }
 
 /** Starts a real authored-content replacement; this never publishes the fragments. */
-export async function startBulkEditReplacement(findJobId, signal) {
-    const { url, init } = buildBulkEditReplaceRequest(findJobId, { dryRun: false });
-    const job = await readBulkEditResponse(await fetch(url, { ...init, signal }), 'Bulk Replace');
-    if (!job.jobId) throw new Error('Bulk Replace did not return a job ID.');
-    return job.jobId;
+export async function startBulkEditReplacement(findJobId, { projectId, requestId }, signal) {
+    if (!projectId || !requestId) throw new Error('A saved project and a stable request ID are required for Apply.');
+    const { url, init } = buildBulkEditReplaceRequest(findJobId, {
+        dryRun: false,
+        undoEnabled: true,
+        projectId,
+        requestId,
+    });
+    const operation = await readBulkEditResponse(await fetch(url, { ...init, signal }), 'Bulk Replace');
+    if (!operation.operationId) throw new Error('Bulk Replace did not return an Undo operation ID.');
+    return operation;
 }
 
-/** Reads the completed replacement report without sending IMS credentials to its presigned export. */
-export async function readBulkEditReplacement(jobId, signal) {
-    const { ioBaseUrl } = bulkEditConnection();
-    return pollBulkEditJob(`${ioBaseUrl}/bulk-edit-replace`, jobId, signal, 'Bulk Replace');
+/** Reads authoritative operation progress with the current author's authorization, without caching snapshot metadata. */
+export async function readBulkEditOperation(operationId, signal) {
+    if (!operationId) throw new Error('A backend operation ID is required.');
+    const { ioBaseUrl, headers } = bulkEditConnection();
+    const progress = await readBulkEditResponse(
+        await fetch(`${ioBaseUrl}/bulk-edit-undo?operationId=${encodeURIComponent(operationId)}`, {
+            headers,
+            signal,
+            cache: 'no-store',
+        }),
+        'Bulk Edit status',
+    );
+    if (
+        progress.operationId !== operationId ||
+        !Array.isArray(progress.items) ||
+        ![
+            'APPLY_QUEUED',
+            'APPLY_RUNNING',
+            'APPLIED',
+            'APPLY_PARTIAL',
+            'UNDO_QUEUED',
+            'UNDO_RUNNING',
+            'UNDO_PARTIAL',
+            'RESTORED',
+            'EXPIRED',
+        ].includes(progress.status)
+    ) {
+        throw new Error('Bulk Edit returned an invalid operation status. Editing and publishing remain locked.');
+    }
+    return progress;
+}
+
+/** Polls backend work without assuming that acceptance, a count, or matching content means completion. */
+export async function pollBulkEditOperation(operationId, signal, onProgress) {
+    for (let poll = 0; poll < 3600; poll++) {
+        signal.throwIfAborted();
+        const progress = await readBulkEditOperation(operationId, signal);
+        signal.throwIfAborted();
+        onProgress(progress);
+        const running = ['APPLY_QUEUED', 'APPLY_RUNNING', 'UNDO_QUEUED', 'UNDO_RUNNING'].includes(progress.status);
+        const leaseExpired = progress.workerLeaseUntil && Date.parse(progress.workerLeaseUntil) <= Date.now();
+        if (!running || leaseExpired || (progress.error && !progress.workerLeaseUntil)) return progress;
+        await waitForBulkEditPoll(signal);
+    }
+    throw new Error('Status monitoring timed out. Backend work may still be running; check the operation before retrying.');
+}
+
+/** Submits an inspection, Undo or recovery action; an accepted response is not a completion signal. */
+export async function submitBulkEditOperationAction(operationId, action, details, signal) {
+    if (!operationId) throw new Error('A backend operation ID is required.');
+    const { ioBaseUrl, headers } = bulkEditConnection();
+    return readBulkEditResponse(
+        await fetch(`${ioBaseUrl}/bulk-edit-undo`, {
+            method: 'POST',
+            headers,
+            signal,
+            body: JSON.stringify({ ...details, operationId, action }),
+        }),
+        `Bulk Edit ${action}`,
+    );
 }
 
 /** Creates a standard Bulk Publish project so publication can be reverted through Bulk Publish. */
@@ -187,6 +249,7 @@ export async function publishBulkEditProject(project, repository, signal) {
         token,
         includeCards: false,
         includeVariations: false,
+        publishReferences: false,
     });
     if (!accepted?.accepted) throw new Error('Bulk Publish did not accept the project.');
     await readBulkEditPublication(project, repository, signal);
@@ -207,82 +270,6 @@ export async function readBulkEditPublication(project, repository, signal) {
         await waitForBulkEditPoll(signal, Math.min(2000 * 1.5 ** poll, 30000));
     }
     throw new Error('Bulk Publish did not finish in time. Check the project status before retrying.');
-}
-
-/** Records existing versions, or current content for unversioned fragments, without creating AEM versions. */
-export async function saveBulkEditFragmentVersions(selectedFragments, repository, signal) {
-    const versions = new Map();
-    for (const { id, path } of selectedFragments.values()) {
-        signal.throwIfAborted();
-        const { items } = await repository.aem.sites.cf.fragments.getVersions(id, { limit: 1, sort: 'created:desc' });
-        signal.throwIfAborted();
-        const versionId = items[0]?.id;
-        if (versionId) {
-            versions.set(id, { id, path, versionId });
-            continue;
-        }
-        const fragment = await repository.aem.sites.cf.fragments.getById(id, { signal }, { references: null });
-        signal.throwIfAborted();
-        if (fragment.id !== id || fragment.path !== path || !fragment.fields) {
-            throw new Error(`Fragment ${id} could not be verified for Undo. The project was not saved.`);
-        }
-        const { title, description, fields } = fragment;
-        versions.set(id, { id, path, snapshot: structuredClone({ title, description, fields }) });
-    }
-    return versions;
-}
-
-/** Resolves only baselines recorded when this project was saved, never the latest history entry. */
-export function getBulkEditUndoTargets(selectedFragments, fragmentVersions) {
-    const targets = [];
-    for (const { id, path } of selectedFragments.values()) {
-        const version = fragmentVersions.get(id);
-        if ((!version?.versionId && !version?.snapshot) || version.path !== path) {
-            throw new Error(`Fragment ${id} has no version saved with this project. No fragments were restored.`);
-        }
-        targets.push({
-            id,
-            path,
-            ...(version.versionId ? { versionId: version.versionId } : { snapshot: version.snapshot }),
-            restored: false,
-        });
-    }
-    return targets;
-}
-
-/** Restores a project-saved baseline using an existing version or the unversioned content snapshot. */
-export async function restoreBulkEditFragment(target, repository, signal) {
-    signal.throwIfAborted();
-    const fragments = repository.aem.sites.cf.fragments;
-    if (target.versionId) {
-        await fragments.restoreVersion(target.id, target.versionId);
-        return;
-    }
-    if (!target.snapshot) throw new Error(`Fragment ${target.id} has no saved Undo snapshot.`);
-    const current = await fragments.getById(target.id, { signal }, { references: null });
-    signal.throwIfAborted();
-    if (current.path !== target.path || current.id !== target.id || !current.etag) {
-        throw new Error(`Fragment ${target.id} could not be verified for Undo. Nothing was restored.`);
-    }
-    await fragments.save({ ...current, ...structuredClone(target.snapshot) }, { refetchEtag: false });
-}
-
-/** Reads fresh fragment metadata to identify edits after the completed Apply job. */
-export async function getBulkEditModifiedFragments(selectedFragments, repository, appliedAt, controller) {
-    const appliedTime = Date.parse(appliedAt);
-    if (Number.isNaN(appliedTime)) throw new Error('The Apply completion date is unavailable. Changes cannot be checked.');
-    const modifiedFragments = [];
-    for (const { id } of selectedFragments.values()) {
-        controller.signal.throwIfAborted();
-        const fragment = await repository.aem.sites.cf.fragments.getById(id, controller, { references: null });
-        controller.signal.throwIfAborted();
-        const modifiedTime = Date.parse(fragment.modified?.at);
-        if (Number.isNaN(modifiedTime)) {
-            throw new Error(`The modified date for fragment ${id} is unavailable. Changes cannot be checked.`);
-        }
-        if (modifiedTime > appliedTime) modifiedFragments.push(fragment);
-    }
-    return modifiedFragments;
 }
 
 function waitForBulkEditPoll(signal, delay = 1000) {
@@ -340,10 +327,10 @@ export async function* searchBulkEditFragmentPages({ query, replace, locale, sur
  * Prepares, but does not send, a replacement request for a completed backend Find job.
  * Uses Studio's environment-resolved IO URL and IMS credentials, defaulting to a dry run.
  * @param {string} findJobId completed backend Find job ID, not a Studio project ID
- * @param {{ dryRun?: boolean }} [options] set dryRun to false only for an intentional live replacement
+ * @param {{ dryRun?: boolean, undoEnabled?: boolean, projectId?: string, requestId?: string }} [options] replacement mode
  * @returns {{ url: string, init: RequestInit }} URL and options for fetch
  */
-export function buildBulkEditReplaceRequest(findJobId, { dryRun = true } = {}) {
+export function buildBulkEditReplaceRequest(findJobId, { dryRun = true, undoEnabled = false, projectId, requestId } = {}) {
     if (!findJobId) throw new Error('A completed backend Find job ID is required.');
     const { ioBaseUrl, headers } = bulkEditConnection();
 
@@ -352,7 +339,7 @@ export function buildBulkEditReplaceRequest(findJobId, { dryRun = true } = {}) {
         init: {
             method: 'POST',
             headers,
-            body: JSON.stringify({ findJobId, dryRun }),
+            body: JSON.stringify({ findJobId, dryRun, ...(undoEnabled ? { undoEnabled, projectId, requestId } : {}) }),
         },
     };
 }
@@ -381,20 +368,32 @@ export function buildBulkEditConfigurationFields({
     matchCase,
     resultFilters,
     selectedFragments,
-    fragmentVersions,
     execution,
 }) {
     const selection = [...selectedFragments.values()].map(({ id, path }) => ({ id, path }));
-    const versions = selection.flatMap(({ id, path }) => {
-        const version = fragmentVersions?.get(id);
-        return version?.path === path ? [version] : [];
-    });
+    const savedExecution =
+        execution &&
+        Object.fromEntries(
+            [
+                'phase',
+                'requestId',
+                'findJobId',
+                'fragmentIds',
+                'operationId',
+                'inspectionId',
+                'acknowledgeChanges',
+                'bulkPublishProjectId',
+                'bulkPublishProjectPath',
+                'error',
+            ]
+                .filter((key) => execution[key] !== undefined)
+                .map((key) => [key, execution[key]]),
+        );
     return [
         { name: 'searchTerm', type: 'text', values: [findText] },
         { name: 'replaceTerm', type: 'text', values: [replaceText] },
         { name: 'fieldNames', type: 'text', multiple: true, values: [...searchFields] },
         { name: 'fragments', type: 'content-fragment', multiple: true, values: selection.map(({ path }) => path) },
-        // Selection stores identities; Undo baselines are persisted separately below.
         {
             name: 'items',
             type: 'text',
@@ -403,8 +402,7 @@ export function buildBulkEditConfigurationFields({
                     matchCase,
                     resultFilters,
                     selection,
-                    ...(versions.length ? { fragmentVersions: versions } : {}),
-                    ...(execution ? { execution } : {}),
+                    ...(savedExecution ? { execution: savedExecution } : {}),
                 }),
             ],
         },

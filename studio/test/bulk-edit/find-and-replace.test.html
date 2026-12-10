@@ -26,10 +26,17 @@
             <div id="editor-host"></div>
             <h2>Published project: notice, project name/status, General info, Replacement details, and selected fragments</h2>
             <div id="published-editor-host"></div>
+            <h2>Backend Apply complete: server-owned Undo snapshots</h2>
+            <div id="applied-operation-host"></div>
+            <h2>Partial Undo: uncertain result requires explicit reconciliation</h2>
+            <div id="partial-operation-host"></div>
+            <h2>Expired snapshots: Undo disabled, project remains locked</h2>
+            <div id="expired-operation-host"></div>
         </sp-theme>
         <script type="module">
             import { expect } from '@esm-bundle/chai';
             import { waitUntil } from '@open-wc/testing';
+            import { ignoreWindowResizeObserverLoopErrors } from '@lit-labs/virtualizer/support/resize-observer-errors.js';
             import '@adobecom/mas';
             import Store from '../../src/store.js';
             import { Fragment } from '../../src/aem/fragment.js';
@@ -38,6 +45,73 @@
             import { __tagCacheStores } from '../../src/aem/tag-cache.js';
             import '../../src/bulk-edit/mas-bulk-edit.js';
             import '../../src/bulk-edit/mas-bulk-edit-editor.js';
+
+            const operationFixture = (ids = ['undo-demo']) => ({
+                operationId: 'demo-operation',
+                status: 'APPLIED',
+                phase: 'READY',
+                total: ids.length,
+                applied: ids.length,
+                restored: 0,
+                skipped: 0,
+                failed: 0,
+                conflicts: 0,
+                unknown: 0,
+                restorationComplete: false,
+                publicationBlocked: false,
+                undoAvailable: true,
+                expiresAt: '2099-12-31T23:59:59Z',
+                workerLeaseUntil: null,
+                items: ids.map((id) => ({
+                    id,
+                    path: `/content/dam/mas/acom/en_US/${id}`,
+                    title: 'Education offer edited after Apply',
+                    etag: `"${id}-current"`,
+                    applyStatus: 'APPLIED',
+                    restoreStatus: 'PENDING',
+                    snapshotAvailable: true,
+                    eligible: true,
+                    changed: true,
+                    metadataUnavailable: false,
+                    modifiedAt: '2026-12-01T10:05:00Z',
+                    modifiedBy: 'Test Author',
+                })),
+            });
+            const executionFixture = (operation) => ({
+                phase: 'applied',
+                operationId: operation.operationId,
+                requestId: 'demo-request',
+                findJobId: 'demo-find',
+                fragmentIds: operation.items.map(({ id }) => id),
+            });
+            function mockOperationRequests(getOperation) {
+                const originalFetch = window.fetch;
+                const previousToken = sessionStorage.getItem('masAccessToken');
+                const meta = document.createElement('meta');
+                meta.name = 'io-base-url';
+                meta.content = 'https://studio-io.example.test';
+                document.head.append(meta);
+                sessionStorage.setItem('masAccessToken', 'visual-test-token');
+                window.fetch = async (url, options = {}) => {
+                    if (!String(url).startsWith(`${meta.content}/bulk-edit-undo`)) return originalFetch(url, options);
+                    const operation = getOperation();
+                    if (options.method === 'POST') {
+                        expect(JSON.parse(options.body).action).to.equal('inspect');
+                        return Response.json({
+                            operationId: operation.operationId,
+                            inspectionId: 'visual-inspection',
+                            targets: operation.items,
+                        });
+                    }
+                    return Response.json(operation);
+                };
+                return () => {
+                    window.fetch = originalFetch;
+                    if (previousToken === null) sessionStorage.removeItem('masAccessToken');
+                    else sessionStorage.setItem('masAccessToken', previousToken);
+                    meta.remove();
+                };
+            }
 
             const demoTagIds = ['mas:market_segments/edu', 'mas:customer_segment/individual', 'mas:product_code/photoshop'];
             __tagCacheStores.data.set(
@@ -233,11 +307,47 @@
                 execution: {
                     phase: 'published',
                     findJobId: 'demo-find-job',
-                    replaceJobId: 'demo-replace-job',
                     bulkPublishProjectId: 'demo-publish-project',
                     bulkPublishProjectPath: '/content/dam/mas/acom/bulk-publish-projects/education',
                 },
             });
+
+            const partialOperation = operationFixture();
+            Object.assign(partialOperation, {
+                status: 'UNDO_PARTIAL',
+                phase: 'UNDO',
+                unknown: 1,
+                publicationBlocked: true,
+                retentionPinned: true,
+            });
+            partialOperation.items[0].restoreStatus = 'UNKNOWN';
+            partialOperation.items[0].error = 'The response was lost. Review the current revision before reconciliation.';
+            const expiredOperation = {
+                ...operationFixture(),
+                status: 'EXPIRED',
+                phase: 'EXPIRED',
+                publicationBlocked: true,
+                undoAvailable: false,
+                undoUnavailableReason: 'expired',
+                expiresAt: '2026-01-01T00:00:00Z',
+            };
+            for (const [name, operation, phase] of [
+                ['applied', operationFixture(), 'applied'],
+                ['partial', partialOperation, 'undo-failed'],
+                ['expired', expiredOperation, 'expired'],
+            ]) {
+                const editor = document.createElement('mas-bulk-edit-editor');
+                Object.defineProperty(editor, 'repository', { value: demoRepository });
+                document.querySelector(`#${name}-operation-host`).append(editor);
+                Object.assign(editor, {
+                    findText: 'school',
+                    replaceText: 'university',
+                    searchFields: ['calloutText'],
+                    selectedFragments: new Map(operation.items.map((item) => [item.id, { ...item, fields: [] }])),
+                    execution: { ...executionFixture(operation), phase },
+                    operation,
+                });
+            }
 
             if (window.__WTR_CONFIG__) {
                 const { runTests } = await import('@web/test-runner-mocha');
@@ -995,7 +1105,29 @@
                             expect(editor.hasChanges).to.be.false;
                         });
 
+                        it('shows authoritative backend recovery states without unlocking incomplete or expired work', async () => {
+                            const partial = document.querySelector('#partial-operation-host mas-bulk-edit-editor');
+                            const expired = document.querySelector('#expired-operation-host mas-bulk-edit-editor');
+                            await Promise.all([partial.updateComplete, expired.updateComplete]);
+                            const details = partial.shadowRoot.querySelector('.execution-details');
+                            details.open = true;
+                            expect(details.textContent).to.include('UNDO_PARTIAL');
+                            expect(details.textContent).to.include('uncertain');
+                            expect(details.textContent).to.include('Snapshots are retained');
+                            expect(details.querySelector('sp-button').textContent).to.include('Reconcile observed result');
+                            expect(partial.canUndo).to.be.false;
+                            expect(partial.canPublish).to.be.false;
+                            expect(partial.editLocked).to.be.true;
+                            expect(expired.shadowRoot.querySelector('.execution-notice').textContent).to.include(
+                                'Undo snapshots expired',
+                            );
+                            expect(expired.canUndo).to.be.false;
+                            expect(expired.canResumeOperation).to.be.false;
+                            expect(expired.editLocked).to.be.true;
+                        });
+
                         it('shows the publish summary and edited fragments, requiring QA approval on every opening', async () => {
+                            const restoreResizeErrors = ignoreWindowResizeObserverLoopErrors();
                             const editor = document.querySelector('#editor');
                             const previous = {
                                 selectedFragments: editor.selectedFragments,
@@ -1004,14 +1136,19 @@
                                 replaceText: editor.replaceText,
                                 searchFields: editor.searchFields,
                                 hasChanges: editor.hasChanges,
+                                operation: editor.operation,
+                                operationError: editor.operationError,
                             };
+                            const restoreRequests = mockOperationRequests(() => editor.operation);
                             const dialog = document.createElement('mas-confirm-dialog');
                             document.querySelector('sp-theme').append(dialog);
                             try {
                                 editor.selectedFragments = new Map([
                                     ['undo-demo', { id: 'undo-demo', path: '/content/dam/mas/acom/en_US/undo-demo' }],
                                 ]);
-                                editor.execution = { phase: 'applied', report: { finishedAt: '2026-12-01T10:00:00Z' } };
+                                editor.operation = operationFixture();
+                                editor.operationError = '';
+                                editor.execution = executionFixture(editor.operation);
                                 editor.findText = 'school';
                                 editor.replaceText = 'university';
                                 editor.searchFields = ['calloutText', 'fragmentDescription', 'productDescription', 'promoText'];
@@ -1022,6 +1159,12 @@
                                     await waitUntil(() => Store.confirmDialogOptions.get());
                                     await dialog.updateComplete;
                                     const warning = dialog.shadowRoot.querySelector('sp-dialog');
+                                    const overlay = dialog.shadowRoot.querySelector('sp-overlay');
+                                    await waitUntil(
+                                        () => overlay.state === 'opened',
+                                        `Publish confirmation ${attempt + 1} should open`,
+                                        { timeout: 3000 },
+                                    );
                                     expect(warning.querySelector('[slot="heading"]').textContent).to.include(
                                         'Publish changes?',
                                     );
@@ -1029,7 +1172,7 @@
                                     expect(summary.textContent).to.match(/school\s+\u2192\s+university/);
                                     expect(summary.textContent).to.include('Callout text, Fragment description');
                                     expect(summary.textContent).to.include('+2');
-                                    expect(summary.textContent).to.include('1 selected');
+                                    expect(summary.textContent).to.include('1 modified fragments');
                                     expect(warning.querySelector('.warning-panel').textContent).to.include(
                                         'Their newer edits will also be published.',
                                     );
@@ -1043,19 +1186,26 @@
                                     expect(publish.disabled).to.be.false;
                                     warning.querySelector('sp-button[variant="secondary"]').click();
                                     await pending;
+                                    await dialog.updateComplete;
+                                    await waitUntil(() => overlay.state === 'closed', 'Cancelled confirmation should close');
                                     expect(editor.execution.phase).to.equal('applied');
                                     expect(editor.canUndo).to.be.true;
                                 }
                             } finally {
+                                restoreRequests();
                                 Object.assign(editor, previous);
                                 dialog.remove();
+                                restoreResizeErrors();
                             }
                         });
 
-                        it('shows the applied-project Undo action and whole-version warning, with Cancel leaving content unchanged', async () => {
+                        it('requires acknowledgement of later edits before backend Undo, with Cancel leaving content unchanged', async () => {
+                            const restoreResizeErrors = ignoreWindowResizeObserverLoopErrors();
                             const editor = document.querySelector('#editor');
                             const previousSelection = editor.selectedFragments;
                             const previousExecution = editor.execution;
+                            const previousOperation = editor.operation;
+                            const restoreRequests = mockOperationRequests(() => editor.operation);
                             const viewport = { width: window.innerWidth, height: window.innerHeight };
                             const dialog = document.createElement('mas-confirm-dialog');
                             document.querySelector('sp-theme').append(dialog);
@@ -1070,7 +1220,8 @@
                                         },
                                     ]),
                                 );
-                                editor.execution = { phase: 'applied', report: { finishedAt: '2026-12-01T10:00:00Z' } };
+                                editor.operation = operationFixture([...editor.selectedFragments.keys()]);
+                                editor.execution = executionFixture(editor.operation);
                                 await editor.updateComplete;
                                 const actions = editor.shadowRoot.querySelector('mas-quick-actions');
                                 await actions.updateComplete;
@@ -1081,11 +1232,16 @@
                                 await waitUntil(() => Store.confirmDialogOptions.get());
                                 await dialog.updateComplete;
                                 const warning = dialog.shadowRoot.querySelector('sp-dialog');
+                                const overlay = dialog.shadowRoot.querySelector('sp-overlay');
+                                await waitUntil(() => overlay.state === 'opened');
                                 expect(warning.querySelector('[slot="heading"]').textContent).to.include('Revert changes?');
-                                expect(warning.textContent).to.include('The project-saved content will be restored in 3');
+                                expect(warning.textContent).to.match(
+                                    /exact pre-Apply title, description and captured field values/,
+                                );
+                                expect(warning.textContent).to.match(/restored in\s+3 fragments/);
                                 expect(warning.querySelector('.warning-panel')).to.exist;
                                 expect(warning.querySelectorAll('.warning-fragment').length).to.equal(3);
-                                expect(warning.textContent).to.include('fragments were edited after');
+                                expect(warning.textContent).to.include('later edits or');
                                 expect(warning.textContent).to.include('Education offer edited after Apply');
                                 expect(warning.textContent).to.include('Test Author');
                                 expect(warning.querySelector('time').dateTime).to.equal('2026-12-01T10:05:00Z');
@@ -1094,8 +1250,13 @@
                                 expect(open.getAttribute('target')).to.equal('_blank');
                                 const buttons = warning.querySelectorAll('sp-button');
                                 expect(buttons[1].textContent.trim()).to.equal('Revert changes');
-                                const overlay = dialog.shadowRoot.querySelector('sp-overlay');
-                                await waitUntil(() => overlay.state === 'opened');
+                                expect(buttons[1].disabled).to.be.true;
+                                const acknowledgement = warning.querySelector('sp-checkbox');
+                                expect(acknowledgement.checked).to.be.false;
+                                acknowledgement.checked = true;
+                                acknowledgement.dispatchEvent(new Event('change'));
+                                await dialog.updateComplete;
+                                expect(buttons[1].disabled).to.be.false;
                                 for (const size of [
                                     { width: 1200, height: 900 },
                                     { width: 390, height: 700 },
@@ -1120,10 +1281,13 @@
                                     'University offer',
                                 );
                             } finally {
+                                restoreRequests();
                                 editor.execution = previousExecution;
+                                editor.operation = previousOperation;
                                 editor.selectedFragments = previousSelection;
                                 dialog.remove();
                                 await setViewport(viewport);
+                                restoreResizeErrors();
                             }
                         });
                     });

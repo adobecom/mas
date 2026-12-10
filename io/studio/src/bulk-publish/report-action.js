@@ -9,18 +9,19 @@ const logger = Core.Logger('bulk-report', { level: 'info' });
 const COMPLETE_STATUSES = [PROJECT_STATUS.PUBLISHED, PROJECT_STATUS.PARTIALLY_PUBLISHED, PROJECT_STATUS.FAILED];
 
 async function main(params) {
-    if (!params.projectId) params = parseOwBody(params);
+    // Server-owned values: a request body must never choose the host that receives the caller's token.
+    const { allowedClientId, odinEndpoint } = params;
+    if (!params.projectId) params = { ...parseOwBody(params), allowedClientId, odinEndpoint };
     try {
-        const odinEndpoint = params.aemOdinEndpoint || params.odinEndpoint;
         if (!odinEndpoint) {
-            return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
+            return errorResponse(400, 'missing parameter(s) [odinEndpoint]', logger);
         }
 
         const missing = checkMissingRequestInputs(params, ['projectId'], ['Authorization']);
         if (missing) return errorResponse(400, missing, logger);
 
         const authToken = getBearerToken(params);
-        if (!(await isAllowed(authToken, params.allowedClientId))) {
+        if (!(await isAllowed(authToken, allowedClientId))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
 

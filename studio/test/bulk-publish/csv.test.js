@@ -31,6 +31,15 @@ describe('toCsv', () => {
         expect(csv).to.include('"he said ""hi"""');
     });
 
+    it('prefixes cells that a spreadsheet would evaluate as formulas and quotes them', () => {
+        const values = ['=SUM(A1)', '+1', '-1', '@x', '\tx', '\rx', '=a"b'];
+        const expected = ['"\'=SUM(A1)"', '"\'+1"', '"\'-1"', '"\'@x"', '"\'\tx"', '"\'\rx"', '"\'=a""b"'];
+        values.forEach((reason, i) => {
+            const csv = toCsv([{ path: '/p', status: 'failed', reason }]);
+            expect(csv).to.include(`,${expected[i]},`);
+        });
+    });
+
     it('renders empty string for null/undefined values', () => {
         const csv = toCsv([{ path: '/p', status: 'published', reason: null, workflowInstanceId: undefined }]);
         const row = csv.split('\n')[1];

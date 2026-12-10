@@ -1,5 +1,5 @@
 const { fetchFragmentByPath, getValue, processBatchWithConcurrency } = require('../common.js');
-const { getProjectPaths, getProjectLocales } = require('./project.js');
+const { getProjectPaths, getProjectLocales, getProjectSnapshots } = require('./project.js');
 const { resolvePaths } = require('./resolver.js');
 const { extractLocale, indexPathOf, DICTIONARY_SEGMENT, INDEX_SUFFIX } = require('./publish-core.js');
 
@@ -20,6 +20,11 @@ const NOT_LIVE_AEM_STATUSES = new Set(['DRAFT', 'NEW', 'UNPUBLISHED']);
 const LABEL_FIELDS = new Set(['variant', 'cardTitle', 'name', 'tags']);
 
 const CHECK = { OK: 'ok', NOT_FOUND: 'not-found', ERROR: 'error' };
+
+// Leaves headroom under the 60s web action ceiling for the in-flight batch and the project read.
+const REPORT_DEADLINE_MS = 40000;
+const NOT_CHECKED_MESSAGE = 'not checked before the report deadline';
+const UNCHECKED = Symbol('unchecked');
 
 async function checkFragment(path, { odinEndpoint, authToken }) {
     const { fragment, status } = await fetchFragmentByPath(odinEndpoint, path, authToken);
@@ -105,6 +110,16 @@ function judgeIndex(check, placeholderIds, liveEntries) {
     return verdict;
 }
 
+function getSnapshotPaths(project) {
+    return getProjectSnapshots(project).flatMap((snapshot) => {
+        try {
+            return JSON.parse(snapshot).path || [];
+        } catch {
+            return [];
+        }
+    });
+}
+
 function isLaterThan(date, reference) {
     return Boolean(date && reference) && new Date(date).getTime() > new Date(reference).getTime();
 }
@@ -133,11 +148,43 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
     const check = deps.checkFragment || ((path) => checkFragment(path, { odinEndpoint, authToken }));
     const readEntries = deps.readPublishedIndexEntries || ((fragment) => readPublishedIndexEntries(fragment, odinEndpoint));
     const runBatches = deps.processBatchWithConcurrency || processBatchWithConcurrency;
+    const now = deps.now || Date.now;
+    const deadline = now() + REPORT_DEADLINE_MS;
+
+    const safeCheck = async (path) => {
+        try {
+            return await check(path);
+        } catch (error) {
+            return { state: CHECK.ERROR, message: error.message || String(error) };
+        }
+    };
+    const safeReadEntries = async (fragment) => {
+        try {
+            return await readEntries(fragment);
+        } catch {
+            return null;
+        }
+    };
+    // Chunks keep the shared batch helper unaware of the deadline: once it passes, remaining chunks are skipped.
+    const runBeforeDeadline = async (items, processor, onSkip) => {
+        const results = [];
+        for (let i = 0; i < items.length; i += REPORT_CONCURRENCY) {
+            const chunk = items.slice(i, i + REPORT_CONCURRENCY);
+            results.push(
+                ...(now() < deadline
+                    ? await runBatches(chunk, REPORT_CONCURRENCY, processor, REPORT_RPS_LIMIT)
+                    : chunk.map(onSkip)),
+            );
+        }
+        return results;
+    };
 
     const projectPublishedAt = getValue(project, 'publishedAt')?.value || '';
     const reported = parseReportedResult(project);
 
-    const itemPaths = resolvePaths(getProjectPaths(project), getProjectLocales(project));
+    // Snapshots persist the expanded (cards/variations) paths the worker attempted.
+    const projectPaths = [...new Set([...getProjectPaths(project), ...getSnapshotPaths(project)])];
+    const itemPaths = resolvePaths(projectPaths, getProjectLocales(project));
     const placeholdersByIndex = groupPlaceholdersByIndex(itemPaths);
     const paths = [...new Set([...itemPaths, ...placeholdersByIndex.keys()])].sort();
     if (paths.length > MAX_REPORT_PATHS) {
@@ -147,17 +194,19 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
         );
     }
 
-    const checks = await runBatches(paths, REPORT_CONCURRENCY, check, REPORT_RPS_LIMIT);
+    const checks = await runBeforeDeadline(paths, safeCheck, () => ({
+        state: CHECK.ERROR,
+        message: NOT_CHECKED_MESSAGE,
+    }));
     const checkByPath = new Map(paths.map((path, i) => [path, checks[i]]));
     const indexPaths = paths.filter(
         (path) =>
             rowType(path) === ROW_TYPE.DICTIONARY_INDEX && statusFromAem(checkByPath.get(path)).status === REPORT_STATUS.LIVE,
     );
-    const entries = await runBatches(
+    const entries = await runBeforeDeadline(
         indexPaths,
-        REPORT_CONCURRENCY,
-        (path) => readEntries(checkByPath.get(path).fragment),
-        REPORT_RPS_LIMIT,
+        (path) => safeReadEntries(checkByPath.get(path).fragment),
+        () => UNCHECKED,
     );
     const entriesByIndex = new Map(indexPaths.map((path, i) => [path, entries[i]]));
 
@@ -172,7 +221,12 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
             const placeholderIds = (placeholdersByIndex.get(path) || []).map(
                 (placeholder) => checkByPath.get(placeholder)?.fragment?.id,
             );
-            verdict = judgeIndex(result, placeholderIds, entriesByIndex.get(path));
+            if (entriesByIndex.get(path) === UNCHECKED) {
+                verdict = { status: REPORT_STATUS.FAILED, reason: 'check-failed' };
+                errors.push({ path, message: NOT_CHECKED_MESSAGE });
+            } else {
+                verdict = judgeIndex(result, placeholderIds, entriesByIndex.get(path));
+            }
             if (verdict.reason === 'index-missing') missingIndexes.push(path);
         } else if (type === ROW_TYPE.PLACEHOLDER && checkByPath.get(indexPathOf(path))?.state === CHECK.NOT_FOUND) {
             verdict = { status: REPORT_STATUS.FAILED, reason: 'placeholder-index-missing' };
@@ -182,6 +236,8 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
             const liveEntries = indexPath ? entriesByIndex.get(indexPath) : null;
             if (verdict.status === REPORT_STATUS.LIVE && indexPath && !entriesByIndex.has(indexPath)) {
                 verdict = { status: REPORT_STATUS.FAILED, reason: 'placeholder-index-not-live' };
+            } else if (verdict.status === REPORT_STATUS.LIVE && indexPath && (!liveEntries || liveEntries === UNCHECKED)) {
+                verdict = { status: REPORT_STATUS.FAILED, reason: 'check-failed' };
             } else if (verdict.status === REPORT_STATUS.LIVE && liveEntries && !liveEntries.includes(result.fragment.id)) {
                 verdict = { status: REPORT_STATUS.FAILED, reason: 'not-in-published-index' };
             }
@@ -227,4 +283,4 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
     };
 }
 
-module.exports = { generateReport, REPORT_STATUS, MAX_REPORT_PATHS };
+module.exports = { generateReport, REPORT_STATUS, MAX_REPORT_PATHS, REPORT_DEADLINE_MS };

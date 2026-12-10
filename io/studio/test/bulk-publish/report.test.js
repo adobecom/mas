@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
-const { generateReport, REPORT_STATUS, MAX_REPORT_PATHS } = require('../../src/bulk-publish/report.js');
+const { generateReport, REPORT_STATUS, MAX_REPORT_PATHS, REPORT_DEADLINE_MS } = require('../../src/bulk-publish/report.js');
 
 const PROJECT_PUBLISHED_AT = '2026-01-10T10:00:00.000Z';
 const ROOT = '/content/dam/mas/acom/en_US';
@@ -241,7 +241,10 @@ describe('bulk-publish/report.js', () => {
             sinon.stub(global, 'fetch').resolves({ ok: true, json: async () => ({ fields: {} }) });
             const report = await generate();
             expect(report.rows.find((row) => row.path === INDEX).reason).to.equal('published-index-unreadable');
-            expect(report.rows.find((row) => row.path === placeholder).status).to.equal(REPORT_STATUS.LIVE);
+            const row = report.rows.find((r) => r.path === placeholder);
+            expect(row.status).to.equal(REPORT_STATUS.FAILED);
+            expect(row.reason).to.equal('check-failed');
+            expect(report.summary.live).to.equal(1);
         });
 
         it('bounds each published index read with a 10s abort signal', async () => {
@@ -331,6 +334,87 @@ describe('bulk-publish/report.js', () => {
                 deps: { processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)) },
             });
             expect(report.rows[0].reason).to.equal('not-found');
+        });
+    });
+
+    it('turns a response that fails to parse into one check-failed row and completes the report', async () => {
+        const bad = `${ROOT}/card-bad`;
+        const good = `${ROOT}/card-good`;
+        sinon.stub(global, 'fetch').callsFake(async (url) =>
+            url.includes('card-bad')
+                ? { ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token')) }
+                : { ok: true, status: 200, json: async () => ({ items: [{ id: 'id-good', path: good, status: 'PUBLISHED' }] }) },
+        );
+        const report = await generateReport({
+            projectId: 'p1',
+            project: projectFragment([bad, good]).fragment,
+            odinEndpoint: 'https://author-p1-e1.adobeaemcloud.com',
+            authToken: 'test',
+            deps: { processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)) },
+        });
+        sinon.restore();
+        expect(report.rows.find((r) => r.path === bad).reason).to.equal('check-failed');
+        expect(report.rows.find((r) => r.path === good).status).to.equal(REPORT_STATUS.LIVE);
+        expect(report.errors.map((e) => e.path)).to.deep.equal([bad]);
+    });
+
+    describe('expanded paths and deadline', () => {
+        const batch = (items, size, processor) => Promise.all(items.map(processor));
+
+        it('reports persisted snapshot paths and ignores malformed snapshot entries', async () => {
+            const card = `${ROOT}/card`;
+            const expanded = `${ROOT}/card-expanded`;
+            const project = projectFragment([card]).fragment;
+            project.fields.push({ name: 'snapshots', values: [JSON.stringify({ path: expanded }), 'not json'] });
+            const report = await run([card], { fragments: { [card]: found(card, 'PUBLISHED') }, project });
+            expect(report.rows.map((r) => r.path)).to.deep.equal([card, expanded]);
+            expect(report.rows[1].status).to.equal(REPORT_STATUS.FAILED);
+        });
+
+        it('marks paths not checked before the deadline as check-failed', async () => {
+            const paths = Array.from({ length: 6 }, (value, i) => `${ROOT}/card-${i + 1}`);
+            let t = 0;
+            const checkFragment = sinon.spy(async (path) => {
+                t = REPORT_DEADLINE_MS + 1;
+                return found(path, 'PUBLISHED');
+            });
+            const report = await generateReport({
+                projectId: 'p1',
+                project: projectFragment(paths).fragment,
+                odinEndpoint: 'https://odin',
+                authToken: 'tok',
+                deps: { checkFragment, now: () => t, processBatchWithConcurrency: batch },
+            });
+            expect(checkFragment.callCount).to.equal(5);
+            expect(report.rows.slice(0, 5).every((r) => r.status === REPORT_STATUS.LIVE)).to.equal(true);
+            expect(report.rows[5].status).to.equal(REPORT_STATUS.FAILED);
+            expect(report.rows[5].reason).to.equal('check-failed');
+            expect(report.errors.map((e) => e.path)).to.deep.equal([paths[5]]);
+        });
+
+        it('marks the index and its placeholders check-failed when the deadline passes before the index read', async () => {
+            const placeholder = `${ROOT}/dictionary/key`;
+            let t = 0;
+            const readPublishedIndexEntries = sinon.stub().resolves([`id-${placeholder}`]);
+            const report = await generateReport({
+                projectId: 'p1',
+                project: projectFragment([placeholder]).fragment,
+                odinEndpoint: 'https://odin',
+                authToken: 'tok',
+                deps: {
+                    checkFragment: async (path) => {
+                        t = REPORT_DEADLINE_MS + 1;
+                        return found(path, 'PUBLISHED');
+                    },
+                    readPublishedIndexEntries,
+                    now: () => t,
+                    processBatchWithConcurrency: batch,
+                },
+            });
+            expect(readPublishedIndexEntries.called).to.equal(false);
+            expect(report.rows.find((r) => r.path === INDEX).reason).to.equal('check-failed');
+            expect(report.rows.find((r) => r.path === placeholder).reason).to.equal('check-failed');
+            expect(report.summary.live).to.equal(0);
         });
     });
 

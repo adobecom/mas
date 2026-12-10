@@ -8,6 +8,10 @@ const HEADERS = ['url', 'resolved_path', 'locale', 'status', 'reason', 'workflow
 function escape(value) {
     if (value === null || value === undefined) return '';
     const str = String(value);
+    // Spreadsheets evaluate cells starting with these characters as formulas.
+    if (/^[=+\-@\t\r]/.test(str)) {
+        return `"'${str.replace(/"/g, '""')}"`;
+    }
     if (/[",\n]/.test(str)) {
         return `"${str.replace(/"/g, '""')}"`;
     }

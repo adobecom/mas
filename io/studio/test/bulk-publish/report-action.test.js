@@ -25,7 +25,7 @@ describe('bulk-publish/report-action.js', function () {
                 checkMissingRequestInputs: checkMissingStub,
                 getBearerToken: () => TOKEN,
                 isAllowed: isAllowedStub,
-                parseOwBody: (p) => p,
+                parseOwBody: (p) => (p.__ow_body ? { ...p, ...p.__ow_body } : p),
             },
         });
 
@@ -50,6 +50,22 @@ describe('bulk-publish/report-action.js', function () {
         expect(res.statusCode).to.equal(200);
         expect(res.body.summary.live).to.equal(1);
         expect(generateReportStub.firstCall.args[0]).to.include({ projectId: 'p1', odinEndpoint: 'https://odin' });
+    });
+
+    it('ignores request-supplied endpoint and client id', async () => {
+        const evil = 'https://evil.example';
+        await action.main({
+            odinEndpoint: 'https://odin',
+            allowedClientId: 'mas-studio',
+            aemOdinEndpoint: evil,
+            Authorization: `Bearer ${TOKEN}`,
+            __ow_body: { projectId: 'p1', odinEndpoint: evil, aemOdinEndpoint: evil, allowedClientId: 'other' },
+        });
+        expect(isAllowedStub.firstCall.args[1]).to.equal('mas-studio');
+        expect(readProjectStub.firstCall.args[0]).to.equal('https://odin');
+        expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal('https://odin');
+        const calls = [isAllowedStub, readProjectStub, generateReportStub].flatMap((stub) => stub.args);
+        expect(JSON.stringify(calls)).to.not.include('evil.example');
     });
 
     it('returns 400 when the endpoint is missing', async () => {

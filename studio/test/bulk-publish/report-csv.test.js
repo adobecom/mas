@@ -45,6 +45,11 @@ describe('toReportCsv', () => {
         expect(csv).to.include('"/a,""b"""');
     });
 
+    it('neutralises a title that a spreadsheet would evaluate as a formula', () => {
+        const csv = toReportCsv(report([row({ title: '=HYPERLINK("x")' })]));
+        expect(csv).to.include('"\'=HYPERLINK(""x"")"');
+    });
+
     describe('human readable fragment and title', () => {
         const cardRow = (overrides = {}) =>
             row({

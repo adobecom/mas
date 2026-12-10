@@ -2,6 +2,7 @@ const { expect } = require('chai');
 const proxyquire = require('proxyquire');
 const sinon = require('sinon');
 const { HEADERS } = require('../../src/bulk-edit/csv.js');
+const { buildSiblingActionName } = require('../../src/common.js');
 
 const csvHeaderLine = HEADERS.join(',');
 
@@ -47,11 +48,12 @@ function load({ existing = null, userCsv = null, allowed = true, seedExports = u
             getBearerToken: () => 'token',
             isAllowed: async () => allowed,
             parseOwBody: (p) => p,
+            rejectSuspiciousParams: () => null,
             '@noCallThru': true,
         },
         '../common.js': {
             invokeAsyncAction,
-            buildSiblingActionName: (params, name) => `MerchAtScaleStudio/${name}`,
+            buildSiblingActionName,
             '@noCallThru': true,
         },
         './state.js': {
@@ -192,6 +194,11 @@ describe('bulk-edit: handlePost', () => {
         expect(invokeArgs.jobId).to.equal(res.body.jobId);
         expect(invokeArgs.authToken).to.equal('token');
         expect(invokeArgs.runId).to.be.a('string');
+    });
+    it('starts the find worker in this package when the request names another action', async () => {
+        const { mod, invokeAsyncAction } = load();
+        await mod.handlePost({ ...findParams, __ow_action_name: '/other-ns/pkg/bulk-edit-find' });
+        expect(invokeAsyncAction.firstCall.args[0]).to.equal('MerchAtScaleStudio/bulk-edit-find-worker');
     });
     it('does not persist the auth token in job state', async () => {
         const { mod, writeJob, invokeAsyncAction } = load();
@@ -562,7 +569,11 @@ describe('bulk-edit: computeReplaceJobId', () => {
 });
 
 describe('bulk-edit: handleReplacePost', () => {
-    const replaceParams = { type: 'replace', findJobId: 'find-1', odinEndpoint: 'https://odin.example' };
+    const replaceParams = {
+        type: 'replace',
+        findJobId: 'find-1',
+        odinEndpoint: 'https://odin.example',
+    };
 
     function loadReplace(extra = {}) {
         const ctx = load({ userCsv: replaceCsv, ...extra });
@@ -582,6 +593,11 @@ describe('bulk-edit: handleReplacePost', () => {
         expect(written.type).to.equal('replace');
         expect(written.findJobId).to.equal('find-1');
         expect(written.total).to.equal(1);
+        expect(ctx.invokeAsyncAction.firstCall.args[0]).to.equal('MerchAtScaleStudio/bulk-edit-replace-worker');
+    });
+    it('starts the replace worker in this package when the request names another action', async () => {
+        const ctx = loadReplace();
+        await ctx.mod.handlePost({ ...replaceParams, __ow_action_name: '/other-ns/pkg/bulk-edit-replace' });
         expect(ctx.invokeAsyncAction.firstCall.args[0]).to.equal('MerchAtScaleStudio/bulk-edit-replace-worker');
     });
     it('passes dryRun through and marks the job', async () => {
@@ -794,11 +810,12 @@ describe('bulk-edit: main routing', () => {
                 getBearerToken: () => 'token',
                 isAllowed,
                 parseOwBody: (p) => ({ ...p, allowedClientId: 'attacker-client' }),
+                rejectSuspiciousParams: () => null,
                 '@noCallThru': true,
             },
             '../common.js': {
                 invokeAsyncAction: sinon.stub().resolves({ activationId: 'a' }),
-                buildSiblingActionName: (params, name) => `MerchAtScaleStudio/${name}`,
+                buildSiblingActionName,
                 '@noCallThru': true,
             },
             './state.js': {

@@ -2,6 +2,7 @@ import { UserFriendlyError } from '../utils.js';
 import { COLLECTION_MODEL_PATH } from '../constants.js';
 import { storedValues } from './fragment.js';
 import { isExplicitEmptyField } from '../../../io/www/src/fragment/utils/explicit-empty.js';
+import Events from '../events.js';
 
 const NETWORK_ERROR_MESSAGE = 'Network error';
 const MAX_POLL_ATTEMPTS = 10;
@@ -69,6 +70,7 @@ class AEM {
     constructor(bucket, baseUrlOverride) {
         this.#author = Boolean(bucket);
         const baseUrl = baseUrlOverride || `https://${bucket}.adobeaemcloud.com`;
+        this.bucket = bucket;
         this.baseUrl = baseUrl;
         const sitesUrl = `${baseUrl}/adobe/sites`;
         this.cfFragmentsUrl = `${sitesUrl}/cf/fragments`;
@@ -301,9 +303,12 @@ class AEM {
             throw new Error(`Failed to save fragment: ${response.status} ${response.statusText}`);
         }
 
-        await this.saveTags(fragment);
-
-        return this.pollUpdatedFragment(fragment);
+        try {
+            await this.saveTags(fragment);
+            return await this.pollUpdatedFragment(fragment);
+        } finally {
+            Events.fragmentChanged.emit();
+        }
     }
 
     async saveTags(fragment) {
@@ -338,6 +343,7 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to save fragment tags: ${response.status} ${response.statusText}`);
         }
+        Events.fragmentChanged.emit();
     }
 
     async putTags(id, tags) {
@@ -345,13 +351,15 @@ class AEM {
         const current = await fetch(url, { method: 'GET', headers: this.headers }).catch((err) => {
             throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
         });
-        return fetch(url, {
+        const response = await fetch(url, {
             method: 'PUT',
             headers: { ...this.headers, 'Content-Type': 'application/json', 'If-Match': current.headers.get('Etag') },
             body: JSON.stringify({ tags }),
         }).catch((err) => {
             throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
         });
+        if (response.ok) Events.fragmentChanged.emit();
+        return response;
     }
 
     /**
@@ -447,6 +455,7 @@ class AEM {
         if (!res.ok) {
             throw new Error(`Failed to copy fragment: ${res.status} ${res.statusText}`);
         }
+        Events.fragmentChanged.emit();
         const responseText = await res.text();
         const parser = new DOMParser();
         const doc = parser.parseFromString(responseText, 'text/html');
@@ -506,8 +515,12 @@ class AEM {
             throw new Error(`Failed to create fragment: ${response.status} ${response.statusText}`);
         }
 
-        const newFragment = await this.getFragment(response);
-        return this.pollCreatedFragment(newFragment);
+        try {
+            const newFragment = await this.getFragment(response);
+            return await this.pollCreatedFragment(newFragment);
+        } finally {
+            Events.fragmentChanged.emit();
+        }
     }
 
     /**
@@ -651,6 +664,7 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to delete fragment: ${response.status} ${response.statusText}`);
         }
+        Events.fragmentChanged.emit();
         return response;
     }
 
@@ -685,6 +699,7 @@ class AEM {
             const errorText = await response.text().catch(() => '');
             throw new Error(`Force delete failed: ${response.status} ${errorText}`);
         }
+        Events.fragmentChanged.emit();
         return response;
     }
 
@@ -816,6 +831,7 @@ class AEM {
             throw new Error(`Copy failed: ${response.status} ${errorText}`);
         }
 
+        Events.fragmentChanged.emit();
         return response.json();
     }
 
@@ -943,14 +959,18 @@ class AEM {
             throw new Error(`Failed to create variation: ${response.status} ${errorText}`);
         }
 
-        const newFragment = await this.getFragment(response);
-        await this.wait(COPY_WAIT_TIME);
+        try {
+            const newFragment = await this.getFragment(response);
+            await this.wait(COPY_WAIT_TIME);
 
-        if (parentFragment.tags?.length) {
-            await this.copyFragmentTags(newFragment, parentFragment.tags);
+            if (parentFragment.tags?.length) {
+                await this.copyFragmentTags(newFragment, parentFragment.tags);
+            }
+
+            return await this.pollCreatedFragment(newFragment);
+        } finally {
+            Events.fragmentChanged.emit();
         }
-
-        return this.pollCreatedFragment(newFragment);
     }
 
     /**
@@ -1010,7 +1030,11 @@ class AEM {
             throw new Error(`Failed to update parent variations: ${response.status} ${response.statusText}`);
         }
 
-        return this.pollUpdatedFragment(latestParent);
+        try {
+            return await this.pollUpdatedFragment(latestParent);
+        } finally {
+            Events.fragmentChanged.emit();
+        }
     }
 
     async removeFromParentVariations(parentFragment, variationPath) {
@@ -1390,6 +1414,7 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to restore fragment version: ${response.status} ${response.statusText}`);
         }
+        Events.fragmentChanged.emit();
     }
 
     /**

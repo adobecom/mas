@@ -28,6 +28,10 @@ npm run studio
 
 This starts the proxy and `aem up`. Use `npm run studio:qa` or `npm run studio:stage` for the corresponding author environment.
 
+## Delete impact
+
+When reference checks fail in the delete dialog, **Retry failed reference checks** checks only those failed fragments or variations again. Successful reference results, promo project results, and live-page data are retained. Delete is disabled while the retry runs; any remaining failures keep their warning.
+
 ## Publishing promotions
 
 Publishing a promotion keeps the **Publish promo variations** checkbox. When selected, Studio creates one existing Bulk Publish project per surface containing all attached unpublished promo variations, including modified variations. Known content validation errors are warnings, not reasons to omit a variation.

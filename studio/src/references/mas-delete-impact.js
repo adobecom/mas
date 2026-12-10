@@ -5,6 +5,8 @@ import { COLLECTION_MODEL_PATH } from '../constants.js';
 import { buildCardsDeepLink, classifyVariationsToDelete, extractLocaleFromPath, hasNonEmptyCompareChart } from '../utils.js';
 import { getPromoNameFromPromoVariationPath } from '../promotions/promotion-model.js';
 import { ARTIFACT_TYPE_KEYS, REFERENCE_TYPES, parsePathTokens } from './references-repository.js';
+import { hasDeleteImpactFailures } from './delete-impact.js';
+import { USAGE_FAILURES } from './usage-repository.js';
 import { pznTagsValue } from '../editors/variation-utils.js';
 import { renderInheritedTagsNotice } from '../common/utils/render-utils.js';
 import '../aem/aem-tag-picker-field.js';
@@ -19,6 +21,23 @@ const VARIATION_TYPES = [
 const VARIATIONS_TAB = 'variations';
 
 const VARIATION_COLUMNS = ['Variation', 'Type', 'Geos variation tags'];
+
+const LIVE_PAGES_TAB = 'livePages';
+
+const LIVE_PAGE_COLUMNS = ['Page', 'Locale', 'Region', 'Requests'];
+
+const LIVE_PAGES_FAILURE_MESSAGES = {
+    [USAGE_FAILURES.NOT_CONFIGURED]:
+        "Couldn't check live pages: Studio has no connection to the fragment usage service here, or you're signed out.",
+    [USAGE_FAILURES.NETWORK]:
+        "Couldn't check live pages: the fragment usage service couldn't be reached. Check your connection.",
+    [USAGE_FAILURES.TIMEOUT]: "Couldn't check live pages: the fragment usage service took too long to answer.",
+    [USAGE_FAILURES.AUTH]: "Couldn't check live pages: you're not authorized to read fragment usage. Try signing in again.",
+    [USAGE_FAILURES.NOT_FOUND]: "Couldn't check live pages: the fragment usage service isn't deployed in this environment.",
+    [USAGE_FAILURES.SERVER]: "Couldn't check live pages: the fragment usage service returned an error.",
+};
+
+const LIVE_PAGES_FAILURE_FALLBACK = "Couldn't check live pages.";
 
 const TAB_LABELS = {
     collections: 'Collections',
@@ -50,7 +69,7 @@ const lastSegment = (path) => path.split('/').pop();
 
 /**
  * Body of the delete confirmation dialog: what deleting the fragment takes with it. Lists the
- * variations deleted with it and the Studio items using them, from the result
+ * variations deleted with it, the Studio items using them and the live pages that requested them, from the result
  * of `loadDeleteImpact`. Purely presentational: the editor owns the load, the heading and the buttons.
  */
 export class MasDeleteImpact extends LitElement {
@@ -71,6 +90,7 @@ export class MasDeleteImpact extends LitElement {
     #usedInTabs = [];
     #tabs = [];
     #studioItemCount = 0;
+    #livePageRows = [];
 
     constructor() {
         super();
@@ -90,6 +110,7 @@ export class MasDeleteImpact extends LitElement {
             this.#variationRows = this.#classifyVariations();
             this.#usedInTabs = this.#buildUsedInTabs();
             this.#studioItemCount = this.#usedInTabs.reduce((count, tab) => count + tab.rows.length, 0);
+            this.#livePageRows = this.#buildLivePageRows();
             this.#tabs = [
                 {
                     key: VARIATIONS_TAB,
@@ -103,8 +124,15 @@ export class MasDeleteImpact extends LitElement {
                     columns: usedInColumns(tab.key),
                     renderRow: this.#renderReferenceRow,
                 })),
+                {
+                    key: LIVE_PAGES_TAB,
+                    label: 'Live pages',
+                    rows: this.#livePageRows,
+                    columns: LIVE_PAGE_COLUMNS,
+                    renderRow: this.#renderPageRow,
+                },
             ];
-            this.selectedTab = this.#tabs.find((tab) => tab.rows.length)?.key ?? VARIATIONS_TAB;
+            this.selectedTab = this.#tabs.find((tab) => tab.rows.length)?.key ?? LIVE_PAGES_TAB;
         }
     }
 
@@ -116,6 +144,19 @@ export class MasDeleteImpact extends LitElement {
             label: TAB_LABELS[key] ?? buckets.get(key).label,
             rows: (buckets.get(key)?.rows ?? []).map((row) => ({ ...row, viaLabel: this.#viaLabel(row.via) })),
         }));
+    }
+
+    #buildLivePageRows() {
+        if (!this.impact?.usage?.available) return [];
+        return this.impact.usage.pages.map((page) => ({
+            ...page,
+            path: `${page.url}#${page.locale}`,
+            viaLabel: this.#viaLabel(page.via),
+        }));
+    }
+
+    #isTabEnabled({ key, rows }) {
+        return rows.length > 0 || (key === LIVE_PAGES_TAB && Boolean(this.#livePagesMessage));
     }
 
     #handleTabChange(event) {
@@ -257,19 +298,67 @@ export class MasDeleteImpact extends LitElement {
         `;
     };
 
+    #renderPageRow = (row) => {
+        const label = row.url.replace(/^https?:\/\//, '');
+        return html`
+            <sp-table-row class="impact-row">
+                <sp-table-cell class="impact-row-name">
+                    <a
+                        class="impact-row-link"
+                        href=${row.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="${[label, row.locale].filter(Boolean).join(', ')} (opens in new tab)"
+                    >
+                        <span>${label}</span>
+                    </a>
+                    ${row.viaLabel ? html`<span class="impact-row-via">${row.viaLabel}</span>` : nothing}
+                </sp-table-cell>
+                <sp-table-cell class="impact-row-meta">${row.locale}</sp-table-cell>
+                <sp-table-cell class="impact-row-meta">${row.region}</sp-table-cell>
+                <sp-table-cell class="impact-row-meta">${row.requests.toLocaleString()}</sp-table-cell>
+            </sp-table-row>
+        `;
+    };
+
+    get #livePagesFootnote() {
+        const { updatedAt } = this.impact.usage;
+        return html`<div class="impact-footnote">
+            From CDN traffic.${updatedAt ? ` Updated ${new Date(updatedAt).toLocaleString()}.` : ''}
+        </div>`;
+    }
+
+    get #livePagesMessage() {
+        const usage = this.impact?.usage;
+        if (usage === null) return LIVE_PAGES_FAILURE_MESSAGES[USAGE_FAILURES.NOT_CONFIGURED];
+        if (!usage?.available) return LIVE_PAGES_FAILURE_MESSAGES[usage?.reason] ?? LIVE_PAGES_FAILURE_FALLBACK;
+        if (!usage.incomplete) return null;
+        return `No live pages showed this ${this.#noun} in the last 7 days. Some variations couldn't be checked, so pages may be missing.`;
+    }
+
+    get #livePagesPanel() {
+        if (this.#livePageRows.length) return html`${this.#activeTabTable}${this.#livePagesFootnote}`;
+        const message = this.#livePagesMessage;
+        return message ? html`<p class="impact-tab-message">${message}</p>` : nothing;
+    }
+
     get #summary() {
         const noun = this.#noun;
         const variationCount = this.variationsToDelete.length;
         const studioItemCount = this.#studioItemCount;
+        const livePageCount = this.#livePageRows.length;
         const irreversible = html` <span class="irreversible">This can't be undone.</span>`;
-        if (!variationCount && !studioItemCount && !this.#lookupFailed) {
+        if (!variationCount && !studioItemCount && !livePageCount && !this.#lookupFailed) {
             return html`<p class="impact-summary">Nothing else uses this ${noun}.${irreversible}</p>`;
         }
         return html`<p class="impact-summary">
             This deletes the
             ${noun}${variationCount
                 ? html` and <strong>${plural(variationCount, 'variation')}</strong>`
-                : nothing}.${studioItemCount ? html` Used in ${this.#studioItemList}.` : nothing}${irreversible}
+                : nothing}.${studioItemCount ? html` Used in ${this.#studioItemList}.` : nothing}${livePageCount
+                ? html` <strong>${plural(livePageCount, 'live page')}</strong> showed ${variationCount ? 'them' : 'it'} in the
+                      last 7 days.`
+                : nothing}${irreversible}
         </p>`;
     }
 
@@ -283,9 +372,7 @@ export class MasDeleteImpact extends LitElement {
     }
 
     get #lookupFailed() {
-        return Boolean(
-            this.impact?.failedTargets?.length || this.impact?.promotionLookupFailed || this.impact?.parentLookupFailed,
-        );
+        return hasDeleteImpactFailures(this.impact);
     }
 
     get #warnings() {
@@ -296,6 +383,8 @@ export class MasDeleteImpact extends LitElement {
         }
         if (this.impact?.promotionLookupFailed) messages.push('Promo project lookup unavailable.');
         if (this.impact?.parentLookupFailed) messages.push('Parent lookup unavailable. The impact list may be incomplete.');
+        if (this.impact?.usage?.available === false) messages.push('Live page data unavailable.');
+        if (this.impact?.usage?.incomplete) messages.push('Live page data may be incomplete.');
         if (!messages.length) return nothing;
         return html`<div class="impact-warning">${messages.map((message) => html`<p>${message}</p>`)}</div>`;
     }
@@ -314,7 +403,6 @@ export class MasDeleteImpact extends LitElement {
     }
 
     get #details() {
-        if (!this.#tabs.some((tab) => tab.rows.length)) return nothing;
         return html`<div class="impact-box" role="region" aria-label="Deletion impact" tabindex="0">
             <sp-tabs
                 class="impact-tabs"
@@ -324,18 +412,20 @@ export class MasDeleteImpact extends LitElement {
                 .selected=${this.selectedTab}
                 @change=${this.#handleTabChange}
             >
-                ${this.#tabs.map(({ key, label, rows }) => {
-                    const tabLabel = rows.length ? `${label} - ${rows.length}` : label;
-                    return html`<sp-tab value=${key} label=${tabLabel} ?disabled=${!rows.length}>${tabLabel}</sp-tab>`;
+                ${this.#tabs.map((tab) => {
+                    const tabLabel = tab.rows.length ? `${tab.label} - ${tab.rows.length}` : tab.label;
+                    return html`<sp-tab value=${tab.key} label=${tabLabel} ?disabled=${!this.#isTabEnabled(tab)}
+                        >${tabLabel}</sp-tab
+                    >`;
                 })}
-                ${this.#tabs.map(
-                    ({ key }) =>
-                        html`<sp-tab-panel value=${key}>
-                            ${key === this.selectedTab ? this.#activeTabTable : nothing}
-                        </sp-tab-panel>`,
-                )}
+                ${this.#tabs.map(({ key }) => html`<sp-tab-panel value=${key}>${this.#tabPanel(key)}</sp-tab-panel>`)}
             </sp-tabs>
         </div>`;
+    }
+
+    #tabPanel(key) {
+        if (key !== this.selectedTab) return nothing;
+        return key === LIVE_PAGES_TAB ? this.#livePagesPanel : this.#activeTabTable;
     }
 
     render() {

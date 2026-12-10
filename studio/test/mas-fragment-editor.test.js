@@ -26,6 +26,11 @@ import Events from '../src/events.js';
 import { extractLocaleFromPath } from '../src/utils.js';
 import { nothing, render } from 'lit';
 import { makeSearchStub } from './helpers/aem-tag-fetch.js';
+import {
+    clearReferencesCache,
+    getReferencesCacheGeneration,
+    REFERENCES_CACHE_TTL_MS,
+} from '../src/references/references-repository.js';
 import { DELETE_IMPACT_TIMEOUT_MS } from '../src/references/delete-impact.js';
 
 describe('MasFragmentEditor', () => {
@@ -37,6 +42,7 @@ describe('MasFragmentEditor', () => {
     });
 
     afterEach(() => {
+        clearReferencesCache();
         sandbox.restore();
     });
 
@@ -408,7 +414,7 @@ describe('MasFragmentEditor', () => {
 
         afterEach(async () => {
             el.cancelDelete();
-            await el.deleteImpactLoad;
+            await el.deleteImpactPromise;
             el.remove();
             disposePreviewStore(Store.fragments.inEdit.get());
             Store.fragments.list.data.get().forEach((store) => disposePreviewStore(store));
@@ -487,7 +493,7 @@ describe('MasFragmentEditor', () => {
             }
         }
 
-        it('deleteFragment awaits a still-pending cached-store promo refresh before staging variations', async () => {
+        it('opens the delete dialog while a cached-store promo refresh is still pending', async () => {
             const existingData = createFragmentData({ id: 'existing-id', locale: 'en_US', slug: 'existing' });
             const existingStore = generateFragmentStore(new Fragment(existingData));
             Store.fragments.list.data.value = [existingStore];
@@ -505,7 +511,13 @@ describe('MasFragmentEditor', () => {
             const listPromoVariationsStub = sandbox
                 .stub(existingStore.get(), 'listPromoVariations')
                 .returns([{ path: '/content/dam/mas/s/en_US/promotions/summer/existing' }]);
+            mockRepo.aem.sites.cf.fragments.getByPath = sandbox.stub().resolves({
+                id: 'promo-id',
+                path: '/content/dam/mas/s/en_US/promotions/summer/existing',
+                fields: [],
+            });
 
+            sandbox.stub(el, 'isConnected').get(() => true);
             let deleteResolved = false;
             const deletePromise = el.deleteFragment().then(() => {
                 deleteResolved = true;
@@ -514,6 +526,20 @@ describe('MasFragmentEditor', () => {
             await Promise.resolve();
             expect(deleteResolved).to.be.false;
             expect(listPromoVariationsStub.called).to.be.false;
+            expect(el.showDeleteDialog).to.be.true;
+            expect(el.deleteImpactLoading).to.be.true;
+            const container = document.createElement('div');
+            render(el.deleteConfirmationDialog, container);
+            expect(container.querySelector('sp-overlay').open).to.be.true;
+            expect(container.querySelector('sp-button[variant="negative"]').disabled).to.be.true;
+            const impact = container.querySelector('mas-delete-impact');
+            fixtureSync(impact);
+            await impact.updateComplete;
+            expect(impact.shadowRoot.textContent).to.include('Checking usages of the card');
+            mockRepo.deleteFragmentWithVariations = sandbox.stub();
+            await el.confirmDelete();
+            expect(mockRepo.deleteFragmentWithVariations.called).to.be.false;
+            render(nothing, container);
 
             resolveRefresh();
             await deletePromise;
@@ -521,6 +547,34 @@ describe('MasFragmentEditor', () => {
             expect(deleteResolved).to.be.true;
             expect(listPromoVariationsStub.calledOnce).to.be.true;
             expect(el.variationsToDelete).to.include('/content/dam/mas/s/en_US/promotions/summer/existing');
+            await el.deleteImpactPromise;
+        });
+
+        it('ignores a cancelled delete request when the dialog reopens during the promo refresh', async () => {
+            const data = createFragmentData({ id: 'existing-id', locale: 'en_US', slug: 'existing' });
+            const store = generateFragmentStore(new Fragment(data));
+            Store.fragments.list.data.value = [store];
+            Store.fragmentEditor.fragmentId.value = 'existing-id';
+            const refresh = Promise.withResolvers();
+            mockRepo.refreshFragment = sandbox.stub().returns(refresh.promise);
+            await el.initFragment();
+            sandbox.stub(el, 'isConnected').get(() => true);
+            const listPromoVariations = sandbox.stub(store.get(), 'listPromoVariations').returns([]);
+
+            const first = el.deleteFragment();
+            el.cancelDelete();
+            expect(el.showDeleteDialog).to.be.false;
+            expect(el.deleteImpactLoading).to.be.false;
+            const second = el.deleteFragment();
+            refresh.resolve();
+            await first;
+
+            expect(el.showDeleteDialog).to.be.true;
+            await second;
+            expect(listPromoVariations.callCount).to.equal(2);
+            expect(el.showDeleteDialog).to.be.true;
+            expect(el.deleteImpactPromise).to.exist;
+            await el.deleteImpactPromise;
         });
 
         it('reattaches parent for existing variation when resolved parent changes', async () => {
@@ -1575,6 +1629,8 @@ describe('MasFragmentEditor', () => {
         let mockRepo;
         let originalProfile;
         let originalUsers;
+        let connected;
+        let defaultFragment;
 
         beforeEach(() => {
             originalProfile = Store.profile.get();
@@ -1582,6 +1638,8 @@ describe('MasFragmentEditor', () => {
             Store.profile.set({ email: 'author@adobe.com' });
             Store.users.set([{ userPrincipalName: 'author@adobe.com', groups: ['GRP-ODIN-MAS-ADMINS'] }]);
             el = document.createElement('mas-fragment-editor');
+            connected = true;
+            sandbox.stub(el, 'isConnected').get(() => connected);
             mockRepo = {
                 deleteFragmentWithVariations: sandbox.stub().resolves({ success: true, failedVariations: [] }),
                 deleteVariationFragment: sandbox.stub().resolves({ deleted: true, failedVariations: [] }),
@@ -1600,9 +1658,8 @@ describe('MasFragmentEditor', () => {
             };
             sandbox.stub(el, 'repository').get(() => mockRepo);
             // Bypass structuredClone
-            el.inEdit.value = {
-                get: () => ({ id: 'test-id', path: '/path', getVariations: () => [] }),
-            };
+            defaultFragment = { id: 'test-id', path: '/path', getVariations: () => [] };
+            el.inEdit.value = { get: () => defaultFragment };
             sandbox.stub(Store.fragments.inEdit, 'set').callsFake((val) => {
                 Store.fragments.inEdit.value = val;
             });
@@ -1610,7 +1667,7 @@ describe('MasFragmentEditor', () => {
 
         afterEach(async () => {
             el.cancelDelete();
-            await el.deleteImpactLoad;
+            await el.deleteImpactPromise;
             Store.profile.set(originalProfile);
             Store.users.set(originalUsers);
         });
@@ -1722,6 +1779,29 @@ describe('MasFragmentEditor', () => {
                 expect(mockRepo.deleteFragmentWithVariations.called).to.be.false;
             });
         }
+
+        it('rechecks delete permission after resolving variations', async () => {
+            const fragment = new Fragment({
+                id: 'promo-variation',
+                path: '/content/dam/mas/sandbox/en_US/promotions/summer/my-card',
+                fields: [],
+            });
+            el.inEdit.value = { get: () => fragment };
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
+            const toast = sandbox.spy(Events.toast, 'emit');
+
+            const opening = el.deleteFragment();
+            Store.users.set([{ userPrincipalName: 'author@adobe.com', groups: ['GRP-ODIN-MAS-PROMO-EDITORS'] }]);
+            await opening;
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(
+                toast.calledWithMatch({
+                    content: 'You do not have permission to delete promo variations.',
+                    variant: 'negative',
+                }),
+            ).to.be.true;
+        });
 
         it('rechecks the poweruser permission when deletion is confirmed', async () => {
             const fragment = new Fragment({
@@ -1870,14 +1950,13 @@ describe('MasFragmentEditor', () => {
             const listPromoVariations = sandbox
                 .stub()
                 .returns([{ path: '/content/dam/mas/sandbox/en_US/promotions/summer-sale/pzn/my-fragment' }]);
-            el.inEdit.value = {
-                get: () => ({
-                    id: 'test-id',
-                    path: '/content/dam/mas/sandbox/en_US/pzn/my-fragment',
-                    getVariations: () => [],
-                    listPromoVariations,
-                }),
+            const fragment = {
+                id: 'test-id',
+                path: '/content/dam/mas/sandbox/en_US/pzn/my-fragment',
+                getVariations: () => [],
+                listPromoVariations,
             };
+            el.inEdit.value = { get: () => fragment };
             sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
 
             await el.deleteFragment();
@@ -1891,20 +1970,91 @@ describe('MasFragmentEditor', () => {
 
         it('does not check promo variations when deleting a non-grouped variation', async () => {
             const listPromoVariations = sandbox.stub().returns([]);
-            el.inEdit.value = {
-                get: () => ({
-                    id: 'test-id',
-                    path: '/content/dam/mas/sandbox/en_BE/my-fragment',
-                    getVariations: () => [],
-                    listPromoVariations,
-                }),
+            const fragment = {
+                id: 'test-id',
+                path: '/content/dam/mas/sandbox/en_BE/my-fragment',
+                getVariations: () => [],
+                listPromoVariations,
             };
+            el.inEdit.value = { get: () => fragment };
             sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
 
             await el.deleteFragment();
 
             expect(listPromoVariations.called).to.be.false;
             expect(el.variationsToDelete).to.deep.equal([]);
+        });
+
+        it('does not open the dialog for a fragment that switched during the promo variation probe', async () => {
+            const fragment = {
+                id: 'test-id',
+                path: '/path',
+                getVariations: () => ['/content/dam/mas/sandbox/en_CA/my-fragment'],
+                listPromoVariations: () => [],
+            };
+            el.inEdit.value = { get: () => fragment };
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+            const toast = sandbox.spy(Events.toast, 'emit');
+
+            const deleting = el.deleteFragment();
+            el.inEdit.value = { get: () => defaultFragment };
+            await deleting;
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(el.variationsToDelete).to.deep.equal([]);
+            expect(toast.called).to.be.false;
+        });
+
+        it('does not reopen a cancelled dialog when variation resolution finishes', async () => {
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+            defaultFragment.listPromoVariations = sandbox.stub().returns([]);
+
+            const deleting = el.deleteFragment();
+            el.cancelDelete();
+            await deleting;
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(el.deleteImpactLoading).to.be.false;
+            expect(el.variationsToDelete).to.deep.equal([]);
+            expect(mockRepo.aem.sites.cf.fragments.getReferencedByFragmentId.called).to.be.false;
+        });
+
+        it('reports a failed promo variation probe without opening the delete dialog', async () => {
+            const error = new Error('probe failed');
+            sandbox.stub(console, 'error');
+            defaultFragment.listPromoVariations = sandbox.stub().throws(error);
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+            const toast = sandbox.spy(Events.toast, 'emit');
+
+            await el.deleteFragment();
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(el.variationsToDelete).to.deep.equal([]);
+            expect(mockRepo.aem.sites.cf.fragments.getReferencedByFragmentId.called).to.be.false;
+            expect(console.error.calledOnceWith('Failed to probe promo variations:', error)).to.be.true;
+            expect(toast.calledOnceWithMatch({ variant: 'negative' })).to.be.true;
+        });
+
+        it('does not report a failed promo variation probe once the fragment switched', async () => {
+            sandbox.stub(console, 'error');
+            const fragment = {
+                id: 'test-id',
+                path: '/path',
+                getVariations: () => [],
+                listPromoVariations: () => {
+                    throw new Error('probe failed');
+                },
+            };
+            el.inEdit.value = { get: () => fragment };
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+            const toast = sandbox.spy(Events.toast, 'emit');
+
+            const deleting = el.deleteFragment();
+            el.inEdit.value = { get: () => defaultFragment };
+            await deleting;
+
+            expect(el.showDeleteDialog).to.be.false;
+            expect(toast.called).to.be.false;
         });
 
         it('stages promo variations to delete when confirming delete of a grouped variation', async () => {
@@ -1941,12 +2091,51 @@ describe('MasFragmentEditor', () => {
         describe('impact', () => {
             let getReferencedByFragmentId;
             let pendingLookup;
+            let ioBaseUrlMeta;
+            let originalToken;
+
+            const livePagesResponse = {
+                ok: true,
+                json: async () => ({
+                    available: true,
+                    pages: [{ url: 'https://www.adobe.com/express/', requests: 70, countries: { US: 70 } }],
+                }),
+            };
+
+            const stubUsage = (...responses) => {
+                clearReferencesCache();
+                ioBaseUrlMeta = Object.assign(document.createElement('meta'), {
+                    name: 'io-base-url',
+                    content: 'https://io.test',
+                });
+                document.head.append(ioBaseUrlMeta);
+                originalToken = sessionStorage.getItem('masAccessToken');
+                sessionStorage.setItem('masAccessToken', 'token');
+                const usageFetch = sandbox.stub();
+                responses.forEach((response, index) => usageFetch.onCall(index).resolves(response));
+                const originalFetch = window.fetch;
+                sandbox
+                    .stub(window, 'fetch')
+                    .callsFake((url, init) =>
+                        String(url).endsWith('/fragment-usage') ? usageFetch(url, init) : originalFetch(url, init),
+                    );
+                return usageFetch;
+            };
 
             const deleteButton = () => {
                 const container = document.createElement('div');
                 render(el.deleteConfirmationDialog, container);
                 return container.querySelector('sp-button[variant="negative"]');
             };
+
+            afterEach(() => {
+                if (!ioBaseUrlMeta) return;
+                ioBaseUrlMeta.remove();
+                ioBaseUrlMeta = null;
+                if (originalToken === null) sessionStorage.removeItem('masAccessToken');
+                else sessionStorage.setItem('masAccessToken', originalToken);
+            });
+
             beforeEach(() => {
                 sandbox.stub(console, 'error');
                 pendingLookup = Promise.withResolvers();
@@ -1982,7 +2171,7 @@ describe('MasFragmentEditor', () => {
                 expect(deleteButton().hasAttribute('disabled')).to.be.false;
                 const container = document.createElement('div');
                 render(el.deleteConfirmationDialog, container);
-                expect(container.querySelector('sp-dialog').hasAttribute('size')).to.be.false;
+                expect(container.querySelector('sp-dialog').getAttribute('size')).to.equal('l');
             });
 
             describe('keyboard and assistive technology', function () {
@@ -2002,6 +2191,19 @@ describe('MasFragmentEditor', () => {
                     renderDialog();
                     await waitUntil(() => opened, 'The delete dialog should finish opening', modalTransition);
                     await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
+                });
+
+                afterEach(async () => {
+                    const overlay = container.querySelector('sp-overlay');
+                    if (overlay?.open) {
+                        const closed = new Promise((resolve) => {
+                            overlay.addEventListener('sp-closed', resolve, { once: true });
+                            setTimeout(resolve, 1000);
+                        });
+                        overlay.open = false;
+                        await closed;
+                    }
+                    render(nothing, container);
                 });
 
                 it('initially focuses the heading', async () => {
@@ -2140,11 +2342,27 @@ describe('MasFragmentEditor', () => {
                 expect(container.querySelector('sp-dialog').getAttribute('size')).to.equal('l');
             });
 
-            it('aborts the previous load when delete is triggered again', async () => {
+            it('widens the dialog when only live pages have rows', async () => {
+                stubUsage(livePagesResponse);
+                pendingLookup.resolve({ items: [] });
+
+                await el.deleteFragment();
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(el.variationsToDelete).to.deep.equal([]);
+                expect(el.deleteImpact.buckets.some(({ rows }) => rows.length)).to.be.false;
+                expect(el.deleteImpact.usage.pages).to.have.lengthOf(1);
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                expect(container.querySelector('sp-dialog').getAttribute('size')).to.equal('l');
+            });
+
+            it('aborts the previous load when delete is triggered again after its results went stale', async () => {
                 await el.deleteFragment();
                 await waitUntil(() => getReferencedByFragmentId.calledOnce);
                 const { abortController: first } = getReferencedByFragmentId.firstCall.args[1];
 
+                clearReferencesCache();
                 await el.deleteFragment();
                 await waitUntil(() => getReferencedByFragmentId.calledTwice);
                 const { abortController: second } = getReferencedByFragmentId.secondCall.args[1];
@@ -2256,8 +2474,7 @@ describe('MasFragmentEditor', () => {
 
                 el.cancelDelete();
                 pendingLookup.resolve({ items: [] });
-                await pendingLookup.promise;
-                await nextFrame();
+                await el.deleteImpactPromise;
 
                 expect(abortController.signal.aborted).to.be.true;
                 expect(el.deleteImpact).to.be.null;
@@ -2272,13 +2489,199 @@ describe('MasFragmentEditor', () => {
 
                 await el.initFragment();
                 pendingLookup.resolve({ items: [] });
-                await pendingLookup.promise;
-                await nextFrame();
+                await el.deleteImpactPromise;
 
                 expect(abortController.signal.aborted).to.be.true;
                 expect(el.showDeleteDialog).to.be.false;
                 expect(el.deleteImpact).to.be.null;
                 expect(el.deleteImpactLoading).to.be.false;
+            });
+
+            describe('prefetch', () => {
+                it('starts the load on hover without opening the dialog, and the dialog reuses it', async () => {
+                    el.prefetchDeleteImpact();
+                    await waitUntil(() => getReferencedByFragmentId.called);
+
+                    expect(el.showDeleteDialog).to.be.false;
+                    expect(el.deleteImpact).to.be.null;
+
+                    const prefetch = el.prefetchDeleteImpact();
+                    pendingLookup.resolve({ items: [] });
+                    await prefetch;
+                    await el.deleteFragment();
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(getReferencedByFragmentId.callCount).to.equal(1);
+                    expect(el.deleteImpact).to.include({ checked: 1, total: 1 });
+                });
+
+                it('shows a prefetched result at once when the dialog opens', async () => {
+                    pendingLookup.resolve({ items: [] });
+                    await el.prefetchDeleteImpact();
+
+                    await el.deleteFragment();
+
+                    expect(getReferencedByFragmentId.callCount).to.equal(1);
+                    expect(el.deleteImpactLoading).to.be.false;
+                    expect(el.deleteImpact).to.include({ checked: 1, total: 1 });
+                });
+
+                it('aborts the prefetch when the fragment switches', async () => {
+                    const prefetch = el.prefetchDeleteImpact();
+                    await waitUntil(() => getReferencedByFragmentId.called);
+                    const { abortController } = getReferencedByFragmentId.firstCall.args[1];
+                    sandbox.stub(el, 'fragmentId').get(() => null);
+
+                    await el.initFragment();
+                    pendingLookup.resolve({ items: [] });
+                    await prefetch;
+
+                    expect(abortController.signal.aborted).to.be.true;
+                });
+
+                it('aborts the live page request when the fragment switches during the prefetch', async () => {
+                    const usageFetch = stubUsage();
+                    const pendingUsage = Promise.withResolvers();
+                    usageFetch.returns(pendingUsage.promise);
+                    const prefetch = el.prefetchDeleteImpact();
+                    await waitUntil(() => usageFetch.called);
+                    const { signal } = usageFetch.firstCall.args[1];
+                    sandbox.stub(el, 'fragmentId').get(() => null);
+
+                    await el.initFragment();
+                    pendingLookup.resolve({ items: [] });
+                    await prefetch;
+
+                    expect(signal.aborted).to.be.true;
+                    pendingUsage.resolve(livePagesResponse);
+                });
+
+                it('does not prefetch a promo variation the author cannot delete', async () => {
+                    sandbox.stub(el, 'canDeleteFragment').get(() => false);
+
+                    await el.prefetchDeleteImpact();
+
+                    expect(getReferencedByFragmentId.called).to.be.false;
+                });
+
+                it('does not start a load once the delete permission is lost during the probe', async () => {
+                    let allowed = true;
+                    sandbox.stub(el, 'canDeleteFragment').get(() => allowed);
+
+                    const prefetch = el.prefetchDeleteImpact();
+                    allowed = false;
+                    await prefetch;
+
+                    expect(getReferencedByFragmentId.called).to.be.false;
+                });
+
+                it('looks the live pages up again when the prefetched lookup failed', async () => {
+                    const usageFetch = stubUsage({ ok: false }, livePagesResponse);
+                    pendingLookup.resolve({ items: [] });
+                    await el.prefetchDeleteImpact();
+
+                    await el.deleteFragment();
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(usageFetch.callCount).to.equal(2);
+                    expect(el.deleteImpact.usage.available).to.be.true;
+                    expect(el.deleteImpact.usage.pages).to.have.lengthOf(1);
+                });
+
+                it('looks the references up again once a save or delete clears the references cache', async () => {
+                    pendingLookup.resolve({ items: [] });
+                    await el.prefetchDeleteImpact();
+
+                    clearReferencesCache();
+                    await el.deleteFragment();
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(getReferencedByFragmentId.callCount).to.equal(2);
+                });
+
+                it('looks the references up again when the prefetch failed', async () => {
+                    pendingLookup.reject(new Error('500'));
+                    await el.prefetchDeleteImpact();
+                    getReferencedByFragmentId.resolves({ items: [] });
+
+                    await el.deleteFragment();
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(getReferencedByFragmentId.callCount).to.equal(2);
+                    expect(el.deleteImpact.failedTargets).to.deep.equal([]);
+                });
+
+                it('looks the references up again once the prefetch is older than the cache TTL', async () => {
+                    pendingLookup.resolve({ items: [] });
+                    await el.prefetchDeleteImpact();
+                    const now = Date.now();
+                    sandbox.stub(Date, 'now').returns(now + REFERENCES_CACHE_TTL_MS + 1);
+
+                    await el.deleteFragment();
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(getReferencedByFragmentId.callCount).to.equal(2);
+                });
+
+                it('checks the new variations when they changed since the prefetch', async () => {
+                    pendingLookup.resolve({ items: [] });
+                    await el.prefetchDeleteImpact();
+                    const variationPath = '/content/dam/mas/sandbox/en_CA/card';
+                    const fragment = new Fragment({
+                        id: 'card-id',
+                        path: '/content/dam/mas/sandbox/en_US/card',
+                        fields: [{ name: 'variations', values: [variationPath] }],
+                        references: [{ id: 'variation-id', path: variationPath }],
+                    });
+                    el.inEdit.value = { get: () => fragment };
+                    getReferencedByFragmentId.withArgs('variation-id').resolves({ items: [] });
+
+                    await el.deleteFragment();
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(getReferencedByFragmentId.calledWith('variation-id')).to.be.true;
+                    expect(el.deleteImpact).to.include({ checked: 2, total: 2 });
+                });
+
+                it('does not start a load once the editor is disconnected', async () => {
+                    const prefetch = el.prefetchDeleteImpact();
+                    connected = false;
+                    await prefetch;
+
+                    expect(getReferencedByFragmentId.called).to.be.false;
+                });
+            });
+
+            it('clears the references cache once, through the committed delete', async () => {
+                pendingLookup.resolve({ items: [] });
+                await el.deleteFragment();
+                await waitUntil(() => !el.deleteImpactLoading);
+                sandbox.stub(router, 'navigateToPage').returns(async () => {});
+                mockRepo.deleteFragmentWithVariations = sandbox.stub().callsFake(async () => {
+                    Events.fragmentChanged.emit();
+                    return { success: true, failedVariations: [] };
+                });
+                const generation = getReferencesCacheGeneration();
+
+                await el.confirmDelete();
+
+                expect(getReferencesCacheGeneration()).to.equal(generation + 1);
+                expect(el.deleteImpact).to.be.null;
+            });
+
+            it('keeps the references cache when the delete fails', async () => {
+                pendingLookup.resolve({ items: [] });
+                await el.deleteFragment();
+                await waitUntil(() => !el.deleteImpactLoading);
+                mockRepo.deleteFragmentWithVariations = sandbox.stub().rejects(new Error('500'));
+                const generation = getReferencesCacheGeneration();
+
+                await el.confirmDelete();
+                await el.deleteFragment();
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(getReferencesCacheGeneration()).to.equal(generation);
+                expect(getReferencedByFragmentId.callCount).to.equal(1);
             });
 
             it('enables Delete after a failed lookup', async () => {
@@ -2288,6 +2691,64 @@ describe('MasFragmentEditor', () => {
 
                 expect(el.deleteImpact.failedTargets).to.deep.equal(['/content/dam/mas/sandbox/en_US/card']);
                 expect(deleteButton().hasAttribute('disabled')).to.be.false;
+            });
+
+            it('retries failed reference checks from the dialog and blocks Delete until the retry settles', async () => {
+                await el.deleteFragment();
+                pendingLookup.reject(new Error('500'));
+                await el.deleteImpactPromise;
+                const retryLookup = Promise.withResolvers();
+                getReferencedByFragmentId.returns(retryLookup.promise);
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                const retry = [...container.querySelectorAll('sp-button')].find((button) =>
+                    button.textContent.includes('Retry failed reference checks'),
+                );
+                expect(retry).to.exist;
+
+                retry.click();
+                const retryPromise = el.deleteImpactPromise;
+                retry.click();
+                expect(el.deleteImpactPromise).to.equal(retryPromise);
+                expect(el.deleteImpactLoading).to.be.true;
+                expect(deleteButton().hasAttribute('disabled')).to.be.true;
+                await el.confirmDelete();
+                expect(mockRepo.deleteFragmentWithVariations.called).to.be.false;
+                retryLookup.resolve({ items: [] });
+                await retryPromise;
+
+                expect(getReferencedByFragmentId.callCount).to.equal(2);
+                expect(el.deleteImpact.failedTargets).to.deep.equal([]);
+                expect(el.deleteImpactLoading).to.be.false;
+                expect(deleteButton().hasAttribute('disabled')).to.be.false;
+                render(el.deleteConfirmationDialog, container);
+                expect(container.textContent).not.to.include('Retry failed reference checks');
+                render(nothing, container);
+            });
+
+            it('does not restore retry results after cancelling the delete dialog', async () => {
+                await el.deleteFragment();
+                pendingLookup.reject(new Error('500'));
+                await el.deleteImpactPromise;
+                const retryLookup = Promise.withResolvers();
+                getReferencedByFragmentId.returns(retryLookup.promise);
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                [...container.querySelectorAll('sp-button')]
+                    .find((button) => button.textContent.includes('Retry failed reference checks'))
+                    .click();
+                const retryPromise = el.deleteImpactPromise;
+
+                await waitUntil(() => getReferencedByFragmentId.calledTwice);
+                expect(el.deleteImpactLoading).to.be.true;
+                el.cancelDelete();
+                retryLookup.resolve({ items: [] });
+                await retryPromise;
+
+                expect(el.showDeleteDialog).to.be.false;
+                expect(el.deleteImpact).to.be.null;
+                expect(el.deleteImpactLoading).to.be.false;
+                render(nothing, container);
             });
 
             describe('deleting a variation', () => {
@@ -2347,7 +2808,7 @@ describe('MasFragmentEditor', () => {
                     for (const { ms, deadline } of deadlines) {
                         if (ms === DELETE_IMPACT_TIMEOUT_MS) deadline.abort(new DOMException('Timed out', 'TimeoutError'));
                     }
-                    await waitUntil(() => !el.deleteImpactLoading);
+                    await el.deleteImpactPromise;
 
                     expect(abortController.signal.aborted).to.be.false;
                     expect(el.deleteImpact).to.include({ checked: 1, total: 1, parentLookupFailed: true });
@@ -2362,7 +2823,7 @@ describe('MasFragmentEditor', () => {
 
                     await el.deleteFragment();
                     el.cancelDelete();
-                    await nextFrame();
+                    await el.deleteImpactPromise;
 
                     expect(getReferencedByFragmentId.called).to.be.false;
                     expect(el.deleteImpact).to.be.null;
@@ -2554,6 +3015,7 @@ describe('MasFragmentEditor', () => {
         let el;
         beforeEach(() => {
             el = document.createElement('mas-fragment-editor');
+            sandbox.stub(el, 'isConnected').get(() => true);
             const fragment = new Fragment({ id: 'test-id', path: '/path' });
             el.inEdit.value = { get: () => fragment };
             // Mock Store.editor
@@ -2579,7 +3041,7 @@ describe('MasFragmentEditor', () => {
             await el.deleteFragment();
             expect(el.showDeleteDialog).to.be.true;
             el.cancelDelete();
-            await el.deleteImpactLoad;
+            await el.deleteImpactPromise;
             expect(el.showDeleteDialog).to.be.false;
         });
 

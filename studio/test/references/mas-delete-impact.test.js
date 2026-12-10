@@ -62,7 +62,7 @@ describe('mas-delete-impact', () => {
             const el = await mount();
 
             expect(text(el, '.impact-summary')).to.equal("Nothing else uses this card. This can't be undone.");
-            expect(el.shadowRoot.querySelector('.impact-box')).to.be.null;
+            expect(enabledTabs(el)).to.deep.equal(['livePages']);
         });
 
         it('names a collection by its model', async () => {
@@ -114,7 +114,7 @@ describe('mas-delete-impact', () => {
             );
             const counts = [...el.shadowRoot.querySelectorAll('.impact-summary strong')].map((s) => s.textContent.trim());
             expect(counts).to.deep.equal(['1 variation', '2 collections']);
-            expect(enabledTabs(el)).to.deep.equal(['variations', 'collections']);
+            expect(enabledTabs(el)).to.deep.equal(['variations', 'collections', 'livePages']);
         });
 
         it('uses neutral copy for a compare chart referenced only through a cascaded variation', async () => {
@@ -137,14 +137,14 @@ describe('mas-delete-impact', () => {
             const el = await mount({ variationsToDelete: [EN_CA_PATH, PZN_PATH] });
 
             expect(text(el, '.impact-summary')).to.equal("This deletes the card and 2 variations. This can't be undone.");
-            expect(enabledTabs(el)).to.deep.equal(['variations']);
+            expect(enabledTabs(el)).to.deep.equal(['variations', 'livePages']);
         });
 
         it('lists only the Studio items when nothing is deleted with the card', async () => {
             const el = await mount({ value: impact([{ key: 'collections', label: 'Collections', rows: [row('a')] }]) });
 
             expect(text(el, '.impact-summary')).to.equal("This deletes the card. Used in 1 collection. This can't be undone.");
-            expect(enabledTabs(el)).to.deep.equal(['collections']);
+            expect(enabledTabs(el)).to.deep.equal(['collections', 'livePages']);
         });
 
         it('lists each type of Studio item in tab order', async () => {
@@ -634,6 +634,7 @@ describe('mas-delete-impact', () => {
             ['Bulk Publish Projects', true],
             ['Promo Projects - 1', false],
             ['Translation Projects - 1', false],
+            ['Live pages', false],
         ]);
         expect(selectedTab(el)).to.equal('promoProjects');
         expect(text(el, '.impact-row-name')).to.equal('black-friday');
@@ -678,6 +679,7 @@ describe('mas-delete-impact', () => {
             'Promo Projects',
             'Translation Projects',
             'Cards - 1',
+            'Live pages',
         ]);
         expect(selectedTab(el)).to.equal('cards');
     });
@@ -701,7 +703,7 @@ describe('mas-delete-impact', () => {
             el.loading = false;
             await el.updateComplete;
 
-            expect(enabledTabs(el)).to.deep.equal(['variations', 'collections']);
+            expect(enabledTabs(el)).to.deep.equal(['variations', 'collections', 'livePages']);
             await selectTab(el, 'collections');
             expect(rowTexts(el)).to.deep.equal(['plans']);
         });
@@ -754,5 +756,131 @@ describe('mas-delete-impact', () => {
             'Promo project lookup unavailable.',
             'Parent lookup unavailable. The impact list may be incomplete.',
         ]);
+    });
+
+    describe('live pages', () => {
+        const page = (path, requests, extra = {}) => ({
+            url: `https://www.adobe.com/${path}`,
+            locale: 'en_US',
+            requests,
+            countries: ['us'],
+            region: 'LATAM/Americas',
+            via: [],
+            ...extra,
+        });
+        const usage = (pages, updatedAt = '2026-12-01T10:00:00.000Z') => ({ available: true, updatedAt, pages });
+
+        it('lists each page in a Live pages tab with its locale, region, requests and the variation it came through', async () => {
+            const el = await mount({
+                variationsToDelete: [EN_CA_PATH],
+                value: impact([], { usage: usage([page('plans', 1200), page('ca/plans', 7, { via: [EN_CA_PATH] })]) }),
+            });
+
+            expect(enabledTabs(el)).to.deep.equal(['variations', 'livePages']);
+            await selectTab(el, 'livePages');
+            const link = el.shadowRoot.querySelector('a.impact-row-link');
+            expect(link.getAttribute('href')).to.equal('https://www.adobe.com/plans');
+            expect(link.target).to.equal('_blank');
+            expect(link.relList.contains('noopener')).to.be.true;
+            expect(link.relList.contains('noreferrer')).to.be.true;
+            expect(link.textContent.trim()).to.equal('www.adobe.com/plans');
+            expect(rowTexts(el)).to.deep.equal([
+                `www.adobe.com/plans en_US LATAM/Americas ${(1200).toLocaleString()}`,
+                'www.adobe.com/ca/plans via en_CA variation en_US LATAM/Americas 7',
+            ]);
+            expect(text(el, 'sp-tab-panel[value="livePages"] .impact-footnote')).to.equal(
+                `From CDN traffic. Updated ${new Date('2026-12-01T10:00:00.000Z').toLocaleString()}.`,
+            );
+        });
+
+        it('names same-URL page links apart by locale', async () => {
+            const el = await mount({
+                value: impact([], { usage: usage([page('plans', 5), page('plans', 3, { locale: 'fr_FR' })]) }),
+            });
+
+            const labels = [...el.shadowRoot.querySelectorAll('a.impact-row-link')].map((a) => a.getAttribute('aria-label'));
+            expect(labels).to.deep.equal([
+                'www.adobe.com/plans, en_US (opens in new tab)',
+                'www.adobe.com/plans, fr_FR (opens in new tab)',
+            ]);
+        });
+
+        it('counts the live pages in the summary', async () => {
+            const el = await mount({ value: impact([], { usage: usage([page('a', 3), page('b', 1)]) }) });
+
+            expect(text(el, '.impact-summary')).to.equal(
+                "This deletes the card. 2 live pages showed it in the last 7 days. This can't be undone.",
+            );
+        });
+
+        it('disables the Live pages tab when no live page showed the card', async () => {
+            const el = await mount({ value: impact([], { usage: usage([]) }) });
+
+            expect(text(el, '.impact-summary')).to.equal("Nothing else uses this card. This can't be undone.");
+            expect(tabs(el).at(-1).value).to.equal('livePages');
+            expect(enabledTabs(el)).to.deep.equal([]);
+            expect(el.shadowRoot.querySelector('.impact-tab-message')).to.be.null;
+        });
+
+        it('keeps the disabled Live pages tab last next to other impact', async () => {
+            const el = await mount({ variationsToDelete: [EN_CA_PATH], value: impact([], { usage: usage([]) }) });
+
+            expect(tabs(el).at(-1).value).to.equal('livePages');
+            expect(enabledTabs(el)).to.deep.equal(['variations']);
+            expect(selectedTab(el)).to.equal('variations');
+        });
+
+        it('disables the Live pages tab for a fragment no page ever requested', async () => {
+            const el = await mount({ value: impact([], { usage: usage([], null) }) });
+
+            expect(text(el, '.impact-summary')).to.equal("Nothing else uses this card. This can't be undone.");
+            expect(enabledTabs(el)).to.deep.equal([]);
+        });
+
+        it('says when live pages may be missing because some variations could not be checked', async () => {
+            const el = await mount({ value: impact([], { usage: { ...usage([]), incomplete: true } }) });
+
+            expect(text(el, '.impact-tab-message')).to.equal(
+                "No live pages showed this card in the last 7 days. Some variations couldn't be checked, so pages may be missing.",
+            );
+        });
+
+        for (const [reason, message] of [
+            ['timeout', "Couldn't check live pages: the fragment usage service took too long to answer."],
+            ['network', "Couldn't check live pages: the fragment usage service couldn't be reached. Check your connection."],
+            ['auth', "Couldn't check live pages: you're not authorized to read fragment usage. Try signing in again."],
+            ['notFound', "Couldn't check live pages: the fragment usage service isn't deployed in this environment."],
+            ['server', "Couldn't check live pages: the fragment usage service returned an error."],
+            [undefined, "Couldn't check live pages."],
+        ]) {
+            it(`explains a ${reason ?? 'failed'} live page request`, async () => {
+                const el = await mount({ value: impact([], { usage: { available: false, reason } }) });
+
+                expect(selectedTab(el)).to.equal('livePages');
+                expect(text(el, '.impact-tab-message')).to.equal(message);
+            });
+        }
+
+        it('explains that live pages cannot be checked without the usage service', async () => {
+            const el = await mount({ value: impact([], { usage: null }) });
+
+            expect(text(el, '.impact-tab-message')).to.equal(
+                "Couldn't check live pages: Studio has no connection to the fragment usage service here, or you're signed out.",
+            );
+        });
+
+        it('warns when live page data is unavailable', async () => {
+            const el = await mount({ value: impact([], { usage: { available: false } }) });
+
+            expect(text(el, '.impact-warning')).to.equal('Live page data unavailable.');
+            expect(text(el, '.impact-summary')).to.not.include('Nothing else uses');
+        });
+
+        it('warns when live page data is incomplete', async () => {
+            const el = await mount({ value: impact([], { usage: { ...usage([]), incomplete: true } }) });
+
+            expect(text(el, '.impact-warning')).to.equal('Live page data may be incomplete.');
+            expect(text(el, '.impact-summary')).to.not.include('Nothing else uses');
+        });
     });
 });

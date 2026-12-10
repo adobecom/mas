@@ -5,6 +5,7 @@ const Events = {
     fragmentAdded: new MasEvent(),
     fragmentDeleted: new MasEvent(),
     fragmentSaved: new MasEvent(),
+    fragmentChanged: new MasEvent(),
     filtersReset: new MasEvent(),
 };
 

@@ -49,6 +49,16 @@ export const styles = [
             padding: var(--spectrum-spacing-200) 0;
         }
 
+        sp-tab-panel[value='livePages'][selected] {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .impact-tab-message {
+            margin: var(--spectrum-spacing-200) 0 0;
+            line-height: 1.5;
+        }
+
         .impact-table-frame {
             width: 100%;
             margin-top: var(--spectrum-spacing-200);
@@ -109,6 +119,16 @@ export const styles = [
 
         .impact-row-meta,
         .impact-row-via {
+            color: var(--spectrum-gray-700);
+        }
+
+        .impact-row-via {
+            font-size: var(--spectrum-font-size-75, 12px);
+        }
+
+        .impact-footnote {
+            margin-top: var(--spectrum-spacing-100);
+            font-size: var(--spectrum-font-size-75);
             color: var(--spectrum-gray-700);
         }
 

@@ -1303,6 +1303,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "What does the fragment editor do?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1322,7 +1324,7 @@ export const KNOWLEDGE_CHUNKS = [
             "side rail",
             "breadcrumb"
         ],
-        "text": "The fragment editor is the full-page editor for one card, collection or compare chart, with a live preview of the card beside the form. It opens from the Fragments list and shows the fields for the card's template, a side rail, and an action toolbar. From it you can save, publish, duplicate, delete, and set a variation type, and its dialogs include a deletion impact dialog, Confirm Discard, and Confirm Cloning, which asks for a new title, an OSI search and tags. The deletion dialog heading is `Delete \"<title>\"?`, falling back to `Delete this variation?`, `Delete this compare chart?`, `Delete this collection?` or `Delete this card?` when there is no title. Its summary reads `This deletes the <card, collection, compare chart or variation> and <N> variations. Used in <counts>.`, or `Nothing else uses this <item>.` when there is no impact, and always ends with `This can't be undone.` Below it, tabs list the variations that will be deleted (locale, grouped, promo or other) and the collections, cards, promo projects, bulk publish projects, translation projects and other Studio items that use the fragment or its variations, with locales for locale-grouped items and a `via <variation> variation` note when the usage comes through a variation. Warnings appear when some items, promo projects or the parent could not be checked, because the impact list may be incomplete. Deleting a variation also removes the variation link from its parent fragment. Delete is disabled while impact checks or deletion are in progress. The side rail includes the Copy Field button, which produces a link for using a single field of the card on a page. Breadcrumbs show where you are, for example Fragments then Editor."
+        "text": "The fragment editor is the full-page editor for one card, collection or compare chart, with a live preview of the card beside the form. It opens from the Fragments list and shows the fields for the card's template, a side rail, and an action toolbar. From it you can save, publish, duplicate, delete, and set a variation type, and its dialogs include a deletion impact dialog, Confirm Discard, and Confirm Cloning, which asks for a new title, an OSI search and tags. The deletion dialog heading is `Delete \"<title>\"?`, falling back to `Delete this variation?`, `Delete this compare chart?`, `Delete this collection?` or `Delete this card?` when there is no title. Its summary reads `This deletes the <card, collection, compare chart or variation> and <N> variations. Used in <counts>. <N> live pages showed them in the last 7 days.` (`showed it` when no variations are deleted), or `Nothing else uses this <item>.` when there is no impact, and always ends with `This can't be undone.` Below it, tabs list the variations that will be deleted (locale, grouped, promo or other), the collections, cards, promo projects, bulk publish projects, translation projects and other Studio items that use the fragment or its variations, and a Live pages tab of pages that requested them in the last 7 days (Page, Locale, Region, Requests, from CDN traffic), with locales for locale-grouped items and a `via <variation> variation` note when usage comes through a variation. Warnings appear when some items, promo projects or the parent could not be checked, as the list may be incomplete, and `Live page data unavailable.` when the live page lookup fails. Deleting a variation also removes the variation link from its parent fragment. Delete is disabled while impact checks or deletion are in progress. The side rail includes the Copy Field button, which produces a link for using a single field of the card on a page. Breadcrumbs show where you are, for example Fragments then Editor."
     },
     {
         "id": "studio-pages.md#1",
@@ -1331,6 +1333,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "What is the Advanced tools page?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1359,6 +1363,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "What are masks in MAS Studio?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1387,6 +1393,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "Who can see Masks and Global settings?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1415,6 +1423,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "What is the locale picker for?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1443,6 +1453,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "How do I roll out a card to other locales (rollout project)?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1471,6 +1483,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "What is the difference between Render view and Table view?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",
@@ -1499,6 +1513,8 @@ export const KNOWLEDGE_CHUNKS = [
         "section": "How do I preview a card on a real page?",
         "keywords": [
             "fragment editor",
+            "delete impact",
+            "live pages",
             "advanced tools",
             "masks",
             "mask",

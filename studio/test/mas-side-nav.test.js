@@ -1709,4 +1709,37 @@ describe('MasSideNav – editNavigation', () => {
             expect(container.querySelector('mas-side-nav-item[label="Duplicate"]').hasAttribute('disabled')).to.equal(!allowed);
         });
     }
+
+    describe('Delete impact prefetch', () => {
+        let prefetchDeleteImpact;
+
+        const deleteItem = () => {
+            const container = document.createElement('div');
+            render(el.editNavigation, container, { host: el });
+            return container.querySelector('mas-side-nav-item[label="Delete"]');
+        };
+
+        beforeEach(() => {
+            prefetchDeleteImpact = sandbox.spy();
+            editorStub.withArgs('mas-fragment-editor').returns({ ...mockEditor(mockFragment()), prefetchDeleteImpact });
+        });
+
+        it('prefetches the delete impact when Delete is hovered', () => {
+            deleteItem().dispatchEvent(new PointerEvent('pointerenter'));
+            expect(prefetchDeleteImpact.calledOnce).to.be.true;
+        });
+
+        it('prefetches the delete impact when Delete receives focus', () => {
+            deleteItem().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            expect(prefetchDeleteImpact.calledOnce).to.be.true;
+        });
+
+        it('does not prefetch while the fragment editor is loading', () => {
+            sandbox.stub(Store.fragmentEditor.loading, 'get').returns(true);
+            const item = deleteItem();
+            item.dispatchEvent(new PointerEvent('pointerenter'));
+            item.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            expect(prefetchDeleteImpact.called).to.be.false;
+        });
+    });
 });

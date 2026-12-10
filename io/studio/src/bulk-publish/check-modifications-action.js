@@ -17,7 +17,7 @@ async function main(params) {
         if (missing) return errorResponse(400, missing, logger);
 
         const authToken = getBearerToken(params);
-        if (!(await isAllowed(authToken, params.allowedClientId))) {
+        if (!(await isAllowed(authToken))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
 

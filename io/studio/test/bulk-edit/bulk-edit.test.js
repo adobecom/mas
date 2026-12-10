@@ -98,7 +98,7 @@ const findParams = {
     replace: 'academy',
     surface: 'sandbox',
     searchIn: '*',
-    odinEndpoint: 'https://odin.example',
+    odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
 };
 
 const doneJobResults = [
@@ -572,7 +572,7 @@ describe('bulk-edit: handleReplacePost', () => {
     const replaceParams = {
         type: 'replace',
         findJobId: 'find-1',
-        odinEndpoint: 'https://odin.example',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
     };
 
     function loadReplace(extra = {}) {
@@ -646,7 +646,7 @@ describe('bulk-edit: handleReplacePost', () => {
     });
     it('400s when findJobId is missing', async () => {
         const { mod } = load();
-        const res = await mod.handlePost({ type: 'replace', odinEndpoint: 'https://odin.example' });
+        const res = await mod.handlePost({ type: 'replace', odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com' });
         expect(res.error.statusCode).to.equal(400);
         expect(res.error.body.error).to.include('findJobId');
     });
@@ -802,41 +802,6 @@ describe('bulk-edit: resolveBulkEditMode', () => {
 });
 
 describe('bulk-edit: main routing', () => {
-    it('does not let the request body override the injected allowedClientId', async () => {
-        const isAllowed = sinon.stub().resolves(true);
-        const mod = proxyquire('../../src/bulk-edit/bulk-edit.js', {
-            '../../utils.js': {
-                errorResponse: (statusCode, message) => ({ error: { statusCode, body: { error: message } } }),
-                getBearerToken: () => 'token',
-                isAllowed,
-                parseOwBody: (p) => ({ ...p, allowedClientId: 'attacker-client' }),
-                rejectSuspiciousParams: () => null,
-                '@noCallThru': true,
-            },
-            '../common.js': {
-                invokeAsyncAction: sinon.stub().resolves({ activationId: 'a' }),
-                buildSiblingActionName,
-                '@noCallThru': true,
-            },
-            './state.js': {
-                readJob: sinon.stub().resolves(null),
-                writeJob: sinon.stub().resolves(),
-                readUserCsv: sinon.stub().resolves(null),
-                writeUserCsv: sinon.stub().resolves(),
-                '@noCallThru': true,
-            },
-            '@adobe/aio-sdk': { Core: { Logger: () => ({ info() {}, error() {} }) }, '@noCallThru': true },
-        });
-        await mod.main({
-            __ow_method: 'post',
-            ...findActionParams,
-            allowedClientId: 'mas-studio',
-            odinEndpoint: 'https://odin.example',
-            find: 'x',
-            surface: 'sandbox',
-        });
-        expect(isAllowed.firstCall.args[1]).to.equal('mas-studio');
-    });
     it('routes POST to handlePost', async () => {
         const { mod } = load();
         const res = await mod.main({ __ow_method: 'post', ...findActionParams, allowedClientId: 'mas-studio', ...findParams });
@@ -903,6 +868,20 @@ describe('bulk-edit: mode-specific endpoints', () => {
         expect(res.statusCode).to.equal(202);
     });
 
+    it('bulk-edit-find POST does not take the Odin endpoint from the request', async () => {
+        const { mod } = load();
+        const findMain = mod.createModeMain('find');
+        const { find, replace, surface } = findParams;
+        const res = await findMain({
+            __ow_method: 'post',
+            find,
+            replace,
+            surface,
+            aemOdinEndpoint: 'https://author-p22655-other.adobeaemcloud.com',
+        });
+        expect(res.error?.statusCode).to.equal(400);
+    });
+
     it('bulk-edit-find GET rejects replace jobIds', async () => {
         const { mod } = load({
             existing: { type: 'replace', status: 'DONE', total: 1, exportReady: true },
@@ -928,7 +907,7 @@ describe('bulk-edit: mode-specific endpoints', () => {
             __ow_method: 'post',
             allowedClientId: 'mas-studio',
             findJobId: 'find-1',
-            odinEndpoint: 'https://odin.example',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         });
         expect(res.error.statusCode).to.equal(401);
     });

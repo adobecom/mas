@@ -39,7 +39,7 @@ describe('Translation project-start action', function () {
         projectId: 'project-1',
         surface: 'acom',
         allowedClientId: 'mas-studio',
-        odinEndpoint: 'https://odin.example.com',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         translationMapping: {
             acom: 'transcreation',
         },
@@ -225,7 +225,7 @@ describe('Translation project-start action', function () {
         );
 
         const patchCall = fetchStub.secondCall;
-        expect(patchCall.args[0]).to.equal('https://odin.example.com/adobe/sites/cf/fragments/project-1');
+        expect(patchCall.args[0]).to.equal('https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/project-1');
         expect(patchCall.args[1].method).to.equal('PATCH');
         const patchBody = JSON.parse(patchCall.args[1].body);
         expect(patchBody).to.deep.equal([

@@ -1,6 +1,7 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 const proxyquire = require('proxyquire').noCallThru();
+const { isTrustedOdinEndpoint } = require('../../utils.js');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { authorizeWrite } = require('../../src/history/components/promotion.js');
@@ -49,7 +50,7 @@ describe('Promotion project versions', () => {
     const params = (extra = {}) => ({
         __ow_method: 'post',
         __ow_headers: { authorization: 'Bearer test-token' },
-        odinEndpoint: 'https://author.example.com',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         scopeType: 'promotion',
         rootId: PROJECT,
         targetId: PROJECT,
@@ -208,6 +209,8 @@ describe('Promotion project versions', () => {
             '../../utils.js': {
                 getBearerToken: (p) => p.__ow_headers?.authorization?.slice(7),
                 isAllowed: async () => allowed,
+                isTrustedOdinEndpoint,
+                logSuspicious: () => {},
             },
         }));
     });
@@ -219,7 +222,7 @@ describe('Promotion project versions', () => {
 
     it('logs the failing AEM URL and status without logging credentials or upstream response bodies', async () => {
         fetchStub
-            .withArgs(`https://author.example.com/adobe/sites/cf/fragments/${PROJECT}`)
+            .withArgs(`https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/${PROJECT}`)
             .resolves(response({ message: 'Private upstream response' }, 404));
 
         const error = await expectError(call('list'), 404);
@@ -231,7 +234,7 @@ describe('Promotion project versions', () => {
             rootId: PROJECT,
             method: 'GET',
             status: 404,
-            url: `https://author.example.com/adobe/sites/cf/fragments/${PROJECT}`,
+            url: `https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/${PROJECT}`,
         });
         const logged = JSON.stringify(logger.error.args);
         for (const secret of ['test-token', profile.email, 'Private upstream response']) expect(logged).not.to.include(secret);
@@ -1419,7 +1422,7 @@ describe('Promotion project versions', () => {
         fragments.get(PROJECT).fields[0].values = [parentPath];
         const { event } = await save(VARIATION);
         expect(nativePosts().map(({ args: [url] }) => url)).not.to.include(
-            `https://author.example.com/adobe/sites/cf/fragments/${OTHER}/versions`,
+            `https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/${OTHER}/versions`,
         );
         expect(event.afterSnapshot.inheritanceUnavailable).to.deep.equal([
             { fragmentId: VARIATION, reason: 'outside-project' },
@@ -1502,7 +1505,7 @@ describe('Promotion project versions', () => {
             clock.tick(8 * 86400000);
             stored.delete(key);
             fetchStub
-                .withArgs(`https://author.example.com/adobe/sites/cf/fragments/${PROJECT}`)
+                .withArgs(`https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/${PROJECT}`)
                 .resolves(response(fragments.get(PROJECT), 200, '"after-restore"'));
 
             const error = await expectError(

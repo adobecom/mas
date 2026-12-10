@@ -152,15 +152,6 @@ class MasPlaceholdersItem extends LitElement {
         if (!this.checkEditingAccess()) return;
         if (this.placeholder.status === STATUS_PUBLISHED) return;
         this.toggleDropdown(this.placeholder.key, event);
-        const shouldProceed = await confirmPlaceholderReferences({
-            aem: this.repository.aem,
-            key: this.placeholder.key,
-            surface: extractSurfaceFromPath(this.placeholder.path),
-            locale: extractLocaleFromPath(this.placeholder.path),
-            excludePath: this.placeholder.path,
-            mode: 'publish',
-        });
-        if (!shouldProceed) return;
         showToast('Publishing placeholder...');
         const success = await publishPlaceholder(this.placeholder);
         if (success) {

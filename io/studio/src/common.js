@@ -78,35 +78,17 @@ function getInternalValue(fragment, property) {
     return value;
 }
 
-function buildSiblingActionName(params = {}, targetActionName, options = {}) {
+function buildSiblingActionName(targetActionName) {
     if (!targetActionName) {
         throw new Error('Target action name is required');
     }
 
-    const overrideParamName = options.overrideParamName;
-    if (overrideParamName && params[overrideParamName]) {
-        return params[overrideParamName];
-    }
-
-    const currentActionName = params.__ow_action_name;
-    if (currentActionName) {
-        return currentActionName.replace(/[^/]+$/, targetActionName);
-    }
-
-    return `${options.defaultPackageName || DEFAULT_PACKAGE_NAME}/${targetActionName}`;
+    return `${DEFAULT_PACKAGE_NAME}/${targetActionName}`;
 }
 
-function createRuntimeClient(params = {}, options = {}) {
-    const openwhiskFactory = options.openwhiskFactory || openwhisk;
-    return openwhiskFactory({
-        api_key: params.__ow_api_key,
-        apihost: params.__ow_api_host,
-        namespace: params.__ow_namespace,
-    });
-}
-
-async function invokeAsyncAction(actionName, actionParams, params = {}, options = {}) {
-    const client = options.client || createRuntimeClient(params, options);
+async function invokeAsyncAction(actionName, actionParams) {
+    // Runtime host, key and namespace come only from the environment.
+    const client = openwhisk({ api_key: undefined, apihost: undefined, namespace: undefined });
     return client.actions.invoke({
         name: actionName,
         params: actionParams,
@@ -489,7 +471,6 @@ module.exports = {
     CARD_MODEL_ID,
     COLLECTION_MODEL_ID,
     buildSiblingActionName,
-    createRuntimeClient,
     fetchFragmentByPath,
     fetchOdin,
     getInternalValue,

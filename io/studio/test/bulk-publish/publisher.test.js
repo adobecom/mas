@@ -11,7 +11,7 @@ describe('bulk-publish/publisher.js', () => {
     let fetchOdinStub;
     let logger;
 
-    const odinEndpoint = 'https://odin.example';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'token';
     const chunk = ['/content/dam/mas/acom/en_US/a', '/content/dam/mas/acom/en_US/b', '/content/dam/mas/acom/en_US/c'];
 

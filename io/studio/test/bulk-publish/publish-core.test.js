@@ -462,21 +462,66 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         expect(publishChunkStub).to.not.have.been.called;
     });
 
-    it('reports a conflict and leaves a fragment edited after publishing untouched', async () => {
-        stubs.fetchFragmentByPath.resolves({ fragment: { ...card([STAGED]), status: 'MODIFIED' }, status: 200 });
+    const STARTED_AT = '2026-06-04T00:00:00.000Z';
+    const run = () =>
+        core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
-        const failures = await core.clearStagedTagsAfterPublish(
-            [{ path: CARD, status: 'published' }],
-            'https://odin',
-            't',
-            logger,
-        );
+    ['MODIFIED', 'DRAFT'].forEach((status) => {
+        it(`clears and republishes a published fragment still ${status} that was not edited after startedAt`, async () => {
+            stubs.fetchFragmentByPath.resolves({
+                fragment: { ...card([STAGED]), status, modified: { at: '2026-06-03T23:59:00.000Z' } },
+                status: 200,
+            });
+
+            const failures = await run();
+
+            expect(failures).to.deep.equal([]);
+            expect(stubs.patchToOdin).to.have.been.calledOnce;
+            expect(publishChunkStub).to.have.been.calledOnce;
+            expect(publishChunkStub.firstCall.args[0].chunk).to.deep.equal([CARD]);
+            expect(publishChunkStub.firstCall.args[0].filterReferencesByStatus).to.deep.equal([]);
+        });
+    });
+
+    it('reports staged-clear-conflict, leaves tags untouched and does not republish a fragment modified after startedAt', async () => {
+        stubs.fetchFragmentByPath.resolves({
+            fragment: { ...card([STAGED]), tags: [{ id: STAGED }], modified: { at: '2026-06-04T00:01:00.000Z' } },
+            status: 200,
+        });
+
+        const failures = await run();
 
         expect(failures).to.deep.equal([
-            { path: CARD, reason: 'staged-clear-conflict', error: 'edited after publishing (status MODIFIED)' },
+            {
+                path: CARD,
+                reason: 'staged-clear-conflict',
+                error: 'edited after publishing started (modified 2026-06-04T00:01:00.000Z)',
+            },
         ]);
         expect(stubs.patchToOdin).to.not.have.been.called;
         expect(stubs.fetchOdin).to.not.have.been.called;
         expect(publishChunkStub).to.not.have.been.called;
+    });
+
+    it('does not use status === PUBLISHED to decide conflicts', async () => {
+        stubs.fetchFragmentByPath.resolves({
+            fragment: { ...card([STAGED]), status: 'PUBLISHED', modified: { at: '2026-06-04T00:01:00.000Z' } },
+            status: 200,
+        });
+        expect(await run()).to.have.lengthOf(1);
+
+        stubs.fetchFragmentByPath.resolves({
+            fragment: { ...card([STAGED]), status: 'MODIFIED', modified: { at: '2026-06-03T00:00:00.000Z' } },
+            status: 200,
+        });
+        expect(await run()).to.deep.equal([]);
+    });
+
+    it('does not report a conflict when the modified timestamp equals startedAt or is missing', async () => {
+        stubs.fetchFragmentByPath.resolves({ fragment: { ...card([STAGED]), modified: { at: STARTED_AT } }, status: 200 });
+        expect(await run()).to.deep.equal([]);
+
+        stubs.fetchFragmentByPath.resolves({ fragment: card([STAGED]), status: 200 });
+        expect(await run()).to.deep.equal([]);
     });
 });

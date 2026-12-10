@@ -207,6 +207,8 @@ merch-card[variant="product"] .merch-short-description .icon-button {
     background-size: 18px;
     background-repeat: no-repeat;
     background-position: center;
+    block-size: 18px;
+    inline-size: 18px;
 }
 
 merch-card[variant="product"] .merch-short-description .icon-button::before {

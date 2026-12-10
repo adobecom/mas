@@ -698,6 +698,8 @@ merch-card [slot='callout-content'] .icon-button {
   justify-content: center;
   background-image: ${infoIconUrl(14)};
   background-size: 18px;
+  block-size: 18px;
+  inline-size: 18px;  
 }
 
 merch-card [slot='callout-content'] .icon-button::before {
@@ -766,6 +768,8 @@ merch-card merch-mnemonic-list [slot="description"] .icon-button {
   background-size: 18px;
   background-repeat: no-repeat;
   background-position: center;
+  block-size: 18px;
+  inline-size: 18px;    
 }
 
 merch-card merch-mnemonic-list [slot="description"] .icon-button::before {
@@ -834,6 +838,8 @@ merch-card .price-plan-type .icon-button {
   background-size: 18px;
   background-repeat: no-repeat;
   background-position: center;
+  block-size: 18px;
+  inline-size: 18px;
 }
 
 merch-card [slot="short-description"] .icon-button::before,

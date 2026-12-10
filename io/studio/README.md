@@ -70,6 +70,12 @@ The action validates the caller's `mas-studio` token and queries the fixed IMS o
 
 Deploy this action to the workspace configured by Studio's `io-base-url` before testing the frontend. A missing endpoint or unavailable IMS membership denies access; it does not fall back to LDAP for test identities. Verify the automation identity's organization and group in the live IMS response before E2E validation.
 
+## Localization documentation
+
+- [Localization framework ADR](../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
+- [Localization API reference](docs/localization-api.md) — Studio submission and internal Runtime interfaces.
+- [Localization troubleshooting guide](docs/localization-troubleshooting.md) — author-support and engineering procedures.
+
 ## CI/CD for I/O studio
 
 Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:
@@ -80,6 +86,7 @@ Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets
 - auto-deploy the I/O studio actions to the personal I/O runtime workspace of the person who opened the PR (`github.event.pull_request.user.login`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path
 - run a health-check against the deployed workspace
 - on merge, auto-deploy to stage (with health-check) then prod, reading each environment's secrets from its own Vault path
+- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A PR deploy reports the PR branch and head commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
 
 There is no QA fallback: if your personal Vault path is missing, the PR run fails at preflight.
 

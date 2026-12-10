@@ -4,6 +4,12 @@ const { resolvePaths } = require('./resolver.js');
 const { buildResult } = require('./summary.js');
 const { createSnapshot, recordSnapshot } = require('./snapshot.js');
 const {
+    requireBulkPublishAccess,
+    assertBulkPublishPaths,
+    assertBulkPublishTargets,
+    assertBulkPublishProject,
+} = require('./access.js');
+const {
     PROJECT_STATUS,
     readProjectFragment,
     updateProjectFragment,
@@ -103,6 +109,7 @@ async function runWorker(input, deps = {}) {
         includeCards = false,
         includeVariations = false,
         publishReferences = true,
+        access,
     } = input;
     const startedAt = now().toISOString();
 
@@ -111,6 +118,7 @@ async function runWorker(input, deps = {}) {
     const locales = projLocales(fragment);
     const title = projTitle(fragment);
     const existingSnapshots = projSnapshots(fragment);
+    assertBulkPublishPaths(paths, access);
 
     if (paths.length === 0 && !hasPendingSnapshot(existingSnapshots)) {
         await updateProject(odinEndpoint, projectId, authToken, {
@@ -136,6 +144,7 @@ async function runWorker(input, deps = {}) {
     if (hasPendingSnapshot(existingSnapshots)) {
         snapshotEntries = existingSnapshots;
         expandedPaths = existingSnapshots.map((e) => JSON.parse(e).path);
+        assertBulkPublishPaths(expandedPaths, access);
         await updateProject(odinEndpoint, projectId, authToken, { status: PROJECT_STATUS.PUBLISHING, lastError: '' });
     } else if (hasValidPreRecordedSnapshot(existingSnapshots)) {
         const {
@@ -150,6 +159,7 @@ async function runWorker(input, deps = {}) {
             authToken,
             includeCards,
             includeVariations,
+            access,
         });
         expandedPaths = snapExpanded;
         // Pre-recorded entries hold green (pre-publish) versionIds for top-level fragments.
@@ -163,7 +173,7 @@ async function runWorker(input, deps = {}) {
             lastError: snapshotError,
         });
     } else {
-        const { entries: fresh, failures: recordFailures } = await record({ paths, odinEndpoint, authToken });
+        const { entries: fresh, failures: recordFailures } = await record({ paths, odinEndpoint, authToken, access });
         const {
             expandedPaths: snapExpanded,
             entries: snapEntries,
@@ -176,6 +186,7 @@ async function runWorker(input, deps = {}) {
             authToken,
             includeCards,
             includeVariations,
+            access,
         });
         expandedPaths = snapExpanded;
         // Fresh path: use the Pre-bulk-publish versionId (from createSnapshot) for every entry so
@@ -198,9 +209,10 @@ async function runWorker(input, deps = {}) {
 
     const publishPaths = (includeCards || includeVariations) && expandedPaths ? expandedPaths : paths;
     const resolved = resolve(publishPaths, locales);
-    const details = await publish(resolved, odinEndpoint, authToken, logger, { publishReferences });
+    await assertBulkPublishTargets({ paths: resolved, odinEndpoint, authToken, access, includeReferences: publishReferences });
+    const details = await publish(resolved, odinEndpoint, authToken, logger, { publishReferences, access });
     relabelNotLocalized(details);
-    details.push(...(await publishIndexes(details, odinEndpoint, authToken, logger)));
+    details.push(...(await publishIndexes(details, odinEndpoint, authToken, logger, access)));
 
     const result = buildResult({ details, startedAt, finishedAt: now().toISOString() });
     const status = terminalStatus(result);
@@ -260,6 +272,7 @@ async function recoverStuckProject(error, input, deps, logger) {
 async function main(params, deps = {}) {
     const logger = deps.logger || Core.Logger('bulk-publish-worker', { level: 'info' });
     const doRunWorker = deps.runWorker || runWorker;
+    const authorize = deps.requireBulkPublishAccess || requireBulkPublishAccess;
     const input = {
         projectId: params.projectId,
         odinEndpoint: params.aemOdinEndpoint || params.odinEndpoint,
@@ -269,13 +282,21 @@ async function main(params, deps = {}) {
         includeVariations: params.includeVariations || false,
         publishReferences: params.publishReferences ?? true,
     };
+    let started = false;
     try {
+        input.access = await authorize(input.authToken);
+        await assertBulkPublishProject({
+            ...input,
+            includeReferences: input.publishReferences,
+        });
+        started = true;
         const result = await doRunWorker(input, deps);
         return { statusCode: 200, body: result };
     } catch (error) {
         logger.error(JSON.stringify({ event: 'worker-error', error: error.message || String(error) }));
-        await recoverStuckProject(error, input, deps, logger);
-        return { statusCode: 500, body: { error: error.message } };
+        if (started && error.statusCode !== 403) await recoverStuckProject(error, input, deps, logger);
+        const statusCode = !started || error.statusCode === 403 ? error.statusCode || 500 : 500;
+        return { statusCode, body: { error: error.message } };
     }
 }
 

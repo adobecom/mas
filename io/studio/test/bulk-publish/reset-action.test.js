@@ -22,6 +22,7 @@ describe('bulk-publish reset-action', () => {
         isAllowed = sinon.stub().resolves(true);
 
         action = proxyquire('../../src/bulk-publish/reset-action.js', {
+            './access.js': { requireBulkPublishAccess: sinon.stub().resolves({ allowed: true }) },
             './project.js': {
                 PROJECT_STATUS: require('../../src/bulk-publish/project.js').PROJECT_STATUS,
                 readProjectFragment,

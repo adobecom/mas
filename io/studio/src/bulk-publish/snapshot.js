@@ -1,6 +1,7 @@
 const { Core } = require('@adobe/aio-sdk');
 const { fetchOdin, processBatchWithConcurrency } = require('../common.js');
 const { createVersion, restoreVersion, fetchVersionHistory } = require('../common/aem-version.js');
+const { assertBulkPublishPaths, assertBulkPublishTargets, assertBulkPublishEntries } = require('./access.js');
 
 const logger = Core.Logger('bulk-snapshot', { level: 'info' });
 const FRAGMENT_CONCURRENCY = 5;
@@ -17,7 +18,7 @@ async function getFragmentByPath(odinEndpoint, fragmentPath, authToken) {
 }
 
 async function getFragmentById(odinEndpoint, fragmentId, authToken) {
-    const response = await fetchOdin(odinEndpoint, `/adobe/sites/cf/fragments/${fragmentId}`, authToken, {
+    const response = await fetchOdin(odinEndpoint, `/adobe/sites/cf/fragments/${encodeURIComponent(fragmentId)}`, authToken, {
         ignoreErrors: [404],
     });
     if (response.status === 404) throw new Error(`404 Not Found: fragment ${fragmentId}`);
@@ -90,7 +91,9 @@ async function createSnapshot({
     authToken,
     includeCards = false,
     includeVariations = false,
+    access,
 }) {
+    await assertBulkPublishTargets({ paths, odinEndpoint, authToken, access, includeCards, includeVariations });
     const timestamp = Date.now();
     const snapshotId = `snap-${projectId}-${timestamp}`;
     const visited = new Set(paths);
@@ -104,6 +107,7 @@ async function createSnapshot({
                 if (required) return { path, error: `Fragment not found at path: ${path}` };
                 return null;
             }
+            assertBulkPublishPaths([fragment.path], access);
             const wasPublished = fragment.status === STATUS_PUBLISHED || fragment.status === STATUS_MODIFIED;
             const versionId = await createVersion(
                 odinEndpoint,
@@ -125,6 +129,7 @@ async function createSnapshot({
                 refPaths: getReferencePaths(fragment, { includeCards, includeVariations }),
             };
         } catch (err) {
+            if (err.statusCode === 403) throw err;
             return { path, error: err.message };
         }
     }
@@ -163,7 +168,8 @@ async function createSnapshot({
     return { entries: serializeEntries(snapshot), expandedPaths: Array.from(visited), failures: allFailures };
 }
 
-async function revertSnapshot({ entries, odinEndpoint, authToken }) {
+async function revertSnapshot({ entries, odinEndpoint, authToken, access }) {
+    await assertBulkPublishEntries({ entries, odinEndpoint, authToken, access });
     const snapshot = deserializeEntries(entries);
     const fragmentEntries = Object.entries(snapshot.fragments);
 
@@ -178,17 +184,25 @@ async function revertSnapshot({ entries, odinEndpoint, authToken }) {
             return { path: fragmentId, error: err.message };
         }
         try {
+            assertBulkPublishPaths([fragment.path], access);
             // No prior non-translation version exists and the fragment was already published:
             // there is nothing to restore and nothing to unpublish, so skip rather than silently succeed.
             if (!entry.versionId && entry.wasPublished) return { skipped: fragmentId };
             if (entry.versionId) {
-                await restoreVersion(odinEndpoint, fragmentId, entry.versionId, authToken, { request: fetchOdin });
+                await restoreVersion(
+                    odinEndpoint,
+                    encodeURIComponent(fragmentId),
+                    encodeURIComponent(entry.versionId),
+                    authToken,
+                    { request: fetchOdin },
+                );
             }
             if (!entry.wasPublished) {
                 await unpublishFragment(odinEndpoint, fragment.path, authToken);
             }
             return null;
         } catch (err) {
+            if (err.statusCode === 403) throw err;
             return { path: fragment.path, error: err.message };
         }
     });
@@ -200,7 +214,8 @@ async function revertSnapshot({ entries, odinEndpoint, authToken }) {
     return { failures, skipped };
 }
 
-async function recordSnapshot({ paths, odinEndpoint, authToken }) {
+async function recordSnapshot({ paths, odinEndpoint, authToken, access }) {
+    await assertBulkPublishTargets({ paths, odinEndpoint, authToken, access });
     const timestamp = Date.now();
     const createdAt = new Date(timestamp).toISOString();
 
@@ -210,12 +225,14 @@ async function recordSnapshot({ paths, odinEndpoint, authToken }) {
         try {
             const fragment = await getFragmentByPath(odinEndpoint, path, authToken);
             if (!fragment) return { path, error: `Fragment not found at path: ${path}` };
+            assertBulkPublishPaths([fragment.path], access);
             const wasPublished = fragment.status === STATUS_PUBLISHED || fragment.status === STATUS_MODIFIED;
             // versionId may be null for new cards that have never been published.
             // Record them with versionId: null so revert can unpublish them instead.
             const versionId = await findNonTranslationVersion(odinEndpoint, fragment.id, authToken);
             return [fragment.id, { path: fragment.path, versionId, wasPublished }];
         } catch (err) {
+            if (err.statusCode === 403) throw err;
             return { path, error: err.message };
         }
     });
@@ -232,7 +249,8 @@ async function recordSnapshot({ paths, odinEndpoint, authToken }) {
     return { entries: serializeEntries(snap), failures };
 }
 
-async function checkModifications({ entries, odinEndpoint, authToken }) {
+async function checkModifications({ entries, odinEndpoint, authToken, access }) {
+    await assertBulkPublishEntries({ entries, odinEndpoint, authToken, access });
     const snapshot = deserializeEntries(entries);
     const snapshotTime = new Date(snapshot.createdAt).getTime();
     const fragmentEntries = Object.entries(snapshot.fragments);
@@ -242,10 +260,12 @@ async function checkModifications({ entries, odinEndpoint, authToken }) {
     const results = await processBatchWithConcurrency(fragmentEntries, FRAGMENT_CONCURRENCY, async ([fragmentId]) => {
         try {
             const fragment = await getFragmentById(odinEndpoint, fragmentId, authToken);
+            assertBulkPublishPaths([fragment.path], access);
             const modifiedAt = fragment.modified?.at;
             const modified = modifiedAt ? new Date(modifiedAt).getTime() > snapshotTime : false;
             return { fragmentId, path: fragment.path, modified };
-        } catch {
+        } catch (error) {
+            if (error.statusCode === 403) throw error;
             return { fragmentId, path: fragmentId, modified: null };
         }
     });

@@ -66,6 +66,23 @@ describe('item-status', () => {
                 'Baseline: empty',
             );
         });
+
+        it('renders the empty value as one label span', async () => {
+            const el = await render(inheritedValueLine({ prefix: 'Baseline', text: '' }));
+            const indicator = el.querySelector('.field-status-indicator');
+            expect(indicator.classList.contains('field-status-indicator')).to.be.true;
+            expect(indicator.classList.contains('field-status-indicator--inherited')).to.be.true;
+            expect(indicator.querySelector('sp-icon-unlink')).to.exist;
+            const labels = indicator.querySelectorAll('.field-status-text .field-status-label');
+            expect(labels.length).to.equal(1);
+            expect(labels[0].textContent).to.equal('Baseline: empty');
+            expect(indicator.querySelector('.field-status-value')).to.not.exist;
+        });
+
+        it('keeps the space after the colon when rendered', async () => {
+            const el = await render(inheritedValueLine({ prefix: 'Default', text: '' }));
+            expect(el.querySelector('.field-status-text').innerText).to.equal('Default: empty');
+        });
     });
 
     describe('itemStatusIndicator', () => {

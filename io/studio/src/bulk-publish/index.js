@@ -1,5 +1,6 @@
 const { Core } = require('@adobe/aio-sdk');
 const {
+    resolveOdinEndpoint,
     errorResponse,
     checkMissingRequestInputs,
     getBearerToken,
@@ -18,14 +19,14 @@ async function main(params) {
     if (rejected) return rejected;
     if (!params.projectId) params = parseOwBody(params);
     try {
-        const odinEndpoint = params.aemOdinEndpoint || params.odinEndpoint;
+        const odinEndpoint = resolveOdinEndpoint(params);
         if (!odinEndpoint) return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
 
         const missing = checkMissingRequestInputs(params, ['projectId'], ['Authorization']);
         if (missing) return errorResponse(400, missing, logger);
 
         const authToken = getBearerToken(params);
-        const allowed = await isAllowed(authToken, params.allowedClientId);
+        const allowed = await isAllowed(authToken);
         if (!allowed) return errorResponse(401, 'Authorization failed', logger);
 
         const workerResult = await invokeAsyncAction(buildSiblingActionName(WORKER_ACTION_NAME), {

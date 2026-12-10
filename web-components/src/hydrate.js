@@ -479,6 +479,19 @@ export function processPrices(fields, merchCard, mapping) {
         ),
     );
     if (!price) return;
+    const removeCopy = (parent) => {
+        for (const node of [...parent.childNodes]) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                if (node.matches(SELECTOR_MAS_INLINE_PRICE)) continue;
+                if (node.querySelector(SELECTOR_MAS_INLINE_PRICE)) {
+                    removeCopy(node);
+                    continue;
+                }
+            }
+            node.remove();
+        }
+    };
+    removeCopy(container);
     const policy = price.cloneNode(false);
     policy.removeAttribute('id');
     Object.assign(policy.dataset, {
@@ -489,6 +502,7 @@ export function processPrices(fields, merchCard, mapping) {
         displayTax: 'false',
     });
     container.append(policy);
+    return policy;
 }
 
 /**
@@ -1304,7 +1318,7 @@ export async function hydrate(fragment, merchCard) {
     processTitle(fields, merchCard, mapping.title);
     processBadge(fields, merchCard, mapping);
     processSubtitle(fields, merchCard, mapping);
-    processPrices(fields, merchCard, mapping);
+    const cancellationPolicy = processPrices(fields, merchCard, mapping);
     processBackgroundImage(fields, merchCard, mapping.backgroundImage);
     processImage(fields, merchCard, mapping);
     processBackgrounds(fields, merchCard, mapping);
@@ -1315,7 +1329,15 @@ export async function hydrate(fragment, merchCard) {
         mapping.backgroundColor,
     );
     processBorderColor(fields, merchCard, mapping);
-    processDescription(fields, merchCard, mapping, settings);
+    if (cancellationPolicy) merchCard.removeAttribute('action-menu');
+    processDescription(
+        cancellationPolicy
+            ? { ...fields, shortDescription: '', callout: '' }
+            : fields,
+        merchCard,
+        mapping,
+        settings,
+    );
     processCountdown(merchCard, mapping, fragment);
     processFeatures(fields, merchCard, mapping);
     processWhatsIncludedDividerColor(fields, merchCard, mapping);

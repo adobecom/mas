@@ -1185,8 +1185,191 @@ describe('processFeatures', () => {
 describe('hydrate', () => {
     let merchCard;
 
+    for (const variant of [
+        'segment',
+        'product',
+        'mini-compare-chart',
+        'product-c2',
+        'product-pricing',
+        'mini-compare-chart-mweb',
+        'pro',
+        'bizpro',
+        'plans-students',
+        'catalog',
+    ]) {
+        for (const displayPlanType of [true, false]) {
+            it(`replaces authored cancellation fields and restores them for ${variant} with plan type ${displayPlanType}`, async () => {
+                const card = document.createElement('merch-card');
+                card.id = `cancellation-${variant}-${displayPlanType}`;
+                document.body.append(card);
+                const fields = {
+                    variant,
+                    prices: '<s><span is="inline-price" data-template="strikethrough" data-wcs-osi="abm-mult"></span></s><strong><span is="inline-price" data-template="price" data-wcs-osi="abm-mult" data-country="GB" data-language="en" data-display-tax="true"></span></strong><em>Manual price terms</em>',
+                    shortDescription:
+                        '<p>Manual short terms <span class="icon-button" data-tooltip="Manual details"></span></p>',
+                    callout: '<p>Manual legal disclaimer</p>',
+                    description: '<p>Product description stays</p>',
+                    promoText: '<p>Promotion stays</p>',
+                    whatsIncluded:
+                        '<merch-whats-included><div slot="content">Included features stay</div></merch-whats-included>',
+                };
+                const originalFields = structuredClone(fields);
+                const fragment = {
+                    fields,
+                    priceLiterals: {
+                        'cancellationPolicy-abm':
+                            'Automatic cancellation policy',
+                    },
+                };
+                try {
+                    for (const enabled of [false, true, false]) {
+                        const sourceFields = { ...fields };
+                        await hydrate(
+                            {
+                                ...fragment,
+                                fields: sourceFields,
+                                settings: {
+                                    displayCancellationPolicy: enabled,
+                                    displayPlanType,
+                                },
+                            },
+                            card,
+                        );
+                        await card.updateComplete;
+                        await card.variantLayoutPromise;
+                        await Promise.all(
+                            card.prices.map((price) => price.onceSettled()),
+                        );
+                        await card.checkReady();
+                        const policy = card.querySelector(
+                            '[data-display-cancellation-policy="true"]',
+                        );
+                        expect(
+                            card.textContent.includes('Manual price terms'),
+                        ).to.equal(!enabled);
+                        if (enabled) {
+                            expect(card.textContent).not.to.include(
+                                'Manual short terms',
+                            );
+                            expect(card.textContent).not.to.include(
+                                'Manual legal disclaimer',
+                            );
+                            expect(
+                                card.querySelector(
+                                    '[data-tooltip="Manual details"]',
+                                ),
+                            ).not.to.exist;
+                            expect(policy.textContent).to.include(
+                                'Automatic cancellation policy',
+                            );
+                            expect(
+                                policy.getBoundingClientRect().height,
+                            ).to.be.greaterThan(0);
+                            expect(
+                                [
+                                    ...card.querySelectorAll(
+                                        '.price-tax-inclusivity',
+                                    ),
+                                ].some((tax) => tax.textContent.trim()),
+                            ).to.be.true;
+                            expect(card.hasAttribute('action-menu')).to.be
+                                .false;
+                        } else {
+                            expect(policy).not.to.exist;
+                            for (const field of [
+                                'shortDescription',
+                                'callout',
+                            ]) {
+                                if (
+                                    card.variantLayout.aemFragmentMapping[field]
+                                ) {
+                                    expect(card.textContent).to.include(
+                                        field === 'shortDescription'
+                                            ? 'Manual short terms'
+                                            : 'Manual legal disclaimer',
+                                    );
+                                }
+                            }
+                        }
+                        expect(
+                            card.querySelector(
+                                's [data-template="strikethrough"]',
+                            ),
+                        ).to.exist;
+                        expect(
+                            card.querySelector(
+                                'strong [data-template="price"]',
+                            ),
+                        ).to.exist;
+                        expect(
+                            card.querySelector(
+                                '[data-template="price"] .price-integer',
+                            ),
+                        ).to.exist;
+                        expect(card.textContent).to.include(
+                            'Product description stays',
+                        );
+                        for (const [field, text] of [
+                            ['promoText', 'Promotion stays'],
+                            ['whatsIncluded', 'Included features stay'],
+                        ]) {
+                            if (card.variantLayout.aemFragmentMapping[field])
+                                expect(card.textContent).to.include(text);
+                        }
+                        for (const field of [
+                            'prices',
+                            'shortDescription',
+                            'callout',
+                        ]) {
+                            expect(sourceFields[field]).to.equal(
+                                originalFields[field],
+                            );
+                        }
+                        await card.updateComplete;
+                        await card.variantLayoutPromise;
+                    }
+                } finally {
+                    await card.updateComplete;
+                    await card.checkReady();
+                    card.remove();
+                }
+            });
+        }
+    }
+
+    it('preserves authored cancellation fields when no offer price can generate the replacement', async () => {
+        const card = document.createElement('merch-card');
+        card.id = 'cancellation-without-price';
+        document.body.append(card);
+        try {
+            await hydrate(
+                {
+                    settings: { displayCancellationPolicy: true },
+                    fields: {
+                        variant: 'plans',
+                        prices: '<p>Contact us for pricing</p>',
+                        shortDescription: '<p>Manual short terms</p>',
+                        callout: '<p>Manual legal disclaimer</p>',
+                    },
+                },
+                card,
+            );
+            await card.updateComplete;
+            await card.variantLayoutPromise;
+            expect(card.textContent).to.include('Contact us for pricing');
+            expect(card.textContent).to.include('Manual legal disclaimer');
+            expect(
+                card.querySelector('[data-display-cancellation-policy="true"]'),
+            ).not.to.exist;
+        } finally {
+            await card.updateComplete;
+            await card.checkReady();
+            card.remove();
+        }
+    });
+
     for (const displayPlanType of [true, false, undefined]) {
-        it(`replaces Plans manual price copy only when plan type is off (${displayPlanType})`, async () => {
+        it(`replaces Plans manual price copy independently of plan type (${displayPlanType})`, async () => {
             const card = document.createElement('merch-card');
             card.id = `plans-cancellation-${displayPlanType}`;
             document.body.append(card);
@@ -1223,7 +1406,7 @@ describe('hydrate', () => {
                         card.prices.map((price) => price.onceSettled()),
                     );
                     const priceBlock = card.querySelector('[slot="heading-m"]');
-                    const replaced = enabled && !displayPlanType;
+                    const replaced = enabled;
                     expect(
                         priceBlock.textContent.includes('Manual billing terms'),
                     ).to.equal(!replaced);
@@ -1250,8 +1433,10 @@ describe('hydrate', () => {
                     ).to.equal('Product description stays');
                     expect(
                         card.querySelector('[slot="callout-content"]')
-                            .textContent,
-                    ).to.equal('Separate disclaimer stays');
+                            ?.textContent,
+                    ).to.equal(
+                        enabled ? undefined : 'Separate disclaimer stays',
+                    );
                     expect(fragment.fields.prices).to.equal(prices);
                     if (enabled) {
                         const policies = priceBlock.querySelectorAll(
@@ -1271,6 +1456,8 @@ describe('hydrate', () => {
                     await card.variantLayoutPromise;
                 }
             } finally {
+                await card.updateComplete;
+                await card.checkReady();
                 card.remove();
             }
         });
@@ -1350,8 +1537,8 @@ describe('hydrate', () => {
                         ).to.equal('Original details');
                     }
                     expect(
-                        card.querySelector('[slot="legal-text"]').innerHTML,
-                    ).to.equal(shortDescription);
+                        card.querySelector('[slot="legal-text"]')?.innerHTML,
+                    ).to.equal(enabled ? undefined : shortDescription);
                     expect(fragment.fields.shortDescription).to.equal(
                         shortDescription,
                     );
@@ -1362,6 +1549,8 @@ describe('hydrate', () => {
                     ).to.equal('Product description stays');
                 }
             } finally {
+                await card.updateComplete;
+                await card.checkReady();
                 card.remove();
             }
         });
@@ -1400,6 +1589,8 @@ describe('hydrate', () => {
                 policy.querySelector('.price-cancellation-policy')?.textContent,
             ).to.equal('Cancellation policy for this offer');
         } finally {
+            await card.updateComplete;
+            await card.checkReady();
             card.remove();
         }
     });
@@ -1448,14 +1639,10 @@ describe('hydrate', () => {
                 expect(card.textContent).to.include(
                     'Authored product description',
                 );
-                if (
-                    variant === 'pro' ||
-                    variant === 'mini-compare-chart-mweb'
-                ) {
-                    expect(card.textContent).to.include(
-                        'Authored billing terms',
-                    );
-                }
+                expect(card.textContent).not.to.include(
+                    'Authored billing terms',
+                );
+                expect(card.textContent).not.to.include('Authored disclaimer');
                 expect(getComputedStyle(policy).display).to.equal('block');
                 expect(
                     parseFloat(
@@ -1484,6 +1671,8 @@ describe('hydrate', () => {
                     'Authored product description',
                 );
             } finally {
+                await card.updateComplete;
+                await card.checkReady();
                 card.remove();
             }
         });

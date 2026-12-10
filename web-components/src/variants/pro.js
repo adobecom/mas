@@ -126,7 +126,6 @@ export class Pro extends VariantLayout {
     // detached): the shadow has no matching slot so it won't render, and
     // merch-card swaps in a fresh layout per render.
     get customPlanTypeLabel() {
-        if (this.card.settings?.displayCancellationPolicy) return '';
         const source = this.card?.querySelector('[slot="legal-text"]');
         if (!source?.textContent?.trim()) return '';
         return source.innerHTML.trim();

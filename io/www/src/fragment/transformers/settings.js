@@ -435,8 +435,9 @@ function applyPriceLiterals(fragment) {
 
 function applyCancellationPolicy(fragment) {
     const enabled = normalizeBoolean(fragment?.fields?.showCancellationPolicy ?? fragment?.settings?.displayCancellationPolicy);
+    if (enabled !== true && enabled !== false) return;
+    fragment.settings = { ...fragment.settings, displayCancellationPolicy: enabled };
     if (enabled !== true) return;
-    fragment.settings = { ...fragment.settings, displayCancellationPolicy: true };
     fragment.priceLiterals ??= {};
     for (const planType of ['abm', 'm2m', 'puf']) {
         for (const suffix of ['', '-teams', '-trial', '-teams-trial']) {

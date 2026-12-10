@@ -615,6 +615,27 @@ describe('settings', () => {
             expect(result.body.priceLiterals).to.not.have.property('cancellationPolicy-abm');
         });
 
+        for (const stringValues of [false, true]) {
+            it(`resets cancellation policy after OFF -> ON -> OFF with ${stringValues ? 'string' : 'boolean'} values`, async () => {
+                const context = { locale: 'en_US', body: { fields: { variant: 'mini-compare-chart' } } };
+                for (const enabled of [false, true, false]) {
+                    context.body.fields.showCancellationPolicy = stringValues ? String(enabled) : enabled;
+                    await settings.process(context);
+                }
+                expect(context.body.settings.displayCancellationPolicy).to.be.false;
+                expect(context.body.priceLiterals).to.not.have.property('cancellationPolicy-abm');
+            });
+        }
+
+        it('preserves inherited cancellation policy when the authored setting is absent', async () => {
+            const result = await settings.process({
+                locale: 'en_US',
+                body: { fields: { variant: 'plans' }, settings: { displayCancellationPolicy: true } },
+            });
+            expect(result.body.settings.displayCancellationPolicy).to.be.true;
+            expect(result.body.priceLiterals).to.have.property('cancellationPolicy-abm');
+        });
+
         it('resolves cancellation policy independently for collection cards', async () => {
             const result = await settings.process({
                 locale: 'en_US',
@@ -622,7 +643,10 @@ describe('settings', () => {
                     model: { id: COLLECTION_MODEL_ID },
                     references: {
                         enabled: { type: 'content-fragment', value: { fields: { showCancellationPolicy: true } } },
-                        disabled: { type: 'content-fragment', value: { fields: { showCancellationPolicy: false } } },
+                        disabled: {
+                            type: 'content-fragment',
+                            value: { fields: { showCancellationPolicy: false }, settings: { displayCancellationPolicy: true } },
+                        },
                     },
                 },
             });

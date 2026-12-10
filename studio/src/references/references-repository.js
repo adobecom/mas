@@ -222,30 +222,30 @@ export function groupFlatReferences(items, buildLink) {
  * `editor` is the Studio page and hash param a project row deep-links to.
  */
 export const REFERENCE_TYPES = [
-    { key: 'collections', label: 'Collections', grouping: 'locale', match: (r) => r.model?.path === COLLECTION_MODEL_PATH },
-    { key: 'cards', label: 'Cards', grouping: 'locale', match: (r) => r.model?.path === CARD_MODEL_PATH },
+    { key: 'collections', label: 'Collections', grouping: 'locale', matches: (r) => r.model?.path === COLLECTION_MODEL_PATH },
+    { key: 'cards', label: 'Cards', grouping: 'locale', matches: (r) => r.model?.path === CARD_MODEL_PATH },
     {
         key: 'promoProjects',
         label: 'Promo Project',
         grouping: 'flat',
-        match: (r) => r.model?.path === PROMOTION_MODEL_PATH,
+        matches: (r) => r.model?.path === PROMOTION_MODEL_PATH,
         editor: { page: PAGE_NAMES.PROMOTIONS_EDITOR, param: 'promotionId' },
     },
     {
         key: 'bulkPublishProjects',
         label: 'Bulk Publish Project',
         grouping: 'flat',
-        match: (r) => r.model?.path === BULK_PUBLISH_PROJECT_MODEL_PATH,
+        matches: (r) => r.model?.path === BULK_PUBLISH_PROJECT_MODEL_PATH,
         editor: { page: PAGE_NAMES.BULK_PUBLISH_EDITOR, param: 'bulkPublishProjectId' },
     },
     {
         key: 'localizationProjects',
         label: 'Translation Project',
         grouping: 'flat',
-        match: (r) => r.model?.path === TRANSLATION_PROJECT_MODEL_PATH,
+        matches: (r) => r.model?.path === TRANSLATION_PROJECT_MODEL_PATH,
         editor: { page: PAGE_NAMES.TRANSLATION_EDITOR, param: 'translationProjectId' },
     },
-    { key: 'other', label: 'Other', grouping: 'flat', match: () => true },
+    { key: 'other', label: 'Other', grouping: 'flat', matches: () => true },
 ];
 
 // The artifact types shown in the "Related studio artifacts" box + modal, in display order. Cards
@@ -255,7 +255,7 @@ export const ARTIFACT_TYPE_KEYS = ['collections', 'bulkPublishProjects', 'promoP
 const buildProjectLink = (editor, surface) => (item) => buildProjectDeepLink(editor.page, editor.param, item.id, surface);
 
 function getReferenceType(reference) {
-    return REFERENCE_TYPES.find((type) => type.match(reference));
+    return REFERENCE_TYPES.find((type) => type.matches(reference));
 }
 
 /**

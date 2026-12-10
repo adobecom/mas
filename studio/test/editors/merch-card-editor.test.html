@@ -1103,6 +1103,39 @@
                             expect(statusLine(container)).to.equal('Default: "Off"');
                         });
 
+                        it('shows the parent setting turned off as "Off", not the global value', async () => {
+                            await setupSettingsTest({
+                                isVariation: true,
+                                parentOverrides: { showPlanType: [false] },
+                                variationOverrides: { showPlanType: [true] },
+                                testId: 'plan-type-parent-off',
+                            });
+                            const container = document.createElement('div');
+                            render(editor.renderSettingOverrideIndicator('showPlanType'), container);
+                            expect(statusLine(container)).to.equal('Default: "Off"');
+                        });
+
+                        it('does not show the variation own quantity selector as its default', async () => {
+                            const settingsRows = createDefaultSettingsRows();
+                            settingsRows.find((row) => row.value.name === 'quantitySelect').value.templateIds = ['catalog'];
+                            await setupSettingsTest({
+                                settingsRows,
+                                isVariation: true,
+                                variationOverrides: {
+                                    quantitySelect: [
+                                        '<merch-quantity-select title="QS" min="1" max="10" step="1"></merch-quantity-select>',
+                                    ],
+                                },
+                                testId: 'quantity-select-own-not-default',
+                            });
+                            const selectContainer = document.createElement('div');
+                            render(editor.renderQuantitySelectOverrideIndicator(), selectContainer);
+                            expect(statusLine(selectContainer)).to.equal('Default: "Off"');
+                            const titleContainer = document.createElement('div');
+                            render(editor.renderQuantitySelectSettingOverrideIndicator('title'), titleContainer);
+                            expect(statusLine(titleContainer)).to.equal('Default: empty');
+                        });
+
                         it('shows global defaults when no card-level override exists', async () => {
                             await setupSettingsTest({ isVariation: false, testId: 'global-shown' });
 

@@ -1271,7 +1271,9 @@ class MerchCardEditor extends LitElement {
     /** Value a setting the card does not set takes: from the baselines, else the variation parent or the global setting. */
     #settingParentValue(fieldName) {
         if (this.inheritsSettingsFromBaseline) return this.baselineSettingValue(fieldName);
-        return this.inheritanceParent?.getFieldValue(fieldName, 0) || this.globalSettingsDefaults[fieldName];
+        if (!this.effectiveIsVariation) return this.globalSettingsDefaults[fieldName];
+        const values = this.inheritanceParent?.getFieldValues(fieldName);
+        return hasContent(values) ? values[0] : (this.#baselineGlobalSettings[fieldName] ?? '');
     }
 
     get #quantityParentHtml() {

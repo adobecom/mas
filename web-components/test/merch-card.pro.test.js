@@ -507,6 +507,32 @@ describe('pro dark theme rendering', () => {
         );
     });
 
+    const ETF_ICON =
+        '<div slot="heading-m"><span class="price-plan-type"><span class="icon-button" data-tooltip="x"></span></span></div>';
+
+    it('greys the ETF info icon on light', async () => {
+        card = await renderCard(ETF_ICON);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).backgroundImage).to.contain('000000a3');
+    });
+
+    it('greys the ETF info icon in white on dark', async () => {
+        card = await renderCard(ETF_ICON);
+        card.setAttribute('background-color', 'dark');
+        await card.updateComplete;
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).backgroundImage).to.contain('ffffffa3');
+    });
+
+    it('greys the ETF info icon in white on dark with a Black border', async () => {
+        card = await renderCard(ETF_ICON);
+        card.setAttribute('background-color', 'dark');
+        card.setAttribute('border-color', 'black');
+        await card.updateComplete;
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).backgroundImage).to.contain('ffffffa3');
+    });
+
     it('outlines the CTA in white on dark and black on light at rest', async () => {
         // S2A's on-dark border is #fff, not the #dadada other variants use.
         card = await renderCard(

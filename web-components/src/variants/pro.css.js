@@ -7,6 +7,7 @@ import {
     PRO_MNEMONIC_HEIGHT_PROP,
     PRO_NAME_DESCRIPTION_HEIGHT_PROP,
 } from '../constants.js';
+import { infoIconUrl } from '../info-icon.js';
 
 // Milo section grids (.one-merch-card ... .four-merch-cards) holding only pro
 // cards. Collections and the standalone edu card are excluded: they have their
@@ -225,6 +226,11 @@ merch-card[variant="pro"] [slot="body-xs"] {
 merch-card[variant="pro"] .price-plan-type .icon-button {
     width: 18px;
     height: 18px;
+    background-image: ${infoIconUrl(14, '%23000000a3')};
+}
+
+merch-card[variant="pro"][background-color="dark"] .price-plan-type .icon-button {
+    background-image: ${infoIconUrl(14, '%23ffffffa3')};
 }
 
 /* Title / description fields are RTE — authors may save <h3>Title</h3> or

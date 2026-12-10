@@ -293,9 +293,9 @@ async function runReplaceWorker(jobId, { odinEndpoint, authToken, runId, params 
             );
 
             if (Date.now() - runStart >= softBudgetMs && cursor < items.length) {
-                const action = buildSiblingActionName(params, WORKER_ACTION);
+                const action = buildSiblingActionName(WORKER_ACTION);
 
-                await invokeAsyncAction(action, { jobId, authToken, runId }, params);
+                await invokeAsyncAction(action, { jobId, authToken, runId });
                 logger.info(JSON.stringify({ event: 'bulk-edit-replace-continued', jobId, cursor }));
                 return { status: 'RUNNING', continued: true, ...countCounters(results) };
             }

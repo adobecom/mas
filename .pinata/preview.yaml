@@ -312,19 +312,23 @@ surfaces:
     # host, so the capture serves the diff-applied worktree with the author
     # proxy on stage (never production content); the ims login rides the
     # mas.adobe.com capture-host entry. sandbox is the designated testing
-    # folder, so the grid always has real cards to open.
+    # folder, so the grid always has real cards.
     # aem.env=stage repeated here so NON-local rungs (branch preview) also pin
     # Studio to the stage author instead of its prod default.
+    # The still is the grid as it loads: no step opens a card, so the editor
+    # stays out of the description (2026-12-10: MWPW-218691 judged a grid still
+    # against editor criteria). An editor change gets no surface and the
+    # visual gate skips it.
     - id: studio-content
       url: https://mas.adobe.com/studio.html?aem.env=stage#page=content&path=sandbox
       description: >-
-          M@S Studio authoring app on the content grid of the sandbox folder,
-          real stage cards. Double-clicking a card opens the merch card
-          editor and its fields: tag pickers, prices, OST links, variant
-          controls. The fallback for studio/ changes — editors, fields,
-          dialogs, pickers, Studio chrome — that no dedicated Studio surface
-          below (placeholders, translations, version history) covers; prefer
-          the dedicated one when the change is about that page.
+          M@S Studio content grid of the sandbox folder as it loads: the
+          fragment table or card grid, its filters, search, toolbar and Studio
+          chrome (top bar, side nav), with real stage cards. Nothing is opened,
+          so it does not show the merch card editor, its sections or fields,
+          or any dialog. Pick for changes to the grid, its filters, the card
+          rendering in it, or Studio chrome, when no dedicated Studio surface
+          below covers the change.
       match: 'studio/*'
       requires:
           - /studio/libs/swc.js

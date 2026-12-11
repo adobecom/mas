@@ -28,6 +28,7 @@ Every change to `io/www`, `price` or `checkout` in a branch of `adobecom/mas` de
 - the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` and of dashes replaced by one `-`, cut to 60 characters, without a leading or trailing `-`: `MWPW-123456` deploys `MerchAtScale-mwpw-123456`, `ambujsingh/ECOMM_07` deploys `MerchAtScale-ambujsingh-ecomm-07`
 - open a page with `?mas-io-url=<workspace>/<slug>`, e.g. `?mas-io-url=qa/mwpw-123456`, or the full url `https://14257-merchatscale-qa.adobeioruntime.net/api/v1/web/MerchAtScale-mwpw-123456`
 - `GET /api/v1/web/MerchAtScale-<slug>/info` shows the deployed branch, commit and open PR
+- branches no longer deploy the plain `MerchAtScale` package: only stage/prod merges and local `aio app deploy` update it, so `?mas-io-url=<workspace>` without a branch shows that code
 - branch envs have no `offersSync` alarm (triggers and rules are namespace-wide), and keep their fragment cache entries apart (`.b-<slug>` keys)
 - `.github/workflows/io-branch-cleanup.yaml` deletes the env when the PR closes, or when a branch that never had a PR is deleted, and every deploy deletes the workspace's stale ones, see `.github/scripts/io-branch-env.mjs`: not deployed in the last hour, and its branch gone, or without open PR and not deployed for 14 days, or deployed without a branch annotation and not deployed for 30 days
 

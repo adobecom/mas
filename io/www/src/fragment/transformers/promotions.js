@@ -64,7 +64,7 @@ import {
     getRequestInfos,
     markDegraded,
     matchesGeo,
-    isGroupedVariationFragmentPath,
+    isPznVariationFragmentPath,
 } from '../utils/common.js';
 import { createSwrCache, NOT_MODIFIED } from '../utils/swr-cache.js';
 import { log, logDebug, logError } from '../utils/log.js';
@@ -92,6 +92,35 @@ export function clearPromoCache(preview = false) {
     projectsCache.clear(preview);
     hydratedProjectsCache.clear(preview);
     promoVariationsCache.clear(preview);
+}
+
+function groupPromoVariations(variations = {}) {
+    const candidates = Object.create(null);
+    for (const path of Object.keys(variations)) {
+        (candidates[path] ??= []).push(path);
+        const suffix = /^(.*)-([2-9]|[1-4]\d|50)$/.exec(path);
+        if (suffix) (candidates[suffix[1]] ??= []).push(path);
+    }
+    for (const [path, paths] of Object.entries(candidates)) {
+        paths.sort((left, right) => {
+            const index = (value) => (value === path ? 1 : Number(value.slice(path.length + 1)));
+            return index(left) - index(right);
+        });
+    }
+    return candidates;
+}
+
+export function preparePromoProjects(promoProjects) {
+    return promoProjects.map((entry) => ({
+        ...entry,
+        project: {
+            ...entry.project,
+            defaultVariationCandidates:
+                entry.project.defaultVariationCandidates ?? groupPromoVariations(entry.project.defaultVariations),
+            regionVariationCandidates:
+                entry.project.regionVariationCandidates ?? groupPromoVariations(entry.project.regionVariations),
+        },
+    }));
 }
 
 /**
@@ -301,14 +330,14 @@ function parseFragmentPaths(hydratedProject) {
         .filter(Boolean);
 }
 
-function parseGroupedVariationReferences(hydratedProject) {
+function parsePznVariationReferences(hydratedProject) {
     const { references } = hydratedProject;
     const fragmentRefs = hydratedProject.fields?.fragments ?? [];
     const map = new Map();
     for (const refId of fragmentRefs) {
         const ref = references?.[refId]?.value;
         const fragmentPath = ref && PATH_TOKENS.exec(ref.path ?? '')?.groups?.fragmentPath;
-        if (fragmentPath && isGroupedVariationFragmentPath(fragmentPath)) {
+        if (fragmentPath && isPznVariationFragmentPath(fragmentPath)) {
             map.set(fragmentPath, ref);
         }
     }
@@ -358,17 +387,18 @@ async function fetchPromoVariations(baseUrl, surface, locale, projectName, conte
         const prefix = `promotions/${projectName}/`;
         let cursor;
         let fetchedAnyPage = false;
+        let complete = true;
         do {
             const url = `${baseUrl}/?path=${path}&limit=50${cursor ? `&cursor=${cursor}` : ''}`;
             const response = await fetch(url, context, `promo-variations-${projectName}-${locale}`);
             if (response.status !== 200) {
-                if (!fetchedAnyPage && response.status === 404) return { variations, complete: true };
+                if (!fetchedAnyPage && response.status === 404) break;
                 logError(
                     `Promo variations for ${cacheKey}: page fetch failed (status ${response.status}); retrying after 10 seconds`,
                     context,
                 );
-                await hydrateCollectionVariations(variations, context);
-                return { variations, complete: false };
+                complete = false;
+                break;
             }
             fetchedAnyPage = true;
             const items = response.body?.items ?? [];
@@ -383,10 +413,11 @@ async function fetchPromoVariations(baseUrl, surface, locale, projectName, conte
             }
             cursor = response.body?.cursor;
         } while (cursor);
-        return { variations, complete: await hydrateCollectionVariations(variations, context) };
+        const hydrated = await hydrateCollectionVariations(variations, context);
+        return { variations, candidates: groupPromoVariations(variations), complete: complete && hydrated };
     });
     if (!result.complete) markDegraded(context, `promotion variations ${cacheKey}`);
-    return result.variations;
+    return result;
 }
 
 /**
@@ -405,8 +436,8 @@ async function fetchHydratedProject(projectId, context, etagFor) {
     const offerLines = hydratedProject.fields?.offers ?? [];
     const value = {
         fragmentPaths,
-        groupedVariationPaths: fragmentPaths.filter(isGroupedVariationFragmentPath),
-        groupedVariationReferences: parseGroupedVariationReferences(hydratedProject),
+        pznVariationPaths: fragmentPaths.filter(isPznVariationFragmentPath),
+        pznVariationReferences: parsePznVariationReferences(hydratedProject),
         offerOverrides: parseOfferOverrides(offerLines),
         offerSubstitutions: parseOfferSubstitutions(offerLines),
         ignoreVariations: parseIgnoreVariations(offerLines),
@@ -425,14 +456,16 @@ async function hydrateProject(project, { baseUrl, surface, defaultLocale, resolv
     const promoTag = project.tags.find((tag) => tag.startsWith(PROMO_TAG_PREFIX));
     const promoName = promoTag.slice(PROMO_TAG_PREFIX.length);
 
-    const [hydratedProject, defaultVariations, regionVariations] = await Promise.all([
+    const [hydratedProject, defaultResult, regionResult] = await Promise.all([
         hydratedProjectsCache.get(context, project.id, ({ etagFor }) => fetchHydratedProject(project.id, context, etagFor)),
         fetchPromoVariations(baseUrl, surface, defaultLocale, promoName, context),
         resolvedRegionLocale && resolvedRegionLocale !== defaultLocale
             ? fetchPromoVariations(baseUrl, surface, resolvedRegionLocale, promoName, context)
-            : {},
+            : { variations: {}, candidates: {} },
     ]);
 
+    const defaultVariations = defaultResult.variations;
+    const regionVariations = regionResult.variations;
     if (!hydratedProject) {
         markDegraded(context, `promotion project ${project.id}`);
         return null;
@@ -460,6 +493,8 @@ async function hydrateProject(project, { baseUrl, surface, defaultLocale, resolv
         seasonal,
         defaultVariations,
         regionVariations,
+        defaultVariationCandidates: defaultResult.candidates,
+        regionVariationCandidates: regionResult.candidates,
     };
 }
 
@@ -567,25 +602,27 @@ function buildPromoMap(offerOverrides, { regionLocale, country }, projectPromoCo
 async function promotions(context) {
     const { activeProjects = [] } = (await context.promises?.promotions) ?? {};
     const { regionLocale, country } = context;
-    const promoProjects = activeProjects.map((project) => {
-        const promoMap = buildPromoMap(project.offerOverrides, { regionLocale, country }, project.promoCode, context);
-        return {
-            project,
-            // Human-readable provenance for a project that touched a fragment: campaign title when
-            // available, otherwise the project id. Variation-merge and promoCode-application
-            // provenance are tracked separately (a fragment may be touched by two different
-            // projects), and exposed downstream as data-promotion-variation-project and
-            // data-promotion-project respectively.
-            label: project.title ?? project.id,
-            promoMap,
-            substituteMap: buildSubstituteMap(project.offerSubstitutions ?? [], { regionLocale, country }),
-            ignoreVariationOsis: buildIgnoreVariationOsis(project.ignoreVariations ?? [], { regionLocale, country }),
-            fragmentPaths: new Set(project.fragmentPaths),
-            groupedVariationPaths: new Set(project.groupedVariationPaths),
-            groupedVariationReferences: project.groupedVariationReferences,
-            hasWildcard: Boolean(promoMap['*']),
-        };
-    });
+    const promoProjects = preparePromoProjects(
+        activeProjects.map((project) => {
+            const promoMap = buildPromoMap(project.offerOverrides, { regionLocale, country }, project.promoCode, context);
+            return {
+                project,
+                // Human-readable provenance for a project that touched a fragment: campaign title when
+                // available, otherwise the project id. Variation-merge and promoCode-application
+                // provenance are tracked separately (a fragment may be touched by two different
+                // projects), and exposed downstream as data-promotion-variation-project and
+                // data-promotion-project respectively.
+                label: project.title ?? project.id,
+                promoMap,
+                substituteMap: buildSubstituteMap(project.offerSubstitutions ?? [], { regionLocale, country }),
+                ignoreVariationOsis: buildIgnoreVariationOsis(project.ignoreVariations ?? [], { regionLocale, country }),
+                fragmentPaths: new Set(project.fragmentPaths),
+                pznVariationPaths: new Set(project.pznVariationPaths),
+                pznVariationReferences: project.pznVariationReferences,
+                hasWildcard: Boolean(promoMap['*']),
+            };
+        }),
+    );
     promoProjects.forEach(({ project, promoMap, substituteMap: sm, hasWildcard }) => {
         logDebug(
             () =>

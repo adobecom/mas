@@ -3,7 +3,7 @@ id: CONT-0006
 title: Select one promotion, regional or PZN variation per fragment
 status: active
 scope: project
-related: ['CONT-0001', 'CONT-0003', 'CONT-0005', 'adr:Adobe-acom/core/KNOW-0000']
+related: ['CONT-0001', 'CONT-0003', 'CONT-0005', 'CONT-0007', 'adr:Adobe-acom/core/KNOW-0000']
 ---
 
 # CONT-0006. Select one promotion, regional or PZN variation per fragment
@@ -22,7 +22,7 @@ The baseline layers below the fragment are defined in [CONT-0005](./CONT-0005-la
 
 ## Decision
 
-We will model these adaptations as **variations**: partial fragments of the same model, merged over the parent at field level. Regional and PZN variations are referenced by the parent's `variations` field; promotion variations are found by path ([CONT-0003](./CONT-0003-model-promotions-as-projects-and-variations.md)). Exactly one variation is merged, picked in this order. Paths are relative to `/content/dam/mas` and `{fragmentPath}` is the parent's path below its locale folder:
+We will model these adaptations as **variations**: partial fragments of the same model, merged over the parent at field level. Regional and PZN variations are referenced by the parent's `variations` field; promotion variations are found by path ([CONT-0003](./CONT-0003-model-promotions-as-projects-and-variations.md)). One variation is normally merged, picked in this order. [CONT-0007](./CONT-0007-combine-promotions-with-pzn-variations.md) defines the default-plus-regional promotion merge and audience membership/suppression rules that qualify this order. Paths are relative to `/content/dam/mas` and `{fragmentPath}` is the parent's path below its locale folder:
 
 1. **Promotion variation**, at `{surface}/{locale}/promotions/{campaign}/{fragmentPath}`.
     - Applies while its promotion project is active for the request ([CONT-0003](./CONT-0003-model-promotions-as-projects-and-variations.md)).
@@ -41,7 +41,7 @@ A PZN segment (request `pzn` parameter, chosen by the page) is not a WCS market 
 
 ## Rationale
 
-- **One variation, not a stack of variations**: promotions, regions and audiences rarely combine, and merging several would make the result hard to predict. A promotion that needs an audience targets the PZN variation path instead.
+- **One selected content override**: ordinary regional and PZN variations do not stack. A promotion that needs an audience targets the PZN variation path instead; default and regional promotion content can combine as defined in CONT-0007.
 - **PZN variations as child folders with tags**: the `pzn` folder keeps a card and its personalizations together for authoring, translation and promotions. Tags let one variation target several audiences and countries without encoding them in its name.
 - **Scored tag matching rather than exact lookup**: a request can carry several `pzn` tokens and a country. The score prefers the most specific audience match and uses geo as a tie-breaker.
 
@@ -54,10 +54,10 @@ A PZN segment (request `pzn` parameter, chosen by the page) is not a WCS market 
 
 ### Costs and risks
 
-- A promotion replaces the regional or PZN variation for its fragments; it does not stack on them. A campaign targeting an audience needs its own PZN promotion variation.
+- A selected promotion replaces ordinary regional or PZN content; it does not stack on them. An audience participates through explicit PZN-path membership and can retain its ordinary PZN content when no PZN promotion exists (CONT-0007).
 - PZN variations exist only in the default locale. In a region locale, a regional variation wins over PZN, so regional and PZN content never combine.
 - Tag hygiene matters: an untagged PZN variation never applies, and two equally scored variations resolve to the first one.
-- The 50-suffix limit for geo promotions is a convention shared by `io/www` and Studio, without shared code.
+- The 50-variation limit for geo promotions is a convention shared by `io/www` and Studio, without shared code.
 
 ## References
 

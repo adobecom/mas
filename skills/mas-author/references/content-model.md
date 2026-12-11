@@ -1,322 +1,305 @@
 # M@S Content Model Reference (for Odin MCP)
 
-> Reference material for the `mas-author` skill. Load this when you need model IDs, field names, paths,
-> relationships, or variation rules. It describes Adobe **Merch at Scale (M@S)** content entirely in
-> terms of what you can see and do through the **Odin MCP** — no codebase knowledge required.
+> Reference material for the `mas-author` skill. Load this for model IDs, stored fields, paths,
+> relationships, and current feature boundaries. Raw AEM fields are not MAS-resolved content.
+>
+> Reviewed against `adobecom/mas` main at `b71f2ba2` (2026-12-09), with ADR feedback applied on
+> 2026-12-11. Implementation and ADR sources are linked in §12.
 
 ## 1. Mental model
 
-M@S content is **AEM content fragments** under one DAM root, partitioned by **surface** then **locale**.
-A small set of content-fragment **models** (card, collection, dictionary, promotion, translation-project,
-bulk-publish-project) describes everything. Fragments link to each other through a few **content-fragment
-reference fields** rather than special link types — learn the models and those fields and you can
-traverse the whole graph through Odin MCP.
+M@S content is **AEM content fragments** under `/content/dam/mas`. Cards, collections, placeholders,
+promotions, settings, and projects use different models and folder layouts. Template/segment baselines
+are card-model fragments; product baselines use the offer model.
+
+Most authored content is partitioned by **surface**, then **locale**, but settings and project roots
+are exceptions (§4). Do not apply a card's path grammar to every fragment.
 
 ## 2. Content-fragment models
 
-**Copy the exact model ID from the table below verbatim** — do not derive or reconstruct it; the trailing
-`=` padding varies by model. One spelling trap when matching by path: the placeholder _entry_ model path
-ends in `dictionnary` (double-n), while the _index_ model path ends in `dictionary` (single-n).
+**Copy model IDs verbatim**; do not reconstruct their padding. The placeholder entry model is
+`dictionnary` (double-n), while the index is `dictionary` (single-n).
 
-| Model                              | Model path                                               | Model ID                                                                   | Purpose                                                      |
-| ---------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| **Merch Card**                     | `/conf/mas/settings/dam/cfm/models/card`                 | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2NhcmQ`                      | A single merch card (the price/CTA unit)                     |
-| **Collection**                     | `/conf/mas/settings/dam/cfm/models/collection`           | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2NvbGxlY3Rpb24`              | An ordered group of cards (and nested collections)           |
-| **Dictionary Entry (placeholder)** | `/conf/mas/settings/dam/cfm/models/dictionnary`          | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2RpY3Rpb25uYXJ5`             | One placeholder: `key`, `value`, `richTextValue`, `locReady` |
-| **Dictionary Index**               | `/conf/mas/settings/dam/cfm/models/dictionary`           | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2RpY3Rpb25hcnk`              | Index of placeholders for a surface/locale (field `entries`) |
-| **Promotion**                      | `/conf/mas/settings/dam/cfm/models/promotion`            | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3Byb21vdGlvbg==`             | A promo grouping offers + referenced fragments               |
-| **Translation Project**            | `/conf/mas/settings/dam/cfm/models/translation-project`  | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3RyYW5zbGF0aW9uLXByb2plY3Q=` | A translation batch                                          |
-| **Bulk Publish Project**           | `/conf/mas/settings/dam/cfm/models/bulk-publish-project` | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2J1bGstcHVibGlzaC1wcm9qZWN0` | A saved bulk-publish selection                               |
+All model paths below are under `/conf/mas/settings/dam/cfm/models/`.
 
-Only **card** and **collection** are the user-authored card types. A card carries a `variant` field that
-selects its layout (see §8).
+| Model                | Model path suffix      | Model ID                                                                   | Purpose                                                           |
+| -------------------- | ---------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Merch Card           | `card`                 | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2NhcmQ`                      | Cards, masks, and template/segment baselines; distinguish by path |
+| Collection           | `collection`           | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2NvbGxlY3Rpb24`              | Ordered cards and nested collections                              |
+| Dictionary Entry     | `dictionnary`          | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2RpY3Rpb25uYXJ5`             | One placeholder                                                   |
+| Dictionary Index     | `dictionary`           | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2RpY3Rpb25hcnk`              | Placeholder index, field `entries`                                |
+| Promotion            | `promotion`            | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3Byb21vdGlvbg==`             | Promotion project and its offer/content selections                |
+| Translation Project  | `translation-project`  | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3RyYW5zbGF0aW9uLXByb2plY3Q=` | Translation or rollout project                                    |
+| Bulk Publish Project | `bulk-publish-project` | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2J1bGstcHVibGlzaC1wcm9qZWN0` | Saved bulk-publish selection                                      |
+| Bulk Edit Project    | `bulk-edit-project`    | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2J1bGstZWRpdC1wcm9qZWN0`     | Bulk-edit project metadata                                        |
+| Settings Index       | `settings`             | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3NldHRpbmdz`                 | Surface settings index, field `entries`                           |
+| Settings Entry       | `settings-entry`       | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3NldHRpbmdzLWVudHJ5`         | A setting or scoped override                                      |
 
-## 3. The reference fields (the graph)
+Only card and collection are the plain card/collection creation types in this skill. A familiar model
+does not make a baseline, mask, or project safe to create through the plain-card workflow.
 
-These fields are how fragments point at each other. All are content-fragment references, multi-valued,
-holding fragment paths or ids:
+## 3. Stored fields and references
 
-| Field          | Lives on               | Points to                                  |
-| -------------- | ---------------------- | ------------------------------------------ |
-| `cards`        | collection             | the collection's member cards              |
-| `collections`  | collection / promotion | nested collections                         |
-| `variations`   | a parent fragment      | its locale variations (translations)       |
-| `entries`      | dictionary **index**   | the placeholder entry fragments it indexes |
-| `defaultchild` | collection             | the collection's default card (by id)      |
-| `offers`       | promotion              | offer ids (plain text, multi-valued)       |
-| `fragments`    | promotion              | the cards/collections the promo applies to |
+| Field             | Lives on                        | Meaning                                                                        |
+| ----------------- | ------------------------------- | ------------------------------------------------------------------------------ |
+| `cards`           | collection                      | Member card references                                                         |
+| `collections`     | collection / project            | Nested or selected collections                                                 |
+| `variations`      | parent card/collection          | Regional and grouped variation references; not a complete list of promo copies |
+| `entries`         | dictionary/settings index       | Entry fragment references                                                      |
+| `defaultchild`    | collection                      | Default card id; selection rules are MAS behavior                              |
+| `offers`          | promotion                       | Offer ids, **plain text**, not content-fragment references                     |
+| `fragments`       | promotion / translation project | Selected fragment references                                                   |
+| `placeholders`    | translation project             | Selected placeholder references                                                |
+| `pznTags`         | grouped/promo variation         | Targeting tag values, separate from general fragment tags                      |
+| `enableBaselines` | card/default fragment           | Opt-in to baseline inheritance; variations follow their default card           |
+| `osi`             | default card                    | Offer selector id; variations inherit it                                       |
+| `variant`         | card                            | Template/layout name (§8)                                                      |
 
-> Practical impact: publishing or deleting one fragment usually means touching its neighbours through
-> these fields. The `mas-author` workflows encode those cascades.
+Inspect field definitions and returned values before patching. Reference fields can contain paths/ids,
+but not every multi-valued field is a reference. A fragment's top-level `description` metadata and its
+`description` **content field** are different targets.
+The parent's `variations` field holds **regional and PZN references, not translations**; different-language
+copies are coordinated by translation projects.
+Name a placeholder fragment after its `key` and set **either** plain `value` **or** HTML `richTextValue`,
+leaving the other empty. The dictionary index must reference it before it is delivered.
 
 ## 4. Path & locale grammar
 
-- **Root**: every M@S fragment lives under `/content/dam/mas`.
-- **Shape**: `/content/dam/mas/{surface}/{locale}/{rest-of-path}`. The first segment after the root is the
-  surface; the second is the locale.
-- **Source/default locale**: `en_US` is the translation _source_ (other-language content is translated
-  from it) and the default locale of the English family. Grouped (PZN) variations are authored under the
-  `en_US` tree. A regional locale is a variation of its **same-language default locale** (see §5) — e.g.
-  `de_CH` varies `de_DE`, not `en_US`.
-- **Special folders inside `{surface}/{locale}/`**:
-    - `pzn/` — personalized (grouped) variations
-    - `promotions/` — promotion content
-    - `masks/` — card masks
-    - `dictionary` (with its `index`) — placeholders
+Paths below are relative to `/content/dam/mas/`:
+
+| Content                          | Path shape                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| Card / collection                | `{surface}/{locale}/{rest-of-path}`                                            |
+| Newly authored grouped variation | `{surface}/en_US/{productArrangementCode}/pzn/{name}`                          |
+| Promo variation                  | `{surface}/{locale}/promotions/{campaign}/{rest-of-path}`                      |
+| Promotion project                | `promotions/{name}` (shared across surfaces; no locale)                        |
+| Mask                             | `{surface}/{locale}/masks/{name}`                                              |
+| Placeholder index                | `{surface}/{locale}/dictionary/index`                                          |
+| Template baseline                | `{surface}/{locale}/baselines/{template}/{pa}/baseline`                        |
+| Market segment baseline          | `{surface}/{locale}/baselines/{template}/{pa}/{segment}/baseline`              |
+| Product baseline                 | `offers/{locale}/baselines/{pa}/baseline`                                      |
+| Settings index / entries         | `{surface}/settings/index` / `{surface}/settings/{name}`                       |
+| Offer-mapping index / entries    | `{surface}/offer-mapping/index` / `{surface}/offer-mapping/{name}` (no locale) |
+| Translation projects             | `{surface}/translations/{name}`                                                |
+| Bulk publish projects            | `bulk-publish-projects/{surface}/{name}`                                       |
+| Bulk edit projects               | `bulk-edit-projects/{surface}/{name}`                                          |
+
+`{pa}` is a full product arrangement code; `{segment}` is lower-case (e.g. `edu`). COM uses the
+template baseline path without a segment folder. These baseline paths are deterministic: do not
+append a random suffix to bypass an existing baseline.
+
+`en_US` is the authoring default when the user gives no locale, **not** the parent of every translated
+or regional fragment. Existing `de_CH` content belongs to the `de_DE` language family. Some surfaces
+have two independent English defaults, `en_US` and `en_GB` (§9).
+
+Plain cards/collections belong in **default-locale** trees. Regional locales only hold regional
+variations; their exact `fragmentPath` must match the parent, with only the locale folder changed.
+Translations preserve that same relative path too. Never use `dictionary`, `promotions`, `masks`,
+`baselines`, `pzn`, `settings`, `offer-mapping`, or `translations` as free content-folder names.
+
+The shared `promotions` and `offers` roots are **not surfaces**. A promotion project's Studio link uses
+a confirmed surface from its `surfaces` field/context, or omits `path`; never use `path=promotions`.
+Product baselines do not have a card-editor deep link and must not produce `path=offers`.
 
 ### Surfaces
 
-`acom` (Adobe.com), `acom-cc`, `acom-dc`, `adobe-home`, `ccd`, `commerce`, `express`, `nala`, `sandbox`.
+`acom`, `acom-cc`, `acom-dc`, `acom-edu`, `adobe-home`, `brand-concierge`, `ccd`, `commerce`, `dalp`,
+`elements`, `express`, `genuine`, `nala`, `sandbox`.
 
-## 5. Variation types & how to tell them apart
+Template availability and user permissions are surface-specific; a listed surface does not grant
+access or support every template.
 
-A variation's **type is derived from its path and tags**, not from a stored field. Three kinds, resolved
-in priority order **grouped → promo → locale**:
+## 5. Variations and targeting
 
-| Kind              | How to recognize it                                                                       |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| **Grouped (PZN)** | the path contains a `/pzn/` segment                                                       |
-| **Promo**         | the path is under `promotions/`, or the fragment carries a `mas:promotion/{name}` tag     |
-| **Locale**        | same surface and same fragment sub-path as the parent, but a different `{locale}` segment |
+A MAS variation is a **separate fragment**, not an AEM-native content-fragment variation.
 
-Grouped variations are authored under `{surface}/en_US/{product-arrangement-code}/pzn/`. For collection
-grouped variations the product-arrangement-code is `merch-card-collection`.
+- **Existing regional/locale variation:** same surface and fragment sub-path as its same-language
+  default parent, different locale segment. Studio still opens, edits, publishes, and renders these,
+  but **new regional variations can no longer be created**. Do not create empty shells as a workaround.
+  Preserve the parent's **exact** relative path, not just a similar name or product folder.
+- **Grouped/PZN variation:** a fragment under a `/pzn/` path, linked through the parent's `variations`.
+  New Studio creation uses the `en_US` path in §4; collections use the folder code
+  `merch-card-collection`. Translation may produce grouped copies under another default-language
+  locale: preserve those paths. Grouped collections snapshot the parent's stored `cards` and
+  `collections` lists when created.
+- **Promo variation:** content under `promotions/`, or marked by `mas:promotion/{name}`. A promo can
+  target a default fragment or a grouped source; do not classify a `/promotions/.../pzn/...` path as
+  only an ordinary grouped variation. Promo discovery is not limited to the parent's `variations`.
 
-**Grouped (PZN) vs locale variations — different inputs entirely:**
+Targeting is stored in **`pznTags`**, using existing locale/country/audience tags such as
+`mas:locale/...`, `mas:pzn/country/...`, and `mas:pzn/...`. Read actual tag ids rather than manufacturing
+them from a label or bare locale. General fragment-tag operations are not a substitute for patching
+this field. Promo geo tags must satisfy the promotion project's mappings; use Studio for those edits.
 
-- A **grouped (PZN) variation is always created in the `en_US` locale** (under the `pzn/` folder above),
-  never in a regional locale. Its authoring input is a set of **locale tags** (e.g. `fr_FR`, `fr_CH`,
-  `fr_BE`) that decide which audiences the grouped variation targets — _not_ a locale path segment. The
-  fragment itself stays at `en_US`; the tags do the routing at render time (§5 scoring).
-- A **locale variation**, by contrast, takes a **target locale** and is created at that locale's path in
-  the same-language family (see the next subsection). No tags are involved in targeting it.
+Geo-specific promo siblings can have suffixes `-2`, `-3`, … and share a locale. They are intentional,
+not duplicates. A PZN audience segment is also **not** the offer's WCS market segment: changing audience
+tags does not select an EDU/COM baseline.
 
-**Promo variations** live under `{surface}/{locale}/promotions/{promo-name}/…`. Two things to expect when
-reading them through Odin MCP:
+MAS IO selects and merges one effective variation, using promotion state, regional content, country,
+and PZN matching. **Do not calculate the winner, combine overrides, or infer the served locale from
+raw tags.** Use Studio/IO for effective targeting and preview.
 
-- The `{locale}` may be `en_US` **or a regional locale** — promo content can be language-switched, so a
-  promo variation is not always at `en_US`.
-- One promo fragment can carry several **geo-specific** variants as sibling fragments whose **leaf segment
-  is suffixed** `-2`, `-3`, … (e.g. `…/promotions/cyber-monday/card`, `card-2`, `card-3`). Each variant is
-  distinguished by its **`pznTags`** field (the geos it targets); a variant with no `pznTags` is the
-  default/fallback. These suffixed siblings are intentional — do **not** treat them as duplicates to clean
-  up. **Which variant actually serves** is resolved by the MAS IO pipeline (deny list) — don't compute it
-  from the raw `pznTags`. Because they are geo-scoped, **several of these can share the same locale** under
-  one promo project — the one-variation-per-locale rule constrains **locale** variations only, never
-  `pznTags`-scoped promo variants.
+Before deleting a card/collection, inspect `{surface}/{locale}/promotions/*/{fragmentPath}` and the
+geo-suffixed/PZN promo candidates; they are discovered by path, not parent references. Incomplete
+discovery requires a Studio handoff. Deleting a global promotion project **does not delete its
+variation fragments**; they remain orphaned until separately cleaned up.
 
-### Locale variations are same-language only
+## 6. Tags and stored HTML
 
-A **locale variation can only target a country in the parent's own language family** — it keeps the
-parent's language and changes only the country/region segment. Each surface has a fixed default-locale
-table: every language has one parent country plus a set of allowed regional countries. A locale variation
-may only be created for one of that language's regional countries.
+- `mas:promotion/{name}` associates promotion content; `mas:masks/...` identifies masks.
+- Product and baseline metadata can use `mas:product_code/...`, `mas:market_segments/...`, and
+  `mas:product_arrangement_code/...`; use existing tags.
+- `mas:status/draft` and staged-content tags are authoring state. Studio clears staging during publish;
+  raw lifecycle calls do not imply that Studio transition occurred.
+- `mas:studio/content-type/merch-card` and `.../merch-card-collection` are internal filter tokens,
+  **not** real tags to write. Determine card/collection kind from its model.
+- Preserve CTA `data-key` reference keys, analytics ids, placeholder tokens, and price/checkout
+  attributes when changing stored HTML. New non-OST links require analytics ids in Studio; use its
+  link editor rather than claiming raw HTML was business-rule validated.
 
-- Example (acom, German `de` → parent country `DE`, regions `AT, CH, LU`): parent `de_DE` may have
-  variations `de_AT`, `de_CH`, `de_LU` — and nothing else.
-- `de_DE` can **not** have an `fr_FR`, `en_GB`, or `it_IT` variation. Producing content in a _different_
-  language is a **Translation** (a `translation-project` batch), **not** a locale variation.
-- The parent of any regional locale is the same-language default locale (e.g. `de_CH` → `de_DE`), never
-  `en_US`. Cross-language content lives in sibling default-locale trees, tied together by translation
-  projects rather than the `variations` field.
+General tags may be edited on **any configured default-locale fragment**, not only `en_US`.
+Regional and PZN variations inherit those tags from their default-locale parent; PZN targeting is
+edited separately in the `pznTags` field, not by changing the fragment's general tags.
 
-Practical impact through Odin MCP: before creating a locale variation at
-`/content/dam/mas/{surface}/{regionLocale}/…`, confirm `regionLocale` shares the parent fragment's
-language. A cross-language target is invalid — Studio's variation picker never offers it, and the
-runtime resolves regional variations only within the parent's language family.
+## 7. Feature map and handoff boundaries
 
-## 6. Tag namespaces
+| Feature                | Stored content / current behavior                                                                                                         | Use Studio for                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Cards / collections    | Sparse fields and explicit references; optional baseline inheritance                                                                      | Template validation, offers/prices, effective content, rendering                         |
+| Baselines              | Product, template, and segment defaults (§10); template/segment baselines use the card model                                              | Baseline selection, impact, restore, and Create baselines and collections                |
+| Placeholders           | Entry fields `key`, `value`, `richTextValue`, `locReady`; index `entries`                                                                 | Referring-placeholder checks, substitution, fallback, settings-based remapping           |
+| Settings               | Surface index plus entry/override fragments (§11)                                                                                         | Scope/conflict validation, effective values, role-gated management                       |
+| Promotions             | Project offers/fragments, geo/PZN variation copies, staged content                                                                        | Geo mappings, custom-field consistency, publish via Bulk Publish, history/restore        |
+| Translations / rollout | Project fields `fragments`, `collections`, `placeholders`, `targetLocales`, `projectType`, `status`, `submissionDate`, `completedLocales` | Selection/duplication rules, baseline localization, rollout, job submission and progress |
+| Bulk publish           | Saved selection and version/revert workflow                                                                                               | Project execution, check modifications, revision/snapshot validation                     |
+| Bulk edit              | Project metadata; field-aware find/replace and CSV tooling exist in code                                                                  | Execution where enabled; do not assume every deployment exposes it                       |
+| Offer mapping / masks  | Configuration and card-model mask fragments                                                                                               | Effective mapping/mask resolution and role-gated management                              |
+| Countdown timers       | Rich-text `countdown-timer` markers on Pro and Plans templates; dates are interpreted in the visitor's local time                         | Timer visibility, localized labels, and rendered behavior                                |
 
-- `mas:promotion/{name}` — marks a fragment as belonging to a promotion.
-- `mas:masks/…` — card masks. `mas:product_code/…` — product code. `mas:status/draft` — lifecycle status.
-- `mas:studio/content-type/merch-card` and `…/merch-card-collection` are **not** real tags written on
-  fragments — they're internal UI filter tokens only. "Is this a card or a collection" is always derived
-  from the model id, never from a tag. Don't write this tag on create or duplicate.
+Translation projects can select non-`en_US` content and baselines; do not impose an English-only
+selection rule. Submission uses the **saved** project and asynchronous Runtime workers. Read and report
+the recorded status verbatim: `QUEUED`, `RUNNING`, or `ASYNC_PROCESSING` is not proof of completed
+translation. An accepted submission is not an idempotency guarantee; inspect before retrying.
+Translation/rollout completion and **publishing are separate**.
+Do not use `send-cf-for-translation`, `sync-cf-locales`, `retrigger-glaas-task`, or `cancel-glaas-task`
+to bypass `translation-project-start`'s queue and worker-capacity controls.
 
-## 7. Feature map (what the content looks like)
-
-| Feature          | What it is, in fragment terms                                                                                                                                                                                                                                                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cards**        | `card`-model fragments. The `variant` field picks layout + which fields apply (§8).                                                                                                                                                                                                                                                                              |
-| **Collections**  | `collection`-model fragments. Members are listed in `cards`; nested collections in `collections`; the default card in `defaultchild`.                                                                                                                                                                                                                            |
-| **Placeholders** | Per surface/locale dictionary. Each placeholder is a dictionary-**entry** fragment (`key`/`value`/`richTextValue`/`locReady`); the dictionary-**index** fragment lists them all in `entries`. A placeholder is only resolvable once it's in the index.                                                                                                           |
-| **Promotions**   | `promotion`-model fragments referencing `offers` (offer ids), `fragments` (the cards/collections), and tagged `mas:promotion/{name}`. Promo variations live under `promotions/`; geo-specific variants of one fragment appear as suffixed siblings (`card-2`, `card-3`, …) keyed by `pznTags` — see §5.                                                          |
-| **Translations** | Two distinct things. A **locale variation** is a same-language regional variant (e.g. `de_CH` of parent `de_DE`), listed in the parent's `variations` (see §5). A **translation** produces a _different-language_ fragment (e.g. `de_DE` from `en_US` source) and is tracked by `translation-project` fragments — not created through the locale-variation flow. |
-| **Bulk**         | A `bulk-publish-project` fragment stores a saved selection of fragments; bulk operations (publish / unpublish / edit / tag) run over that selection.                                                                                                                                                                                                             |
+Studio has scoped curator controls (including CCD/Adobe Home), promotion editor/poweruser tiers,
+and per-surface settings/mask/offer-mapping gates. A tool being available is not permission to bypass
+these controls; Odin remains authoritative for its ACLs.
 
 ## 8. Card variants
 
-A card's `variant` field selects its layout and which fields are meaningful. The values in use include:
-`catalog`, `plans`, `plans-v2`, `plans-students`, `plans-education`, `pro`, `product`, `segment`,
-`media`, `special-offers`, `ccd-slice`, `ccd-suggested`, `ah-try-buy-widget`, `ah-promoted-plans`,
-`headless`, `mini`, `image`, `mini-compare-chart`, `mini-compare-chart-mweb`,
-`simplified-pricing-express`, `full-pricing-express`, `compare-chart-column`, `fries`, `inline-heading`.
+Current authorable values include:
+`catalog`, `plans`, `plans-v2`, `plans-students`, `plans-education`, `pro`, `product`,
+`brand-concierge-product`, `product-pricing`, `product-c2`, `segment`, `media`, `special-offers`,
+`ccd-slice`, `ccd-suggested`, `ah-try-buy-widget`, `ah-promoted-plans`, `headless`, `mini`, `image`,
+`mini-compare-chart`, `mini-compare-chart-mweb`, `simplified-pricing-express`, `full-pricing-express`,
+`compare-chart-column`, `fries`, `marquee`, `faq`, `banner-blade`.
 
-## 9. Language ↔ locale mapping (locale-variation targets)
+The picker filters by surface. `all` is a filter, not an authorable variant. Existing `bizpro` is a
+legacy alias for `pro`; do not introduce new `bizpro` cards. Do not invent a variant for an inline
+heading or assume a field is valid merely because another template stores it.
 
-The **default locale** column is the parent fragment's locale. The **regional variation locales** column
-lists the _only_ locales for which a locale variation may be created from that parent (same language,
-different country — see §5). `— (default only)` means the language has no regional variants, so **no
-locale variation can be created** for it. A few languages have **two independent default locales** in some
-surfaces (e.g. `en_US` and `en_GB`); each is its own parent family with its own regional variants.
+## 9. Locale support, not regional-creation permission
 
-> These tables reflect each surface's configured locales; if MAS adds or changes supported locales they
-> may drift, so treat an unlisted target as invalid rather than assuming. Grouped (PZN) variations do
-> **not** use this table: they always live at `en_US` and target audiences via locale **tags** (§5), not a
-> locale path.
+The source of truth is the surface-specific
+[locale configuration](https://github.com/adobecom/mas/blob/main/io/www/src/fragment/locales.js).
+The former regional-creation tables are intentionally replaced: their locale lists had drifted, and
+regional **creation** is now deprecated. Locale support still matters for reads, targeting, preview,
+and translation; it does not authorize creating regional variation fragments.
 
-**Surface → locale config.** Several surfaces share one config: `acom`, `acom-cc`, `acom-dc`, `nala`, and
-`sandbox` all use the `acom` table below. `ccd`, `express`, `adobe-home`, and `commerce` each have their own.
+| Surface(s)                                                                                                    | Shared locale configuration | Examples and important distinctions                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acom`, `acom-cc`, `acom-dc`, `acom-edu`, `brand-concierge`, `genuine`, `dalp`, `elements`, `nala`, `sandbox` | ACOM                        | Independent `en_US` and `en_GB` defaults; `en_AU`/`en_IN` belong to `en_GB`. Includes expanded English fallback markets and `fil_PH`.              |
+| `ccd`, `adobe-home`                                                                                           | CCD                         | `en_US` is the English default, including regions `en_GB`, `en_AU`, `en_IN`, `en_HK`, and newer markets such as `en_BD`/`en_PK`. Includes `hi_IN`. |
+| `express`                                                                                                     | EXPRESS                     | Independent `en_GB` and `en_US` defaults; includes `ar_SA`; Portuguese uses `pt_BR`, with `pt_PT` as a region.                                     |
+| `commerce`                                                                                                    | COMMERCE                    | Separate configuration; do not copy ACOM or CCD's locale set.                                                                                      |
 
-### acom, acom-cc, acom-dc, nala, sandbox
+These are examples, not exhaustive allow lists. For an unfamiliar locale, verify the current
+configuration or use Studio's surface-specific picker; do not infer support, a fallback chain, or an
+effective pricing country. Cross-language translation and same-language rollout are project workflows.
 
-| Language                | Default locale | Regional variation locales                                                                                                                                                                                             |
-| ----------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Arabic (`ar`)           | `ar_SA`        | `ar_DZ`, `ar_EG`, `ar_KW`, `ar_QA`, `ar_AE`                                                                                                                                                                            |
-| Bulgarian (`bg`)        | `bg_BG`        | — (default only)                                                                                                                                                                                                       |
-| Czech (`cs`)            | `cs_CZ`        | — (default only)                                                                                                                                                                                                       |
-| Danish (`da`)           | `da_DK`        | — (default only)                                                                                                                                                                                                       |
-| German (`de`)           | `de_DE`        | `de_AT`, `de_LU`, `de_CH`                                                                                                                                                                                              |
-| Greek (`el`)            | `el_GR`        | — (default only)                                                                                                                                                                                                       |
-| English (`en`)          | `en_US`        | `en_DZ`, `en_BE`, `en_CA`, `en_EG`, `en_GR`, `en_HK`, `en_ID`, `en_IE`, `en_IL`, `en_KW`, `en_LU`, `en_MY`, `en_MU`, `en_NZ`, `en_NG`, `en_PH`, `en_QA`, `en_SA`, `en_SG`, `en_ZA`, `en_TH`, `en_TM`, `en_AE`, `en_VN` |
-| English (`en`)          | `en_GB`        | `en_AU`, `en_IN`                                                                                                                                                                                                       |
-| Estonian (`et`)         | `et_EE`        | — (default only)                                                                                                                                                                                                       |
-| Finnish (`fi`)          | `fi_FI`        | — (default only)                                                                                                                                                                                                       |
-| Filipino (`fil`)        | `fil_PH`       | — (default only)                                                                                                                                                                                                       |
-| French (`fr`)           | `fr_FR`        | `fr_BE`, `fr_CA`, `fr_LU`, `fr_CH`                                                                                                                                                                                     |
-| Hebrew (`he`)           | `he_IL`        | — (default only)                                                                                                                                                                                                       |
-| Hindi (`hi`)            | `hi_IN`        | — (default only)                                                                                                                                                                                                       |
-| Hungarian (`hu`)        | `hu_HU`        | — (default only)                                                                                                                                                                                                       |
-| Indonesian (`id`)       | `id_ID`        | — (default only)                                                                                                                                                                                                       |
-| Italian (`it`)          | `it_IT`        | `it_CH`                                                                                                                                                                                                                |
-| Japanese (`ja`)         | `ja_JP`        | — (default only)                                                                                                                                                                                                       |
-| Korean (`ko`)           | `ko_KR`        | — (default only)                                                                                                                                                                                                       |
-| Lithuanian (`lt`)       | `lt_LT`        | — (default only)                                                                                                                                                                                                       |
-| Latvian (`lv`)          | `lv_LV`        | — (default only)                                                                                                                                                                                                       |
-| Malay (`ms`)            | `ms_MY`        | — (default only)                                                                                                                                                                                                       |
-| Norwegian Bokmål (`nb`) | `nb_NO`        | — (default only)                                                                                                                                                                                                       |
-| Dutch (`nl`)            | `nl_NL`        | `nl_BE`                                                                                                                                                                                                                |
-| Polish (`pl`)           | `pl_PL`        | — (default only)                                                                                                                                                                                                       |
-| Portuguese (`pt`)       | `pt_BR`        | — (default only)                                                                                                                                                                                                       |
-| Portuguese (`pt`)       | `pt_PT`        | — (default only)                                                                                                                                                                                                       |
-| Romanian (`ro`)         | `ro_RO`        | — (default only)                                                                                                                                                                                                       |
-| Russian (`ru`)          | `ru_RU`        | `ru_TM`                                                                                                                                                                                                                |
-| Slovak (`sk`)           | `sk_SK`        | — (default only)                                                                                                                                                                                                       |
-| Slovenian (`sl`)        | `sl_SI`        | — (default only)                                                                                                                                                                                                       |
-| Spanish (`es`)          | `es_ES`        | `es_AR`, `es_CL`, `es_CO`, `es_CR`, `es_DO`, `es_EC`, `es_GT`, `es_MX`, `es_PE`, `es_PR`                                                                                                                               |
-| Swedish (`sv`)          | `sv_SE`        | — (default only)                                                                                                                                                                                                       |
-| Thai (`th`)             | `th_TH`        | — (default only)                                                                                                                                                                                                       |
-| Turkish (`tr`)          | `tr_TR`        | — (default only)                                                                                                                                                                                                       |
-| Ukrainian (`uk`)        | `uk_UA`        | — (default only)                                                                                                                                                                                                       |
-| Vietnamese (`vi`)       | `vi_VN`        | — (default only)                                                                                                                                                                                                       |
-| Chinese (`zh`)          | `zh_CN`        | — (default only)                                                                                                                                                                                                       |
-| Chinese (`zh`)          | `zh_TW`        | `zh_HK`                                                                                                                                                                                                                |
+## 10. Baselines and explicit empties
 
-### ccd
+For a fragment opting in with `enableBaselines=true`, MAS resolves defaults in this order:
+**product baseline → template baseline → market-segment baseline → fragment → selected variation**.
+The offer determines product arrangement and market segment; this is not derivable from raw OSI text.
+Variations follow the default card's baseline toggle and baseline context.
 
-| Language                | Default locale | Regional variation locales                                                                                                                                                                                    |
-| ----------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Czech (`cs`)            | `cs_CZ`        | — (default only)                                                                                                                                                                                              |
-| Danish (`da`)           | `da_DK`        | — (default only)                                                                                                                                                                                              |
-| German (`de`)           | `de_DE`        | `de_AT`, `de_LU`, `de_CH`                                                                                                                                                                                     |
-| English (`en`)          | `en_US`        | `en_AU`, `en_BE`, `en_CA`, `en_EG`, `en_GR`, `en_HK`, `en_IN`, `en_ID`, `en_IE`, `en_IL`, `en_KW`, `en_LU`, `en_MY`, `en_NZ`, `en_NG`, `en_PH`, `en_QA`, `en_SA`, `en_SG`, `en_ZA`, `en_TH`, `en_AE`, `en_VN` |
-| Finnish (`fi`)          | `fi_FI`        | — (default only)                                                                                                                                                                                              |
-| French (`fr`)           | `fr_FR`        | `fr_BE`, `fr_CA`, `fr_LU`, `fr_CH`                                                                                                                                                                            |
-| Hindi (`hi`)            | `hi_IN`        | — (default only)                                                                                                                                                                                              |
-| Hungarian (`hu`)        | `hu_HU`        | — (default only)                                                                                                                                                                                              |
-| Indonesian (`id`)       | `id_ID`        | — (default only)                                                                                                                                                                                              |
-| Italian (`it`)          | `it_IT`        | `it_CH`                                                                                                                                                                                                       |
-| Japanese (`ja`)         | `ja_JP`        | — (default only)                                                                                                                                                                                              |
-| Korean (`ko`)           | `ko_KR`        | — (default only)                                                                                                                                                                                              |
-| Norwegian Bokmål (`nb`) | `nb_NO`        | — (default only)                                                                                                                                                                                              |
-| Dutch (`nl`)            | `nl_NL`        | `nl_BE`                                                                                                                                                                                                       |
-| Polish (`pl`)           | `pl_PL`        | — (default only)                                                                                                                                                                                              |
-| Portuguese (`pt`)       | `pt_BR`        | — (default only)                                                                                                                                                                                              |
-| Russian (`ru`)          | `ru_RU`        | — (default only)                                                                                                                                                                                              |
-| Spanish (`es`)          | `es_ES`        | `es_AR`, `es_CL`, `es_CO`, `es_CR`, `es_EC`, `es_GT`, `es_MX`, `es_PE`, `es_PR`                                                                                                                               |
-| Swedish (`sv`)          | `sv_SE`        | — (default only)                                                                                                                                                                                              |
-| Thai (`th`)             | `th_TH`        | — (default only)                                                                                                                                                                                              |
-| Turkish (`tr`)          | `tr_TR`        | — (default only)                                                                                                                                                                                              |
-| Ukrainian (`uk`)        | `uk_UA`        | — (default only)                                                                                                                                                                                              |
-| Vietnamese (`vi`)       | `vi_VN`        | — (default only)                                                                                                                                                                                              |
-| Chinese (`zh`)          | `zh_CN`        | — (default only)                                                                                                                                                                                              |
-| Chinese (`zh`)          | `zh_TW`        | — (default only)                                                                                                                                                                                              |
+Fragment API requests can resolve an AOS offer id as well as an OSI when selecting baselines. That does
+not make the AOS id an `osi` field value or guarantee an exact promotional price; keep raw authoring
+and offer/price resolution separate.
 
-### express
+Template/segment baselines have no separate baseline model, and a baseline's own variations are not
+resolved as another personalization layer. Product baseline fields are mapped into card fields, not
+copied by name. Masks are applied separately.
 
-| Language                | Default locale | Regional variation locales                                                                                                                                                                                             |
-| ----------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Danish (`da`)           | `da_DK`        | — (default only)                                                                                                                                                                                                       |
-| German (`de`)           | `de_DE`        | `de_AT`, `de_LU`, `de_CH`                                                                                                                                                                                              |
-| English (`en`)          | `en_GB`        | — (default only)                                                                                                                                                                                                       |
-| English (`en`)          | `en_US`        | `en_BE`, `en_CA`, `en_EG`, `en_GR`, `en_HK`, `en_IN`, `en_ID`, `en_IE`, `en_IL`, `en_KE`, `en_KW`, `en_LU`, `en_MY`, `en_MU`, `en_NZ`, `en_NG`, `en_PH`, `en_QA`, `en_SA`, `en_SG`, `en_ZA`, `en_TH`, `en_AE`, `en_VN` |
-| Finnish (`fi`)          | `fi_FI`        | — (default only)                                                                                                                                                                                                       |
-| French (`fr`)           | `fr_FR`        | `fr_BE`, `fr_CA`, `fr_LU`, `fr_CH`                                                                                                                                                                                     |
-| Indonesian (`id`)       | `id_ID`        | — (default only)                                                                                                                                                                                                       |
-| Italian (`it`)          | `it_IT`        | `it_CH`                                                                                                                                                                                                                |
-| Japanese (`ja`)         | `ja_JP`        | — (default only)                                                                                                                                                                                                       |
-| Korean (`ko`)           | `ko_KR`        | — (default only)                                                                                                                                                                                                       |
-| Norwegian Bokmål (`nb`) | `nb_NO`        | — (default only)                                                                                                                                                                                                       |
-| Dutch (`nl`)            | `nl_NL`        | `nl_BE`                                                                                                                                                                                                                |
-| Portuguese (`pt`)       | `pt_BR`        | — (default only)                                                                                                                                                                                                       |
-| Spanish (`es`)          | `es_ES`        | `es_AR`, `es_CL`, `es_CO`, `es_CR`, `es_EC`, `es_GT`, `es_MX`, `es_PE`, `es_PR`                                                                                                                                        |
-| Swedish (`sv`)          | `sv_SE`        | — (default only)                                                                                                                                                                                                       |
-| Chinese (`zh`)          | `zh_CN`        | — (default only)                                                                                                                                                                                                       |
-| Chinese (`zh`)          | `zh_TW`        | — (default only)                                                                                                                                                                                                       |
+Empty stored values can mean **inherit**, not "render blank". The persisted sentinel
+`<explicit_empty/>` represents intentional emptiness for supported optional fields; the pipeline
+normalizes it after merging. Preserve it exactly; do not strip it, spread it across arbitrary fields,
+or synthesize it to simulate Studio's restore/clear behavior. Studio also tracks inherited pieces of
+HTML fields and individual What's included items.
 
-### adobe-home
+Read/edit a specifically identified raw baseline field only as a raw operation. Baseline discovery
+from an offer, effective field computation, restoring inheritance, and generating baselines/plan
+cards/collections are Studio features. Baseline impact is not an ordinary AEM referenced-by list.
 
-| Language                | Default locale | Regional variation locales                                                                                                                                                                                    |
-| ----------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Czech (`cs`)            | `cs_CZ`        | — (default only)                                                                                                                                                                                              |
-| Danish (`da`)           | `da_DK`        | — (default only)                                                                                                                                                                                              |
-| German (`de`)           | `de_DE`        | `de_AT`, `de_LU`, `de_CH`                                                                                                                                                                                     |
-| English (`en`)          | `en_US`        | `en_AU`, `en_BE`, `en_CA`, `en_EG`, `en_GR`, `en_HK`, `en_IN`, `en_ID`, `en_IE`, `en_IL`, `en_KW`, `en_LU`, `en_MY`, `en_NZ`, `en_NG`, `en_PH`, `en_QA`, `en_SA`, `en_SG`, `en_ZA`, `en_TH`, `en_AE`, `en_VN` |
-| Finnish (`fi`)          | `fi_FI`        | — (default only)                                                                                                                                                                                              |
-| French (`fr`)           | `fr_FR`        | `fr_BE`, `fr_CA`, `fr_LU`, `fr_CH`                                                                                                                                                                            |
-| Hungarian (`hu`)        | `hu_HU`        | — (default only)                                                                                                                                                                                              |
-| Indonesian (`id`)       | `id_ID`        | — (default only)                                                                                                                                                                                              |
-| Italian (`it`)          | `it_IT`        | `it_CH`                                                                                                                                                                                                       |
-| Japanese (`ja`)         | `ja_JP`        | — (default only)                                                                                                                                                                                              |
-| Korean (`ko`)           | `ko_KR`        | — (default only)                                                                                                                                                                                              |
-| Norwegian Bokmål (`nb`) | `nb_NO`        | — (default only)                                                                                                                                                                                              |
-| Dutch (`nl`)            | `nl_NL`        | `nl_BE`                                                                                                                                                                                                       |
-| Polish (`pl`)           | `pl_PL`        | — (default only)                                                                                                                                                                                              |
-| Portuguese (`pt`)       | `pt_BR`        | — (default only)                                                                                                                                                                                              |
-| Russian (`ru`)          | `ru_RU`        | — (default only)                                                                                                                                                                                              |
-| Spanish (`es`)          | `es_ES`        | `es_AR`, `es_CL`, `es_CO`, `es_CR`, `es_EC`, `es_GT`, `es_MX`, `es_PE`, `es_PR`                                                                                                                               |
-| Swedish (`sv`)          | `sv_SE`        | — (default only)                                                                                                                                                                                              |
-| Thai (`th`)             | `th_TH`        | — (default only)                                                                                                                                                                                              |
-| Turkish (`tr`)          | `tr_TR`        | — (default only)                                                                                                                                                                                              |
-| Ukrainian (`uk`)        | `uk_UA`        | — (default only)                                                                                                                                                                                              |
-| Vietnamese (`vi`)       | `vi_VN`        | — (default only)                                                                                                                                                                                              |
-| Chinese (`zh`)          | `zh_CN`        | — (default only)                                                                                                                                                                                              |
-| Chinese (`zh`)          | `zh_TW`        | — (default only)                                                                                                                                                                                              |
+**Confirm reach before a raw edit or publish:** a product baseline can affect cards of a PA across
+surfaces; a template baseline affects a surface/template/PA; a segment baseline narrows that scope.
+Name the exact baseline and potential reach, obtain explicit confirmation, and do not claim to have
+computed the effective affected-card set.
 
-### commerce
+## 11. Surface settings
 
-| Language                | Default locale | Regional variation locales                                                                                                                                                                                    |
-| ----------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Czech (`cs`)            | `cs_CZ`        | — (default only)                                                                                                                                                                                              |
-| Danish (`da`)           | `da_DK`        | — (default only)                                                                                                                                                                                              |
-| German (`de`)           | `de_DE`        | `de_AT`, `de_LU`, `de_CH`                                                                                                                                                                                     |
-| English (`en`)          | `en_US`        | `en_AU`, `en_BE`, `en_CA`, `en_EG`, `en_GR`, `en_HK`, `en_IN`, `en_ID`, `en_IE`, `en_IL`, `en_KW`, `en_LU`, `en_MY`, `en_NZ`, `en_NG`, `en_PH`, `en_QA`, `en_SA`, `en_SG`, `en_ZA`, `en_TH`, `en_AE`, `en_VN` |
-| Finnish (`fi`)          | `fi_FI`        | — (default only)                                                                                                                                                                                              |
-| French (`fr`)           | `fr_FR`        | `fr_BE`, `fr_CA`, `fr_LU`, `fr_CH`                                                                                                                                                                            |
-| Hungarian (`hu`)        | `hu_HU`        | — (default only)                                                                                                                                                                                              |
-| Indonesian (`id`)       | `id_ID`        | — (default only)                                                                                                                                                                                              |
-| Italian (`it`)          | `it_IT`        | `it_CH`                                                                                                                                                                                                       |
-| Japanese (`ja`)         | `ja_JP`        | — (default only)                                                                                                                                                                                              |
-| Korean (`ko`)           | `ko_KR`        | — (default only)                                                                                                                                                                                              |
-| Norwegian Bokmål (`nb`) | `nb_NO`        | — (default only)                                                                                                                                                                                              |
-| Dutch (`nl`)            | `nl_NL`        | `nl_BE`                                                                                                                                                                                                       |
-| Polish (`pl`)           | `pl_PL`        | — (default only)                                                                                                                                                                                              |
-| Russian (`ru`)          | `ru_RU`        | — (default only)                                                                                                                                                                                              |
-| Spanish (`es`)          | `es_ES`        | `es_AR`, `es_CL`, `es_CO`, `es_CR`, `es_EC`, `es_GT`, `es_MX`, `es_PE`, `es_PR`                                                                                                                               |
-| Swedish (`sv`)          | `sv_SE`        | — (default only)                                                                                                                                                                                              |
-| Thai (`th`)             | `th_TH`        | — (default only)                                                                                                                                                                                              |
-| Turkish (`tr`)          | `tr_TR`        | — (default only)                                                                                                                                                                                              |
-| Ukrainian (`uk`)        | `uk_UA`        | — (default only)                                                                                                                                                                                              |
-| Vietnamese (`vi`)       | `vi_VN`        | — (default only)                                                                                                                                                                                              |
-| Chinese (`zh`)          | `zh_CN`        | — (default only)                                                                                                                                                                                              |
-| Chinese (`zh`)          | `zh_TW`        | — (default only)                                                                                                                                                                                              |
+Settings live outside locale folders at `{surface}/settings`; the index references entry and override
+fragments through `entries`. Stored fields include `name`, `valuetype`, `textValue`, `richTextValue`,
+`booleanValue`, `templates`, `locales`, `geos`, `tags`, `data`, and `overrides`. Read the actual fragment:
+some fields carry JSON text, not references.
+
+Known setting names include `addon`, `secureLabel`, `displayAnnual`, `displayPlanType`, `quantitySelect`,
+`hideTrialCTAs`, `hideEduDisclaimer`, `additionalModalTriggers`, and `placeholderRemap`.
+Values can be scoped by template, country/locale, tags, and fragment fields. Read stored scope and
+values; **do not compute which override wins**.
+
+An offer-mapping index at `{surface}/offer-mapping/index` references `offer-mapping-entry` fragments
+with `sourceoffer`, `targetoffer`, and `geos`. Read/edit those stored fields as raw operations, not as
+effective OSI substitutions. Settings and mappings both have **no locale folder**.
+
+Before editing or publishing a setting/mapping, name the exact entry and its stored scope, warn that
+it can affect every matching card or the entire surface, and obtain explicit confirmation. Never
+present a computed effective value after baselines, settings, offer mapping, or variation selection.
+
+Studio publishes the settings index along with an entry/override. It blocks deletion of published or
+modified settings/overrides. Do not route these through a generic delete to bypass that rule; use
+Studio Settings for scoped authoring, validation, and lifecycle management.
+
+## Delivery cache caveat
+
+`softpurge-aem-paths` invalidates **only the Odin CDN**. Pipeline input caches add roughly five minutes;
+stored fragment responses can be served stale for up to one hour, and delivery-CDN/browser caches have
+their own lifetimes. Neither a successful publish nor a soft-purge proves an instant consumer update.
+Verify consumer state separately; do not promise a fixed propagation deadline.
+
+## 12. Implementation sources
+
+These links are maintenance/verification references, not permission to reimplement MAS behavior:
+
+- [Models, surfaces, routes, and project constants](https://github.com/adobecom/mas/blob/main/studio/src/constants.js)
+- [Grouped-only creation and regional deprecation](https://github.com/adobecom/mas/blob/main/studio/src/mas-variation-dialog.js)
+- [Raw fragment lifecycle and grouped creation](https://github.com/adobecom/mas/blob/main/studio/src/mas-repository.js)
+- [Placeholder Studio links](https://github.com/adobecom/mas/blob/main/studio/src/placeholders/placeholder-studio-link.js) and [editor links](https://github.com/adobecom/mas/blob/main/studio/src/common/utils/editor-link.js)
+- [Template names and surface restrictions](https://github.com/adobecom/mas/blob/main/studio/src/editors/variant-picker.js)
+- [Baseline model and paths](https://github.com/adobecom/mas/blob/main/studio/src/baselines/baseline-model.js), [inheritance ADR](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0005-layer-merch-content-through-baselines.md), and [explicit empties](https://github.com/adobecom/mas/blob/main/io/www/src/fragment/utils/explicit-empty.js)
+- [Settings storage/lifecycle](https://github.com/adobecom/mas/blob/main/studio/src/settings/settings-store.js) and [resolution](https://github.com/adobecom/mas/blob/main/io/www/src/fragment/transformers/settings.js)
+- [Localization contract and completion limits](https://github.com/adobecom/mas/blob/main/io/studio/docs/localization-api.md)
+- [Promotion publish handoff](https://github.com/adobecom/mas/blob/main/studio/src/promotions/promotion-publish-utils.js)
+- [Studio role and surface gates](https://github.com/adobecom/mas/blob/main/studio/src/groups.js)
+- [Countdown rules](https://github.com/adobecom/mas/blob/main/io/www/src/fragment/utils/countdown.js)
+- [Content paths and reserved folders (CONT-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0001-organize-content-by-surface-and-locale.md)
+- [Placeholder entry naming and value choice (CONT-0002)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0002-store-placeholders-as-dictionary-entries.md)
+- [Shared promotion projects and deletion (CONT-0003)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0003-model-promotions-as-projects-and-variations.md)
+- [Settings and offer mapping (CONT-0004)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0004-scope-settings-per-surface.md)
+- [Offer-mapping storage](https://github.com/adobecom/mas/blob/main/studio/src/offer-mapping/offer-mapping-store.js)
+- [Localization queue and capacity (LOC-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md)
+- [Delivery cache layers (DLV-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/delivery/DLV-0001-layer-caches-from-edge-to-origins.md)

@@ -1,5 +1,6 @@
 const { Core } = require('@adobe/aio-sdk');
 const openwhisk = require('openwhisk');
+const { isTrustedOdinEndpoint, logSuspicious } = require('../utils.js');
 const logger = Core.Logger('common', { level: 'info' });
 
 const DEFAULT_PACKAGE_NAME = 'MerchAtScaleStudio';
@@ -266,6 +267,10 @@ async function fetchOdin(
         maxRetries = 1,
     } = {},
 ) {
+    if (!isTrustedOdinEndpoint(odinEndpoint)) {
+        logSuspicious('untrusted-odin-host', { host: String(odinEndpoint) });
+        throw new Error('Refusing to send credentials to a host that is not a MAS author host');
+    }
     const startTime = performance.now();
     const path = `${odinEndpoint}${URI}`;
     const headers = {

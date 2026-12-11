@@ -13,7 +13,7 @@ async function main(params) {
     const token = getBearerToken(params);
     if (!token) return errorResponse(401, 'Authorization failed');
     try {
-        if (!(await isAllowed(token, 'mas-studio'))) return errorResponse(401, 'Authorization failed');
+        if (!(await isAllowed(token))) return errorResponse(401, 'Authorization failed');
     } catch {
         return errorResponse(401, 'Authorization failed');
     }

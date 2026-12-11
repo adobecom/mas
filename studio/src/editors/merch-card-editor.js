@@ -3486,31 +3486,31 @@ class MerchCardEditor extends LitElement {
                 () => inheritedText(parentTitle),
                 () => this.#resetTitleToParent(),
                 html`<div class="fragment-title-fields">
-                <sp-field-group vertical>
-                    <sp-field-label for="fragment-org" required>Org</sp-field-label>
-                    <sp-textfield
-                        id="fragment-org"
-                        data-field-state=${partState('org', this.titleOrg)}
-                        class="uppercase"
-                        placeholder="i.e. MERCH, OPT, EDU, HOMEPAGE"
-                        value="${this.titleOrg}"
-                        ?invalid=${orgInvalid}
-                        @input=${this.#handleOrgInput}
-                        @focusout=${() => (this.titleOrgTouched = true)}
-                    ></sp-textfield>
-                    ${orgInvalid ? html`<sp-help-text slot="negative-help-text">Enter an org</sp-help-text>` : nothing}
-                </sp-field-group>
-                <sp-field-group vertical>
-                    <sp-field-label for="fragment-state">State (optional)</sp-field-label>
-                    <sp-textfield
-                        id="fragment-state"
-                        data-field-state=${partState('state', this.titleState)}
-                        placeholder="i.e. default, bf-26-variation"
-                        value="${this.titleState}"
-                        @input=${(e) => this.#handleTitlePartChange('titleState', e)}
-                    ></sp-textfield>
-                </sp-field-group>
-            </div>`,
+                    <sp-field-group vertical>
+                        <sp-field-label for="fragment-org" required>Org</sp-field-label>
+                        <sp-textfield
+                            id="fragment-org"
+                            data-field-state=${partState('org', this.titleOrg)}
+                            class="uppercase"
+                            placeholder="i.e. MERCH, OPT, EDU, HOMEPAGE"
+                            value="${this.titleOrg}"
+                            ?invalid=${orgInvalid}
+                            @input=${this.#handleOrgInput}
+                            @focusout=${() => (this.titleOrgTouched = true)}
+                        ></sp-textfield>
+                        ${orgInvalid ? html`<sp-help-text slot="negative-help-text">Enter an org</sp-help-text>` : nothing}
+                    </sp-field-group>
+                    <sp-field-group vertical>
+                        <sp-field-label for="fragment-state">State (optional)</sp-field-label>
+                        <sp-textfield
+                            id="fragment-state"
+                            data-field-state=${partState('state', this.titleState)}
+                            placeholder="i.e. default, bf-26-variation"
+                            value="${this.titleState}"
+                            @input=${(e) => this.#handleTitlePartChange('titleState', e)}
+                        ></sp-textfield>
+                    </sp-field-group>
+                </div>`,
             )}
             ${HEADLESS_STYLE_CTA_VARIANTS.includes(this.getEffectiveFieldValue('variant'))
                 ? html`<sp-field-group vertical>

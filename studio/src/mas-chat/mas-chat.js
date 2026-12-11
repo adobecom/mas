@@ -1,12 +1,12 @@
 import { LitElement, html, nothing } from 'lit';
 import './mas-chat-message.js';
 import './mas-chat-input.js';
-import './mas-prompt-suggestions.js';
-import './mas-operation-result.js';
+import '../mas-prompt-suggestions.js';
+import '../mas-operation-result.js';
 import './mas-chat-session-selector.js';
-import Store from './store.js';
-import router from './router.js';
-import { masaAvatar } from './img/masa-avatar.js';
+import Store from '../store.js';
+import router from '../router.js';
+import { masaAvatar } from '../img/masa-avatar.js';
 import {
     createFragmentFromAIConfig,
     createFragmentDataForAEM,
@@ -14,10 +14,10 @@ import {
     buildReleaseCtas,
     buildReleasePrice,
     buildReleaseTags,
-} from './utils/ai-card-mapper.js';
-import { shouldRequireConfirmation } from './utils/ai-operations-executor.js';
-import { createFragmentWithTags } from './utils/release-cards.js';
-import { classifyEnvelopeIntent, renderConfirmationTemplate, META_INTENTS } from './utils/ai-chat-envelope-dispatcher.js';
+} from '../utils/ai-card-mapper.js';
+import { shouldRequireConfirmation } from '../utils/ai-operations-executor.js';
+import { createFragmentWithTags } from '../utils/release-cards.js';
+import { classifyEnvelopeIntent, renderConfirmationTemplate, META_INTENTS } from '../utils/ai-chat-envelope-dispatcher.js';
 import {
     getProductName,
     extractCardTitle,
@@ -31,21 +31,21 @@ import {
     stripReleaseConfig,
     CHAT_REQUEST_TIMEOUT_MS,
     CHAT_TIMEOUT_MESSAGE,
-} from './utils/mas-chat-helpers.js';
-import { classifySearchIntent, resumeWithSlot } from './utils/ai-chat-search-router.js';
-import { isDeterministicSearchEnabled, recordSearchIntentTelemetry } from './utils/ai-chat-search-telemetry.js';
-import { validateFragmentIds, fragmentIdGuardMessage } from './utils/fragment-id-guard.js';
-import { extractFragmentIdsFromMessage, extractFragmentSummariesFromMessage } from './utils/operation-result-extractors.js';
-import { FragmentStore } from './reactivity/fragment-store.js';
-import { showToast, getHashParam, logError } from './utils.js';
-import { AI_CHAT_BASE_URL } from './mas-chat/config.js';
-import { getDamPath } from './mas-repository.js';
-import { cardOfferResolves } from './utils/verify-card-offer.js';
-import { openOfferSelectorTool } from './rte/ost.js';
-import sessionManager from './services/chat-session-manager.js';
-import { fetchProducts, fetchProductDetail } from './services/product-api.js';
-import { OFFER_NOT_AVAILABLE_MESSAGE, excludeEnterprise } from './utils/enterprise-offers.js';
-import { routerAction, nextGuidedFlowState, resolveIntentHint, guidedFlowHintForIntent } from './utils/ai-chat-flow-state.js';
+} from '../utils/mas-chat-helpers.js';
+import { classifySearchIntent, resumeWithSlot } from '../utils/ai-chat-search-router.js';
+import { isDeterministicSearchEnabled, recordSearchIntentTelemetry } from '../utils/ai-chat-search-telemetry.js';
+import { validateFragmentIds, fragmentIdGuardMessage } from '../utils/fragment-id-guard.js';
+import { extractFragmentIdsFromMessage, extractFragmentSummariesFromMessage } from '../utils/operation-result-extractors.js';
+import { FragmentStore } from '../reactivity/fragment-store.js';
+import { showToast, getHashParam, logError } from '../utils.js';
+import { AI_CHAT_BASE_URL } from './config.js';
+import { getDamPath } from '../mas-repository.js';
+import { cardOfferResolves } from '../utils/verify-card-offer.js';
+import { openOfferSelectorTool } from '../rte/ost.js';
+import sessionManager from '../services/chat-session-manager.js';
+import { fetchProducts, fetchProductDetail } from '../services/product-api.js';
+import { OFFER_NOT_AVAILABLE_MESSAGE, excludeEnterprise } from '../utils/enterprise-offers.js';
+import { routerAction, nextGuidedFlowState, resolveIntentHint, guidedFlowHintForIntent } from '../utils/ai-chat-flow-state.js';
 
 /**
  * Shown beside the typing indicator while the follow-up turn runs. The
@@ -1767,7 +1767,7 @@ export class MasChat extends LitElement {
             if (operation.type !== 'studio_operation') {
                 throw new Error('Unsupported operation format');
             }
-            const { executeStudioOperation } = await import('./services/operations-client.js');
+            const { executeStudioOperation } = await import('../services/operations-client.js');
             if (!this.isCurrentWork(work)) return;
             operationResult = await executeStudioOperation(operation.operationName, operation.operationParams);
             if (!this.isCurrentWork(work)) return;

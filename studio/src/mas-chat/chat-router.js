@@ -8,7 +8,7 @@ const stylesUrl = new URL('../styles/chat.css', import.meta.url).href;
 export function renderChatPages(pageValue, load) {
     if (!isFeaturePageEnabled(pageValue)) return nothing;
     if (pageValue === PAGE_NAMES.AI_ASSISTANT) {
-        if (!load('mas-chat', './mas-chat.js')) return nothing;
+        if (!load('mas-chat', './mas-chat/mas-chat.js')) return nothing;
         return html`<div class="mas-feature"><link rel="stylesheet" href=${stylesUrl} /><mas-chat></mas-chat></div>`;
     }
     if (pageValue === PAGE_NAMES.PRODUCT_CATALOG) {
@@ -35,12 +35,12 @@ export function renderChatPages(pageValue, load) {
 /** Loads only the launcher until an author explicitly opens the drawer. */
 export function renderChatOverlay(onToggle, load, open) {
     if (!getStudioFeatures().assistant) return nothing;
-    if (!load('mas-chat-fab', './mas-chat-fab.js')) return nothing;
+    if (!load('mas-chat-fab', './mas-chat/mas-chat-fab.js')) return nothing;
     return html`
         <div class="mas-feature">
             <link rel="stylesheet" href=${stylesUrl} />
             <mas-chat-fab .open=${open} @chat-drawer-toggle=${onToggle}></mas-chat-fab>
-            ${open && load('mas-chat-drawer', './mas-chat-drawer.js')
+            ${open && load('mas-chat-drawer', './mas-chat/mas-chat-drawer.js')
                 ? html`<mas-chat-drawer open @chat-drawer-toggle=${onToggle}></mas-chat-drawer>`
                 : nothing}
         </div>

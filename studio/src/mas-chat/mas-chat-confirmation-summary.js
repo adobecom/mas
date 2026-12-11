@@ -1,9 +1,9 @@
 import { LitElement, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { getVariantTreeData } from './editors/variant-picker.js';
-import { TEMPLATE_PREVIEWS } from './mas-chat/config.js';
-import { precacheTemplatePreviews } from './utils/template-cache.js';
-import { FeaturePreviewCache } from './mas-chat/preview-cache.js';
+import { getVariantTreeData } from '../editors/variant-picker.js';
+import { TEMPLATE_PREVIEWS } from './config.js';
+import { precacheTemplatePreviews } from '../utils/template-cache.js';
+import { FeaturePreviewCache } from './preview-cache.js';
 
 export class MasChatConfirmationSummary extends LitElement {
     static properties = {

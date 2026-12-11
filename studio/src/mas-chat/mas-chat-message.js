@@ -1,15 +1,15 @@
 import { LitElement, html, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import './mas-prompt-suggestions.js';
-import './mas-operation-result.js';
+import '../mas-prompt-suggestions.js';
+import '../mas-operation-result.js';
 import './mas-chat-button-group.js';
 import './mas-chat-product-cards.js';
 import './mas-chat-confirmation-summary.js';
-import { parseMarkdown } from './utils/markdown-parser.js';
-import { masaAvatar } from './img/masa-avatar.js';
-import { buildStudioFragmentHref, showToast } from './utils.js';
-import { prepareTextReveal } from './utils/text-reveal.js';
-import Store from './store.js';
+import { parseMarkdown } from '../utils/markdown-parser.js';
+import { masaAvatar } from '../img/masa-avatar.js';
+import { buildStudioFragmentHref, showToast } from '../utils.js';
+import { prepareTextReveal } from '../utils/text-reveal.js';
+import Store from '../store.js';
 
 /**
  * Chat Message Component

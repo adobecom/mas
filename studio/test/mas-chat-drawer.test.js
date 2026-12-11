@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import { fixture, fixtureCleanup, html } from '@open-wc/testing';
 import '../src/swc.js';
-import '../src/mas-chat-drawer.js';
+import '../src/mas-chat/mas-chat-drawer.js';
 
 describe('MasChatDrawer resizing', () => {
     let storedWidth;

@@ -3,14 +3,19 @@ on:
     workflow_call:
         inputs:
             namespace:
-                description: 'I/O runtime workspace namespace to health-check'
+                description: 'I/O runtime workspace namespace to health-check, else the workspace secret'
                 type: string
-                required: true
+                required: false
+                default: ''
             package:
                 description: 'Runtime package to health-check'
                 type: string
                 required: false
                 default: MerchAtScaleStudio
+        secrets:
+            workspace:
+                description: 'The namespace when it is a secret: GitHub empties job outputs carrying one'
+                required: false
 
 jobs:
     test:
@@ -18,7 +23,7 @@ jobs:
         steps:
             - name: Health Check test
               env:
-                  HEALTH_CHECK_URL: https://${{ inputs.namespace }}.adobeioruntime.net/api/v1/web/${{ inputs.package }}/health-check
+                  HEALTH_CHECK_URL: https://${{ inputs.namespace || secrets.workspace }}.adobeioruntime.net/api/v1/web/${{ inputs.package }}/health-check
               run: |
                   echo "Running health check test on $HEALTH_CHECK_URL"
                   curl -sf -o /dev/null -w "%{http_code}\n" "$HEALTH_CHECK_URL"

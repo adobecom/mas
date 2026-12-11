@@ -117,8 +117,10 @@ jobs:
         secrets: inherit
 
     test-deployed:
-        needs: [deploy, identity]
+        needs: [deploy, identity, preflight]
         uses: ./.github/workflows/io-studio-tests.yaml
         with:
             namespace: ${{ needs.deploy.outputs.namespace }}
             package: MerchAtScaleStudio-${{ needs.identity.outputs.slug }}
+        secrets:
+            workspace: ${{ needs.preflight.outputs.source == 'www' && secrets[format('AIO_NS_{0}', needs.identity.outputs.secret_suffix)] || '' }}

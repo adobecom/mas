@@ -80,7 +80,7 @@ Deploy this action to the workspace configured by Studio's `io-base-url` before 
 
 Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:
 
-- detect branches touching `io/studio/**`: deploy on their PR's events (tests first), or on push while the branch has no PR
+- detect branches touching `io/studio/**`: deploy on their PR's events, which also run the tests, or on push while the branch has no PR
 - **preflight**: pick the author's workspace creds: their Vault path when seeded, else their io/www GitHub secrets (`AIO_WWW_ENV_<login>`, `AIO_WWW_AIO_<login>`), so Studio deploys to their io/www workspace
 - auto-deploy the I/O studio actions as a branch env, the package `MerchAtScaleStudio-<slug>`, to the personal I/O runtime workspace of the author of the branch's open PR, else the pusher (Piñata: `14257-merchatscale-pinata`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path. Branches never overwrite each other: the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` and of dashes replaced by one `-`, cut to 60 characters, without a leading or trailing `-`. Open Studio with `?io.studio.env=<label or full namespace>&io.studio.branch=<slug>`, e.g. `?io.studio.env=14257-merchatscale-pinata&io.studio.branch=mwpw-123456`. Branch envs get no triggers or rules (namespace-wide), so no hourly `fragment-usage-rollup`
 - run a health-check against the deployed branch env

@@ -29,7 +29,15 @@ on:
             vault-path:
                 description: 'Vault secret path (relative to the cloudtech_wcms mount) holding the workspace creds: env, aio'
                 type: string
-                required: true
+                required: false
+                default: ''
+            www-secret-suffix:
+                description: >
+                    Instead of vault-path: take the workspace creds from the io/www GitHub secrets
+                    AIO_WWW_ENV_<suffix> / AIO_WWW_AIO_<suffix> (needs secrets: inherit)
+                type: string
+                required: false
+                default: ''
             odin-bucket-path:
                 description: 'Vault secret path holding the odin_bucket for the target environment. Defaults to vault-path when omitted.'
                 type: string
@@ -107,6 +115,7 @@ jobs:
               run: npm ci
 
             - name: Fetch workspace secrets from Vault
+              if: inputs.vault-path != ''
               uses: ./.github/actions/vault-secrets
               with:
                   role-id: ${{ secrets.VAULT_ROLE_ID }}
@@ -114,6 +123,21 @@ jobs:
                   path: ${{ inputs.vault-path }}
                   file-fields: env=.env,aio=.aio
                   working-directory: io/studio
+
+            # An author without a Vault path deploys Studio to their io/www workspace.
+            - name: Write workspace secrets from GitHub
+              if: inputs.vault-path == ''
+              env:
+                  ENV_CONTENT: ${{ secrets[format('AIO_WWW_ENV_{0}', inputs.www-secret-suffix)] }}
+                  AIO_CONTENT: ${{ secrets[format('AIO_WWW_AIO_{0}', inputs.www-secret-suffix)] }}
+                  SUFFIX: ${{ inputs.www-secret-suffix }}
+              run: |
+                  if [ -z "$SUFFIX" ] || [ -z "$ENV_CONTENT" ] || [ -z "$AIO_CONTENT" ]; then
+                      echo "::error::No workspace creds: seed Vault, or add the GitHub secrets AIO_WWW_ENV_${SUFFIX} and AIO_WWW_AIO_${SUFFIX} (see io/studio/README.md)."
+                      exit 1
+                  fi
+                  printf '%s' "$ENV_CONTENT" > .env
+                  printf '%s' "$AIO_CONTENT" > .aio
 
             # odin_bucket is environment-level (QA for PRs, stage/prod on merge), not
             # per-workspace — fetched from its own path (defaults to vault-path).

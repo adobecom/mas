@@ -81,14 +81,14 @@ Deploy this action to the workspace configured by Studio's `io-base-url` before 
 Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:
 
 - detect pushes to branches touching `io/studio/**`, and run the tests on their PRs
-- **preflight**: confirm the author's Vault path exists, failing fast if it isn't seeded yet
+- **preflight**: pick the author's workspace creds: their Vault path when seeded, else their io/www GitHub secrets (`AIO_WWW_ENV_<login>`, `AIO_WWW_AIO_<login>`), so Studio deploys to their io/www workspace
 - auto-deploy the I/O studio actions as a branch env, the package `MerchAtScaleStudio-<slug>`, to the personal I/O runtime workspace of the author of the branch's open PR, else the pusher (Piñata: `14257-merchatscale-pinata`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path. Branches never overwrite each other: the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` and of dashes replaced by one `-`, cut to 60 characters, without a leading or trailing `-`. Open Studio with `?io.studio.env=<label or full namespace>&io.studio.branch=<slug>`, e.g. `?io.studio.env=14257-merchatscale-pinata&io.studio.branch=mwpw-123456`. Branch envs get no triggers or rules (namespace-wide), so no hourly `fragment-usage-rollup`
 - run a health-check against the deployed branch env
 - delete the branch env when its PR closes, or when a branch that never had a PR is deleted (`.github/workflows/io-branch-cleanup.yaml`), and on every deploy the workspace's stale ones, by the same rules as io/www (`.github/scripts/io-branch-env.mjs`)
 - on merge, auto-deploy to stage (with health-check) then prod, reading each environment's secrets from its own Vault path
 - bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio[-<slug>]/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A branch deploy reports the branch, its commit and its open PR (none when pushed before the PR was opened), a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
 
-There is no QA fallback: if your personal Vault path is missing, the PR run fails at preflight.
+There is no QA fallback: without a Vault path or io/www GitHub secrets, the deploy fails. An io/www workspace's `.env` lacks the Studio-only `IMS_CLIENT_*` (translation webhook) and translation TTLs; everything else is injected by CI.
 
 ## CI/CD Prerequisites
 
@@ -99,7 +99,7 @@ Two repository-level GitHub secrets provide Vault access (set once, shared by ev
 | `VAULT_ROLE_ID`   | AppRole `role_id`   |
 | `VAULT_SECRET_ID` | AppRole `secret_id` |
 
-Beyond that, each developer who wants PR auto-deploy to their personal workspace seeds their **own** Vault path (self-service, see below). There are no longer any per-developer GitHub secrets.
+Beyond that, each developer who wants PR auto-deploy to their personal workspace seeds their **own** Vault path (self-service, see below). Without one, Studio deploys with their io/www GitHub secrets to their io/www workspace.
 
 ## Seed your Vault secrets
 

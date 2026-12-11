@@ -26,11 +26,15 @@ jobs:
         needs: identity
         if: needs.identity.outputs.vault_login != ''
         runs-on: self-hosted
+        outputs:
+            source: ${{ steps.vault.outputs.source }}
         steps:
-            # Fail fast: confirm Vault is reachable and the PR author's path is seeded.
+            # Fail fast: confirm Vault is reachable, and pick the author's workspace creds: their Vault
+            # path when seeded, else their io/www GitHub secrets (AIO_WWW_ENV_/AIO_WWW_AIO_<login>).
             # KV v2 data read, status only — the response body (secret values) is sent to
             # /dev/null, never stored or logged. Uses the data-read permission deploy needs.
             - name: Check Vault path exists
+              id: vault
               env:
                   VAULT_ADDR: https://vault-amer.adobe.net
                   ROLE_ID: ${{ secrets.VAULT_ROLE_ID }}
@@ -50,11 +54,17 @@ jobs:
                   status=$(curl -s -o /dev/null -w '%{http_code}' \
                       -H "X-Vault-Token: $token" \
                       "$VAULT_ADDR/v1/cloudtech_wcms/data/$path")
-                  if [ "$status" != "200" ]; then
-                      echo "::error::No Vault secrets at 'cloudtech_wcms/$path' (HTTP $status). Seed your personal workspace secrets in Vault before opening this PR (see io/studio/README.md)."
-                      exit 1
-                  fi
-                  echo "Vault path 'cloudtech_wcms/$path' exists."
+                  case "$status" in
+                      200)
+                          echo "Vault path 'cloudtech_wcms/$path' exists."
+                          echo "source=vault" >> "$GITHUB_OUTPUT" ;;
+                      404)
+                          echo "::notice::No Vault secrets at 'cloudtech_wcms/$path': deploying with the io/www GitHub secrets of the author (see io/studio/README.md)."
+                          echo "source=www" >> "$GITHUB_OUTPUT" ;;
+                      *)
+                          echo "::error::Vault read of 'cloudtech_wcms/$path' failed (HTTP $status)."
+                          exit 1 ;;
+                  esac
 
     tests:
         if: github.event_name == 'pull_request'
@@ -99,7 +109,8 @@ jobs:
         uses: ./.github/workflows/io-studio-deploy.yaml
         with:
             run_tests: false
-            vault-path: merch-at-scale/aio-studio/${{ needs.identity.outputs.vault_login }}
+            vault-path: ${{ needs.preflight.outputs.source == 'vault' && format('merch-at-scale/aio-studio/{0}', needs.identity.outputs.vault_login) || '' }}
+            www-secret-suffix: ${{ needs.preflight.outputs.source == 'www' && needs.identity.outputs.secret_suffix || '' }}
             odin-bucket-path: merch-at-scale/aio-studio/qa
             branch: ${{ github.head_ref || github.ref_name }}
             pr: ${{ needs.identity.outputs.pr }}

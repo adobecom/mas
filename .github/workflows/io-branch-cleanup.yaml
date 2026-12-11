@@ -100,7 +100,10 @@ jobs:
               with:
                   node-version: '22.23.1'
 
+            # Like io-studio-pr.yaml: the author's Vault path, else their io/www GitHub secrets.
             - name: Fetch workspace secrets from Vault
+              id: vault
+              continue-on-error: true
               uses: ./.github/actions/vault-secrets
               with:
                   role-id: ${{ secrets.VAULT_ROLE_ID }}
@@ -108,6 +111,12 @@ jobs:
                   path: merch-at-scale/aio-studio/${{ needs.identity.outputs.vault_login }}
                   file-fields: env=.env
                   working-directory: io/studio
+
+            - name: Write workspace secrets from GitHub
+              if: steps.vault.outcome == 'failure'
+              env:
+                  ENV_CONTENT: ${{ secrets[format('AIO_WWW_ENV_{0}', needs.identity.outputs.secret_suffix)] }}
+              run: printf '%s' "$ENV_CONTENT" > .env
 
             - name: Delete the branch env
               env:

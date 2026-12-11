@@ -1,0 +1,113 @@
+name: IO Branch Env Cleanup
+# Deletes a branch's IO envs (MerchAtScale-<slug>, MerchAtScaleStudio-<slug>, see
+# .github/scripts/io-branch-env.mjs) once its PR closes or the branch is deleted. Whatever this
+# misses, for example a branch deleted by someone else than its env's owner, is swept by the next
+# deploy to that workspace.
+on:
+    pull_request:
+        types: [closed]
+        paths:
+            - 'io/www/**'
+            - 'price/**'
+            - 'checkout/**'
+            - 'io/studio/**'
+    # Only runs from the default branch's copy of this file.
+    delete:
+
+jobs:
+    branch:
+        if: >-
+            (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+            (github.event_name == 'delete' && github.event.ref_type == 'branch')
+        runs-on: ubuntu-latest
+        outputs:
+            name: ${{ steps.branch.outputs.name }}
+            login: ${{ steps.branch.outputs.login }}
+        steps:
+            - name: Find the branch and its env's owner
+              id: branch
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
+                  LOGIN: ${{ github.event.pull_request.user.login }}
+              run: |
+                  set -euo pipefail
+                  # A deleted branch: its env is in the workspace of its last PR's author, else the deleter's.
+                  if [ -z "$LOGIN" ]; then
+                      LOGIN=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all \
+                          -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].user.login // empty')
+                  fi
+                  { echo "name=$BRANCH"; echo "login=${LOGIN:-$GITHUB_ACTOR}"; } >> "$GITHUB_OUTPUT"
+
+    identity:
+        needs: branch
+        uses: ./.github/workflows/resolve-aio-identity.yaml
+        with:
+            login: ${{ needs.branch.outputs.login }}
+
+    # Best effort, like the Studio job: an author without a workspace has no env to delete.
+    www:
+        needs: [branch, identity]
+        if: needs.identity.outputs.secret_suffix != ''
+        continue-on-error: true
+        # Shared with io-pr.yaml: cancels a deploy of the branch still running.
+        concurrency:
+            group: io-www-env-${{ needs.branch.outputs.name }}
+            cancel-in-progress: true
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: io/www
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  sparse-checkout: |
+                      .github/scripts
+                      io/www
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22.23.1'
+
+            - name: Write the workspace .env
+              env:
+                  ENV_CONTENT: ${{ secrets[format('AIO_WWW_ENV_{0}', needs.identity.outputs.secret_suffix)] }}
+              run: printf '%s' "$ENV_CONTENT" > .env
+
+            - name: Delete the branch env
+              env:
+                  BRANCH: ${{ needs.branch.outputs.name }}
+              run: node ../../.github/scripts/io-branch-env.mjs delete MerchAtScale "$BRANCH"
+
+    studio:
+        needs: [branch, identity]
+        if: needs.identity.outputs.vault_login != ''
+        continue-on-error: true
+        # Shared with io-studio-pr.yaml: cancels a deploy of the branch still running.
+        concurrency:
+            group: io-studio-env-${{ needs.branch.outputs.name }}
+            cancel-in-progress: true
+        runs-on: self-hosted
+        defaults:
+            run:
+                working-directory: io/studio
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22.23.1'
+
+            - name: Fetch workspace secrets from Vault
+              uses: ./.github/actions/vault-secrets
+              with:
+                  role-id: ${{ secrets.VAULT_ROLE_ID }}
+                  secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  path: merch-at-scale/aio-studio/${{ needs.identity.outputs.vault_login }}
+                  file-fields: env=.env
+                  working-directory: io/studio
+
+            - name: Delete the branch env
+              env:
+                  BRANCH: ${{ needs.branch.outputs.name }}
+              run: node ../../.github/scripts/io-branch-env.mjs delete MerchAtScaleStudio "$BRANCH"

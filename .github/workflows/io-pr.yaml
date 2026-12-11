@@ -1,5 +1,13 @@
 name: IO WWW PR Check
+# Every branch gets its own env, MerchAtScale-<slug>, in its author's workspace: a push deploys it,
+# io-branch-cleanup.yaml deletes it once the PR closes or the branch is deleted.
 on:
+    push:
+        branches-ignore: [main, 'dependabot/**', 'consolidate-dependabot-*']
+        paths:
+            - 'io/www/**'
+            - 'price/**'
+            - 'checkout/**'
     pull_request:
         types: [opened, synchronize, reopened]
         paths:
@@ -9,11 +17,17 @@ on:
 
 jobs:
     identity:
+        # A push deploys; of the PR events only `reopened` does, as closing the PR deleted the env.
+        if: >-
+            github.event_name == 'push' ||
+            (github.event.action == 'reopened' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/workflows/resolve-aio-identity.yaml
         with:
             login: ${{ github.event.pull_request.user.login }}
+            branch: ${{ github.head_ref || github.ref_name }}
 
     tests:
+        if: github.event_name == 'pull_request'
         runs-on: ubuntu-latest
         defaults:
             run:
@@ -45,16 +59,23 @@ jobs:
               run: npm test
 
     deploy:
-        needs: [tests, identity]
-        if: success() && github.event_name == 'pull_request'
+        needs: identity
+        if: needs.identity.outputs.secret_suffix != ''
+        # Shared with io-branch-cleanup.yaml, which cancels a deploy still running when the branch goes.
+        concurrency:
+            group: io-www-env-${{ github.head_ref || github.ref_name }}
+            cancel-in-progress: true
         uses: ./.github/workflows/io-deploy.yaml
+        with:
+            branch: ${{ github.head_ref || github.ref_name }}
         secrets:
             ENV_CONTENT: ${{ secrets[format('AIO_WWW_ENV_{0}', needs.identity.outputs.secret_suffix)] }}
             AIO_CONTENT: ${{ secrets[format('AIO_WWW_AIO_{0}', needs.identity.outputs.secret_suffix)] }}
 
     test-deployed:
         needs: [deploy, identity]
-        if: success() && github.event_name == 'pull_request'
         uses: ./.github/workflows/io-tests.yaml
+        with:
+            package: MerchAtScale-${{ needs.identity.outputs.slug }}
         secrets:
             workspace: ${{ secrets[format('AIO_NS_{0}', needs.identity.outputs.secret_suffix)] }}

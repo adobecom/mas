@@ -200,6 +200,13 @@ describe('function "resolveMasIOUrl"', () => {
                 'https://www.stage.adobe.com/mas/io',
             'https://www.adobe.com/evil/path?x=1':
                 'https://www.adobe.com/mas/io',
+            'axel/mwpw-123456': `https://14257-merchatscale-axel${RUNTIME}-mwpw-123456`,
+            '14257-merchatscale-qa/mwpw-1-a': `https://14257-merchatscale-qa${RUNTIME}-mwpw-1-a`,
+            [`https://14257-merchatscale-qa${RUNTIME}-mwpw-123456`]: `https://14257-merchatscale-qa${RUNTIME}-mwpw-123456`,
+            [`https://14257-merchatscale-qa${RUNTIME}-mwpw-123456/`]: `https://14257-merchatscale-qa${RUNTIME}-mwpw-123456`,
+            [`https://14257-merchatscale-qa${RUNTIME}-MWPW-1`]: `https://14257-merchatscale-qa${RUNTIME}`,
+            'https://www.adobe.com/api/v1/web/MerchAtScale-mwpw-1':
+                'https://www.adobe.com/mas/io',
         };
         for (const [value, expected] of Object.entries(cases)) {
             expect(resolveMasIOUrl(value), value).to.equal(expected);
@@ -234,6 +241,14 @@ describe('function "resolveMasIOUrl"', () => {
             '127.0.0.1:3000',
             'AXEL',
             'axel/../x',
+            'axel/',
+            'axel/MWPW-1',
+            'axel/mwpw-1/x',
+            'axel/mwpw_1',
+            `axel/${'a'.repeat(61)}`,
+            'www.adobe.com/mwpw-1',
+            '12345-evil.adobeioruntime.net/mwpw-1',
+            '/mwpw-1',
             'javascript:alert(1)',
             '',
             undefined,

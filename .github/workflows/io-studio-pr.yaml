@@ -1,5 +1,11 @@
 name: IO Studio PR Check
+# Every branch gets its own env, MerchAtScaleStudio-<slug>, in its author's workspace: a push deploys it,
+# io-branch-cleanup.yaml deletes it once the PR closes or the branch is deleted.
 on:
+    push:
+        branches-ignore: [main, 'dependabot/**', 'consolidate-dependabot-*']
+        paths:
+            - 'io/studio/**'
     pull_request:
         types: [opened, synchronize, reopened]
         paths:
@@ -7,12 +13,18 @@ on:
 
 jobs:
     identity:
+        # A push deploys; of the PR events only `reopened` does, as closing the PR deleted the env.
+        if: >-
+            github.event_name == 'push' ||
+            (github.event.action == 'reopened' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/workflows/resolve-aio-identity.yaml
         with:
             login: ${{ github.event.pull_request.user.login }}
+            branch: ${{ github.head_ref || github.ref_name }}
 
     preflight:
         needs: identity
+        if: needs.identity.outputs.vault_login != ''
         runs-on: self-hosted
         steps:
             # Fail fast: confirm Vault is reachable and the PR author's path is seeded.
@@ -45,6 +57,7 @@ jobs:
                   echo "Vault path 'cloudtech_wcms/$path' exists."
 
     tests:
+        if: github.event_name == 'pull_request'
         runs-on: ubuntu-latest
         defaults:
             run:
@@ -78,16 +91,22 @@ jobs:
                   node test/ai-chat-eval.mjs --mock-llm
 
     deploy:
-        needs: [preflight, tests, identity]
+        needs: [preflight, identity]
+        # Shared with io-branch-cleanup.yaml, which cancels a deploy still running when the branch goes.
+        concurrency:
+            group: io-studio-env-${{ github.head_ref || github.ref_name }}
+            cancel-in-progress: true
         uses: ./.github/workflows/io-studio-deploy.yaml
         with:
             run_tests: false
             vault-path: merch-at-scale/aio-studio/${{ needs.identity.outputs.vault_login }}
             odin-bucket-path: merch-at-scale/aio-studio/qa
+            branch: ${{ github.head_ref || github.ref_name }}
         secrets: inherit
 
     test-deployed:
-        needs: deploy
+        needs: [deploy, identity]
         uses: ./.github/workflows/io-studio-tests.yaml
         with:
             namespace: ${{ needs.deploy.outputs.namespace }}
+            package: MerchAtScaleStudio-${{ needs.identity.outputs.slug }}

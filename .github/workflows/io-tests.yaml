@@ -1,6 +1,12 @@
 name: IO WWW Tests
 on:
     workflow_call:
+        inputs:
+            package:
+                description: 'Runtime package to health-check'
+                type: string
+                required: false
+                default: MerchAtScale
         secrets:
             workspace:
                 required: true
@@ -11,7 +17,7 @@ jobs:
         steps:
             - name: Health Check test
               env:
-                  HEALTH_CHECK_URL: https://${{ secrets.workspace }}.adobeioruntime.net/api/v1/web/MerchAtScale/health-check
+                  HEALTH_CHECK_URL: https://${{ secrets.workspace }}.adobeioruntime.net/api/v1/web/${{ inputs.package }}/health-check
               run: |
                   echo "Running health check test on $HEALTH_CHECK_URL"
                   curl -sf -o /dev/null -w "%{http_code}\n" "$HEALTH_CHECK_URL"

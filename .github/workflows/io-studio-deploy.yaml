@@ -35,6 +35,11 @@ on:
                 type: string
                 required: false
                 default: ''
+            branch:
+                description: 'Deploys the branch env MerchAtScaleStudio-<slug> instead of MerchAtScaleStudio, then sweeps stale branch envs'
+                type: string
+                required: false
+                default: ''
         secrets:
             VAULT_ROLE_ID:
                 required: true
@@ -136,6 +141,12 @@ jobs:
                   if [ -z "$ns" ]; then echo "::error::AIO_runtime_namespace not found in .env"; exit 1; fi
                   echo "namespace=$ns" >> "$GITHUB_OUTPUT"
 
+            - name: Rename the package for the branch
+              if: inputs.branch != ''
+              env:
+                  BRANCH: ${{ inputs.branch }}
+              run: node ../../.github/scripts/io-branch-env.mjs prepare "$BRANCH"
+
             - name: Record deploy time for the info action
               run: echo "DEPLOY_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
@@ -147,8 +158,8 @@ jobs:
                   WORKER_CONCURRENCY: ${{ inputs.worker_concurrency }}
                   # Read by the info action. A PR deploy runs GitHub's test merge of the PR, so it reports the PR head instead.
                   DEPLOY_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-                  DEPLOY_BRANCH: ${{ github.event.pull_request.merged && github.event.pull_request.base.ref || github.event.pull_request.head.ref }}
-                  DEPLOY_COMMIT: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
+                  DEPLOY_BRANCH: ${{ inputs.branch || (github.event.pull_request.merged && github.event.pull_request.base.ref || github.event.pull_request.head.ref) }}
+                  DEPLOY_COMMIT: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha || github.sha }}
                   DEPLOY_PR: ${{ github.event.pull_request.number }}
                   DEPLOY_RUN_ID: ${{ github.run_id }}
               run: node scripts/deploy-actions.mjs core
@@ -185,3 +196,11 @@ jobs:
             - name: Report optional AI deployment failure
               if: inputs.deploy_ai && (steps.ai-secrets.outcome == 'failure' || steps.ai-deploy.outcome == 'failure')
               run: echo '::warning::AI actions were not updated. Core Studio actions were deployed successfully.'
+
+            # Best effort: a later deploy to the workspace retries.
+            - name: Delete stale branch envs
+              if: inputs.branch != ''
+              continue-on-error: true
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: node ../../.github/scripts/io-branch-env.mjs sweep MerchAtScaleStudio

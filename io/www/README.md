@@ -4,7 +4,7 @@
 
 - [fragment pipeline service](./src/fragment/README.md)
 - [health-check service](./src/health-check/README.md)
-- info service (`info`): `GET /api/v1/web/MerchAtScale/info` returns the branch, commit and PR deployed to the workspace, with links to the commit, the PR and the deploy workflow run, and the deploy time. CI binds them to the action when it deploys (`DEPLOY_*` in `.github/workflows/io-deploy.yaml`): a PR deploy reports the PR branch and head commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI (e.g. `aio app deploy` from your machine) leaves it without them.
+- info service (`info`): `GET /api/v1/web/MerchAtScale/info` returns the branch, commit and PR deployed to the workspace, with links to the commit, the PR and the deploy workflow run, and the deploy time. CI binds them to the action when it deploys (`DEPLOY_*` in `.github/workflows/io-deploy.yaml`): a branch deploy reports the branch and its commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI (e.g. `aio app deploy` from your machine) leaves it without them.
 - offers service (`offers`): every 15 minutes (`offersSync` alarm rule), copies offer baselines (`/content/dam/mas/offers/<locale>/baselines/<pa>/baseline`) into the namespace state, one `offer-<locale>-<pa>` key each, served below to the fragment pipeline (see [offer baselines](./src/fragment/README.md#offer-baselines)). Unchanged ones are rewritten every 30 to 60 days so that they never expire (365 days TTL), and a full sync also cleans up previously synced locales (`offers-locales`) that have none anymore. Sync on demand with `aio rt action invoke MerchAtScale/offers [-p locale en_US]` (web requests never sync). As a web action, `GET /offers?api_key=<key>&locale=<locale>[&pa=<pa>[,<pa>…]]` (up to 50; same api keys as the fragment pipeline, 400 if missing, 401 if not accepted) serves `{ [pa]: offerBaseline }` (en_US fallback, 404 if none), for the requested product arrangements or, without `pa`, the whole locale (synced as one `offers-bundle-<locale>` entry), brotli compressed, with an `ETag`: send it back as `If-None-Match` to get a `304` when unchanged. State reads (absent offers included) and encoded locale responses are cached in container memory (jittered 5 minutes TTL, stale-while-revalidate), cleared when a sync of the same container changes anything.
 
 ## Setup / Local
@@ -21,9 +21,15 @@ aio context -s $(aio config ls --json | jq -r '.project.workspace.details.creden
 
 - run `npm i`, then `aio where`, which should show `Org: Adobe Corp`, `Project: MerchAtScale`, `Workspace: <your github username>`
 
-## PR auto deploy
+## Branch envs
 
-Every push to a pull request deploys `io/www` to its author's workspace, given 2 repository secrets holding the content of your `.env` and `.aio` files: `AIO_WWW_ENV_<GITHUB LOGIN>` and `AIO_WWW_AIO_<GITHUB LOGIN>`.
+Every push to a branch of `adobecom/mas` that changes `io/www`, `price` or `checkout` deploys its own copy of the actions, the package `MerchAtScale-<slug>`, to its author's workspace: the author of the branch's open PR, else the pusher (Piñata: the `qa` workspace). Branches never overwrite each other. This needs 2 repository secrets holding the content of your `.env` and `.aio` files: `AIO_WWW_ENV_<GITHUB LOGIN>` and `AIO_WWW_AIO_<GITHUB LOGIN>`.
+
+- the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` replaced by `-`, at most 60 characters: `MWPW-123456` deploys `MerchAtScale-mwpw-123456`
+- open a page with `?mas-io-url=<workspace>/<slug>`, e.g. `?mas-io-url=qa/mwpw-123456`, or the full url `https://14257-merchatscale-qa.adobeioruntime.net/api/v1/web/MerchAtScale-mwpw-123456`
+- `GET /api/v1/web/MerchAtScale-<slug>/info` shows the deployed branch and commit
+- branch envs have no `offersSync` alarm (triggers and rules are namespace-wide), and keep their fragment cache entries apart (`.b-<slug>` keys)
+- `.github/workflows/io-branch-cleanup.yaml` deletes the env when the PR closes or the branch is deleted, and every deploy deletes the workspace's stale ones (branch gone, or no open PR and no push for 14 days), see `.github/scripts/io-branch-env.mjs`
 
 ## Test & deploy
 

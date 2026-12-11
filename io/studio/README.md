@@ -80,13 +80,13 @@ Deploy this action to the workspace configured by Studio's `io-base-url` before 
 
 Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:
 
-- detect PRs touching `io/studio/**`
-- **preflight**: confirm the PR author's Vault path exists, failing fast if it isn't seeded yet
-- build and run tests
-- auto-deploy the I/O studio actions to the personal I/O runtime workspace of the person who opened the PR (`github.event.pull_request.user.login`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path
-- run a health-check against the deployed workspace
+- detect pushes to branches touching `io/studio/**`, and run the tests on their PRs
+- **preflight**: confirm the author's Vault path exists, failing fast if it isn't seeded yet
+- auto-deploy the I/O studio actions as a branch env, the package `MerchAtScaleStudio-<slug>`, to the personal I/O runtime workspace of the author of the branch's open PR, else the pusher (Piñata: `14257-merchatscale-pinata`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path. Branches never overwrite each other: the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` replaced by `-`, at most 60 characters. Open Studio with `?io.studio.env=<label or full namespace>&io.studio.branch=<slug>`, e.g. `?io.studio.env=14257-merchatscale-pinata&io.studio.branch=mwpw-123456`. Branch envs get no triggers or rules (namespace-wide), so no hourly `fragment-usage-rollup`
+- run a health-check against the deployed branch env
+- delete the branch env when its PR closes or the branch is deleted (`.github/workflows/io-branch-cleanup.yaml`), and on every deploy the workspace's stale ones (`.github/scripts/io-branch-env.mjs`)
 - on merge, auto-deploy to stage (with health-check) then prod, reading each environment's secrets from its own Vault path
-- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A PR deploy reports the PR branch and head commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
+- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio[-<slug>]/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A branch deploy reports the branch and its commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
 
 There is no QA fallback: if your personal Vault path is missing, the PR run fails at preflight.
 

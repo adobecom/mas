@@ -6,6 +6,9 @@ on:
         branches-ignore: [main, 'dependabot/**', 'consolidate-dependabot-*']
         paths:
             - 'io/studio/**'
+            - '.github/workflows/io-studio-*.yaml'
+            - '.github/workflows/resolve-aio-identity.yaml'
+            - '.github/scripts/io-branch-env.mjs'
     pull_request:
         types: [opened, synchronize, reopened]
         paths:

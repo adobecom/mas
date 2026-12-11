@@ -8,6 +8,11 @@ on:
             - 'io/www/**'
             - 'price/**'
             - 'checkout/**'
+            - '.github/workflows/io-pr.yaml'
+            - '.github/workflows/io-deploy.yaml'
+            - '.github/workflows/io-tests.yaml'
+            - '.github/workflows/resolve-aio-identity.yaml'
+            - '.github/scripts/io-branch-env.mjs'
     pull_request:
         types: [opened, synchronize, reopened]
         paths:

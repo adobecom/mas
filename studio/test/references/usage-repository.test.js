@@ -562,6 +562,21 @@ describe('usage-repository', () => {
             expect(result).to.deep.equal(parseUsageResponse(payload()));
         });
 
+        it('requests the ids a batch answer truncated one at a time', async () => {
+            const { updatedAt, pages } = payload();
+            const fetchImpl = sinon.stub().callsFake(batchAnswer);
+            fetchImpl
+                .onFirstCall()
+                .resolves(
+                    jsonResponse({ available: true, items: { [FRAGMENT_ID]: { updatedAt, pages } }, truncated: [OTHER_ID] }),
+                );
+
+            const result = await fetchFragmentsUsage([FRAGMENT_ID, OTHER_ID], { ...options, fetchImpl });
+
+            expect(fetchImpl.getCalls().map(postedIds)).to.deep.equal([[FRAGMENT_ID, OTHER_ID], [OTHER_ID]]);
+            expect(result.items[OTHER_ID]).to.deep.equal(parseUsageResponse(payload()));
+        });
+
         it(`splits more than ${USAGE_BATCH_LIMIT} ids into batches and merges their items`, async () => {
             const fetchImpl = sinon.stub().callsFake(batchAnswer);
             const ids = Array.from({ length: USAGE_BATCH_LIMIT * 2 + 1 }, (_, index) => `id-${index}`);

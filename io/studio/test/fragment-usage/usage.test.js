@@ -268,6 +268,29 @@ describe('fragment-usage usage action', () => {
             expect(Buffer.byteLength(JSON.stringify(response.body))).to.be.below(1024 * 1024);
         });
 
+        it('lists the ids that would pass the response budget as truncated instead of returning them', async () => {
+            const byPage = {};
+            for (let index = 0; index < MAX_PAGES_RETURNED; index += 1) {
+                const url = `https://www.adobe.com/${'x'.repeat(2000)}/${index}`;
+                byPage[`${url}#en_US`] = { url, locale: 'en_US', requests: 1 };
+            }
+            const record = { updatedAt: new Date().toISOString(), pages: { [toEpochHour(Date.now())]: byPage } };
+            const { action } = loadAction({ record });
+            const fragmentIds = Array.from({ length: MAX_BATCH_FRAGMENT_IDS }, (_, index) => uuid(index));
+            const { body } = await action.main({ ...INPUTS, fragmentIds, __ow_headers: AUTH });
+
+            expect(Buffer.byteLength(JSON.stringify(body))).to.be.below(1024 * 1024);
+            expect(body.truncated).to.have.length.above(0);
+            expect([...Object.keys(body.items), ...body.truncated]).to.deep.equal(fragmentIds);
+        });
+
+        it('omits truncated when every item fits', async () => {
+            const { action } = loadAction();
+            const { body } = await action.main({ ...INPUTS, fragmentIds: [VALID_ID, OTHER_ID], __ow_headers: AUTH });
+
+            expect(body).to.not.have.property('truncated');
+        });
+
         it('prunes every item against the hour the request arrived', async () => {
             const clock = sinon.useFakeTimers({ now: (toEpochHour(Date.now()) + 1) * HOUR_MS - 1, toFake: ['Date'] });
             try {

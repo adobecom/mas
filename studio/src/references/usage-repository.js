@@ -290,7 +290,8 @@ export const USAGE_BATCH_LIMIT = 10;
 const usageCache = createReferenceCache({ concurrency: VARIATIONS_CONCURRENCY_LIMIT });
 
 /**
- * Usage for each id, normalised. Rejects with a `reason` when the action failed.
+ * Usage for each id, normalised. Ids a batch answer lists as `truncated` (over the action's response
+ * size budget) are requested one at a time. Rejects with a `reason` when the action failed.
  * @param {Array<string>} fragmentIds distinct ids, at most USAGE_BATCH_LIMIT
  * @param {Object} options postUsageRequest options
  * @returns {Promise<Object<string, Object>>}
@@ -304,8 +305,16 @@ async function requestUsage(fragmentIds, options) {
     }
     const payload = await postUsageRequest({ fragmentIds }, options);
     if (payload?.available !== true || !payload.items) throw usageFailure(USAGE_FAILURES.SERVER);
+    const truncated = Array.isArray(payload.truncated) ? fragmentIds.filter((id) => payload.truncated.includes(id)) : [];
+    const singles = Object.assign(
+        {},
+        ...(await Promise.all(truncated.map((fragmentId) => requestUsage([fragmentId], options)))),
+    );
     return Object.fromEntries(
-        fragmentIds.map((fragmentId) => [fragmentId, parseUsageResponse({ available: true, ...payload.items[fragmentId] })]),
+        fragmentIds.map((fragmentId) => [
+            fragmentId,
+            singles[fragmentId] ?? parseUsageResponse({ available: true, ...payload.items[fragmentId] }),
+        ]),
     );
 }
 

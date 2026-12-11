@@ -9,7 +9,8 @@
  *
  * `{ fragmentIds: [...] }` reads up to MAX_BATCH_FRAGMENT_IDS fragments in one call, for the delete
  * dialog, which needs a card and all its variations at once. Each id gets the same body the
- * single-id request returns, minus `available` and `fragmentId`.
+ * single-id request returns, minus `available` and `fragmentId`. Ids whose items would take the
+ * response past MAX_BATCH_RESPONSE_BYTES are listed in `truncated` instead.
  */
 
 const { Core } = require('@adobe/aio-sdk');
@@ -26,6 +27,13 @@ const { exposeRequestId } = require('../response-headers.js');
  * action response limit. Studio's USAGE_BATCH_LIMIT matches it.
  */
 const MAX_BATCH_FRAGMENT_IDS = 10;
+
+/**
+ * Page URLs are referers and have no length cap, so ten records can still pass 1 MB. Items that
+ * would take a batch past this budget are left out and listed in `truncated` for the caller to
+ * request one at a time.
+ */
+const MAX_BATCH_RESPONSE_BYTES = 800 * 1024;
 
 /**
  * The usage a fragment's record holds.
@@ -57,6 +65,27 @@ async function readUsages(fragmentIds) {
     return Object.fromEntries(fragmentIds.map((fragmentId, index) => [fragmentId, toUsage(records[index], nowHour)]));
 }
 
+/**
+ * Keeps the items that fit MAX_BATCH_RESPONSE_BYTES, in request order.
+ * @param {object} usages id -> usage
+ * @returns {{ items: object, truncated?: Array<string> }} `truncated` lists the ids left out, if any
+ */
+function fitBatch(usages) {
+    const items = {};
+    const truncated = [];
+    let bytes = 0;
+    for (const [fragmentId, usage] of Object.entries(usages)) {
+        const size = Buffer.byteLength(JSON.stringify({ [fragmentId]: usage }));
+        if (bytes + size > MAX_BATCH_RESPONSE_BYTES) {
+            truncated.push(fragmentId);
+            continue;
+        }
+        bytes += size;
+        items[fragmentId] = usage;
+    }
+    return truncated.length ? { items, truncated } : { items };
+}
+
 function isValidBatch(fragmentIds) {
     return (
         Array.isArray(fragmentIds) &&
@@ -86,7 +115,10 @@ async function main(params) {
                     body: `fragmentIds must be 1 to ${MAX_BATCH_FRAGMENT_IDS} valid fragment ids`,
                 };
             }
-            return { statusCode: 200, body: { available: true, items: await readUsages([...new Set(fragmentIds)]) } };
+            return {
+                statusCode: 200,
+                body: { available: true, ...fitBatch(await readUsages([...new Set(fragmentIds)])) },
+            };
         }
         if (!fragmentId || !FRAGMENT_ID_PATTERN.test(fragmentId)) {
             return { statusCode: 400, body: 'A valid fragmentId is required' };

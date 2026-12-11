@@ -18,7 +18,7 @@ Contracts:
 `customize.init` prepares request PZN tokens once, shared with the offer baseline pre-resolution.
 Promotion variation candidates are indexed by base path when their locale folder is loaded, preserving numeric suffix order.
 The customization walk owns one references map per pass and materializes its final order once, preserving response hashes.
-Baseline merging preserves the card's key order recursively without merging its values twice, keeping serialized hashes stable.
+Baseline merging seeds the card's nested key order once without merging its values twice, preserving legacy order and hashes even when an intermediate baseline changes a field's type.
 
 ## offer baselines
 

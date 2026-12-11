@@ -35,11 +35,11 @@ These rules describe existing delivery behavior; they do not introduce new audie
 When a matching PZN variation has a matching request audience token and no ordinary regional variation takes precedence,
 use that PZN path to determine promotion-project membership:
 
-| PZN path in the selected project's fragments | Promotion of that PZN path | Content | Offer rules |
-|---|---|---|---|
-| No | Not applicable | Matching PZN; do not inherit the default promotion | Do not inherit the project's default-fragment scope |
-| Yes | No | Matching PZN; do not inherit the default promotion | Apply the selected project's applicable rules |
-| Yes | Yes | Promotion of the matching PZN | Apply the selected project's applicable rules |
+| PZN path in the selected project's fragments | Promotion of that PZN path | Content                                            | Offer rules                                         |
+| -------------------------------------------- | -------------------------- | -------------------------------------------------- | --------------------------------------------------- |
+| No                                           | Not applicable             | Matching PZN; do not inherit the default promotion | Do not inherit the project's default-fragment scope |
+| Yes                                          | No                         | Matching PZN; do not inherit the default promotion | Apply the selected project's applicable rules       |
+| Yes                                          | Yes                        | Promotion of the matching PZN                      | Apply the selected project's applicable rules       |
 
 Without a matching audience PZN, keep default-fragment membership. Ordinary regional precedence and geo-only PZN
 matching do not acquire the audience suppression rule merely because they use PZN tags or paths.

@@ -63,8 +63,11 @@ function _deepMerge(topLevel, objects, keyOrder) {
             }
         });
     }
-    for (const key of Object.keys(keyOrder ?? {})) {
-        if (!Object.hasOwn(result, key)) result[key] = undefined;
+    for (const [key, value] of Object.entries(keyOrder ?? {})) {
+        if (!Object.hasOwn(result, key)) {
+            result[key] =
+                typeof value === 'object' && value !== null && !Array.isArray(value) ? _deepMerge(false, [], value) : undefined;
+        }
     }
     for (const obj of objects) {
         for (const key in obj) {
@@ -72,7 +75,7 @@ function _deepMerge(topLevel, objects, keyOrder) {
                 continue;
             }
             if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
-                result[key] = _deepMerge(false, [result[key] || {}, obj[key]], keyOrder?.[key]);
+                result[key] = _deepMerge(false, [result[key] || {}, obj[key]]);
             } else {
                 if (!Array.isArray(obj[key]) || obj[key].length > 0) {
                     // Preserve left value when right is undefined; only overwrite for '' (explicit clear) or other defined values

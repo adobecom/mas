@@ -267,6 +267,43 @@ describe('customize refactor contracts', () => {
         );
     });
 
+    for (const { name, description, expected } of [
+        {
+            name: 'baselines replace a string with rich text',
+            description: '<p>Product</p>',
+            expected: { ...'<p>Product</p>', mimeType: 'text/html', value: '<p>Card</p>' },
+        },
+        {
+            name: 'the first baseline omits the rich text field',
+            description: undefined,
+            expected: { value: '<p>Card</p>', mimeType: 'text/html' },
+        },
+    ]) {
+        it(`preserves legacy metadata order when ${name}`, async () => {
+            const { context } = scenario({
+                fields: { description: { value: '<p>Card</p>', mimeType: 'text/html' } },
+            });
+            context.baselines = {
+                card: {
+                    fragmentBaseline: {
+                        id: 'product',
+                        path: `${ROOT_PATH}-product`,
+                        fields: { description },
+                    },
+                    fragmentSegmentBaseline: {
+                        id: 'segment',
+                        path: `${ROOT_PATH}-segment`,
+                        fields: { description: { mimeType: 'text/html', value: '<p>Segment</p>' } },
+                    },
+                },
+            };
+
+            const result = await customize.process(context);
+
+            expect(JSON.stringify(result.body.fields.description)).to.equal(JSON.stringify(expected));
+        });
+    }
+
     it('does not contaminate inputs across country-specific requests', async () => {
         const { body, context } = scenario({
             variations: [variation('us', ['mas:country/US']), variation('be', ['mas:country/BE'])],

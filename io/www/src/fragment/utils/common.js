@@ -116,6 +116,11 @@ async function fetchAttempt(path, context, timeout, marker, { etag, redirect } =
         const measure = measureTiming(context, marker);
         const success = response.status === 200;
         const notModified = response.status === 304;
+        if (!success && !notModified) {
+            try {
+                response.errorBody = await response.json();
+            } catch (e) {}
+        }
         if (notModified) response.message = 'not modified';
         else response.message = success ? 'ok' : response.message || (await getErrorMessage(response));
         log(

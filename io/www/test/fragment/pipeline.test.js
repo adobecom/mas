@@ -201,6 +201,213 @@ const EXPECTED_BODY_HASH = '74e46522f6ff8fee5c5e49aee0e3d2ba19ed2363fee3c3b293ae
 
 const RANDOM_OLD_DATE = 'Thu, 27 Jul 1978 09:00:00 GMT';
 
+describe('WCS API key onboarding', () => {
+    let state;
+    let clock;
+    const request = () => ({ id: 'some-en-us-fragment', locale: 'en_US', state });
+    const wcsUrl = sinon.match((url) => url.includes('web_commerce_artifact'));
+
+    beforeEach(() => {
+        resetCache();
+        clearSettingsCache();
+        clearDictionaryCache();
+        clearPromoCache();
+        state = new MockState();
+        clock = sinon.useFakeTimers({ toFake: ['Date'] });
+        fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() => createResponse(404, {}));
+        setupFragmentMocks(fetchStub, { id: 'some-en-us-fragment' });
+        fetchStub
+            .withArgs(wcsUrl)
+            .returns(createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003, message: 'API key is invalid' }));
+    });
+
+    afterEach(() => {
+        fetchStub.restore();
+        clock.restore();
+        resetCache();
+    });
+
+    it('returns an explicit, non-cacheable 403 instead of a successful fragment without prices', async () => {
+        const response = await getFragment(request());
+
+        expect(response.statusCode).to.equal(403);
+        expect(response.body).to.deep.equal({ message: 'api_key not onboarded on WCS' });
+        expect(response.headers['Cache-Control']).to.equal('no-store');
+        expect(state.store).not.to.have.property('req-some-en-us-fragment-en_US');
+    });
+
+    it('logs the WCS denial without a generic pipeline error or stack trace', async () => {
+        const output = sinon.stub(console, 'error');
+        try {
+            const response = await getFragment(request());
+
+            expect(response.statusCode).to.equal(403);
+            expect(output.calledWithMatch('api_key deny-listed on WCS')).to.be.true;
+            expect(output.calledWithMatch('Error occurred while processing request')).to.be.false;
+        } finally {
+            output.restore();
+        }
+    });
+
+    it('rejects subsequent fragment requests in the same runtime without upstream calls or content reads', async () => {
+        await getFragment(request());
+        fetchStub.resetHistory();
+        const stateGet = sinon.spy(state, 'get');
+
+        const fragment = await getFragment({ ...request(), id: 'another-fragment' });
+        expect(fragment.statusCode).to.equal(403);
+        expect(fragment.body).to.deep.equal({ message: 'api_key not onboarded on WCS' });
+        expect(fetchStub.called).to.be.false;
+        expect(stateGet.getCalls().filter(({ args: [key] }) => key !== 'configuration')).to.be.empty;
+    });
+
+    it('retries upstream exactly when the default 60-second denial expires', async () => {
+        await getFragment(request());
+        fetchStub.withArgs(wcsUrl).returns(createResponse(200, { resolvedOffers: [] }));
+        fetchStub.resetHistory();
+        clock.tick(59999);
+        expect((await getFragment(request())).statusCode).to.equal(403);
+        expect(fetchStub.called).to.be.false;
+
+        clock.tick(1);
+        expect((await getFragment(request())).statusCode).to.equal(200);
+        expect(fetchStub.calledWith(wcsUrl)).to.be.true;
+    });
+
+    it('uses the trusted TTL configuration instead of a request-supplied override', async () => {
+        state.store.configuration = JSON.stringify({ networkConfig: { apiKeyDenyListTtl: '2000' } });
+        await getFragment(request());
+        fetchStub.withArgs(wcsUrl).returns(createResponse(200, { resolvedOffers: [] }));
+        clock.tick(1000);
+        expect((await getFragment({ ...request(), networkConfig: { apiKeyDenyListTtl: 0 } })).statusCode).to.equal(403);
+
+        clock.tick(1000);
+        expect((await getFragment(request())).statusCode).to.equal(200);
+    });
+
+    it('does not deny a different accepted API key', async () => {
+        await getFragment(request());
+        fetchStub.withArgs(wcsUrl).returns(createResponse(200, { resolvedOffers: [] }));
+
+        const response = await getFragment({ ...request(), api_key: 'wcms-commerce-ims-ro-user-milo-test' });
+
+        expect(response.statusCode).to.equal(200);
+    });
+
+    it('shares a successful in-flight rebuild across different API keys', async () => {
+        let signalWcs;
+        let releaseWcs;
+        const started = new Promise((resolve) => (signalWcs = resolve));
+        const gate = new Promise((resolve) => (releaseWcs = resolve));
+        fetchStub.withArgs(wcsUrl).callsFake(async () => {
+            signalWcs();
+            await gate;
+            return createResponse(200, { resolvedOffers: [{ offerId: 'shared-offer' }] });
+        });
+
+        const first = getFragment(request());
+        await started;
+        const second = getFragment({ ...request(), api_key: 'wcms-commerce-ims-ro-user-milo-test' });
+        await new Promise((resolve) => setImmediate(resolve));
+        releaseWcs();
+        const responses = await Promise.all([first, second]);
+
+        expect(responses.map(({ statusCode }) => statusCode)).to.deep.equal([200, 200]);
+        expect(responses[0].body).to.deep.equal(responses[1].body);
+        expect(
+            fetchStub
+                .getCalls()
+                .filter(({ args: [url] }) => wcsUrl.test(url))
+                .map(({ args: [url] }) => new URL(url).searchParams.get('api_key')),
+        ).to.deep.equal(['wcms-commerce-ims-ro-user-milo', 'wcms-commerce-ims-ro-user-milo']);
+    });
+
+    it('stores production prices despite a permanent stage key rejection', async () => {
+        state.store.configuration = JSON.stringify({
+            wcsConfiguration: [{ env: 'stage', wcsURL: 'https://www.stage.adobe.com/web_commerce_artifact_stage' }],
+        });
+        fetchStub
+            .withArgs(sinon.match((url) => new URL(url).hostname === 'www.adobe.com'))
+            .returns(createResponse(200, { resolvedOffers: [{ offerId: 'production-offer' }] }));
+
+        const first = await getFragment(request());
+        expect(first.statusCode).to.equal(200);
+        expect(Object.values(first.body.wcs.prod).flat()).to.have.lengthOf(2);
+        expect(first.body.wcs['stage-legacy']).to.deep.equal({});
+        expect(state.store).to.have.property('req-some-en-us-fragment-en_US-stage-legacy');
+        fetchStub.resetHistory();
+
+        expect((await getFragment(request())).body).to.deep.equal(first.body);
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it('serves shared cached prices except during a known key denial', async () => {
+        const rejectedKey = 'wcms-commerce-ims-ro-user-milo-test';
+        fetchStub.withArgs(wcsUrl).returns(createResponse(200, { resolvedOffers: [{ offerId: 'cached-offer' }] }));
+        const cached = await getFragment(request());
+        fetchStub.withArgs(wcsUrl).returns(createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003 }));
+        fetchStub.resetHistory();
+
+        expect((await getFragment({ ...request(), api_key: rejectedKey })).body).to.deep.equal(cached.body);
+        expect(fetchStub.called).to.be.false;
+        expect((await getFragment({ ...request(), api_key: rejectedKey, locale: 'fr_FR' })).statusCode).to.equal(403);
+        fetchStub.resetHistory();
+
+        expect((await getFragment({ ...request(), api_key: rejectedKey })).statusCode).to.equal(403);
+        expect(fetchStub.called).to.be.false;
+        clock.tick(60000);
+
+        expect((await getFragment({ ...request(), api_key: rejectedKey })).body).to.deep.equal(cached.body);
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it('does not propagate an in-flight WCS 403 to a concurrent request with a different API key', async () => {
+        const rejectedKey = 'wcms-commerce-ims-ro-user-milo-test';
+        let signalWcs;
+        let releaseWcs;
+        const wcsStarted = new Promise((resolve) => (signalWcs = resolve));
+        const wcsGate = new Promise((resolve) => (releaseWcs = resolve));
+        fetchStub.withArgs(wcsUrl).callsFake(async (url) => {
+            if (new URL(url).searchParams.get('api_key') === rejectedKey) {
+                signalWcs();
+                await wcsGate;
+                return createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003, message: 'API key is invalid' });
+            }
+            return createResponse(200, { resolvedOffers: [{ offerId: 'valid-offer' }] });
+        });
+
+        const rejected = getFragment({ ...request(), api_key: rejectedKey });
+        await wcsStarted;
+        const legitimate = getFragment(request());
+        const otherLegitimate = getFragment({ ...request(), api_key: 'wcms-commerce-ims-ro-user-milo-other' });
+        await new Promise((resolve) => setImmediate(resolve));
+        releaseWcs();
+        const [bad, good, otherGood] = await Promise.all([rejected, legitimate, otherLegitimate]);
+
+        expect(bad.statusCode).to.equal(403);
+        expect(good.statusCode).to.equal(200);
+        expect(otherGood.statusCode).to.equal(200);
+        expect(otherGood.body).to.deep.equal(good.body);
+        expect(Object.values(good.body.wcs.prod).flat()).to.deep.equal([
+            { offerId: 'valid-offer' },
+            { offerId: 'valid-offer' },
+        ]);
+        expect(fetchStub.getCalls().filter(({ args: [url] }) => wcsUrl.test(url))).to.have.lengthOf(4);
+    });
+
+    for (const status of [400, 401, 403, 404, 429, 500, 503, 504]) {
+        it(`preserves the current response and retries after a WCS ${status}`, async () => {
+            state.store.configuration = JSON.stringify({ networkConfig: { retries: 1, retryDelay: 0 } });
+            fetchStub.withArgs(wcsUrl).returns(createResponse(status, { detail: 'Unavailable' }));
+            expect((await getFragment(request())).statusCode).to.equal(200);
+            fetchStub.resetHistory();
+
+            expect((await getFragment({ ...request(), instant: new Date().toISOString() })).statusCode).to.equal(200);
+            expect(fetchStub.calledWith(wcsUrl)).to.be.true;
+        });
+    }
+});
+
 describe('Orion fragment pipeline', () => {
     beforeEach(() => {
         resetCache();

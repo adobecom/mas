@@ -9,6 +9,7 @@ import {
     storeRequestMetadata,
 } from './utils/cache.js';
 import {
+    ApiKeyNotOnboardedError,
     getApiKeyDefaults,
     loadConfiguration,
     resetCache as resetConfiguration,
@@ -181,6 +182,7 @@ async function main(params, { openwhiskFactory = openwhisk, state, files } = {})
         const validationResponse = validateApiKey(context);
         if (validationResponse.statusCode !== 200) {
             returnValue = validationResponse;
+            if (returnValue.statusCode === 403) returnValue.body = JSON.stringify({ message: returnValue.message });
         } else {
             const initTime = measureTiming(context, 'init', 'start').duration;
             let timeout = context.networkConfig?.mainTimeout || 5000;
@@ -190,8 +192,12 @@ async function main(params, { openwhiskFactory = openwhisk, state, files } = {})
             returnValue = await Promise.race([mainProcess(context, triggerRefreshOfRequest), createTimeoutPromise(timeout)]);
         }
     } catch (error) {
-        logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
-        if (error.isTimeout) {
+        if (!(error instanceof ApiKeyNotOnboardedError)) {
+            logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
+        }
+        if (error instanceof ApiKeyNotOnboardedError) {
+            returnValue = { statusCode: 403, body: JSON.stringify({ message: error.message }) };
+        } else if (error.isTimeout) {
             returnValue = {
                 statusCode: 504,
                 headers: RESPONSE_HEADERS,
@@ -220,7 +226,7 @@ async function main(params, { openwhiskFactory = openwhisk, state, files } = {})
     returnValue.headers = {
         ...returnValue.headers,
         ...RESPONSE_HEADERS,
-        'Cache-Control': cacheControl,
+        'Cache-Control': returnValue.statusCode === 403 ? 'no-store' : cacheControl,
     };
     if (!returnValue.encoded) returnValue.body = encode(returnValue.body);
     delete returnValue.encoded;
@@ -243,7 +249,6 @@ async function main(params, { openwhiskFactory = openwhisk, state, files } = {})
     return returnValue;
 }
 
-// in-progress rebuilds by request key
 const rebuilds = new Map();
 // times of the refreshes triggered by this container, by request key, oldest first
 const refreshes = new Map();
@@ -385,13 +390,24 @@ async function mainProcess(context, refresh) {
     let cache = 'joined';
     if (!rebuild) {
         cache = context.refresh ? 'refresh' : 'miss';
-        rebuild = buildResponse(context, requestKey, cachedMetadata, cachedResponse);
+        rebuild = {
+            apiKey: context.api_key,
+            promise: buildResponse(context, requestKey, cachedMetadata, cachedResponse),
+        };
         if (!context.instant) {
             rebuilds.set(requestKey, rebuild);
-            rebuild.finally(() => rebuilds.delete(requestKey)).catch(() => {});
+            rebuild.promise.finally(() => rebuilds.delete(requestKey)).catch(() => {});
         }
     }
-    const built = await rebuild;
+    let built;
+    try {
+        built = await rebuild.promise;
+    } catch (error) {
+        if (error instanceof ApiKeyNotOnboardedError && rebuild.apiKey !== context.api_key) {
+            return mainProcess(context, refresh);
+        }
+        throw error;
+    }
     // error responses are copied: main() mutates the returned object
     if (built.statusCode) return { ...built };
     const cacheDetail = built.degraded && `degraded by ${built.degraded}, not stored`;
@@ -428,6 +444,8 @@ async function buildResponse(context, requestKey, cachedMetadata, cachedResponse
     }
     context.status = 200;
     context.promises = initPromises;
+    // Prevent unhandled rejections when init fails before its transformer awaits it.
+    Promise.allSettled(Object.values(initPromises));
 
     for (const transformer of PIPELINE) {
         logDebug(() => `starting transformer ${transformer.name}`, context);

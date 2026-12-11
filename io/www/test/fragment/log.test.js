@@ -65,6 +65,25 @@ describe('log utils', () => {
         expect(message).to.equal('something bad');
     });
 
+    it('reads an already parsed error body without consuming the response again', async () => {
+        const response = {
+            errorBody: { detail: 'API key is invalid' },
+            json: sinon.stub().rejects(new Error('body already consumed')),
+        };
+
+        const message = await getErrorMessage(response);
+
+        expect(message).to.equal('API key is invalid');
+        expect(response.json.called).to.be.false;
+    });
+
+    it('does not attach the parsed error body to the response', async () => {
+        const response = new Response(JSON.stringify({ detail: 'Forbidden' }), { status: 403 });
+
+        expect(await getErrorMessage(response)).to.equal('Forbidden');
+        expect(response).not.to.have.property('errorBody');
+    });
+
     it('log and logError format prefix correctly', () => {
         log('hello', baseContext);
         logError('oops', baseContext);

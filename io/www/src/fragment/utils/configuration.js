@@ -1,5 +1,5 @@
 import { createTimeoutPromise, getJsonFromState } from './common.js';
-import { logDebug } from './log.js';
+import { logDebug, logError } from './log.js';
 
 // ADR DLV-0002: accepted api keys with their request parameter defaults, in the state `apiKeyDefaults` form (merged over these)
 const API_KEY_DEFAULTS = {
@@ -21,6 +21,29 @@ const CONFIG_CACHE_TTL = 5 * 60 * 1000;
 
 let cachedConfiguration = null;
 let configurationTimestamp = null;
+const deniedApiKeys = new Map();
+const API_KEY_DENY_LIST_TTL = 60 * 1000;
+const API_KEY_NOT_ONBOARDED = 'api_key not onboarded on WCS';
+
+export class ApiKeyNotOnboardedError extends Error {
+    constructor() {
+        super(API_KEY_NOT_ONBOARDED);
+    }
+}
+
+export function denyApiKey(context) {
+    const now = Date.now();
+    for (const [key, expiresAt] of deniedApiKeys) {
+        if (expiresAt <= now) deniedApiKeys.delete(key);
+    }
+    if (!deniedApiKeys.has(context.api_key)) {
+        const configuredTtl = Number(context.networkConfig?.apiKeyDenyListTtl ?? API_KEY_DENY_LIST_TTL);
+        const ttl = Number.isFinite(configuredTtl) && configuredTtl >= 0 ? configuredTtl : API_KEY_DENY_LIST_TTL;
+        deniedApiKeys.set(context.api_key, now + ttl);
+        logError(`api_key deny-listed on WCS for ${ttl}ms`, { ...context, api_key: '***' });
+    }
+    return new ApiKeyNotOnboardedError();
+}
 
 function parseStateApiKeys(values) {
     return values.map((value) => {
@@ -93,6 +116,12 @@ export function validateApiKey(context) {
     if (!isApiKeyAccepted(context.api_key, accepted)) {
         return { statusCode: 401, message: 'unauthorized api_key' };
     }
+    if (deniedApiKeys.has(context.api_key)) {
+        if (Date.now() < deniedApiKeys.get(context.api_key)) {
+            return { statusCode: 403, message: API_KEY_NOT_ONBOARDED };
+        }
+        deniedApiKeys.delete(context.api_key);
+    }
     return { statusCode: 200 };
 }
 
@@ -118,4 +147,5 @@ export function getApiKeyDefaults({ api_key, apiKeyDefaults, apiKeySurfaces }) {
 export function resetCache() {
     cachedConfiguration = null;
     configurationTimestamp = null;
+    deniedApiKeys.clear();
 }

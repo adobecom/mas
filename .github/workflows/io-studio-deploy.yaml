@@ -182,6 +182,10 @@ jobs:
             - name: Deploy core Studio actions
               env:
                   ODIN_ENDPOINT: https://author-p22655-${{ env.ODIN_BUCKET }}.adobeaemcloud.com
+                  # The MerchAtScaleOperations actions read the same Odin host as AEM_BASE_URL and
+                  # link back to prod Studio. AOS_URL and AOS_API_KEY come from the shared Vault step.
+                  AEM_BASE_URL: https://author-p22655-${{ env.ODIN_BUCKET }}.adobeaemcloud.com
+                  STUDIO_BASE_URL: https://mas.adobe.com/studio.html
                   BATCH_SIZE: ${{ inputs.batch_size }}
                   RPS_LIMIT: ${{ inputs.rps_limit }}
                   WORKER_CONCURRENCY: ${{ inputs.worker_concurrency }}

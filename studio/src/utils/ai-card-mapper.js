@@ -405,7 +405,7 @@ export function validateAIConfig(aiConfig, variantConfig, options = {}) {
  * Build MCS-aligned tag list for a release-flow card so the io/www settings
  * transformer can match the right per-surface overrides (secure label,
  * plan-type copy, etc.). Mirrors the shape emitted by
- * io/operations/src/actions/create-release-cards.js.
+ * io/studio/src/operations/actions/create-release-cards.js.
  *
  * @param {Object} product - Selected release product (from MCS)
  * @param {Object} [baseOffer] - Selected base offer (commitment, term); drives the plan_type tag

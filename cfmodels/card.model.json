@@ -111,6 +111,10 @@
         "fieldLabel": "Show Plan Type",
         "type": "boolean"
     },
+    "showCancellationPolicy": {
+        "fieldLabel": "Show Cancellation Policy",
+        "type": "boolean"
+    },
     "quantitySelect": {
         "fieldLabel": "Quantity Select",
         "type": "string",

@@ -131,15 +131,104 @@ function errorResponse(statusCode, message, logger) {
 }
 
 const { Ims } = require('@adobe/aio-lib-ims');
+const { Core } = require('@adobe/aio-sdk');
 
-async function isAllowed(token, allowedClientId, ims = new Ims('prod')) {
-    if (!token || !allowedClientId) return false;
-    const imsValidation = await ims.validateTokenAllowList(token, [allowedClientId]);
+const securityLogger = Core.Logger('security', { level: 'info' });
+
+const ALLOWED_CLIENT_ID = 'mas-studio';
+
+const MAS_AUTHOR_HOST = /^https:\/\/author-p22655-[a-z0-9]+\.adobeaemcloud\.com$/;
+const AOS_URL_PREFIX = /^https:\/\/aos\.adobe\.io(\/|$|\?)/;
+
+// Request params that legitimate callers never send: runtime client settings and former worker overrides.
+const SUSPICIOUS_PARAMS = [
+    '__ow_api_host',
+    '__ow_api_key',
+    '__ow_namespace',
+    'bulkPublishWorkerActionName',
+    'translationProjectStartWorkerActionName',
+    'translationProjectStartDispatcherActionName',
+];
+
+/**
+ * Logs a likely attack attempt as one `suspicious-request` error line, so it can be found and alerted on.
+ * Never pass secret values in details.
+ * @param {string} reason short reason code
+ * @param {object} details extra context
+ */
+function logSuspicious(reason, details = {}) {
+    const { __OW_ACTION_NAME: action, __OW_ACTIVATION_ID: activationId } = process.env;
+    securityLogger.error(JSON.stringify({ event: 'suspicious-request', reason, action, activationId, ...details }));
+}
+
+/**
+ * Rejects requests carrying runtime or worker override params.
+ * @param {object} params action params
+ * @returns {object|null} a 401 error response, or null when the request is clean
+ */
+function rejectSuspiciousParams(params = {}) {
+    const input = { ...decodeOwBody(params), ...params };
+    const keys = SUSPICIOUS_PARAMS.filter((key) => input[key] !== undefined);
+    if (input.allowedClientId !== undefined && input.allowedClientId !== ALLOWED_CLIENT_ID) keys.push('allowedClientId');
+    if (!keys.length) return null;
+    logSuspicious('injected-params', {
+        keys,
+        apiHost: input.__ow_api_host,
+        namespace: input.__ow_namespace,
+        allowedClientId: input.allowedClientId,
+        actionNames: Object.fromEntries(keys.filter((key) => key.endsWith('ActionName')).map((key) => [key, input[key]])),
+        forwardedFor: params.__ow_headers?.['x-forwarded-for'],
+    });
+    return errorResponse(401, 'Authorization failed');
+}
+
+/**
+ * Checks the caller holds a valid IMS token issued to M@S Studio.
+ * @param {string} token bearer token
+ * @param {Ims} ims IMS client
+ * @returns {Promise<boolean>} whether the token is valid and issued to mas-studio
+ */
+async function isAllowed(token, ims = new Ims('prod')) {
+    if (!token) return false;
+    const imsValidation = await ims.validateTokenAllowList(token, [ALLOWED_CLIENT_ID]);
     return !!(imsValidation && imsValidation.valid);
 }
 
-function parseOwBody(params) {
-    if (!params.__ow_body) return params;
+/**
+ * The Odin (AEM author) endpoint a request may use. The caller's token is sent to this
+ * host, so only the MAS author hosts are accepted; anything else returns null.
+ * @param {object} params action params
+ * @returns {string|null} the endpoint, or null when missing or not a MAS author host
+ */
+function resolveOdinEndpoint(params = {}) {
+    const candidate = params.aemOdinEndpoint || params.odinEndpoint;
+    return isTrustedOdinEndpoint(candidate) ? candidate : null;
+}
+
+function isTrustedOdinEndpoint(endpoint) {
+    return typeof endpoint === 'string' && MAS_AUTHOR_HOST.test(endpoint);
+}
+
+function isTrustedAosUrl(url) {
+    return typeof url === 'string' && AOS_URL_PREFIX.test(url);
+}
+
+const BODY_FORBIDDEN_KEYS = new Set([
+    'allowedClientId',
+    'bulkPublishWorkerActionName',
+    'translationProjectStartWorkerActionName',
+    'translationProjectStartDispatcherActionName',
+]);
+
+function dropForbiddenBodyKeys(body) {
+    const entries = Object.entries(body ?? {});
+    const dropped = entries.map(([key]) => key).filter((key) => BODY_FORBIDDEN_KEYS.has(key) || key.startsWith('__ow_'));
+    if (dropped.length) logSuspicious('forbidden-body-keys', { keys: dropped, apiHost: body.__ow_api_host });
+    return Object.fromEntries(entries.filter(([key]) => !dropped.includes(key)));
+}
+
+function decodeOwBody(params) {
+    if (!params.__ow_body) return null;
     try {
         let bodyStr = params.__ow_body;
         if (typeof bodyStr === 'string') {
@@ -147,18 +236,27 @@ function parseOwBody(params) {
                 bodyStr = Buffer.from(bodyStr, 'base64').toString();
             } catch {}
         }
-        const body = typeof bodyStr === 'object' ? bodyStr : JSON.parse(bodyStr);
-        return { ...params, ...body };
+        return typeof bodyStr === 'object' ? bodyStr : JSON.parse(bodyStr);
     } catch {
-        return params;
+        return null;
     }
 }
 
+function parseOwBody(params) {
+    const body = decodeOwBody(params);
+    return body ? { ...dropForbiddenBodyKeys(body), ...params } : params;
+}
+
 module.exports = {
+    resolveOdinEndpoint,
+    isTrustedOdinEndpoint,
+    isTrustedAosUrl,
     errorResponse,
     getBearerToken,
     isAllowed,
+    logSuspicious,
     parseOwBody,
+    rejectSuspiciousParams,
     stringParameters,
     checkMissingRequestInputs,
 };

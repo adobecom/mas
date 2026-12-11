@@ -110,7 +110,7 @@ function mockOdin({
 }
 
 async function getFragment(params) {
-    const response = await action({ api_key: 'wcms-commerce-ims-ro-user-milo', state, ...params });
+    const response = await action({ api_key: 'wcms-commerce-ims-ro-user-milo', ...params }, { state });
     const body =
         response.body?.length > 0
             ? JSON.parse(zlib.brotliDecompressSync(Buffer.from(response.body, 'base64')).toString('utf-8'))
@@ -277,6 +277,7 @@ describe('offer transformer', () => {
                 expect(aosCalls).to.have.length(1);
                 // the api key is a header, out of the logged url & cache key
                 expect(aosCalls[0].args[1].headers['x-api-key']).to.equal('aos-key');
+                expect(aosCalls[0].args[1].redirect).to.equal('error');
             });
 
             it('returns 404 for an unknown offer id, looked up again once published', async () => {

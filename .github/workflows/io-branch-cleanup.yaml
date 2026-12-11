@@ -11,6 +11,10 @@ on:
             - 'price/**'
             - 'checkout/**'
             - 'io/studio/**'
+            # The pipeline paths that deploy a branch env too (io-pr.yaml, io-studio-pr.yaml).
+            - '.github/workflows/io-*.yaml'
+            - '.github/workflows/resolve-aio-identity.yaml'
+            - '.github/scripts/io-branch-env.mjs'
     # Only runs from the default branch's copy of this file.
     delete:
 

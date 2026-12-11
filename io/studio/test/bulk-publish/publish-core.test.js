@@ -6,6 +6,8 @@ const proxyquire = require('proxyquire');
 
 chai.use(sinonChai);
 
+const ODIN = 'https://author-p22655-test.adobeaemcloud.com';
+
 describe('bulk-publish/publish-core.js — publishResolved', () => {
     let core;
     let publishChunkStub;
@@ -24,7 +26,7 @@ describe('bulk-publish/publish-core.js — publishResolved', () => {
         publishChunkStub.callsFake(async ({ chunk }) => chunk.map((path) => ({ path, status: 'published' })));
 
         const resolved = ['/content/dam/mas/acom/en_US/a', '/content/dam/mas/acom/es_MX/a'];
-        const details = await core.publishResolved(resolved, 'https://odin', 'token', logger);
+        const details = await core.publishResolved(resolved, ODIN, 'token', logger);
 
         expect(details).to.have.length(2);
         expect(details.every((d) => d.status === 'published')).to.be.true;
@@ -35,7 +37,7 @@ describe('bulk-publish/publish-core.js — publishResolved', () => {
         const indexPath = '/content/dam/mas/acom/en_US/dictionary/index';
         publishChunkStub.resolves([{ path: indexPath, status: 'published' }]);
 
-        const details = await core.publishResolved([indexPath], 'https://odin', 'token', logger);
+        const details = await core.publishResolved([indexPath], ODIN, 'token', logger);
 
         expect(publishChunkStub).to.have.been.calledOnce;
         expect(publishChunkStub.firstCall.args[0]).to.deep.include({
@@ -54,8 +56,8 @@ describe('bulk-publish/publish-core.js — publishResolved', () => {
             '/content/dam/mas/acom/en_US/dictionary/index-copy',
         ];
 
-        const details = await core.publishResolved([indexPath, ...fragmentPaths], 'https://odin', 'token', logger);
-        const indexDetails = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const details = await core.publishResolved([indexPath, ...fragmentPaths], ODIN, 'token', logger);
+        const indexDetails = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         expect(publishChunkStub).to.have.been.calledTwice;
         expect(publishChunkStub.firstCall.args[0]).to.include({ replicate: false });
@@ -95,7 +97,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
             { path: '/content/dam/mas/acom/fr_FR/dictionary/free', status: 'published' },
         ];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         const publishedPaths = results.map((r) => r.path).sort();
         expect(publishedPaths).to.deep.equal([
@@ -114,7 +116,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
             { path: '/content/dam/mas/acom/en_US/some-card', status: 'published' },
         ];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         expect(results).to.deep.equal([]);
         expect(publishChunkStub).to.not.have.been.called;
@@ -126,7 +128,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
             { path: '/content/dam/mas/acom/en_US/dictionary/index', status: 'published' },
         ];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         expect(results).to.deep.equal([]);
         expect(publishChunkStub).to.not.have.been.called;
@@ -140,7 +142,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
                 { path: indexPath, status },
             ];
 
-            const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+            const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
             expect([...details, ...results].filter(({ path }) => path === indexPath)).to.deep.equal([
                 { path: indexPath, status },
@@ -154,7 +156,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
         fetchFragmentByPathStub.resolves({ fragment: { status: 'PUBLISHED' }, status: 200 });
         const details = [{ path: '/content/dam/mas/acom/en_US/dictionary/free', status: 'published' }];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         expect(results).to.deep.equal([
             { path: '/content/dam/mas/acom/en_US/dictionary/index', status: 'skipped', reason: 'already-published' },
@@ -166,7 +168,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
         fetchFragmentByPathStub.resolves({ fragment: { status: 'MODIFIED' }, status: 200 });
         const details = [{ path: '/content/dam/mas/acom/en_US/dictionary/free', status: 'published' }];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         expect(results).to.deep.equal([{ path: '/content/dam/mas/acom/en_US/dictionary/index', status: 'published' }]);
     });
@@ -175,7 +177,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
         fetchFragmentByPathStub.resolves({ fragment: null, status: 404 });
         const details = [{ path: '/content/dam/mas/acom/fr_FR/dictionary/free', status: 'published' }];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         expect(results).to.deep.equal([{ path: '/content/dam/mas/acom/fr_FR/dictionary/index', status: 'published' }]);
     });
@@ -184,7 +186,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
         const localLogger = { info: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
         const details = [{ path: '/content/dam/mas/acom/en_US/dictionary/free', status: 'published' }];
 
-        await core.publishDictionaryIndexes(details, 'https://odin', 'token', localLogger);
+        await core.publishDictionaryIndexes(details, ODIN, 'token', localLogger);
 
         const events = localLogger.info.getCalls().map((call) => JSON.parse(call.args[0]));
         expect(events.some((e) => e.event === 'chunk-start' && e.locale === 'en_US')).to.be.true;
@@ -201,7 +203,7 @@ describe('bulk-publish/publish-core.js — publishDictionaryIndexes', () => {
             { path: '/content/dam/mas/acom/fr_FR/dictionary/free', status: 'published' },
         ];
 
-        const results = await core.publishDictionaryIndexes(details, 'https://odin', 'token', logger);
+        const results = await core.publishDictionaryIndexes(details, ODIN, 'token', logger);
 
         const byStatus = Object.fromEntries(results.map((r) => [r.path, r.status]));
         expect(byStatus).to.deep.equal({

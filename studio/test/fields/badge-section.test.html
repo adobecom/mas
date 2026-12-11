@@ -19,6 +19,32 @@
             import '../../src/swc.js';
             import { parseBadgeHtml, serializeBadgeHtml } from '../../src/fields/badge-section.js';
             import { spTheme, oneEvent } from '../utils.js';
+            import '../../../web-components/src/mas.js';
+            import { PRO_AEM_FRAGMENT_MAPPING } from '../../../web-components/src/variants/pro.js';
+
+            document.head.append(document.createElement('mas-commerce-service'));
+            const preview = document.querySelector('#pro-badge-preview');
+            for (const bgColor of PRO_AEM_FRAGMENT_MAPPING.allowedBadgeColors) {
+                const section = document.createElement('section');
+                const heading = document.createElement('h3');
+                heading.textContent = bgColor;
+                const card = document.createElement('merch-card');
+                card.variant = 'pro';
+                if (bgColor === 'color-white') card.setAttribute('background-color', 'dark');
+                card.innerHTML =
+                    '<p slot="subtitle">All-in-one toolkit</p>' +
+                    '<h3 slot="heading-xs">Creative Cloud Pro</h3>' +
+                    `<div slot="badge">${serializeBadgeHtml({ text: 'Save 50%', bgColor })}</div>`;
+                section.append(heading, card);
+                preview.append(section);
+            }
+            const eduPreview = document.createElement('merch-card');
+            eduPreview.variant = 'pro';
+            eduPreview.size = 'edu';
+            eduPreview.innerHTML =
+                '<h3 slot="heading-xs">Creative Cloud Pro for students</h3>' +
+                `<div slot="badge">${serializeBadgeHtml({ text: 'Save 50%', bgColor: 'color-black' })}</div>`;
+            document.querySelector('#pro-edu-badge-preview').append(eduPreview);
 
             const BADGE_COLORS = ['spectrum-yellow-300-plans', 'spectrum-gray-300-plans'];
             const BORDER_COLORS = ['spectrum-yellow-300-plans', 'gradient-purple-blue'];
@@ -115,6 +141,17 @@
                         );
                     });
 
+                    it('round-trips Black with white text', () => {
+                        const value = serializeBadgeHtml({ text: 'Save 50%', bgColor: 'color-black', variant: 'pro' });
+                        expect(value).to.contain('color="#fff"');
+                        expect(parseBadgeHtml(value)).to.deep.equal({
+                            text: 'Save 50%',
+                            bgColor: 'color-black',
+                            borderColor: '',
+                            icon: '',
+                        });
+                    });
+
                     it('includes the variant attribute when provided', () => {
                         const result = serializeBadgeHtml({
                             text: 'New',
@@ -204,6 +241,24 @@
                         );
                         await el.updateComplete;
                         expect(el.querySelectorAll('sp-picker').length).to.equal(2);
+                    });
+
+                    it('shows only Badge Color for Pro without changing the saved border color', async () => {
+                        const value =
+                            '<merch-badge background-color="color-black" border-color="spectrum-gray-300-plans">Save 50%</merch-badge>';
+                        const el = await mount(
+                            html`<badge-section
+                                variant="pro"
+                                show-colors
+                                .value=${value}
+                                .colors=${PRO_AEM_FRAGMENT_MAPPING.allowedBadgeColors}
+                                .borderColors=${BORDER_COLORS}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        expect(el.querySelector('sp-picker[data-field="badgeColor"]')).to.exist;
+                        expect(el.querySelector('sp-field-group#badgeBorderColor')).to.not.exist;
+                        expect(el.value).to.equal(value);
                     });
 
                     it('renders the icon field only with show-icon and text', async () => {
@@ -512,6 +567,13 @@
                 });
             });
         </script>
-        <main><sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme></main>
+        <main>
+            <h1>Badge authoring</h1>
+            <sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme>
+            <h2>Pro badge colors and rounded corners</h2>
+            <div id="pro-badge-preview"></div>
+            <h2>Pro EDU badge rounded corners</h2>
+            <div id="pro-edu-badge-preview"></div>
+        </main>
     </body>
 </html>

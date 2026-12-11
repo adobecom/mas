@@ -23,7 +23,7 @@ aio context -s $(aio config ls --json | jq -r '.project.workspace.details.creden
 
 ## Branch envs
 
-Every push to a branch of `adobecom/mas` that changes `io/www`, `price` or `checkout` deploys its own copy of the actions, the package `MerchAtScale-<slug>`, to its author's workspace: the author of the branch's open PR, else the pusher (Piñata: the `qa` workspace). Branches never overwrite each other. This needs 2 repository secrets holding the content of your `.env` and `.aio` files: `AIO_WWW_ENV_<GITHUB LOGIN>` and `AIO_WWW_AIO_<GITHUB LOGIN>`.
+Every change to `io/www`, `price` or `checkout` in a branch of `adobecom/mas` deploys its own copy (on its PR's events, or on push while the branch has no PR) of the actions, the package `MerchAtScale-<slug>`, to its author's workspace: the author of the branch's open PR, else the pusher (Piñata: the `qa` workspace). Branches never overwrite each other. This needs 2 repository secrets holding the content of your `.env` and `.aio` files: `AIO_WWW_ENV_<GITHUB LOGIN>` and `AIO_WWW_AIO_<GITHUB LOGIN>`.
 
 - the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` and of dashes replaced by one `-`, cut to 60 characters, without a leading or trailing `-`: `MWPW-123456` deploys `MerchAtScale-mwpw-123456`, `ambujsingh/ECOMM_07` deploys `MerchAtScale-ambujsingh-ecomm-07`
 - open a page with `?mas-io-url=<workspace>/<slug>`, e.g. `?mas-io-url=qa/mwpw-123456`, or the full url `https://14257-merchatscale-qa.adobeioruntime.net/api/v1/web/MerchAtScale-mwpw-123456`

@@ -16,11 +16,10 @@ on:
 
 jobs:
     identity:
-        # A push deploys. Of the PR events, `opened` and `reopened` do too: the branch may have no env yet
-        # (renamed, or swept while it had no PR), or lost it when the PR closed.
-        if: >-
-            github.event_name == 'push' ||
-            (github.event.action != 'synchronize' && github.event.pull_request.head.repo.full_name == github.repository)
+        # A branch with an open PR deploys on its PR events, which run this file as merged with main, so that
+        # PRs opened before a change to it get it too. A push deploys only a branch without one (Piñata, before
+        # it opens its PR).
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         uses: ./.github/workflows/resolve-aio-identity.yaml
         with:
             login: ${{ github.event.pull_request.user.login }}
@@ -28,7 +27,7 @@ jobs:
 
     preflight:
         needs: identity
-        if: needs.identity.outputs.vault_login != ''
+        if: needs.identity.outputs.vault_login != '' && (github.event_name != 'push' || needs.identity.outputs.pr == '')
         runs-on: self-hosted
         outputs:
             source: ${{ steps.vault.outputs.source }}

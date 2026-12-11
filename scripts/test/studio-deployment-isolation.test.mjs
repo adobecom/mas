@@ -11,6 +11,47 @@ test('core deployment excludes AI actions but retains existing OST actions', () 
     assert.equal(actions.includes('MerchAtScaleStudio/ost-products-read'), true);
     assert.equal(actions.includes('MerchAtScaleStudio/ost-products-write'), true);
     assert.equal(actions.includes('MerchAtScaleStudio/ai-chat'), false);
+    assert.equal(actions.includes('MerchAtScaleStudio/masa-api'), false);
+});
+
+const OPERATIONS_ACTIONS = [
+    'get-card',
+    'search-cards',
+    'copy-card',
+    'update-card',
+    'get-fragment-variations',
+    'create-grouped-variation',
+    'search-offers',
+    'get-offer-by-id',
+    'list-products',
+    'get-product-by-arrangement-code',
+    'get-product-detail',
+    'resolve-offer-selector',
+    'link-card-to-offer',
+    'create-release-cards',
+    'list-context-cards',
+];
+
+test('core deployment includes every MerchAtScaleOperations action', () => {
+    const core = getDeploymentActions(manifest.config, 'core');
+    const assistant = getDeploymentActions(manifest.config, 'assistant');
+    for (const name of OPERATIONS_ACTIONS) {
+        assert.equal(core.includes(`MerchAtScaleOperations/${name}`), true, name);
+        assert.equal(assistant.includes(`MerchAtScaleOperations/${name}`), false, name);
+    }
+});
+
+test('operations actions keep their limits and auth annotations', () => {
+    const { actions } = manifest.config.application.runtimeManifest.packages.MerchAtScaleOperations;
+    assert.deepEqual(Object.keys(actions).sort(), [...OPERATIONS_ACTIONS].sort());
+    assert.equal(actions['search-cards'].limits.timeout, 60000);
+    assert.equal(actions['create-release-cards'].limits.timeout, 300000);
+    for (const [name, action] of Object.entries(actions)) {
+        assert.equal(action.web, 'yes', name);
+        assert.equal(action.runtime, 'nodejs:22', name);
+        assert.equal(action.annotations['require-adobe-auth'], false, name);
+        assert.equal(action.annotations.final, true, name);
+    }
 });
 
 test('assistant deployment includes only AI actions', () => {
@@ -20,15 +61,33 @@ test('assistant deployment includes only AI actions', () => {
 test('deployment groups cover every action without overlap', () => {
     const core = getDeploymentActions(manifest.config, 'core');
     const assistant = getDeploymentActions(manifest.config, 'assistant');
+    const masa = getDeploymentActions(manifest.config, 'masa');
+    assert.deepEqual(masa, ['MerchAtScaleStudio/masa-api']);
     const total = Object.values(manifest.config.application.runtimeManifest.packages).reduce(
         (count, pkg) => count + Object.keys(pkg.actions).length,
         0,
     );
-    assert.equal(new Set([...core, ...assistant]).size, total);
-    assert.equal(
-        core.some((action) => assistant.includes(action)),
-        false,
-    );
+    assert.equal(new Set([...core, ...assistant, ...masa]).size, total);
+    assert.equal(core.length + assistant.length + masa.length, total);
+});
+
+test('MASA action keeps raw HTTP, immutable inputs and its own preflight handler', () => {
+    const action = manifest.config.application.runtimeManifest.packages.MerchAtScaleStudio.actions['masa-api'];
+    assert.equal(action.web, 'raw');
+    assert.equal(action.annotations.final, true);
+    assert.equal(action.annotations['web-custom-options'], true);
+    assert.equal(action.annotations['require-adobe-auth'], false);
+    assert.equal(action.limits.timeout, 60000);
+    for (const name of [
+        'MASA_API_ENABLED',
+        'MASA_API_SERVICE_TOKEN',
+        'MASA_IDENTITY_PRIVATE_KEY_B64',
+        'MASA_GATEWAY_CLIENT_SECRET',
+        'MASA_GATEWAY_AUTH_CODE',
+        'MASA_GATEWAY_API_KEY',
+    ]) {
+        assert.equal(Object.hasOwn(action.inputs, name), true);
+    }
 });
 
 test('core deployment schedules only the unchanged hourly usage rollup', () => {
@@ -81,4 +140,5 @@ test('AI secret retrieval is separate from required core secrets', async () => {
     assert.equal(/env-fields: aos_url,aos_api_key,ost_write_api_key,grafana_service_token\s*\n/.test(workflow), true);
     assert.equal(workflow.includes('run: node scripts/deploy-actions.mjs core'), true);
     assert.equal(workflow.includes('run: node scripts/deploy-actions.mjs assistant'), true);
+    assert.equal(workflow.includes('run: node scripts/deploy-actions.mjs masa'), false);
 });

@@ -7,6 +7,7 @@ import {
     PRO_MNEMONIC_HEIGHT_PROP,
     PRO_NAME_DESCRIPTION_HEIGHT_PROP,
 } from '../constants.js';
+import { infoIconUrl } from '../info-icon.js';
 
 // Milo section grids (.one-merch-card ... .four-merch-cards) holding only pro
 // cards. Collections and the standalone edu card are excluded: they have their
@@ -174,6 +175,11 @@ merch-card[variant="pro"] merch-addon[slot="addon"][background="grey"] {
     --merch-addon-checkbox-checked-color: #000;
 }
 
+merch-card[variant="pro"] merch-addon[slot="addon"][background="transparent"] {
+    --merch-addon-checkbox-focus-outline: 2px solid var(--merch-color-focus-ring);
+    --merch-addon-checkbox-focus-outline-offset: 2px;
+}
+
 /* merch-addon stops styling its label once the paragraph picks up a
    data-plan-type, so do it here. No display — that is what switches plan types. */
 merch-card[variant="pro"] merch-addon[slot="addon"] p {
@@ -196,6 +202,52 @@ merch-card[variant="pro"] [slot="promo-text"] {
     line-height: 18px;
     letter-spacing: 0;
     margin: 0;
+}
+
+/* Default-size eyebrow (MWPW-217727): 14/18 bold. Light-DOM so it outranks
+   the shadow ::slotted subtitle rule; wide and edu keep 16/20. */
+merch-card[variant="pro"]:not([size='wide']):not([size='edu']) [slot="subtitle"] {
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 700;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+merch-card[variant="pro"]:not([size='wide']):not([size='edu']) [slot="badge"] {
+    flex: 0 1 auto;
+    margin-inline-start: auto;
+    min-width: 0;
+    max-width: 50%;
+}
+
+merch-card[variant="pro"]:not([size='wide']):not([size='edu']) [slot="badge"] merch-badge {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 24px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4.5px;
+    inset-inline-start: 0;
+    font-family: var(--consonant-merch-card-pro-font-family-regular);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+merch-card[variant="pro"][size='edu'] [slot="badge"] merch-badge {
+    border-radius: 4.5px;
+}
+
+merch-card[variant="pro"] merch-badge:is(
+    [background-color="spectrum-gray-700-plans"],
+    [background-color="spectrum-green-900-plans"],
+    [background-color="gradient-purple-blue"],
+    [background-color="color-black"]
+) {
+    color: #fff;
 }
 
 /* Light-DOM typography for heading-xs / body-xs — must live here (not in
@@ -225,6 +277,11 @@ merch-card[variant="pro"] [slot="body-xs"] {
 merch-card[variant="pro"] .price-plan-type .icon-button {
     width: 18px;
     height: 18px;
+    background-image: ${infoIconUrl(14, '%23000000a3')};
+}
+
+merch-card[variant="pro"][background-color="dark"] .price-plan-type .icon-button {
+    background-image: ${infoIconUrl(14, '%23ffffffa3')};
 }
 
 /* Title / description fields are RTE — authors may save <h3>Title</h3> or
@@ -1367,6 +1424,18 @@ export const SHADOW_CSS = `
     }
 
     :host([variant='pro']) .add-on[data-addon-grey]::after {
+        display: none;
+    }
+
+    /* Transparent add-on style (MWPW-217727): compact and borderless. */
+    :host([variant='pro']) .add-on[data-addon-transparent] {
+        background: transparent;
+        border: none;
+        padding: 0;
+        gap: 8px;
+    }
+
+    :host([variant='pro']) .add-on[data-addon-transparent]::after {
         display: none;
     }
 

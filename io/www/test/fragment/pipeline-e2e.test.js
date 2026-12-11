@@ -287,7 +287,7 @@ describe('pipeline end to end', () => {
                 expect(invoke.calledOnce).to.be.true;
                 expect(invoke.firstCall.args[0]).to.deep.equal({
                     name: '/namespace/MerchAtScale/fragment',
-                    params: { api_key: 'wcms-commerce-ims-ro-user-milo', ...request, state, files, refresh: 'some-request' },
+                    params: { api_key: 'wcms-commerce-ims-ro-user-milo', ...request, refresh: 'some-request' },
                     blocking: false,
                 });
                 const [first, second] = summaries(lines);

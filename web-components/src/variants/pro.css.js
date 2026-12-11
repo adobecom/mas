@@ -847,6 +847,35 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     .section:not(.container) > .content > .collection-container.plans:has(merch-card[variant="pro"]) {
         padding-inline: 24px;
     }
+
+    /* The pro host clips overflow, so the shared 140px bubble offset left of
+       the icon gets cut at the card edge. Pin the bubble between the card's
+       inner edges (4px frame + 24px top-card padding) and lift it above the
+       icon; the arrow keeps the icon's static position and points down at it. */
+    merch-card[variant="pro"] .price-plan-type .icon-button {
+        position: static;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: auto;
+        bottom: auto;
+        left: 28px;
+        right: 28px;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        transform: translateY(calc(-100% - 8px));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: auto;
+        bottom: auto;
+        left: auto;
+        right: auto;
+        margin: 0;
+        transform: translateY(-8px);
+        border-color: #0469E3 transparent transparent transparent;
+    }
 }
 
 /* Section grid — the same C2 columns and caps as the collection grid above, for

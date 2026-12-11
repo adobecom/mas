@@ -363,7 +363,6 @@ const EXPRESS = [
             'TT',
             'UY',
             'VE',
-            'GB',
         ],
     },
     { lang: 'fi', country: 'FI' },

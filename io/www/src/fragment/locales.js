@@ -476,7 +476,6 @@ const EXPRESS = [
             'TT',
             'UY',
             'VE',
-            'GB',
         ],
     },
     { lang: 'fi', country: 'FI' },
@@ -681,7 +680,10 @@ export function restrictCountryToLocaleMarket(surface, locale, country) {
     const [lang, localeCountry] = parseLocaleCode(locale);
     const upperCountry = country.toUpperCase();
     if (!localeCountry || upperCountry === localeCountry.toUpperCase()) return country;
-    const entry = findLocaleEntry(getDefaultLocales(surface), lang, localeCountry);
+    const entry = getDefaultLocales(surface).find(
+        ({ lang: entryLang, country: entryCountry, regions }) =>
+            entryLang === lang && (entryCountry === localeCountry || regions?.includes(localeCountry)),
+    );
     if (!entry || upperCountry === entry.country || entry.regions?.includes(upperCountry)) return country;
     return localeCountry;
 }
@@ -701,15 +703,6 @@ export function resolveCommerceCountries(surface, locale, country) {
     const fixedCountry = restrictCountryToLocaleMarket(surface, locale, territory.country);
     const { wcsCountry } = resolveTerritoryCountries(locale, fixedCountry);
     return { country: fixedCountry, wcsCountry };
-}
-
-/**
- * The default-locale entry a locale belongs to: its own entry (e.g. `en_GB`) takes precedence over an entry
- * listing its country in `regions` (e.g. `en_US`, which lists GB on express). Otherwise the first such entry.
- */
-function findLocaleEntry(entries, lang, country) {
-    const sameLang = entries.filter((entry) => entry.lang === lang);
-    return sameLang.find((entry) => entry.country === country) ?? sameLang.find((entry) => entry.regions?.includes(country));
 }
 
 export const parseLocaleCode = (localeCode) => localeCode?.split('_') ?? [];
@@ -749,10 +742,13 @@ export function getDefaultLocale(surface, localeCode) {
     if (!DEFAULT_LOCALES[surface]) {
         return null;
     }
-    return (
-        findLocaleEntry(DEFAULT_LOCALES[surface], language, country) ??
-        DEFAULT_LOCALES[surface].find((locale) => locale.lang === language)
+    let defaultLocale = DEFAULT_LOCALES[surface].find(
+        (locale) => locale.lang === language && (locale.country === country || locale.regions?.includes(country)),
     );
+    if (!defaultLocale) {
+        defaultLocale = DEFAULT_LOCALES[surface].find((locale) => locale.lang === language);
+    }
+    return defaultLocale;
 }
 
 /**

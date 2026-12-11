@@ -671,7 +671,7 @@ describe('locales', function () {
         });
         it('accepts the Express supported markets per base locale (MWPW-217702)', () => {
             const markets = {
-                en_US: ['AU', 'BO', 'CY', 'DO', 'DZ', 'GB', 'HR', 'LK', 'MO', 'MT', 'PA', 'PY', 'SV', 'TM', 'TT', 'UY', 'VE'],
+                en_US: ['AU', 'BO', 'CY', 'DO', 'DZ', 'HR', 'LK', 'MO', 'MT', 'PA', 'PY', 'SV', 'TM', 'TT', 'UY', 'VE'],
                 en_IN: ['US'],
                 de_DE: ['US'],
                 ja_JP: ['US'],
@@ -684,14 +684,6 @@ describe('locales', function () {
                     expect(restrictCountryToLocaleMarket('express', locale, country), `${locale} ${country}`).to.equal(country);
                 }
             }
-        });
-
-        it('prefers the locale own Express entry over another entry listing its country (MWPW-217702)', () => {
-            for (const locale of ['en_US', 'en_GB', 'zh_CN', 'zh_TW']) {
-                expect(getDefaultLocaleCode('express', locale), locale).to.equal(locale);
-            }
-            expect(getDefaultLocaleCode('express', 'en_MX')).to.equal('en_US');
-            expect(restrictCountryToLocaleMarket('express', 'en_GB', 'AU')).to.equal('GB');
         });
 
         it('keeps PT for express pt_BR and still restricts other countries (MWPW-214992)', () => {

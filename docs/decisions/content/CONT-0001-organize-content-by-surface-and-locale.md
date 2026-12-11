@@ -47,7 +47,7 @@ We will store all M@S content under `/content/dam/mas`, organized as follows:
 4. **Models.** Content fragment models live under `/conf/mas/settings/dam/cfm/models` and are versioned in `cfmodels/`. A folder holds the models documented for it (e.g. `dictionary` holds dictionary index and entries).
 5. **Delivery.**
     - A request asks for a fragment by `id` (or by `offer` + `template` + `surface`, CONT-0005), with a `locale` and optional `country`.
-    - The pipeline resolves the request `locale` to the surface's default locale (the locale's own entry first, then an entry of the same language listing its country, else any locale of the language), reads the fragment at the same `fragmentPath` in that locale, and derives the region locale from `country`.
+    - The pipeline resolves the request `locale` to the surface's default locale (same language, else any locale of the language), reads the fragment at the same `fragmentPath` in that locale, and derives the region locale from `country`.
     - Companion content (placeholders, settings, masks, promotions, baselines) is then read by path, using the conventions of the other content ADRs.
 
 ## Rationale

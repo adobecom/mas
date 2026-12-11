@@ -10,6 +10,8 @@ describe('bulk-publish/publisher.js', () => {
     let publisher;
     let fetchOdinStub;
     let logger;
+    let beginPublication;
+    let endPublication;
 
     const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'token';
@@ -17,6 +19,8 @@ describe('bulk-publish/publisher.js', () => {
 
     beforeEach(() => {
         fetchOdinStub = sinon.stub();
+        beginPublication = sinon.stub().resolves({ id: 'publication-1' });
+        endPublication = sinon.stub().resolves();
         logger = {
             info: sinon.stub(),
             warn: sinon.stub(),
@@ -25,6 +29,7 @@ describe('bulk-publish/publisher.js', () => {
 
         publisher = proxyquire('../../src/bulk-publish/publisher.js', {
             '../common.js': { fetchOdin: fetchOdinStub },
+            '../bulk-edit/operation-store.js': { beginPublication, endPublication, '@noCallThru': true },
         });
     });
 
@@ -35,6 +40,14 @@ describe('bulk-publish/publisher.js', () => {
             json: async () => ({ workflowInstanceId, items }),
         };
     }
+
+    it('does not call AEM when a snapshot operation blocks publication', async () => {
+        beginPublication.rejects(Object.assign(new Error('Undo is unfinished'), { statusCode: 409 }));
+        const result = await publisher.publishChunk({ chunk, odinEndpoint, authToken, logger });
+        expect(fetchOdinStub).not.to.have.been.called;
+        expect(result.every(({ status }) => status === 'failed')).to.equal(true);
+        expect(endPublication).not.to.have.been.called;
+    });
 
     it('publishes a multi-path chunk in a single POST with no etag', async () => {
         fetchOdinStub.resolves(odinResponse(chunk.map((path) => ({ id: `id-${path}`, path, status: 'SUCCESS_TRIGGERED' }))));

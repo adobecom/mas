@@ -1,4 +1,5 @@
 const { fetchOdin } = require('../common.js');
+const publicationStore = require('../bulk-edit/operation-store.js');
 
 const PUBLISH_URI = '/adobe/sites/cf/fragments/publish';
 const WORKFLOW_MODEL_ID = '/var/workflow/models/scheduled_activation_with_references';
@@ -25,7 +26,11 @@ async function publishChunk({
     const results = [];
     const csrfTokenCache = {};
     for (const paths of chunks) {
+        let publication;
         try {
+            publication = await publicationStore.beginPublication(odinEndpoint, paths, {
+                includeReferences: !replicate && filterReferencesByStatus.length > 0,
+            });
             results.push(
                 ...(await doPublishChunk({
                     chunk: paths,
@@ -41,7 +46,16 @@ async function publishChunk({
         } catch (error) {
             const message = error.message || String(error);
             logger.error(JSON.stringify({ event: 'publish-unexpected-error', chunkSize: paths.length, error: message }));
-            results.push(...paths.map((path) => ({ path, status: 'failed', reason: 'unexpected-error', retries: 0 })));
+            results.push(
+                ...paths.map((path) => ({
+                    path,
+                    status: 'failed',
+                    reason: error.statusCode === 409 ? message : 'unexpected-error',
+                    retries: 0,
+                })),
+            );
+        } finally {
+            if (publication) await publicationStore.endPublication(publication);
         }
     }
     return results;

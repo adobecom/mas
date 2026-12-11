@@ -116,6 +116,31 @@ application:
                         annotations:
                             require-adobe-auth: false
                             final: true
+                    bulk-edit-undo:
+                        function: src/bulk-edit/undo.js
+                        web: 'yes'
+                        runtime: nodejs:22
+                        annotations:
+                            require-adobe-auth: false
+                            final: true
+                    bulk-edit-operation-worker:
+                        function: src/bulk-edit/operation-worker.js
+                        runtime: nodejs:22
+                        inputs:
+                            rpsLimit: $RPS_LIMIT
+                        limits:
+                            timeout: 3600000
+                        annotations:
+                            require-adobe-auth: false
+                            final: true
+                    bulk-edit-undo-cleanup:
+                        function: src/bulk-edit/undo-cleanup.js
+                        runtime: nodejs:22
+                        limits:
+                            timeout: 3600000
+                        annotations:
+                            require-adobe-auth: false
+                            final: true
                     translation-project-start:
                         function: src/translation/project-start.js
                         web: 'yes'
@@ -291,11 +316,18 @@ application:
                             require-adobe-auth: false
                             final: true
                 triggers:
+                    bulk-edit-undo-daily:
+                        feed: /whisk.system/alarms/alarm
+                        inputs:
+                            cron: '30 2 * * *'
                     fragment-usage-hourly:
                         feed: /whisk.system/alarms/alarm
                         inputs:
                             cron: '5 * * * *' # on the clock: every deploy recreates the feed, which restarts an interval alarm
                 rules:
+                    bulk-edit-undo-cleanup-rule:
+                        trigger: bulk-edit-undo-daily
+                        action: bulk-edit-undo-cleanup
                     fragment-usage-rollup-rule:
                         trigger: fragment-usage-hourly
                         action: fragment-usage-rollup

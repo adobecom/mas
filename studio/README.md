@@ -28,6 +28,12 @@ npm run studio
 
 This starts the proxy and `aem up`. Use `npm run studio:qa` or `npm run studio:stage` for the corresponding author environment.
 
+## Find and replace Undo baselines
+
+Saving a Find and replace project records each selected fragment's latest existing AEM version for Undo. If no version exists, Studio reads fresh fragment content and stores its title, description, and fields as a snapshot in the project instead. Saving does not create an AEM version or modify the selected fragments.
+
+Undo uses only the baseline saved with the project, including after reopening. Snapshot restoration checks the fragment identity and path and saves against the freshly read ETag, so concurrent edits fail rather than being silently overwritten. Undo confirmation still warns about changes made after Apply to preview; completed restores are recorded for retry.
+
 ## Publishing promotions
 
 Publishing a promotion keeps the **Publish promo variations** checkbox. When selected, Studio creates one existing Bulk Publish project per surface containing all attached unpublished promo variations, including modified variations. Known content validation errors are warnings, not reasons to omit a variation.

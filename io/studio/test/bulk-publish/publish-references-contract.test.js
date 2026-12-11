@@ -1,6 +1,7 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 const { main } = require('../../src/bulk-publish/bulk-publish-worker.js');
+const publicationStore = require('../../src/bulk-edit/operation-store.js');
 
 describe('bulk-publish — reference publishing pipeline contract', () => {
     const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
@@ -11,6 +12,8 @@ describe('bulk-publish — reference publishing pipeline contract', () => {
     let deps, fetchStub;
 
     beforeEach(() => {
+        sinon.stub(publicationStore, 'beginPublication').resolves({ id: 'publication-1' });
+        sinon.stub(publicationStore, 'endPublication').resolves();
         fetchStub = sinon.stub(global, 'fetch');
         fetchStub.withArgs(publishUrl).callsFake(async (url, options) => {
             const { paths } = JSON.parse(options.body);

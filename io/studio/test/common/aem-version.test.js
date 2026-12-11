@@ -3,7 +3,7 @@ const sinon = require('sinon');
 const { createVersion, restoreVersion, fetchVersionHistory } = require('../../src/common/aem-version.js');
 
 describe('Shared native AEM version transport', () => {
-    const endpoint = 'https://author.example.com';
+    const endpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const id = '11111111-1111-4111-8111-111111111111';
     const path = `/adobe/sites/cf/fragments/${id}/versions`;
 

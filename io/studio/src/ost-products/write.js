@@ -1,5 +1,7 @@
 const stateLib = require('@adobe/aio-lib-state');
 const zlib = require('zlib');
+const crypto = require('crypto');
+const { isTrustedAosUrl, logSuspicious } = require('../../utils.js');
 
 const KEY_PA = 'product_arrangement_code';
 const ABM = 'ABM';
@@ -44,11 +46,22 @@ const getPlanType = ({ commitment, term }) => {
     }
 };
 
+const keyMatches = (given, expected) => {
+    if (typeof given !== 'string' || typeof expected !== 'string' || !given || !expected) return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
 const paginatedOffers = (allProducts, landscape, locale, params, page = 0) => {
     const { AOS_URL, AOS_API_KEY } = params;
+    if (!isTrustedAosUrl(AOS_URL)) {
+        logSuspicious('untrusted-aos-host', { host: String(AOS_URL).split('?')[0] });
+        return Promise.reject(new Error('AOS_URL is not an AOS host'));
+    }
     const [, country] = locale.split('_');
     const offersEndpoint = `${AOS_URL}?country=${country}&merchant=ADOBE&service_providers=MERCHANDISING,PRODUCT_ARRANGEMENT_V2&locale=${locale}&api_key=${AOS_API_KEY}&landscape=${landscape}&page_size=100&page=${page}`;
-    return fetch(offersEndpoint)
+    return fetch(offersEndpoint, { redirect: 'error' })
         .then((response) => response.json())
         .then((offers) => {
             console.log(`received ${landscape} - ${page}`);
@@ -136,7 +149,7 @@ const getProducts = async (params) => {
 async function main(params) {
     try {
         const { key, OST_WRITE_API_KEY } = params;
-        if (key !== OST_WRITE_API_KEY) {
+        if (!keyMatches(key, OST_WRITE_API_KEY)) {
             throw new Error('Invalid or missing action api key');
         }
         const state = await stateLib.init();

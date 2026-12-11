@@ -22,16 +22,27 @@ test('slugify keeps branches apart and makes valid package suffixes', () => {
 });
 
 for (const app of ['io/www', 'io/studio']) {
-    test(`branchConfig renames the ${app} package and drops its triggers and rules`, () => {
+    test(`branchConfig renames the ${app} package, annotates its actions and drops its triggers and rules`, () => {
         const config = yaml.load(readFileSync(new URL(`../../${app}/app.config.yaml`, import.meta.url), 'utf8'));
         const [name] = Object.keys(config.application.runtimeManifest.packages);
         const original = structuredClone(config);
-        const { packages } = branchConfig(config, 'mwpw-1').application.runtimeManifest;
+        const { packages } = branchConfig(config, 'MWPW-1').application.runtimeManifest;
         assert.deepEqual(Object.keys(packages), [`${name}-mwpw-1`]);
         const pkg = packages[`${name}-mwpw-1`];
         assert.equal(pkg.triggers, undefined);
         assert.equal(pkg.rules, undefined);
-        assert.deepEqual(Object.keys(pkg.actions), Object.keys(original.application.runtimeManifest.packages[name].actions));
+        const actions = original.application.runtimeManifest.packages[name].actions;
+        assert.deepEqual(Object.keys(pkg.actions), Object.keys(actions));
+        for (const [action, def] of Object.entries(pkg.actions)) {
+            assert.equal(def.annotations.branch, 'MWPW-1');
+            assert.deepEqual(
+                { ...def, annotations: { ...def.annotations, branch: undefined } },
+                {
+                    ...actions[action],
+                    annotations: { ...actions[action].annotations, branch: undefined },
+                },
+            );
+        }
         assert.deepEqual(config, original, 'input is not mutated');
     });
 }

@@ -29,13 +29,25 @@ export const slugify = (branch) =>
         .replace(/^-|-$/g, '');
 
 /**
- * Renames every package to `<name>-<slug>` and drops its triggers and rules: those are namespace-wide,
- * so each branch deploy would overwrite the workspace's alarms.
+ * Renames every package to `<name>-<slug(branch)>`, annotates its actions with the branch, and drops its triggers
+ * and rules: those are namespace-wide, so each branch deploy would overwrite the workspace's alarms.
+ * Annotations, unlike parameters, read back unencrypted: they tell the sweep and the slug check whose package it is.
  */
-export function branchConfig(config, slug) {
+export function branchConfig(config, branch) {
     const manifest = config.application.runtimeManifest;
     const packages = Object.fromEntries(
-        Object.entries(manifest.packages).map(([name, { triggers, rules, ...pkg }]) => [`${name}-${slug}`, pkg]),
+        Object.entries(manifest.packages).map(([name, { triggers, rules, ...pkg }]) => [
+            `${name}-${slugify(branch)}`,
+            {
+                ...pkg,
+                actions: Object.fromEntries(
+                    Object.entries(pkg.actions).map(([action, def]) => [
+                        action,
+                        { ...def, annotations: { ...def.annotations, branch } },
+                    ]),
+                ),
+            },
+        ]),
     );
     return { ...config, application: { ...config.application, runtimeManifest: { ...manifest, packages } } };
 }
@@ -45,7 +57,7 @@ export const branchPackagePattern = (prefix) => new RegExp(`^${prefix}-[a-z0-9-]
 
 /**
  * Whether a branch env can go.
- * `branch` is the branch `/info` reports (null when unknown), `github` its state ({ exists, openPr }),
+ * `branch` is the branch the package's actions are annotated with (null when unknown), `github` its state ({ exists, openPr }),
  * `updated` the last deploy. Packages deployed in the last hour are kept: their branch may be deploying right now.
  */
 export function isStale({ updated, branch, github }, now) {
@@ -67,11 +79,12 @@ function runtime() {
         if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
         return response.json();
     };
-    const info = async (pkg) => {
-        const response = await fetch(`https://${namespace}.adobeioruntime.net/api/v1/web/${pkg}/info`);
-        return response.ok ? (await response.json()).branch : undefined;
-    };
-    return { api, info, namespace };
+    // The branch branchConfig annotated the package's actions with.
+    const owner = async (pkg) =>
+        (await api(`packages/${pkg}`))?.actions
+            ?.flatMap((action) => action.annotations ?? [])
+            .find(({ key }) => key === 'branch')?.value;
+    return { api, owner, namespace };
 }
 
 function github() {
@@ -114,10 +127,10 @@ async function prepare(branch) {
     if (!slug) throw new Error(`branch '${branch}' has no usable characters for a package name`);
     // Resolved from the app folder, the only one with installed dependencies in the io/studio deploy.
     const yaml = createRequire(join(process.cwd(), 'package.json'))('js-yaml');
-    const config = branchConfig(yaml.load(readFileSync('app.config.yaml', 'utf8')), slug);
+    const config = branchConfig(yaml.load(readFileSync('app.config.yaml', 'utf8')), branch);
     const rt = runtime();
     for (const name of Object.keys(config.application.runtimeManifest.packages)) {
-        const owner = await rt.info(name);
+        const owner = await rt.owner(name);
         if (owner && owner !== branch)
             throw new Error(`${rt.namespace}/${name} belongs to branch '${owner}', rename '${branch}'`);
     }
@@ -132,7 +145,7 @@ async function sweep(prefix) {
     const now = Date.now();
     for (const { name, updated } of await listPackages(rt)) {
         if (!pattern.test(name)) continue;
-        const branch = await rt.info(name);
+        const branch = await rt.owner(name);
         const env = { updated, branch, github: branch && (await branchState(branch)) };
         if (isStale(env, now) && (await deletePackage(rt, name)))
             console.log(`deleted ${rt.namespace}/${name} (${branch ?? 'unknown branch'})`);

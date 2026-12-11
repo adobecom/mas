@@ -29,7 +29,7 @@ Every push to a branch of `adobecom/mas` that changes `io/www`, `price` or `chec
 - open a page with `?mas-io-url=<workspace>/<slug>`, e.g. `?mas-io-url=qa/mwpw-123456`, or the full url `https://14257-merchatscale-qa.adobeioruntime.net/api/v1/web/MerchAtScale-mwpw-123456`
 - `GET /api/v1/web/MerchAtScale-<slug>/info` shows the deployed branch, commit and open PR
 - branch envs have no `offersSync` alarm (triggers and rules are namespace-wide), and keep their fragment cache entries apart (`.b-<slug>` keys)
-- `.github/workflows/io-branch-cleanup.yaml` deletes the env when the PR closes, or when a branch that never had a PR is deleted, and every deploy deletes the workspace's stale ones, see `.github/scripts/io-branch-env.mjs`: not deployed in the last hour, and its branch gone, or without open PR and not deployed for 14 days, or unknown (no `info`) and not deployed for 30 days
+- `.github/workflows/io-branch-cleanup.yaml` deletes the env when the PR closes, or when a branch that never had a PR is deleted, and every deploy deletes the workspace's stale ones, see `.github/scripts/io-branch-env.mjs`: not deployed in the last hour, and its branch gone, or without open PR and not deployed for 14 days, or deployed without a branch annotation and not deployed for 30 days
 
 ## Test & deploy
 

@@ -287,11 +287,17 @@ async function postUsageRequest(body, { signal, fetchImpl = fetch, ioBaseUrl = r
 /** Most ids the fragment-usage action accepts in one `fragmentIds` request (`MAX_BATCH_FRAGMENT_IDS`). */
 export const USAGE_BATCH_LIMIT = 10;
 
-const usageCache = createReferenceCache({ concurrency: VARIATIONS_CONCURRENCY_LIMIT });
+const unavailable = (reason) => (reason ? { available: false, reason } : { available: false });
+
+const usageCache = createReferenceCache({
+    concurrency: VARIATIONS_CONCURRENCY_LIMIT,
+    keep: (usageById, fragmentId) => usageById[fragmentId].available,
+});
 
 /**
  * Usage for each id, normalised. Ids a batch answer lists as `truncated` (over the action's response
- * size budget) are requested one at a time. Rejects with a `reason` when the action failed.
+ * size budget) are requested one at a time. An id the answer leaves out or returns malformed is
+ * unavailable, keeping the others. Rejects with a `reason` when the action failed.
  * @param {Array<string>} fragmentIds distinct ids, at most USAGE_BATCH_LIMIT
  * @param {Object} options postUsageRequest options
  * @returns {Promise<Object<string, Object>>}
@@ -313,12 +319,13 @@ async function requestUsage(fragmentIds, options) {
     return Object.fromEntries(
         fragmentIds.map((fragmentId) => [
             fragmentId,
-            singles[fragmentId] ?? parseUsageResponse({ available: true, ...payload.items[fragmentId] }),
+            singles[fragmentId] ??
+                (Array.isArray(payload.items[fragmentId]?.pages)
+                    ? parseUsageResponse({ available: true, ...payload.items[fragmentId] })
+                    : unavailable(USAGE_FAILURES.SERVER)),
         ]),
     );
 }
-
-const unavailable = (reason) => (reason ? { available: false, reason } : { available: false });
 
 /**
  * Waits for the shared requests covering `fragmentIds`. `signal` only stops this caller waiting; a

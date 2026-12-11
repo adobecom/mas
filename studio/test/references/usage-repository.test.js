@@ -510,10 +510,7 @@ describe('usage-repository', () => {
         });
 
         it('posts every id in one request and normalises each item', async () => {
-            const { pages, updatedAt } = payload();
-            const fetchImpl = sinon
-                .stub()
-                .resolves(jsonResponse({ available: true, items: { [FRAGMENT_ID]: { updatedAt, pages } } }));
+            const fetchImpl = sinon.stub().callsFake(batchAnswer);
 
             const result = await fetchFragmentsUsage([FRAGMENT_ID, OTHER_ID], { ...options, fetchImpl });
 
@@ -521,8 +518,31 @@ describe('usage-repository', () => {
             expect(JSON.parse(fetchImpl.firstCall.args[1].body)).to.deep.equal({ fragmentIds: [FRAGMENT_ID, OTHER_ID] });
             expect(result.available).to.equal(true);
             expect(result.items[FRAGMENT_ID]).to.deep.equal(parseUsageResponse(payload()));
-            expect(result.items[OTHER_ID]).to.deep.equal({ available: true, updatedAt: null, pages: [] });
+            expect(result.items[OTHER_ID]).to.deep.equal(parseUsageResponse(payload()));
         });
+
+        for (const [label, item] of [
+            ['leaves out', undefined],
+            ['returns malformed', { updatedAt: null, pages: 'nope' }],
+        ]) {
+            it(`reports an id the batch answer ${label} as unavailable without caching it, keeping the others`, async () => {
+                const { pages, updatedAt } = payload();
+                const fetchImpl = sinon.stub().callsFake(batchAnswer);
+                fetchImpl
+                    .onFirstCall()
+                    .resolves(
+                        jsonResponse({ available: true, items: { [FRAGMENT_ID]: { updatedAt, pages }, [OTHER_ID]: item } }),
+                    );
+
+                const result = await fetchFragmentsUsage([FRAGMENT_ID, OTHER_ID], { ...options, fetchImpl });
+                const retried = await fetchFragmentsUsage([FRAGMENT_ID, OTHER_ID], { ...options, fetchImpl });
+
+                expect(result.items[FRAGMENT_ID]).to.deep.equal(parseUsageResponse(payload()));
+                expect(result.items[OTHER_ID]).to.deep.equal({ available: false, reason: 'server' });
+                expect(postedIds(fetchImpl.secondCall)).to.deep.equal([OTHER_ID]);
+                expect(retried.items[OTHER_ID]).to.deep.equal(parseUsageResponse(payload()));
+            });
+        }
 
         it('returns unavailable without ids, without sending a request', async () => {
             const fetchImpl = sinon.stub();

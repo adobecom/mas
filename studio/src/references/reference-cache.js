@@ -19,8 +19,8 @@ function rejectOnAbort(signal, onAbort) {
     return { promise, dispose: () => signal.removeEventListener('abort', listener) };
 }
 
-function forget(entries, request) {
-    for (const id of request.ids) {
+function forget(entries, request, ids = request.ids) {
+    for (const id of ids) {
         if (entries.get(id) === request) entries.delete(id);
     }
 }
@@ -44,9 +44,9 @@ function createLimiter(limit) {
 
 /**
  * Queues one shared request for `ids`, aborted REFERENCE_REQUEST_TIMEOUT_MS after it starts. A request
- * aborted while queued never calls `load`. Failures and nulls are not kept.
+ * aborted while queued never calls `load`. Failures and nulls are not kept, nor the ids `keep` rejects.
  */
-function startRequest(entries, ids, load, limit, now) {
+function startRequest(entries, ids, load, limit, now, keep) {
     const controller = new AbortController();
     const request = { ids, controller, waiting: 0, settled: false, expiresAt: now + REFERENCES_CACHE_TTL_MS };
     const aborted = rejectOnAbort(controller.signal, () => forget(entries, request));
@@ -64,6 +64,12 @@ function startRequest(entries, ids, load, limit, now) {
         .then(
             (value) => {
                 if (value === null) forget(entries, request);
+                else
+                    forget(
+                        entries,
+                        request,
+                        ids.filter((id) => !keep(value, id)),
+                    );
                 return value;
             },
             (error) => {
@@ -115,8 +121,9 @@ const isSameScope = (scope, other) => scope.length === other.length && scope.eve
  * Shares bounded requests across callers and batch ids. Scope changes and clears forget cached
  * results without interrupting existing callers. Credentials are compared, never used as cache keys.
  * At most `concurrency` requests run at once across all callers; the rest wait their turn.
+ * `keep(value, id)` decides whether a loaded value is kept for `id`.
  */
-export function createReferenceCache({ concurrency = Infinity } = {}) {
+export function createReferenceCache({ concurrency = Infinity, keep = () => true } = {}) {
     const entries = new Map();
     const limit = createLimiter(concurrency);
     let currentScope = [];
@@ -133,7 +140,7 @@ export function createReferenceCache({ concurrency = Infinity } = {}) {
         }
         const missing = [...new Set(ids)].filter((id) => !entries.has(id));
         for (let index = 0; index < missing.length; index += batchSize) {
-            startRequest(entries, missing.slice(index, index + batchSize), load, limit, now);
+            startRequest(entries, missing.slice(index, index + batchSize), load, limit, now, keep);
         }
         return waitForRequests(new Map(ids.map((id) => [id, entries.get(id)])), signal);
     };

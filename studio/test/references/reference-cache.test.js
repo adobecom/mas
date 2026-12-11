@@ -153,6 +153,16 @@ describe('createReferenceCache', () => {
         expect(load.callCount).to.equal(3);
     });
 
+    it('does not keep the ids `keep` rejects, keeping the rest of the batch', async () => {
+        cache = createReferenceCache({ keep: (value, id) => id !== 'b' });
+        load = sinon.stub().callsFake(async (ids) => valueOf(ids));
+
+        await get(['a', 'b'], { batchSize: 2 });
+        await get(['a', 'b'], { batchSize: 2 });
+
+        expect(load.args.map(([ids]) => ids)).to.deep.equal([['a', 'b'], ['b']]);
+    });
+
     it('does not let a request from before a clear evict its replacement', async () => {
         const controller = new AbortController();
         const old = get(['a'], { signal: controller.signal }).catch((error) => error);

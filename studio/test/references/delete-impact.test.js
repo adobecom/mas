@@ -1135,6 +1135,20 @@ describe('loadDeleteImpact', () => {
             expect(impact.usage).to.include({ available: true, incomplete: true });
         });
 
+        it('keeps the pages of the other ids when one id in a batch comes back unavailable', async () => {
+            const fetchUsage = sandbox.stub().callsFake(
+                usageResponse({
+                    'card-id': usageOf([page('https://www.adobe.com/plans', 10)]),
+                    'ca-id': { available: false, reason: 'server' },
+                }),
+            );
+
+            const impact = await load([EN_CA_PATH], { fetchUsage });
+
+            expect(impact.usage).to.include({ available: true, incomplete: true });
+            expect(impact.usage.pages.map(({ url }) => url)).to.deep.equal(['https://www.adobe.com/plans']);
+        });
+
         it('requests the known ids without waiting for a variation to resolve by path', async () => {
             const resolving = Promise.withResolvers();
             fragments.getByPath.callsFake(async () => {

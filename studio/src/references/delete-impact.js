@@ -408,8 +408,8 @@ async function requestLivePages(fetchUsage, idsByTarget, deadline) {
  * `usageTargets` maps ids to target paths and is requested as soon as it settles, so the known ids
  * do not wait for the variations resolved by path. `deadline` limits and bounds them separately from
  * the AEM request limiter, so they never queue behind `referencedBy` lookups. A variation that could not be resolved
- * (rejected entry) or whose request failed makes the result `incomplete`; it is unavailable when no
- * request answered, with the `reason` (see USAGE_FAILURES) the fragment's own request failed for.
+ * (rejected entry), whose request failed or whose usage came back unavailable makes the result `incomplete`; it is
+ * unavailable when no target's usage was read, with the `reason` (see USAGE_FAILURES) of the first failure.
  *
  * @param {Array<Promise<Map<string, string|null>>|Map<string, string|null>>} usageTargets
  * @returns {Promise<{ available: boolean, reason?: string, incomplete?: boolean, updatedAt?: string|null, pages?: Array<Object> }|null>}
@@ -423,12 +423,13 @@ async function findLivePages(fetchUsage, usageTargets, deadline, signal) {
     if (signal.aborted) return null;
     const failures = results.filter(({ status }) => status === 'rejected');
     for (const { reason } of failures) console.error('Delete impact: live page lookup failed:', reason);
-    if (failures.length === results.length) {
-        const reason = usageFailureReason(failures[0].reason);
+    const targets = results.flatMap(({ value }) => value ?? []);
+    const read = targets.filter(({ usage }) => usage.available);
+    if (!read.length) {
+        const reason = failures.length ? usageFailureReason(failures[0].reason) : targets[0].usage.reason;
         return reason ? { available: false, reason } : { available: false };
     }
-    const targets = results.flatMap(({ value }) => value ?? []);
-    return { available: true, incomplete: failures.length > 0, ...mergeUsagePages(targets) };
+    return { available: true, incomplete: read.length < targets.length || failures.length > 0, ...mergeUsagePages(read) };
 }
 
 /**

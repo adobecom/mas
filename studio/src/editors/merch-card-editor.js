@@ -590,9 +590,7 @@ class MerchCardEditor extends LitElement {
         const locale = this.fragment?.locale;
         const isReadonly = locale !== 'en_US';
         const saved = this.#savedPznTags;
-        const overridden =
-            [...saved].sort().join(',') !==
-            this.pznTagsValue.split(',').filter(Boolean).sort().join(',');
+        const overridden = [...saved].sort().join(',') !== this.pznTagsValue.split(',').filter(Boolean).sort().join(',');
         return html`
             <sp-field-group id="grouped-variation-tags">
                 <sp-field-label>Grouped variation tags</sp-field-label>

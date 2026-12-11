@@ -3,7 +3,8 @@
 > Reference material for the `mas-author` skill. Load this for model IDs, stored fields, paths,
 > relationships, and current feature boundaries. Raw AEM fields are not MAS-resolved content.
 >
-> Reviewed against `adobecom/mas` main at `b71f2ba2` (2026-12-09). Implementation sources are linked in §12.
+> Reviewed against `adobecom/mas` main at `b71f2ba2` (2026-12-09), with ADR feedback applied on
+> 2026-12-11. Implementation and ADR sources are linked in §12.
 
 ## 1. Mental model
 
@@ -57,25 +58,31 @@ does not make a baseline, mask, or project safe to create through the plain-card
 Inspect field definitions and returned values before patching. Reference fields can contain paths/ids,
 but not every multi-valued field is a reference. A fragment's top-level `description` metadata and its
 `description` **content field** are different targets.
+The parent's `variations` field holds **regional and PZN references, not translations**; different-language
+copies are coordinated by translation projects.
+Name a placeholder fragment after its `key` and set **either** plain `value` **or** HTML `richTextValue`,
+leaving the other empty. The dictionary index must reference it before it is delivered.
 
 ## 4. Path & locale grammar
 
 Paths below are relative to `/content/dam/mas/`:
 
-| Content                          | Path shape                                                        |
-| -------------------------------- | ----------------------------------------------------------------- |
-| Card / collection                | `{surface}/{locale}/{rest-of-path}`                               |
-| Newly authored grouped variation | `{surface}/en_US/{productArrangementCode}/pzn/{name}`             |
-| Promo variation                  | `{surface}/{locale}/promotions/{campaign}/{rest-of-path}`         |
-| Mask                             | `{surface}/{locale}/masks/{name}`                                 |
-| Placeholder index                | `{surface}/{locale}/dictionary/index`                             |
-| Template baseline                | `{surface}/{locale}/baselines/{template}/{pa}/baseline`           |
-| Market segment baseline          | `{surface}/{locale}/baselines/{template}/{pa}/{segment}/baseline` |
-| Product baseline                 | `offers/{locale}/baselines/{pa}/baseline`                         |
-| Settings index / entries         | `{surface}/settings/index` / `{surface}/settings/{name}`          |
-| Translation projects             | `{surface}/translations/{name}`                                   |
-| Bulk publish projects            | `bulk-publish-projects/{surface}/{name}`                          |
-| Bulk edit projects               | `bulk-edit-projects/{surface}/{name}`                             |
+| Content                          | Path shape                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| Card / collection                | `{surface}/{locale}/{rest-of-path}`                                            |
+| Newly authored grouped variation | `{surface}/en_US/{productArrangementCode}/pzn/{name}`                          |
+| Promo variation                  | `{surface}/{locale}/promotions/{campaign}/{rest-of-path}`                      |
+| Promotion project                | `promotions/{name}` (shared across surfaces; no locale)                        |
+| Mask                             | `{surface}/{locale}/masks/{name}`                                              |
+| Placeholder index                | `{surface}/{locale}/dictionary/index`                                          |
+| Template baseline                | `{surface}/{locale}/baselines/{template}/{pa}/baseline`                        |
+| Market segment baseline          | `{surface}/{locale}/baselines/{template}/{pa}/{segment}/baseline`              |
+| Product baseline                 | `offers/{locale}/baselines/{pa}/baseline`                                      |
+| Settings index / entries         | `{surface}/settings/index` / `{surface}/settings/{name}`                       |
+| Offer-mapping index / entries    | `{surface}/offer-mapping/index` / `{surface}/offer-mapping/{name}` (no locale) |
+| Translation projects             | `{surface}/translations/{name}`                                                |
+| Bulk publish projects            | `bulk-publish-projects/{surface}/{name}`                                       |
+| Bulk edit projects               | `bulk-edit-projects/{surface}/{name}`                                          |
 
 `{pa}` is a full product arrangement code; `{segment}` is lower-case (e.g. `edu`). COM uses the
 template baseline path without a segment folder. These baseline paths are deterministic: do not
@@ -84,6 +91,15 @@ append a random suffix to bypass an existing baseline.
 `en_US` is the authoring default when the user gives no locale, **not** the parent of every translated
 or regional fragment. Existing `de_CH` content belongs to the `de_DE` language family. Some surfaces
 have two independent English defaults, `en_US` and `en_GB` (§9).
+
+Plain cards/collections belong in **default-locale** trees. Regional locales only hold regional
+variations; their exact `fragmentPath` must match the parent, with only the locale folder changed.
+Translations preserve that same relative path too. Never use `dictionary`, `promotions`, `masks`,
+`baselines`, `pzn`, `settings`, `offer-mapping`, or `translations` as free content-folder names.
+
+The shared `promotions` and `offers` roots are **not surfaces**. A promotion project's Studio link uses
+a confirmed surface from its `surfaces` field/context, or omits `path`; never use `path=promotions`.
+Product baselines do not have a card-editor deep link and must not produce `path=offers`.
 
 ### Surfaces
 
@@ -100,6 +116,7 @@ A MAS variation is a **separate fragment**, not an AEM-native content-fragment v
 - **Existing regional/locale variation:** same surface and fragment sub-path as its same-language
   default parent, different locale segment. Studio still opens, edits, publishes, and renders these,
   but **new regional variations can no longer be created**. Do not create empty shells as a workaround.
+  Preserve the parent's **exact** relative path, not just a similar name or product folder.
 - **Grouped/PZN variation:** a fragment under a `/pzn/` path, linked through the parent's `variations`.
   New Studio creation uses the `en_US` path in §4; collections use the folder code
   `merch-card-collection`. Translation may produce grouped copies under another default-language
@@ -122,6 +139,11 @@ MAS IO selects and merges one effective variation, using promotion state, region
 and PZN matching. **Do not calculate the winner, combine overrides, or infer the served locale from
 raw tags.** Use Studio/IO for effective targeting and preview.
 
+Before deleting a card/collection, inspect `{surface}/{locale}/promotions/*/{fragmentPath}` and the
+geo-suffixed/PZN promo candidates; they are discovered by path, not parent references. Incomplete
+discovery requires a Studio handoff. Deleting a global promotion project **does not delete its
+variation fragments**; they remain orphaned until separately cleaned up.
+
 ## 6. Tags and stored HTML
 
 - `mas:promotion/{name}` associates promotion content; `mas:masks/...` identifies masks.
@@ -134,6 +156,10 @@ raw tags.** Use Studio/IO for effective targeting and preview.
 - Preserve CTA `data-key` reference keys, analytics ids, placeholder tokens, and price/checkout
   attributes when changing stored HTML. New non-OST links require analytics ids in Studio; use its
   link editor rather than claiming raw HTML was business-rule validated.
+
+General tags may be edited on **any configured default-locale fragment**, not only `en_US`.
+Regional and PZN variations inherit those tags from their default-locale parent; PZN targeting is
+edited separately in the `pznTags` field, not by changing the fragment's general tags.
 
 ## 7. Feature map and handoff boundaries
 
@@ -155,6 +181,8 @@ selection rule. Submission uses the **saved** project and asynchronous Runtime w
 the recorded status verbatim: `QUEUED`, `RUNNING`, or `ASYNC_PROCESSING` is not proof of completed
 translation. An accepted submission is not an idempotency guarantee; inspect before retrying.
 Translation/rollout completion and **publishing are separate**.
+Do not use `send-cf-for-translation`, `sync-cf-locales`, `retrigger-glaas-task`, or `cancel-glaas-task`
+to bypass `translation-project-start`'s queue and worker-capacity controls.
 
 Studio has scoped curator controls (including CCD/Adobe Home), promotion editor/poweruser tiers,
 and per-surface settings/mask/offer-mapping gates. A tool being available is not permission to bypass
@@ -217,6 +245,11 @@ Read/edit a specifically identified raw baseline field only as a raw operation. 
 from an offer, effective field computation, restoring inheritance, and generating baselines/plan
 cards/collections are Studio features. Baseline impact is not an ordinary AEM referenced-by list.
 
+**Confirm reach before a raw edit or publish:** a product baseline can affect cards of a PA across
+surfaces; a template baseline affects a surface/template/PA; a segment baseline narrows that scope.
+Name the exact baseline and potential reach, obtain explicit confirmation, and do not claim to have
+computed the effective affected-card set.
+
 ## 11. Surface settings
 
 Settings live outside locale folders at `{surface}/settings`; the index references entry and override
@@ -229,9 +262,24 @@ Known setting names include `addon`, `secureLabel`, `displayAnnual`, `displayPla
 Values can be scoped by template, country/locale, tags, and fragment fields. Read stored scope and
 values; **do not compute which override wins**.
 
+An offer-mapping index at `{surface}/offer-mapping/index` references `offer-mapping-entry` fragments
+with `sourceoffer`, `targetoffer`, and `geos`. Read/edit those stored fields as raw operations, not as
+effective OSI substitutions. Settings and mappings both have **no locale folder**.
+
+Before editing or publishing a setting/mapping, name the exact entry and its stored scope, warn that
+it can affect every matching card or the entire surface, and obtain explicit confirmation. Never
+present a computed effective value after baselines, settings, offer mapping, or variation selection.
+
 Studio publishes the settings index along with an entry/override. It blocks deletion of published or
 modified settings/overrides. Do not route these through a generic delete to bypass that rule; use
 Studio Settings for scoped authoring, validation, and lifecycle management.
+
+## Delivery cache caveat
+
+`softpurge-aem-paths` invalidates **only the Odin CDN**. Pipeline input caches add roughly five minutes;
+stored fragment responses can be served stale for up to one hour, and delivery-CDN/browser caches have
+their own lifetimes. Neither a successful publish nor a soft-purge proves an instant consumer update.
+Verify consumer state separately; do not promise a fixed propagation deadline.
 
 ## 12. Implementation sources
 
@@ -248,3 +296,10 @@ These links are maintenance/verification references, not permission to reimpleme
 - [Promotion publish handoff](https://github.com/adobecom/mas/blob/main/studio/src/promotions/promotion-publish-utils.js)
 - [Studio role and surface gates](https://github.com/adobecom/mas/blob/main/studio/src/groups.js)
 - [Countdown rules](https://github.com/adobecom/mas/blob/main/io/www/src/fragment/utils/countdown.js)
+- [Content paths and reserved folders (CONT-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0001-organize-content-by-surface-and-locale.md)
+- [Placeholder entry naming and value choice (CONT-0002)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0002-store-placeholders-as-dictionary-entries.md)
+- [Shared promotion projects and deletion (CONT-0003)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0003-model-promotions-as-projects-and-variations.md)
+- [Settings and offer mapping (CONT-0004)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0004-scope-settings-per-surface.md)
+- [Offer-mapping storage](https://github.com/adobecom/mas/blob/main/studio/src/offer-mapping/offer-mapping-store.js)
+- [Localization queue and capacity (LOC-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md)
+- [Delivery cache layers (DLV-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/delivery/DLV-0001-layer-caches-from-edge-to-origins.md)

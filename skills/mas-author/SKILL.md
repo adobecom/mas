@@ -67,10 +67,14 @@ https://mas.adobe.com/studio.html#page={page}&{id-param}={id}&path={surface}
 
 - `{surface}` — the current or target surface, e.g. `sandbox`, `acom`, `ccd`; see reference §4 for
   content versus project-root path layouts. Studio's own copy-link buttons may omit `path` (it defaults to the surface already
-  loaded), but **always include it** here — you're handing the user a cold link and the id alone doesn't
+  loaded), but **include it for surface-owned content** — you're handing the user a cold link and the id alone doesn't
   carry the surface. For locale-scoped editor links, also include `region={fragmentLocale}`. Include
   `locale={catalogLocale}` only when the surface's configured default locale is known; do not assume every
   regional English locale belongs to `en_US`.
+  **Shared-root exception:** promotion projects live at `/content/dam/mas/promotions/{name}`, not under
+  a surface. Use a confirmed surface from the project's stored `surfaces` field, using the user's context to select among them;
+  otherwise omit `path` for the project link. Never use `path=promotions`. Product baselines live under
+  `offers/{locale}/baselines`; `offers` is not a consumer surface either.
 - `{page}` and `{id-param}` depend on the kind of fragment:
 
 | Fragment kind                                    | `page`               | id param               | id value                                                                              |
@@ -87,8 +91,12 @@ Example (card/collection): `…/studio.html#page=fragment-editor&fragmentId={id}
 
 Example (placeholder): `…/studio.html#content-type=placeholder&page=placeholders&path=sandbox&locale=en_US&search={id}`
 
+Example (shared promotion, no surface selected): `…/studio.html#page=promotions-editor&promotionId={id}`
+
 For surface settings, link to `…/studio.html#page=settings&path={surface}`; do not invent a
 per-setting editor id. For the baselines list, use `page=baselines&path={surface}&locale={locale}`.
+Offer mappings use `page=offer-mapping&path={surface}`. Offer-model product baselines have no card
+editor deep link; do not invent `fragmentId` or `path=offers` for them.
 
 Odin MCP returns AEM ids, names, and paths — treat those as the inputs for building this link, not as the
 link to hand back. URL-encode parameter values. A Studio editor link is not a rendered preview: use the
@@ -110,6 +118,14 @@ editor's **Preview** action for the current surface-specific preview flow.
 - **Read before writing.** Read the model schema for field types and the current fragment for its
   field positions and ETag. Pass that ETag as `ifMatch` for patch/delete; never reuse an old field index
   or blindly retry an optimistic-lock conflict.
+- **Confirm shared-content reach before editing or publishing.** For a baseline, setting, or offer
+  mapping, state the exact entry/path and its potential PA, template, market-segment, geo, or whole-surface
+  reach, then get explicit confirmation. These edits are allowed as raw writes, but one shared entry can
+  affect many cards; do not claim to have calculated its effective impact or which override wins.
+- **Soft-purge is not end-to-end invalidation.** `softpurge-aem-paths` purges only the Odin CDN, not
+  MAS pipeline, delivery CDN, or browser caches. Shared pipeline inputs add about five minutes; stored
+  responses may be stale for up to an hour and other cache lifetimes also add up. Publishing or purging
+  does not make a consumer page update instantly.
 - **Respect capability gates.** Settings, masks, offer mapping, promotion management, and bulk publish
   have role/surface-specific controls. Odin ACLs still apply; do not use raw writes to bypass a Studio
   restriction or promise an action is permitted merely because a tool exists.
@@ -141,6 +157,9 @@ harness they appear as `mcp__odin-prod__<tool>`.)
 
 These need MAS code or violate current authoring constraints. Do **not** attempt them with raw fragments.
 
+This includes **"show the effective value after baselines, settings, offer mapping, or variation
+selection"**, even when all candidate stored values can be read.
+
 | Request                                                                                                                                                              | Why Odin MCP can't                                                                                                                                       | Where it belongs                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | "Show the card as it will appear" / render / preview the variant layout                                                                                              | Card rendering & variant layout live in MAS web components                                                                                               | MAS Studio preview / consumer page                                                      |
@@ -158,7 +177,7 @@ These need MAS code or violate current authoring constraints. Do **not** attempt
 | "Send to Localization", rollout/sync, or infer translation completion                                                                                                | Studio submits a saved translation project to asynchronous Runtime workers; a queued/accepted or sent-to-loc state is not completion                     | Studio Translation projects                                                             |
 | Produce translated field **values** (actual translation of text)                                                                                                     | Translation is a MAS/translation-pipeline concern                                                                                                        | MAS translation feature                                                                 |
 | **Delete a folder** (`delete-aem-folder`)                                                                                                                            | Too broad and irreversible — recursively removes every fragment beneath it; not an authoring action                                                      | An AEM admin, out of band                                                               |
-| **Delete a content model** (`delete-aem-content-model`)                                                                                                              | Affects every fragment of that type across all surfaces/locales; not an authoring action                                                                 | An AEM admin, out of band                                                               |
+| **Delete a content model** (through any tool)                                                                                                                        | Affects every fragment of that type across all surfaces/locales; not an authoring action                                                                 | An AEM admin, out of band                                                               |
 | AEM-native content-fragment variations (`manage-aem-fragment-variations` and native variation-tag tools)                                                             | MAS variations are separate fragments, not native alternate renditions; the generic tool's "use for all variations" guidance does not describe MAS       | Grouped creation is workflow E; read/edit an existing MAS variation as its own fragment |
 | **Batch patch** — mass-edit fields across many fragments via `aem_create_batch`                                                                                      | Bypasses per-fragment review and the ordered reference/index cleanup the workflows require; a single bad patch silently hits every fragment in the batch | Patch fragments one at a time, per the relevant workflow                                |
 | **Batch delete** — mass-delete via `aem_create_batch`                                                                                                                | Bypasses the per-fragment confirm gates, published-content check, and kind-specific reference cleanup in workflow C                                      | Delete one fragment/variation at a time, per workflow C                                 |
@@ -166,6 +185,11 @@ These need MAS code or violate current authoring constraints. Do **not** attempt
 > A tool's generic capability does not override these rules. In particular, do not use native AEM
 > translation/synchronization tools to sidestep MAS translation-project orchestration, or create an
 > empty regional variation as a workaround for its deprecation.
+
+**Explicit localization deny list:** do not call `send-cf-for-translation`, `sync-cf-locales`,
+`retrigger-glaas-task`, or `cancel-glaas-task` for MAS translation/rollout jobs. They bypass the
+`translation-project-start` queue and worker-capacity controls. Use Studio translation projects or
+operator recovery through the MAS localization workflow instead.
 
 ## Guardrail workflows — step by step
 
@@ -194,6 +218,8 @@ and reference/index cleanup can't be skipped. Never use `aem_create_batch` for p
       parent untouched; if its default-locale parent is still a draft, the variation can go live while
       the parent stays unpublished. Recommend also publishing the confirmed parent (the fragment that lists this one in
       `variations`) and let the user decide; don't claim MAS requires it.
+      For a regional variation, use the **same-language default** parent (`de_CH` → `de_DE`), never
+      substitute `en_US` merely because it is the source locale.
     - **Collection — recommendation, not enforced.** Publishing a collection on its own does not publish its
       members. Studio offers opt-in reference publishing as well as a separate **bulk-publish project**
       workflow (deny list). For a single collection here, read members from `cards` (and nested
@@ -217,8 +243,9 @@ and reference/index cleanup can't be skipped. Never use `aem_create_batch` for p
 ### B. Create a placeholder
 
 1. **Verify** the target dictionary folder exists (`check-aem-folder-exists`).
-2. **Create** the entry fragment with the dictionary-entry model id and fields `key`, `value`,
-   `richTextValue`, `locReady` (`create-aem-fragment`).
+2. **Create** the entry fragment with the dictionary-entry model id, stored `key` field, fragment **name equal to `key`**,
+   and `locReady` (`create-aem-fragment`). Set **either** plain `value` **or** HTML `richTextValue`;
+   leave the other empty. Do not populate both with the same text.
 3. **Index it:** read the dictionary **index** fragment, append the new entry's path to `entries`,
    `patch-aem-fragment`. If no index exists, create it first and tell the user. An unindexed placeholder
    does not resolve.
@@ -232,8 +259,15 @@ and reference/index cleanup can't be skipped. Never use `aem_create_batch` for p
    `collections`, a parent's `variations`, and a promotion's `fragments`.
    `aem-fragment-operation-with-references` **executes** cascades; it is not a read-only usage lookup.
    Do not invoke it to discover dependencies or bypass this workflow's confirmations.
-   Include grouped and promo copies, not just regional variations. Promo copies can be discovered by
-   project/path logic rather than the parent's `variations` field. Placeholder tokens, baseline
+   Include grouped and promo copies, not just regional variations. Before deleting a card/collection,
+   inspect the campaign folders matching
+   `/content/dam/mas/{surface}/{locale}/promotions/*/{fragmentPath}`, including suffixed geo siblings
+   and promo copies of grouped content. The `*` describes candidate folders to enumerate and read,
+   not a promise that the search tool accepts wildcard paths. These copies are found by path, not
+   the parent's `variations` field; if the complete set cannot be established, stop for Studio.
+   **Deleting a shared promotion project leaves its variations behind.** Warn explicitly and use
+   Studio Promotions for project deletion and a separately confirmed cleanup; never claim an automatic
+   cascade. Placeholder tokens, baseline
    inheritance, settings, and offer mappings also create dependencies outside raw CF references.
 3. **If usages can't be fully determined from raw data → STOP** (deny rule): tell the user to confirm
    where-used in MAS Studio before deleting. Do not guess.
@@ -265,18 +299,20 @@ and reference/index cleanup can't be skipped. Never use `aem_create_batch` for p
    order above. Stop on failure; do not force-delete or continue a partial cascade silently. Report what
    was cleaned, what was deleted, and what may remain.
 
-### D. Edit variation tags (en_US guard)
+### D. Edit tags on a default-locale fragment
 
-A variation is a fragment, so its tags are fragment tags — use the fragment-tag tools on the variation.
+This workflow covers **general fragment tags**, not the `pznTags` targeting field.
 
-This workflow covers **general fragment tags**, not the `pznTags` targeting field. Changing promo
-targeting requires project geo validation and belongs in Studio Promotions.
-
-1. **Resolve** the variation's path (`resolve-aem-fragment-path`); read the locale (second path segment).
-2. **Locale is `en_US`** → proceed with the tag op (`add-aem-fragment-tags`, `replace-aem-fragment-tags`,
-   or `delete-aem-fragment-tags`).
-3. **Otherwise → REFUSE.** Explain tags belong on the `en_US` default and are inherited; offer to apply
-   the edit on the `en_US` variation instead. Reads are always fine.
+1. **Resolve and classify** the fragment's path and parent. Verify its surface's configured default
+   locale (reference §9); `en_US` is not the only default.
+2. **Default-locale fragment** (e.g. `de_DE`, `fr_FR`, or `en_GB` where configured) → proceed with
+   `add-aem-fragment-tags`, `replace-aem-fragment-tags`, or `delete-aem-fragment-tags`.
+3. **Regional or PZN variation** → general tags inherit from the default-locale parent. Offer to edit
+   that confirmed parent instead; do not write tag overrides merely because the variation is at `en_US`.
+4. **Targeting changes** are different: `pznTags` is a stored field using `mas:pzn/{segment}`,
+   `mas:pzn/country/{xx}`, and supported locale tags. Patch that field on an identified grouped variation
+   only for an explicitly requested raw targeting edit; do not calculate which audience wins. Promo
+   targeting requires project geo validation and belongs in Studio Promotions. Reads are always fine.
 
 ### E. Create a grouped / PZN variation, not a new regional variation
 
@@ -310,6 +346,7 @@ field-by-field rebuild.
 1. **Card only — OSI is required.** Before copying, check that a card has an `osi` value unless it carries an
    `offerless` tag. Ask for a target OSI (or confirm the offerless tag) before copying if the source
    doesn't already have one you can reuse.
+   Check its destination against the default-locale and reserved-folder rules in workflow G too.
 2. **Copy** the fragment (`copy-aem-fragment`).
 3. **If the title, OSI, or tags should differ from the source**, `patch-aem-fragment` those fields on the
    copy (OSI is patched by value, not by search) and update tags via the tag tools. Otherwise the copy is
@@ -322,6 +359,12 @@ field-by-field rebuild.
 
 1. **Model id** is deterministic — use the Merch Card / Collection row in `references/content-model.md`
    §2, never search for it.
+   **Validate the destination before creating:** plain cards/collections belong in a configured
+   **default-locale** folder, not a regional locale. Regional folders hold legacy regional variations
+   only; new regional creation is deprecated. Reject reserved names used as free content folders:
+   `dictionary`, `promotions`, `masks`, `baselines`, `pzn`, `settings`, `offer-mapping`, `translations`.
+   Existing translations/regional variations keep the parent's exact `fragmentPath` with only the
+   locale folder changed; do not rename or move them through the plain-create collision retry.
 2. **Create** with `create-aem-fragment`. Card: `osi` is required unless you're also adding an `offerless`
    tag. Collection: needs at least a `label` field.
 3. **On a name/path collision (409):** retry with a random suffix appended to the fragment **name** (a few
@@ -366,6 +409,9 @@ task; do not treat it as impossible or hand back an AEM URL.
    `{surface}/settings`; bulk projects live at `bulk-publish-projects/{surface}/...` or
    `bulk-edit-projects/{surface}/...` (reference §4), so extract the surface from the second segment
    after the MAS root for those projects. Offer-model product baselines do not have a card editor link.
+   Promotion projects at `/content/dam/mas/promotions/{name}` are shared across surfaces: choose only
+   a confirmed listed surface, or omit `path`. Never treat the shared `promotions`/`offers` roots as
+   surfaces; do not add a locale/region parameter to a shared promotion project.
 2. **Build the link** using the "Linking to a fragment" table above — match the kind to the right `page`
    and id param.
 3. **Return the link.** If the id doesn't resolve to a fragment, say so; don't guess a link.

@@ -134,11 +134,12 @@ export const getProductKey = ({ productArrangementCode, marketSegment }) => `${p
 
 /**
  * Groups the ABM cards by the PA code & market segment of their own `osi`, in paste order. The ABM offer & trial of a
- * product are read from its first card: its `osi` and its free trial CTA.
+ * product are read from its first card: its `osi` and its free trial CTA. They are only checked: ABM cards are reused
+ * as is, so a card whose own offer is not an ABM one is not grouped.
  * @param {object[]} cards - card fragments (AEM format)
  * @param {{ cache?: Map, timeoutMs?: number }} [options] - `cache` is the `loadOfferData` cache of the page
- * @returns {Promise<{ products: Product[], unresolvedCards: object[] }>} `unresolvedCards`: cards whose offer has no PA
- * code
+ * @returns {Promise<{ products: Product[], unresolvedCards: object[], invalidCards: Array<{ card: object, error: string }> }>}
+ * `unresolvedCards`: cards whose offer has no PA code; `invalidCards`: cards whose offer is not an ABM one
  */
 export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
     const offers = await Promise.all(
@@ -146,10 +147,15 @@ export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
     );
     const products = new Map();
     const unresolvedCards = [];
+    const invalidCards = [];
     cards.forEach((card, index) => {
-        const { productArrangementCode, marketSegment, productCode } = offers[index];
+        const { productArrangementCode, marketSegment, productCode, commitment, term } = offers[index];
         if (!productArrangementCode) {
             unresolvedCards.push(card);
+            return;
+        }
+        if (getPlanType({ commitment, term }) !== 'abm') {
+            invalidCards.push({ card, error: `The offer is ${commitment} / ${term}, ABM needs ${PLAN_COMMITMENT_TERMS.abm}.` });
             return;
         }
         const key = getProductKey({ productArrangementCode, marketSegment });
@@ -166,7 +172,7 @@ export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
             offers: { abm: { osi: fieldValues(card, 'osi')[0], trialOsi: getTrialOsi(card) } },
         });
     });
-    return { products: [...products.values()], unresolvedCards };
+    return { products: [...products.values()], unresolvedCards, invalidCards };
 }
 
 /**
@@ -352,6 +358,26 @@ const createPathAllocator = (takenPaths) => {
     };
 };
 
+/**
+ * The ABM card itself as the ABM plan card: its fragment is reused as is, with baselines enabled.
+ */
+const buildAbmCardItem = (card, baseline) => {
+    const enableBaselines = { name: 'enableBaselines', ...NEW_PLAN_CARD_FIELDS.enableBaselines, values: [true] };
+    const fields = card.fields.some(({ name }) => name === enableBaselines.name)
+        ? card.fields.map((field) => (field.name === enableBaselines.name ? { ...field, values: [true] } : field))
+        : [...card.fields, enableBaselines];
+    return {
+        type: 'card',
+        plan: 'abm',
+        path: card.path,
+        name: card.path.slice(card.path.lastIndexOf('/') + 1),
+        parentPath: folderOf(card.path),
+        title: card.title,
+        baseline,
+        fields,
+    };
+};
+
 const buildPlanCardItem = (card, plan, { osi, trialOsi }, allocatePath, baseline) => {
     const title = buildPlanTitle(card.title, plan);
     const parentPath = folderOf(card.path);
@@ -387,16 +413,17 @@ const buildCollectionItem = ({ card, marketSegment }, plan, label, cards, alloca
 
 /**
  * Baselines, plan cards & collections to create from products with checked offers, in creation order: one baseline per
- * template, PA code & market segment, copied from its ABM card; one card per template & plan the product has a valid
- * offer for, inheriting from that baseline; one collection per template, market segment & plan with the cards of that
- * plan, in paste order, with baselines enabled. A plan no product has gets no collection. Free cards are not copied: each one joins, as is, the
- * collections of its template & market segment. Everything is created in en_US; cards & collections next to the ABM
- * cards, with a `-1`, `-2`… suffix when their name is the one of a pasted card or of another planned item.
+ * template, PA code & market segment, copied from its ABM card; the ABM card itself, with baselines enabled, when the
+ * product has a valid ABM offer, and one new card per template & other plan the product has a valid offer for, all
+ * inheriting from that baseline; one collection per template, market segment & plan with the cards of that plan, in
+ * paste order, with baselines enabled. A plan no product has gets no collection. Free cards are not copied: each one
+ * joins, as is, the collections of its template & market segment. Everything is created in en_US; cards & collections
+ * next to the ABM cards, with a `-1`, `-2`… suffix when their name is the one of a pasted card or of another planned item.
  * @param {{ surface: string, products: Product[], freeCards?: object[], cardIds?: string[], label: string }} plan -
  * `products` hold the result of `checkPlanOffers` as `offers`; `cardIds` are the ids of all pasted cards, in paste order
  * @returns {object[]} items, each with its `type` ('baseline' | 'card' | 'collection'), unique `path`, `title` and
- * AEM `fields`; baselines also carry what `createBaseline` needs, cards their `tags` & `baseline` path, collections
- * their `cards` paths
+ * AEM `fields`; baselines also carry what `createBaseline` needs, all card items their `baseline` path, new plan cards
+ * their `tags`, and collections their `cards` paths
  */
 export function buildBaselineCardsPlan({ surface, products, freeCards = [], cardIds = [], label }) {
     const baselines = new Map();
@@ -417,7 +444,10 @@ export function buildBaselineCardsPlan({ surface, products, freeCards = [], card
             for (const plan of PLAN_TYPES) {
                 const offer = product.offers[plan];
                 if (!offer?.osi || offer.error) continue;
-                const planCard = buildPlanCardItem(card, plan, offer, allocatePath, baseline.path);
+                const planCard =
+                    plan === 'abm'
+                        ? buildAbmCardItem(card, baseline.path)
+                        : buildPlanCardItem(card, plan, offer, allocatePath, baseline.path);
                 cards.push(planCard);
                 (groupCards[plan] ??= []).push(entry(card, planCard.path));
             }

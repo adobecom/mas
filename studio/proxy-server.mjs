@@ -82,30 +82,6 @@ function requestHandler(req, res) {
         req.on('end', () => {
             bodyData = Buffer.concat(bodyData).toString();
 
-            // Build the CURL command
-            const protocol = options.protocol.replace(':', '');
-            const portPart = options.port ? `:${options.port}` : '';
-            const urlString = `${protocol}://${options.hostname}${portPart}${options.path}`;
-            let curlCommand = `curl -X ${options.method} '${urlString}'`;
-
-            // Add headers
-            for (const [headerName, headerValue] of Object.entries(options.headers)) {
-                // Escape single quotes in header values
-                const escapedHeaderValue = headerValue.replace(/'/g, "'\\''");
-                curlCommand += ` -H '${headerName}: ${escapedHeaderValue}'`;
-            }
-
-            // Add body data if present
-            if (bodyData) {
-                // Escape single quotes in bodyData
-                const escapedBodyData = bodyData.replace(/'/g, "'\\''");
-                curlCommand += ` --data '${escapedBodyData}'`;
-            }
-
-            // console.info(curlCommand);
-
-            // Now proceed to make the proxy request
-
             const proxyRequest = (targetUrl.protocol === 'https:' ? httpsRequest : httpRequest)(options, (proxyRes) => {
                 // Add CORS headers to the response
                 res.writeHead(proxyRes.statusCode, {
@@ -117,8 +93,8 @@ function requestHandler(req, res) {
 
             proxyRequest.on('error', (err) => {
                 console.error(`Error: ${err.message}`);
-                res.writeHead(500, corsHeaders);
-                res.end(`Error: ${err.message}`);
+                res.writeHead(502, { ...corsHeaders, 'content-type': 'text/plain' });
+                res.end('Proxy request failed');
             });
 
             // Write the body data to the proxy request

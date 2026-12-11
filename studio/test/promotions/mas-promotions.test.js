@@ -53,8 +53,11 @@ describe('MasPromotions', () => {
 
     afterEach(async () => {
         for (const el of [...document.querySelectorAll('mas-promotions')]) {
+            const overlay = el.promotionPublishDialog?.shadowRoot?.querySelector('sp-overlay');
+            if (overlay?.open) await waitUntil(() => overlay._focusTrap, '', { timeout: 500 }).catch(() => {});
             el.remove();
         }
+        await new Promise((resolve) => requestAnimationFrame(resolve));
         sandbox.restore();
         Store.promotions.list.data.set([]);
         Store.promotions.list.data.removeMeta('listFetched');

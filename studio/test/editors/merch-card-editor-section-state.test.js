@@ -257,5 +257,14 @@ describe('merch-card-editor section state', () => {
             expect(result.count).to.deep.equal({ overridden: 0, total: 1 });
             expect(result.state).to.equal('inherited');
         });
+
+        it('offers no Edit for sections with nothing to inherit', () => {
+            const editor = makeBaselineEditor();
+            expect(editor.canEditSection('Price and Promo')).to.be.false;
+            expect(editor.canEditSection('Meta data')).to.be.false;
+            expect(editor.canEditSection('Product description')).to.be.false;
+            expect(editor.isSectionReadOnly('Price and Promo')).to.be.false;
+            expect(editor.canEditSection('Card header')).to.be.true;
+        });
     });
 });

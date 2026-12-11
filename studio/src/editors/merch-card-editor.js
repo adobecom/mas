@@ -406,6 +406,7 @@ class MerchCardEditor extends LitElement {
         addedSections: { type: Object, state: true },
         whatsIncludedPopup: { type: Object, state: true },
         metaCollapsed: { type: Boolean, state: true },
+        editingSections: { type: Object, state: true },
     };
 
     /** Content fields a headless template groups into its own card, keyed by normalized variant. */
@@ -454,6 +455,7 @@ class MerchCardEditor extends LitElement {
     quantitySelectorValues = '';
     lastMnemonicState = null;
     reactiveController = null;
+    #sectionSnapshots = new Map();
 
     constructor() {
         super();
@@ -476,6 +478,7 @@ class MerchCardEditor extends LitElement {
         this.imageDimensionsInvalid = false;
         this.backgroundsDimensionsInvalid = { desktop: false, tablet: false, mobile: false };
         this.metaCollapsed = false;
+        this.editingSections = new Set();
         this.localeSearch = '';
         this.addedSections = new Set();
         this.whatsIncludedPopup = {
@@ -803,6 +806,18 @@ class MerchCardEditor extends LitElement {
             .map(([, label]) => label);
     }
 
+    /** Inherited fields of a read-only section show as plain text; the input stays in the DOM, hidden. Without an input there is nothing to replace. */
+    #readOnlyOrIndicator(fieldName, field) {
+        const section = field === nothing ? null : this.#sectionOfField(fieldName);
+        if (!section || !this.isSectionReadOnly(section) || this.getFieldState(fieldName) === 'overridden') {
+            return this.#fieldStateIndicator(fieldName, field);
+        }
+        const value = this.getEffectiveFieldValue(fieldName, 0);
+        const text = inheritedText(fieldName === 'image' ? extractImageUrl(value) : value);
+        return html`<div class="section-readonly-value">${text}</div>
+            <div hidden>${field}</div>`;
+    }
+
     #fieldStateIndicator(fieldName, field) {
         if (this.getFieldState(fieldName) !== 'overridden') return field;
         return this.#overrideStatus(this.#inheritedFieldText(fieldName), () => this.resetFieldToParent(fieldName), field);
@@ -810,7 +825,7 @@ class MerchCardEditor extends LitElement {
 
     /** The field with its inherited value and reset button when overridden; a missing required value is flagged under it. */
     renderFieldStatusIndicator(fieldName, field = nothing) {
-        return html`${this.#fieldStateIndicator(fieldName, field)}
+        return html`${this.#readOnlyOrIndicator(fieldName, field)}
         ${this.isRequiredFieldEmpty(fieldName)
             ? html`<sp-help-text variant="negative">${REQUIRED_FIELD_MESSAGE}</sp-help-text>`
             : nothing}`;
@@ -973,6 +988,96 @@ class MerchCardEditor extends LitElement {
         </span>`;
     }
 
+    /** Template section when it holds the field, otherwise the first core section that does. */
+    #sectionOfField(fieldName) {
+        const template = this.#templateSection?.title;
+        if (template && SECTION_FIELD_NAMES[template].includes(fieldName)) return template;
+        const otherTemplates = new Set(Object.values(MerchCardEditor.TEMPLATE_SECTIONS).map(({ title }) => title));
+        return Object.keys(SECTION_FIELD_NAMES).find(
+            (title) => !otherTemplates.has(title) && SECTION_FIELD_NAMES[title].includes(fieldName),
+        );
+    }
+
+    /** Edit is offered while the section still inherits at least one field. */
+    canEditSection(title) {
+        if (!SECTION_FIELD_NAMES[title] || SECTIONS_WITHOUT_STATUS.has(title)) return false;
+        const { state, count } = this.sectionState(title);
+        return state !== 'none' && count.overridden < count.total;
+    }
+
+    isSectionReadOnly(title) {
+        return this.canEditSection(title) && !this.editingSections.has(title);
+    }
+
+    #sectionOwnFieldNames(title) {
+        return SECTION_FIELD_NAMES[title].flatMap((name) => (name === 'mnemonicIcon' ? MerchCardEditor.MNEMONIC_FIELDS : name));
+    }
+
+    editSection(title) {
+        const snapshot = new Map();
+        for (const name of this.#sectionOwnFieldNames(title)) {
+            const field = this.fragment.getField(name);
+            snapshot.set(name, field && structuredClone(field));
+        }
+        this.#sectionSnapshots.set(title, { fields: snapshot, variant: this.getEffectiveFieldValue('variant') });
+        this.editingSections = new Set(this.editingSections).add(title);
+    }
+
+    #closeSectionEdit(title) {
+        this.#sectionSnapshots.delete(title);
+        const editing = new Set(this.editingSections);
+        editing.delete(title);
+        this.editingSections = editing;
+    }
+
+    saveSection(title) {
+        this.#closeSectionEdit(title);
+    }
+
+    cancelSection(title) {
+        const { fields: snapshot, variant } = this.#sectionSnapshots.get(title);
+        const fragment = this.fragment;
+        for (const [name, field] of snapshot) {
+            const index = fragment.fields.findIndex((candidate) => candidate.name === name);
+            if (!field) {
+                if (index !== -1) fragment.fields.splice(index, 1);
+            } else if (index === -1) {
+                fragment.fields.push(field);
+            } else {
+                fragment.fields[index] = field;
+            }
+        }
+        this.fragmentStore.set(fragment);
+        this.#closeSectionEdit(title);
+        if (this.getEffectiveFieldValue('variant') !== variant) this.#applyVariantChange(variant);
+        this.requestUpdate();
+    }
+
+    #sectionActionsTemplate(title) {
+        if (this.editingSections.has(title)) {
+            return html`<sp-button
+                    class="section-cancel"
+                    variant="secondary"
+                    treatment="outline"
+                    @click=${() => this.cancelSection(title)}
+                    >Cancel</sp-button
+                >
+                <sp-button class="section-save" variant="primary" @click=${() => this.saveSection(title)}>Save</sp-button>`;
+        }
+        return html`${this.#sectionResetAllTemplate(title)}
+        ${this.canEditSection(title)
+            ? html`<sp-button
+                  class="section-edit"
+                  variant="secondary"
+                  treatment="outline"
+                  @click=${() => this.editSection(title)}
+              >
+                  <sp-icon-edit slot="icon"></sp-icon-edit>
+                  Edit
+              </sp-button>`
+            : nothing}`;
+    }
+
     #sectionResetAllTemplate(title) {
         if (!SECTION_FIELD_NAMES[title] || SECTIONS_WITHOUT_STATUS.has(title)) return nothing;
         if (this.sectionState(title).count.overridden === 0) return nothing;
@@ -991,7 +1096,7 @@ class MerchCardEditor extends LitElement {
         return html`
             <div class="section-header-row">
                 <div class="section-title">${title}</div>
-                <div class="section-header-actions">${this.#sectionResetAllTemplate(title)}</div>
+                <div class="section-header-actions">${this.#sectionActionsTemplate(title)}</div>
             </div>
             ${this.#sectionStatusTemplate(title)}
         `;
@@ -1564,7 +1669,7 @@ class MerchCardEditor extends LitElement {
             <div class="section-header-row">
                 <div class="section-title">${title}</div>
                 <div class="section-header-actions">
-                    ${this.#sectionResetAllTemplate(title)} ${extra}
+                    ${this.#sectionActionsTemplate(title)} ${extra}
                     <sp-action-button quiet size="m" aria-label="Remove ${title}" @click=${() => this.#handleRemoveSection(id)}>
                         <sp-icon-delete slot="icon"></sp-icon-delete>
                     </sp-action-button>
@@ -1639,6 +1744,8 @@ class MerchCardEditor extends LitElement {
             this.addedSections = new Set();
             this.#seenSections = new Set();
             this.#removedSectionSnapshots = new Map();
+            this.editingSections = new Set();
+            this.#sectionSnapshots = new Map();
         }
         if (this.fragmentStore?.get()) {
             this.#syncGroupedPreviewLocale();
@@ -2641,6 +2748,38 @@ class MerchCardEditor extends LitElement {
                     color: var(--spectrum-gray-800);
                 }
 
+                .section-header-actions > sp-button {
+                    flex-shrink: 0;
+                }
+
+                .section-body {
+                    display: contents;
+                }
+
+                .section-readonly-field {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                }
+
+                .section-readonly-field .image-row {
+                    padding: 0;
+                    border: none;
+                    background: none;
+                    cursor: default;
+                }
+
+                [hidden] {
+                    display: none !important;
+                }
+
+                .section-readonly-value {
+                    font-size: 14px;
+                    line-height: 20px;
+                    color: var(--spectrum-gray-800);
+                    word-break: break-word;
+                }
+
                 .add-section-trigger {
                     display: block;
                     width: 100%;
@@ -2808,7 +2947,7 @@ class MerchCardEditor extends LitElement {
                 <div class="editor-section" data-section="Card framework">
                     <div class="section-title-status">
                         <div class="section-title">Card framework</div>
-                        ${this.#sectionResetAllTemplate('Card framework')}
+                        ${this.#sectionActionsTemplate('Card framework')}
                         <div class="section-staged-status">
                             <sp-switch id="fragment-staged" ?checked="${this.fragment.isStaged}" @click="${this.#handleStaged}"
                                 >Staged</sp-switch
@@ -2914,8 +3053,8 @@ class MerchCardEditor extends LitElement {
                 ${this.#templateSectionTemplate(form)}
                 <div class="editor-section" data-section="Card header">
                     ${this.#sectionTitleTemplate('Card header')}
-                    ${this.#claimed('title') ? nothing : this.#renderTitleField(form)}
-                    <sp-field-group class="toggle" id="mnemonics">
+                    ${this.#claimed('title') ? nothing : this.#renderTitleField(form)} ${this.#readOnlyMnemonicsTemplate}
+                    <sp-field-group class="toggle" id="mnemonics" ?hidden=${this.#mnemonicsReadOnly}>
                         <mas-multifield
                             id="mnemonics"
                             button-label="Add visual"
@@ -3035,8 +3174,8 @@ class MerchCardEditor extends LitElement {
                 </div>
                 <div class="editor-section" data-section="Call to action">
                     ${this.#sectionTitleTemplate('Call to action')}
-                    ${this.#claimed('ctas') ? nothing : this.#renderCtasField(form)}
-                    <sp-field-group id="secureLabel" class="toggle">
+                    ${this.#claimed('ctas') ? nothing : this.#renderCtasField(form)} ${this.#readOnlySecureLabelTemplate}
+                    <sp-field-group id="secureLabel" class="toggle" ?hidden=${this.#secureLabelReadOnly}>
                         <secure-text-field
                             class="settings-toggle-field"
                             id="secure-text-field"
@@ -3051,115 +3190,117 @@ class MerchCardEditor extends LitElement {
                 </div>
                 <div class="editor-section" data-section="Visuals">
                     ${this.#sectionTitleTemplate('Visuals')}
-                    ${this.currentVariantMapping?.backgrounds
-                        ? html`
-                              <sp-field-group class="toggle" id="backgrounds">
-                                  <sp-field-label for="background-desktop">Background Desktop</sp-field-label>
-                                  ${this.renderBackgroundStatusIndicator(
-                                      'desktop',
-                                      html`<sp-textfield
-                                          placeholder="Enter an *.aem.page background desktop URL"
-                                          id="background-desktop"
-                                          data-field="backgrounds"
-                                          data-field-state="${this.#getBackgroundBreakpointState('desktop')}"
-                                          ?invalid="${this.backgroundsUrlInvalid.desktop ||
-                                          this.backgroundsDimensionsInvalid.desktop}"
-                                          value="${backgroundsUrls.desktop}"
-                                          @change="${(e) => this.#handleBackgroundsPartUpdate('desktop', e)}"
-                                      >
-                                          ${this.backgroundsUrlInvalid.desktop
-                                              ? html`<sp-help-text slot="negative-help-text"
-                                                    >Enter a valid *.aem.page background desktop URL.</sp-help-text
-                                                >`
-                                              : this.backgroundsDimensionsInvalid.desktop
-                                                ? html`<sp-help-text slot="negative-help-text"
-                                                      >The background image dimensions could not be resolved.</sp-help-text
-                                                  >`
-                                                : nothing}
-                                      </sp-textfield>`,
-                                  )}
+                    <div class="section-body" ?inert=${this.isSectionReadOnly('Visuals')}>
+                        ${this.currentVariantMapping?.backgrounds
+                            ? html`
+                                  <sp-field-group class="toggle" id="backgrounds">
+                                      <sp-field-label for="background-desktop">Background Desktop</sp-field-label>
+                                      ${this.renderBackgroundStatusIndicator(
+                                          'desktop',
+                                          html`<sp-textfield
+                                              placeholder="Enter an *.aem.page background desktop URL"
+                                              id="background-desktop"
+                                              data-field="backgrounds"
+                                              data-field-state="${this.#getBackgroundBreakpointState('desktop')}"
+                                              ?invalid="${this.backgroundsUrlInvalid.desktop ||
+                                              this.backgroundsDimensionsInvalid.desktop}"
+                                              value="${backgroundsUrls.desktop}"
+                                              @change="${(e) => this.#handleBackgroundsPartUpdate('desktop', e)}"
+                                          >
+                                              ${this.backgroundsUrlInvalid.desktop
+                                                  ? html`<sp-help-text slot="negative-help-text"
+                                                        >Enter a valid *.aem.page background desktop URL.</sp-help-text
+                                                    >`
+                                                  : this.backgroundsDimensionsInvalid.desktop
+                                                    ? html`<sp-help-text slot="negative-help-text"
+                                                          >The background image dimensions could not be resolved.</sp-help-text
+                                                      >`
+                                                    : nothing}
+                                          </sp-textfield>`,
+                                      )}
 
-                                  <sp-field-label for="background-tablet">Background Tablet</sp-field-label>
-                                  ${this.renderBackgroundStatusIndicator(
-                                      'tablet',
-                                      html`<sp-textfield
-                                          placeholder="Enter an *.aem.page background tablet URL"
-                                          id="background-tablet"
-                                          data-field="backgrounds"
-                                          data-field-state="${this.#getBackgroundBreakpointState('tablet')}"
-                                          ?invalid="${this.backgroundsUrlInvalid.tablet ||
-                                          this.backgroundsDimensionsInvalid.tablet}"
-                                          value="${backgroundsUrls.tablet}"
-                                          @change="${(e) => this.#handleBackgroundsPartUpdate('tablet', e)}"
-                                      >
-                                          ${this.backgroundsUrlInvalid.tablet
-                                              ? html`<sp-help-text slot="negative-help-text"
-                                                    >Enter a valid *.aem.page background tablet URL.</sp-help-text
-                                                >`
-                                              : this.backgroundsDimensionsInvalid.tablet
-                                                ? html`<sp-help-text slot="negative-help-text"
-                                                      >The background image dimensions could not be resolved.</sp-help-text
-                                                  >`
-                                                : nothing}
-                                      </sp-textfield>`,
-                                  )}
+                                      <sp-field-label for="background-tablet">Background Tablet</sp-field-label>
+                                      ${this.renderBackgroundStatusIndicator(
+                                          'tablet',
+                                          html`<sp-textfield
+                                              placeholder="Enter an *.aem.page background tablet URL"
+                                              id="background-tablet"
+                                              data-field="backgrounds"
+                                              data-field-state="${this.#getBackgroundBreakpointState('tablet')}"
+                                              ?invalid="${this.backgroundsUrlInvalid.tablet ||
+                                              this.backgroundsDimensionsInvalid.tablet}"
+                                              value="${backgroundsUrls.tablet}"
+                                              @change="${(e) => this.#handleBackgroundsPartUpdate('tablet', e)}"
+                                          >
+                                              ${this.backgroundsUrlInvalid.tablet
+                                                  ? html`<sp-help-text slot="negative-help-text"
+                                                        >Enter a valid *.aem.page background tablet URL.</sp-help-text
+                                                    >`
+                                                  : this.backgroundsDimensionsInvalid.tablet
+                                                    ? html`<sp-help-text slot="negative-help-text"
+                                                          >The background image dimensions could not be resolved.</sp-help-text
+                                                      >`
+                                                    : nothing}
+                                          </sp-textfield>`,
+                                      )}
 
-                                  <sp-field-label for="background-mobile">Background Mobile</sp-field-label>
-                                  ${this.renderBackgroundStatusIndicator(
-                                      'mobile',
-                                      html`<sp-textfield
-                                          placeholder="Enter an *.aem.page background mobile URL"
-                                          id="background-mobile"
-                                          data-field="backgrounds"
-                                          data-field-state="${this.#getBackgroundBreakpointState('mobile')}"
-                                          ?invalid="${this.backgroundsUrlInvalid.mobile ||
-                                          this.backgroundsDimensionsInvalid.mobile}"
-                                          value="${backgroundsUrls.mobile}"
-                                          @change="${(e) => this.#handleBackgroundsPartUpdate('mobile', e)}"
-                                      >
-                                          ${this.backgroundsUrlInvalid.mobile
-                                              ? html`<sp-help-text slot="negative-help-text"
-                                                    >Enter a valid *.aem.page background mobile URL.</sp-help-text
-                                                >`
-                                              : this.backgroundsDimensionsInvalid.mobile
-                                                ? html`<sp-help-text slot="negative-help-text"
-                                                      >The background image dimensions could not be resolved.</sp-help-text
-                                                  >`
-                                                : nothing}
-                                      </sp-textfield>`,
-                                  )}
-                              </sp-field-group>
-                          `
-                        : nothing}
-                    ${this.currentVariantMapping?.image
-                        ? html`
-                              <sp-field-group class="toggle" id="image">
-                                  <sp-field-label for="image-url">Image</sp-field-label>
-                                  ${this.renderFieldStatusIndicator(
-                                      'image',
-                                      html`<sp-textfield
-                                          placeholder="Enter an *.aem.page image URL"
-                                          id="image-url"
-                                          data-field="image"
-                                          data-field-state="${this.getFieldState('image')}"
-                                          ?invalid="${this.imageUrlInvalid || this.imageDimensionsInvalid}"
-                                          value="${extractImageUrl(form.image?.values?.[0] ?? '')}"
-                                          @change="${this.#handleImageUpdate}"
-                                      >
-                                          ${this.imageUrlInvalid
-                                              ? html`<sp-help-text slot="negative-help-text"
-                                                    >Enter a valid *.aem.page image URL.</sp-help-text
-                                                >`
-                                              : this.imageDimensionsInvalid
-                                                ? html`<sp-help-text slot="negative-help-text"
-                                                      >The image dimensions could not be resolved.</sp-help-text
-                                                  >`
-                                                : nothing}
-                                      </sp-textfield>`,
-                                  )}
-                              </sp-field-group>
-                          `
-                        : nothing}
+                                      <sp-field-label for="background-mobile">Background Mobile</sp-field-label>
+                                      ${this.renderBackgroundStatusIndicator(
+                                          'mobile',
+                                          html`<sp-textfield
+                                              placeholder="Enter an *.aem.page background mobile URL"
+                                              id="background-mobile"
+                                              data-field="backgrounds"
+                                              data-field-state="${this.#getBackgroundBreakpointState('mobile')}"
+                                              ?invalid="${this.backgroundsUrlInvalid.mobile ||
+                                              this.backgroundsDimensionsInvalid.mobile}"
+                                              value="${backgroundsUrls.mobile}"
+                                              @change="${(e) => this.#handleBackgroundsPartUpdate('mobile', e)}"
+                                          >
+                                              ${this.backgroundsUrlInvalid.mobile
+                                                  ? html`<sp-help-text slot="negative-help-text"
+                                                        >Enter a valid *.aem.page background mobile URL.</sp-help-text
+                                                    >`
+                                                  : this.backgroundsDimensionsInvalid.mobile
+                                                    ? html`<sp-help-text slot="negative-help-text"
+                                                          >The background image dimensions could not be resolved.</sp-help-text
+                                                      >`
+                                                    : nothing}
+                                          </sp-textfield>`,
+                                      )}
+                                  </sp-field-group>
+                              `
+                            : nothing}
+                        ${this.currentVariantMapping?.image
+                            ? html`
+                                  <sp-field-group class="toggle" id="image">
+                                      <sp-field-label for="image-url">Image</sp-field-label>
+                                      ${this.renderFieldStatusIndicator(
+                                          'image',
+                                          html`<sp-textfield
+                                              placeholder="Enter an *.aem.page image URL"
+                                              id="image-url"
+                                              data-field="image"
+                                              data-field-state="${this.getFieldState('image')}"
+                                              ?invalid="${this.imageUrlInvalid || this.imageDimensionsInvalid}"
+                                              value="${extractImageUrl(form.image?.values?.[0] ?? '')}"
+                                              @change="${this.#handleImageUpdate}"
+                                          >
+                                              ${this.imageUrlInvalid
+                                                  ? html`<sp-help-text slot="negative-help-text"
+                                                        >Enter a valid *.aem.page image URL.</sp-help-text
+                                                    >`
+                                                  : this.imageDimensionsInvalid
+                                                    ? html`<sp-help-text slot="negative-help-text"
+                                                          >The image dimensions could not be resolved.</sp-help-text
+                                                      >`
+                                                    : nothing}
+                                          </sp-textfield>`,
+                                      )}
+                                  </sp-field-group>
+                              `
+                            : nothing}
+                    </div>
                 </div>
                 <div class="editor-section" data-section="Footer rows">
                     <sp-field-group class="toggle" id="footerRows">
@@ -3257,10 +3398,12 @@ class MerchCardEditor extends LitElement {
                                       this.#isBorderColorDisabledByTheme(form),
                                   )}
                               </div>
-                              ${this.badgeSectionTemplate(form)}
-                              ${variantValue === VARIANT_NAMES.PRO
-                                  ? this.#renderAddonStylePicker()
-                                  : this.#renderAddonBackgroundPicker(form)}
+                              <div class="section-body" ?inert=${this.isSectionReadOnly('Badge and card decoration')}>
+                                  ${this.badgeSectionTemplate(form)}
+                                  ${variantValue === VARIANT_NAMES.PRO
+                                      ? this.#renderAddonStylePicker()
+                                      : this.#renderAddonBackgroundPicker(form)}
+                              </div>
                           </div>
                       `
                     : nothing}
@@ -3268,53 +3411,55 @@ class MerchCardEditor extends LitElement {
                     ? html`
                           <div class="editor-section" data-section="What's included">
                               ${this.#sectionHeaderTemplate('whatsIncluded')}
-                              <sp-field-group class="toggle" id="whatsIncluded">
-                                  ${this.#whatsIncludedUnrecognized
-                                      ? html`<div class="whats-included-unrecognized">
-                                            <p>This What's included content can't be edited here. It is kept as is.</p>
-                                            <pre>${this.getEffectiveFieldValue(WHAT_IS_INCLUDED, 0)}</pre>
-                                        </div>`
-                                      : html`${this.#isMiniCompareChartWhatsIncluded
-                                            ? this.#whatsIncludedDividerTemplate
-                                            : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
-                                                  ${this.renderWhatsIncludedLabelStatusIndicator(
-                                                      this.#renderWhatsIncludedLabel(),
-                                                  )}`}
-                                        ${this.#featureRowsTemplate}`}
-                                  <mas-whats-included-modal
-                                      .open=${this.whatsIncludedPopup.open}
-                                      .tab=${this.whatsIncludedPopup.tab}
-                                      .logo=${this.whatsIncludedPopup.logo}
-                                      .logoIndex=${this.whatsIncludedPopup.logoIndex}
-                                      .showLogoTab=${!this.#isProWhatsIncluded && !this.#isMiniCompareChartWhatsIncluded}
-                                      .showSectionTitle=${!this.#isMiniCompareChartWhatsIncluded}
-                                      .combinedIcons=${this.#isMiniCompareChartWhatsIncluded}
-                                      .label=${this.whatsIncluded.label}
-                                      .items=${this.whatsIncludedPopup.items}
-                                      .focusIndex=${this.whatsIncludedPopup.focusIndex}
-                                      .richLabel=${this.#whatsIncludedLabelIsRich}
-                                      .variant=${this.getEffectiveFieldValue('variant')}
-                                      @save=${this.#handleWhatsIncludedSave}
-                                      @modal-close=${this.#closeWhatsIncludedPopup}
-                                  ></mas-whats-included-modal>
-                              </sp-field-group>
-                              ${this.#isMiniCompareChartWhatsIncluded || this.#whatsIncludedUnrecognized
-                                  ? nothing
-                                  : html`<sp-field-group class="toggle" id="whatsIncludedIconPicker">
-                                        ${this.#whatsIncludedDividerTemplate}
-                                        <mas-multifield
-                                            button-label="Add application"
-                                            data-field-state="${this.getFieldState('whatsIncluded')}"
-                                            .value="${whatsIncludedItems.values}"
-                                            @change="${(e) => this.#updateWhatsIncluded(e, false)}"
-                                            @input="${(e) => this.#updateWhatsIncluded(e, false)}"
-                                            @restore-field="${(e) => this.#restoreWhatsIncludedItem(e, 'values')}"
-                                        >
-                                            <template>
-                                                <mas-icon-picker-field></mas-icon-picker-field>
-                                            </template>
-                                        </mas-multifield>
-                                    </sp-field-group>`}
+                              <div class="section-body" ?inert=${this.isSectionReadOnly("What's included")}>
+                                  <sp-field-group class="toggle" id="whatsIncluded">
+                                      ${this.#whatsIncludedUnrecognized
+                                          ? html`<div class="whats-included-unrecognized">
+                                                <p>This What's included content can't be edited here. It is kept as is.</p>
+                                                <pre>${this.getEffectiveFieldValue(WHAT_IS_INCLUDED, 0)}</pre>
+                                            </div>`
+                                          : html`${this.#isMiniCompareChartWhatsIncluded
+                                                ? this.#whatsIncludedDividerTemplate
+                                                : html`<sp-field-label for="whatsIncludedLabel">Section title</sp-field-label>
+                                                      ${this.renderWhatsIncludedLabelStatusIndicator(
+                                                          this.#renderWhatsIncludedLabel(),
+                                                      )}`}
+                                            ${this.#featureRowsTemplate}`}
+                                      <mas-whats-included-modal
+                                          .open=${this.whatsIncludedPopup.open}
+                                          .tab=${this.whatsIncludedPopup.tab}
+                                          .logo=${this.whatsIncludedPopup.logo}
+                                          .logoIndex=${this.whatsIncludedPopup.logoIndex}
+                                          .showLogoTab=${!this.#isProWhatsIncluded && !this.#isMiniCompareChartWhatsIncluded}
+                                          .showSectionTitle=${!this.#isMiniCompareChartWhatsIncluded}
+                                          .combinedIcons=${this.#isMiniCompareChartWhatsIncluded}
+                                          .label=${this.whatsIncluded.label}
+                                          .items=${this.whatsIncludedPopup.items}
+                                          .focusIndex=${this.whatsIncludedPopup.focusIndex}
+                                          .richLabel=${this.#whatsIncludedLabelIsRich}
+                                          .variant=${this.getEffectiveFieldValue('variant')}
+                                          @save=${this.#handleWhatsIncludedSave}
+                                          @modal-close=${this.#closeWhatsIncludedPopup}
+                                      ></mas-whats-included-modal>
+                                  </sp-field-group>
+                                  ${this.#isMiniCompareChartWhatsIncluded || this.#whatsIncludedUnrecognized
+                                      ? nothing
+                                      : html`<sp-field-group class="toggle" id="whatsIncludedIconPicker">
+                                            ${this.#whatsIncludedDividerTemplate}
+                                            <mas-multifield
+                                                button-label="Add application"
+                                                data-field-state="${this.getFieldState('whatsIncluded')}"
+                                                .value="${whatsIncludedItems.values}"
+                                                @change="${(e) => this.#updateWhatsIncluded(e, false)}"
+                                                @input="${(e) => this.#updateWhatsIncluded(e, false)}"
+                                                @restore-field="${(e) => this.#restoreWhatsIncludedItem(e, 'values')}"
+                                            >
+                                                <template>
+                                                    <mas-icon-picker-field></mas-icon-picker-field>
+                                                </template>
+                                            </mas-multifield>
+                                        </sp-field-group>`}
+                              </div>
                           </div>
                       `
                     : nothing}
@@ -3652,6 +3797,40 @@ class MerchCardEditor extends LitElement {
         });
 
         return element;
+    }
+
+    get #mnemonicsReadOnly() {
+        return this.isSectionReadOnly('Card header') && this.getMnemonicsFieldState() !== 'overridden';
+    }
+
+    get #readOnlyMnemonicsTemplate() {
+        if (!this.#mnemonicsReadOnly) return nothing;
+        return html`<div class="section-readonly-field">
+            <sp-field-label>Icon</sp-field-label>
+            ${this.mnemonics.length
+                ? this.mnemonics.map(
+                      ({ icon }) =>
+                          html`<div class="image-row">
+                              <div class="image-row-icon">${this.#featureRowIcon(icon ?? '')}</div>
+                              <div class="image-row-text">
+                                  <span class="image-row-name">${this.#featureRowName(icon ?? '')}</span>
+                              </div>
+                          </div>`,
+                  )
+                : html`<div class="section-readonly-value">-</div>`}
+        </div>`;
+    }
+
+    get #secureLabelReadOnly() {
+        return this.isSectionReadOnly('Call to action') && !this.isSettingVisuallyOverridden('showSecureLabel');
+    }
+
+    get #readOnlySecureLabelTemplate() {
+        if (!this.#secureLabelReadOnly) return nothing;
+        return html`<div class="section-readonly-field">
+            <sp-field-label>Secure transaction</sp-field-label>
+            <div class="section-readonly-value">${inheritedText(this.getEffectiveSettingValue('showSecureLabel'))}</div>
+        </div>`;
     }
 
     #featureRowName(icon) {

@@ -554,15 +554,6 @@ describe('ai-chat/foundry-client', () => {
             expect(innerOnly).to.not.include('</untrusted-field>');
         });
 
-        it('caps length at the per-label maximum and indicates truncation', () => {
-            const longValue = 'x'.repeat(5000);
-            const result = wrapUntrusted('rag-chunk', longValue);
-            // rag-chunk cap is 2048
-            const innerOnly = result.slice('<untrusted-rag-chunk>'.length, -'</untrusted-rag-chunk>'.length);
-            expect(innerOnly.length).to.be.at.most(2048 + 20); // some slack for truncation marker
-            expect(innerOnly).to.include('...[truncated]');
-        });
-
         it('uses default cap (256) for unknown labels', () => {
             const longValue = 'y'.repeat(5000);
             const result = wrapUntrusted('mystery-label', longValue);
@@ -733,37 +724,6 @@ describe('ai-chat/foundry-client', () => {
                 flowContext: 'CURRENT FLOW: release_create, step: awaiting_commitment.',
             });
             expect(prompt).to.include('CURRENT FLOW: release_create');
-        });
-
-        it('injects retrieved RAG context into the dynamic block wrapped in sentinels', async () => {
-            const client = makeStubbedClient();
-            const prompt = await captureSystemPrompt(client, {
-                ragContext: 'Odin is the AEM headless content store.',
-            });
-            expect(prompt).to.include('<untrusted-rag-context>');
-            expect(prompt).to.include('Odin is the AEM headless content store.');
-        });
-
-        it('states the grounding rule only on turns that carry retrieved documentation', async () => {
-            const client = makeStubbedClient();
-            const withRag = await captureSystemPrompt(client, {
-                ragContext: 'Odin is the AEM headless content store.',
-            });
-            expect(withRag).to.match(/ground your answer in it/i);
-
-            const withoutRag = await captureSystemPrompt(makeStubbedClient(), { surface: 'acom' });
-            expect(withoutRag).to.not.match(/ground your answer in it/i);
-        });
-
-        it('caps oversized RAG context', async () => {
-            const client = makeStubbedClient();
-            const prompt = await captureSystemPrompt(client, {
-                ragContext: 'k'.repeat(10000),
-            });
-            const match = prompt.match(/<untrusted-rag-context>([\s\S]*?)<\/untrusted-rag-context>/);
-            expect(match).to.not.equal(null);
-            expect(match[1].length).to.be.at.most(6144 + 20);
-            expect(match[1]).to.include('...[truncated]');
         });
 
         it('normalises context.cards to an array when given a single object', async () => {

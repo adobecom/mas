@@ -912,6 +912,40 @@
                         expect(groupedTagsPicker.readonly).to.be.false;
                     });
 
+                    it('shows a reset to the saved grouped variation tags once they change', async () => {
+                        await setupTestEnvironment(
+                            { path: '/content/dam/mas/nala/en_US/pzn/test-grouped-variation-tags-reset' },
+                            'grouped-variation-tags-reset',
+                        );
+                        const fragment = fragmentStore.get();
+                        fragment.fields.push({ name: 'pznTags', type: 'tag', multiple: true, values: ['mas:locale/es_CL'] });
+                        fragment.initialValue.fields.push({
+                            name: 'pznTags',
+                            type: 'tag',
+                            multiple: true,
+                            values: ['mas:locale/es_CL'],
+                        });
+                        fragmentStore.notify();
+                        await editor.updateComplete;
+
+                        const group = editor.querySelector('#grouped-variation-tags');
+                        const picker = group.querySelector('aem-tag-picker-field');
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+
+                        picker.value = ['mas:locale/es_CL', 'mas:locale/AR/es_AR'];
+                        picker.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                        await editor.updateComplete;
+
+                        expect(statusLine(group)).to.equal('Saved: "es_CL"');
+                        expect(picker.parentTags).to.deep.equal(['mas:locale/es_CL']);
+
+                        group.querySelector('.field-status-reset').click();
+                        await editor.updateComplete;
+
+                        expect(fragmentStore.get().getFieldValues('pznTags')).to.deep.equal(['mas:locale/es_CL']);
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+                    });
+
                     it('updates grouped locale tags without splitting values into characters', async () => {
                         await setupTestEnvironment(
                             { path: '/content/dam/mas/nala/en_US/pzn/test-grouped-variation-tags-array' },

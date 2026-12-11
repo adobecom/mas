@@ -580,24 +580,40 @@ class MerchCardEditor extends LitElement {
         this.fragmentStore.updateField('pznTags', normalizedTagIds);
     };
 
+    /** The parent has no grouped variation tags, so a changed set goes back to the saved one. */
+    get #savedPznTags() {
+        return (this.fragment.initialValue?.fields?.find((field) => field.name === 'pznTags')?.values ?? []).filter(Boolean);
+    }
+
     get groupedVariationTagsTemplate() {
         if (!this.isGroupedVariation || this.isPromoVariation) return nothing;
         const locale = this.fragment?.locale;
         const isReadonly = locale !== 'en_US';
+        const saved = this.#savedPznTags;
+        const overridden =
+            [...saved].sort().join(',') !==
+            this.pznTagsValue.split(',').filter(Boolean).sort().join(',');
         return html`
             <sp-field-group id="grouped-variation-tags">
                 <sp-field-label>Grouped variation tags</sp-field-label>
-                <aem-tag-picker-field
-                    selection="checkbox-tags"
-                    display-value
-                    ?readonly=${isReadonly}
-                    label="Locale tags"
-                    namespace="/content/cq:tags/mas"
-                    top="locale,pzn"
-                    multiple
-                    value="${this.pznTagsValue}"
-                    @change=${this.#handlePznTagsChange}
-                ></aem-tag-picker-field>
+                ${fieldStatus({
+                    overridden,
+                    prefix: 'Saved',
+                    text: inheritedText(saved.map((tag) => tag.split('/').pop())),
+                    onReset: () => this.fragmentStore.updateField('pznTags', saved),
+                    field: html`<aem-tag-picker-field
+                        selection="checkbox-tags"
+                        display-value
+                        ?readonly=${isReadonly}
+                        label="Locale tags"
+                        namespace="/content/cq:tags/mas"
+                        top="locale,pzn"
+                        multiple
+                        value="${this.pznTagsValue}"
+                        .parentTags=${saved}
+                        @change=${this.#handlePznTagsChange}
+                    ></aem-tag-picker-field>`,
+                })}
             </sp-field-group>
         `;
     }

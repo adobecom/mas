@@ -68,7 +68,7 @@ describe('cleanup-variations/index.js', () => {
     let fetchFragmentByPathStub;
     let processBatchWithConcurrencyStub;
 
-    const odinEndpoint = 'https://test-odin.example.com';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'test-token';
     const baseParams = {
         __ow_headers: { authorization: `Bearer ${authToken}` },
@@ -101,6 +101,7 @@ describe('cleanup-variations/index.js', () => {
             '@adobe/aio-sdk': {
                 Core: { Logger: sinon.stub().returns(mockLogger) },
             },
+            '../../utils': { isAllowed: sinon.stub().resolves(true) },
             '../common': {
                 fetchOdin: fetchStub,
                 fetchFragmentByPath: fetchFragmentByPathStub,

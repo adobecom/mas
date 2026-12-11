@@ -1,5 +1,7 @@
 # SETUP
 
+The `masa-api` adapter deploys separately; see its [contract and deployment guide](MASA_API.md).
+
 ## Setup your workspace
 
 - install aio cli running `npm install -g @adobe/aio-cli`
@@ -69,6 +71,18 @@ Studio resolves Bulk Publish access for `@adobetest.com` identities through `GET
 The action validates the caller's `mas-studio` token and queries the fixed IMS organizations v5 endpoint. The token needs `read_organizations`. Only Curator (`GRP-ODIN-MAS-ACOM-CURATORS`) or Admin (`GRP-ODIN-MAS-ADMINS`) membership in Studio organization `3B962FB55F5F922E0A495C88` grants access. The action returns only `{ allowed }`, disables response caching, and fails closed on errors.
 
 Deploy this action to the workspace configured by Studio's `io-base-url` before testing the frontend. A missing endpoint or unavailable IMS membership denies access; it does not fall back to LDAP for test identities. Verify the automation identity's organization and group in the live IMS response before E2E validation.
+
+## Operations actions (Studio chat)
+
+`src/operations/` holds the actions Studio's chat runs: card reads and writes against Odin, offer and product lookups against AOS and the OST product catalog. `app.config.yaml` declares them as a second package, `MerchAtScaleOperations`, so they are served at `.../api/v1/web/MerchAtScaleOperations/<action>` next to `MerchAtScaleStudio`. They deploy with the core Studio actions (`node scripts/deploy-actions.mjs core`) and read `AEM_BASE_URL`, `STUDIO_BASE_URL`, `AOS_URL` and `AOS_API_KEY`; `test/operations/deploy-inputs-contract.test.js` checks that the deploy provides them.
+
+To point a local Studio at actions running under `aio app dev`, add `?mcp.server=<local-runtime-url>` to the Studio URL (localhost only).
+
+## Localization documentation
+
+- [Localization framework ADR](../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
+- [Localization API reference](docs/localization-api.md) — Studio submission and internal Runtime interfaces.
+- [Localization troubleshooting guide](docs/localization-troubleshooting.md) — author-support and engineering procedures.
 
 ## CI/CD for I/O studio
 

@@ -392,6 +392,7 @@ export function getFragmentTokens(fragment) {
  * Fragment writes and session/environment changes invalidate it sooner. `signal` only stops this caller waiting; the
  * request itself is aborted once every caller waiting on it has stopped. A failed lookup is not
  * kept, so the next caller retries. Requests time out after 30 seconds, even if a caller still waits.
+ * Each caller gets its own copies of the cached items, so enriching them leaves the cache untouched.
  *
  * @param {import('../aem/aem.js').AEM} aem
  * @param {{ id: string, path: string }} fragment
@@ -412,7 +413,10 @@ export async function getReferencingItems(aem, fragment, { signal } = {}) {
         load: ([id], abortController) => fetchAllReferencingItems(aem, id, { abortController }),
     });
     const fragmentTokens = getFragmentTokens(fragment);
-    return itemsById.get(fragment.id).filter((item) => !isExcludedReference(item, fragmentTokens));
+    return itemsById
+        .get(fragment.id)
+        .filter((item) => !isExcludedReference(item, fragmentTokens))
+        .map((item) => ({ ...item }));
 }
 
 /**

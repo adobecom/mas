@@ -528,6 +528,16 @@ describe('references-repository', () => {
                 expect(results).to.deep.equal([[kept], [kept], [kept]]);
             });
 
+            it('gives each caller its own copies, so enriching them leaves the cached items untouched', async () => {
+                const aem = aemResolving([collection('/content/dam/mas/acom/en_US/my-collection')]);
+
+                const [first] = await getReferencingItems(aem, card);
+                Object.assign(first, { id: 'resolved-id', availability: 'available' });
+
+                expect(await getReferencingItems(aem, card)).to.deep.equal([kept]);
+                expect(aem.sites.cf.fragments.getReferencedByFragmentId.callCount).to.equal(1);
+            });
+
             it('does not reuse references after the AEM bucket changes behind the same proxy', async () => {
                 const aem = aemResolving([kept]);
                 aem.baseUrl = 'http://localhost:3000';

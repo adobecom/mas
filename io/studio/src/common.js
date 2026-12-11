@@ -84,7 +84,10 @@ function buildSiblingActionName(targetActionName) {
         throw new Error('Target action name is required');
     }
 
-    return `${DEFAULT_PACKAGE_NAME}/${targetActionName}`;
+    // The runtime sets __OW_ACTION_NAME (/<namespace>/<package>/<action>), never a request: a branch env
+    // (MerchAtScaleStudio-<slug>, see .github/scripts/io-branch-env.mjs) calls its own workers.
+    const pkg = /^\/[^/]+\/([^/]+)\/[^/]+$/.exec(process.env.__OW_ACTION_NAME ?? '')?.[1];
+    return `${pkg || DEFAULT_PACKAGE_NAME}/${targetActionName}`;
 }
 
 async function invokeAsyncAction(actionName, actionParams) {

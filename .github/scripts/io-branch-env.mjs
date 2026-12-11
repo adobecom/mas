@@ -9,6 +9,8 @@
 //
 // Run from the app folder (io/www, io/studio): Runtime credentials are read from ./.env.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const HOUR = 60 * 60 * 1000;
@@ -43,14 +45,14 @@ export const branchPackagePattern = (prefix) => new RegExp(`^${prefix}-[a-z0-9-]
 
 /**
  * Whether a branch env can go.
- * `branch` is the branch `/info` reports (null when unknown), `github` its state ({ exists, openPr, pushedAt }).
- * Packages updated in the last hour are kept: their branch may be deploying right now.
+ * `branch` is the branch `/info` reports (null when unknown), `github` its state ({ exists, openPr }),
+ * `updated` the last deploy. Packages deployed in the last hour are kept: their branch may be deploying right now.
  */
 export function isStale({ updated, branch, github }, now) {
     if (now - updated < HOUR) return false;
     if (!branch) return now - updated > 30 * DAY;
     if (!github.exists) return true;
-    return !github.openPr && now - github.pushedAt > 14 * DAY;
+    return !github.openPr && now - updated > 14 * DAY;
 }
 
 function runtime() {
@@ -84,10 +86,9 @@ function github() {
         return response.json();
     };
     return async (branch) => {
-        const head = await get(`branches/${encodeURIComponent(branch)}`);
-        if (!head) return { exists: false };
+        if (!(await get(`branches/${encodeURIComponent(branch)}`))) return { exists: false };
         const pulls = await get(`pulls?state=open&head=${repo.split('/')[0]}:${encodeURIComponent(branch)}`);
-        return { exists: true, openPr: pulls.length > 0, pushedAt: Date.parse(head.commit.commit.committer.date) };
+        return { exists: true, openPr: pulls.length > 0 };
     };
 }
 
@@ -111,8 +112,8 @@ async function listPackages({ api }) {
 async function prepare(branch) {
     const slug = slugify(branch);
     if (!slug) throw new Error(`branch '${branch}' has no usable characters for a package name`);
-    // Imported here so that `slug` runs without installed dependencies.
-    const { default: yaml } = await import('js-yaml');
+    // Resolved from the app folder, the only one with installed dependencies in the io/studio deploy.
+    const yaml = createRequire(join(process.cwd(), 'package.json'))('js-yaml');
     const config = branchConfig(yaml.load(readFileSync('app.config.yaml', 'utf8')), slug);
     const rt = runtime();
     for (const name of Object.keys(config.application.runtimeManifest.packages)) {

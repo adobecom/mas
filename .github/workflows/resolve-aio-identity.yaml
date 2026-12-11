@@ -42,6 +42,9 @@ on:
             slug:
                 description: 'Package suffix of the branch env, empty without a branch input'
                 value: ${{ jobs.resolve.outputs.slug }}
+            pr:
+                description: "Number of the branch's open PR, empty without one"
+                value: ${{ jobs.resolve.outputs.pr }}
 
 jobs:
     resolve:
@@ -50,6 +53,7 @@ jobs:
             secret_suffix: ${{ steps.map.outputs.secret_suffix }}
             vault_login: ${{ steps.map.outputs.vault_login }}
             slug: ${{ steps.slug.outputs.slug }}
+            pr: ${{ steps.login.outputs.pr }}
         steps:
             - name: Checkout the branch env script
               if: inputs.branch != ''
@@ -65,11 +69,14 @@ jobs:
                   BRANCH: ${{ inputs.branch }}
               run: |
                   set -euo pipefail
-                  if [ -z "$LOGIN" ] && [ -n "$BRANCH" ]; then
-                      LOGIN=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
-                          -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].user.login // empty')
+                  author='' pr=''
+                  if [ -n "$BRANCH" ]; then
+                      found=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
+                          -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0] // empty | "\(.user.login) \(.number)"')
+                      read -r author pr <<< "$found" || true
                   fi
-                  echo "login=${LOGIN:-$GITHUB_ACTOR}" >> "$GITHUB_OUTPUT"
+                  LOGIN=${LOGIN:-$author}
+                  { echo "login=${LOGIN:-$GITHUB_ACTOR}"; echo "pr=$pr"; } >> "$GITHUB_OUTPUT"
 
             - name: Map author to deploy identity
               id: map

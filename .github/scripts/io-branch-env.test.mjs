@@ -54,12 +54,12 @@ test('branchPackagePattern matches branch packages only', () => {
 test('isStale', () => {
     const old = now - 40 * DAY;
     const gone = { exists: false };
-    const idle = { exists: true, openPr: false, pushedAt: now - 15 * DAY };
+    const idle = { exists: true, openPr: false };
     assert.equal(isStale({ updated: now - 10 * 60 * 1000, branch: 'b', github: gone }, now), false, 'just deployed');
     assert.equal(isStale({ updated: old, branch: 'b', github: gone }, now), true, 'branch deleted');
     assert.equal(isStale({ updated: old, branch: 'b', github: idle }, now), true, 'idle branch without PR');
     assert.equal(isStale({ updated: old, branch: 'b', github: { ...idle, openPr: true } }, now), false, 'open PR');
-    assert.equal(isStale({ updated: old, branch: 'b', github: { ...idle, pushedAt: now - DAY } }, now), false, 'recent push');
+    assert.equal(isStale({ updated: now - DAY, branch: 'b', github: idle }, now), false, 'recent deploy');
     assert.equal(isStale({ updated: old, branch: undefined, github: null }, now), true, 'unknown branch, old');
     assert.equal(isStale({ updated: now - 2 * DAY, branch: undefined, github: null }, now), false, 'unknown branch, recent');
 });

@@ -1,8 +1,8 @@
 name: IO Branch Env Cleanup
 # Deletes a branch's IO envs (MerchAtScale-<slug>, MerchAtScaleStudio-<slug>, see
-# .github/scripts/io-branch-env.mjs) once its PR closes or the branch is deleted. Whatever this
-# misses, for example a branch deleted by someone else than its env's owner, is swept by the next
-# deploy to that workspace.
+# .github/scripts/io-branch-env.mjs) once its PR closes, or once a branch that never had a PR is
+# deleted (deleting a PR's branch closes the PR). Whatever this misses, for example a branch deleted
+# by someone else than its env's owner, is swept by the next deploy to that workspace.
 on:
     pull_request:
         types: [closed]
@@ -32,15 +32,17 @@ jobs:
                   LOGIN: ${{ github.event.pull_request.user.login }}
               run: |
                   set -euo pipefail
-                  # A deleted branch: its env is in the workspace of its last PR's author, else the deleter's.
+                  # A deleted branch with a PR was cleaned up when the PR closed; one without is the deleter's.
                   if [ -z "$LOGIN" ]; then
-                      LOGIN=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all \
-                          -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].user.login // empty')
+                      prs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all \
+                          -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq length)
+                      if [ "$prs" = 0 ]; then LOGIN=$GITHUB_ACTOR; fi
                   fi
-                  { echo "name=$BRANCH"; echo "login=${LOGIN:-$GITHUB_ACTOR}"; } >> "$GITHUB_OUTPUT"
+                  { echo "name=$BRANCH"; echo "login=$LOGIN"; } >> "$GITHUB_OUTPUT"
 
     identity:
         needs: branch
+        if: needs.branch.outputs.login != ''
         uses: ./.github/workflows/resolve-aio-identity.yaml
         with:
             login: ${{ needs.branch.outputs.login }}

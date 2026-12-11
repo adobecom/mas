@@ -102,6 +102,7 @@ jobs:
             vault-path: merch-at-scale/aio-studio/${{ needs.identity.outputs.vault_login }}
             odin-bucket-path: merch-at-scale/aio-studio/qa
             branch: ${{ github.head_ref || github.ref_name }}
+            pr: ${{ needs.identity.outputs.pr }}
         secrets: inherit
 
     test-deployed:

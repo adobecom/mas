@@ -68,6 +68,7 @@ jobs:
         uses: ./.github/workflows/io-deploy.yaml
         with:
             branch: ${{ github.head_ref || github.ref_name }}
+            pr: ${{ needs.identity.outputs.pr }}
         secrets:
             ENV_CONTENT: ${{ secrets[format('AIO_WWW_ENV_{0}', needs.identity.outputs.secret_suffix)] }}
             AIO_CONTENT: ${{ secrets[format('AIO_WWW_AIO_{0}', needs.identity.outputs.secret_suffix)] }}

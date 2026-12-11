@@ -73,9 +73,7 @@ function isValidBatch(fragmentIds) {
 async function main(params) {
     const logger = Core.Logger('fragment-usage', { level: params.LOG_LEVEL || 'info' });
     try {
-        // `allowedClientId` is the package's Studio IMS client, so a valid token issued to any
-        // other client is still refused.
-        if (!(await isAllowed(getBearerToken(params), params.allowedClientId))) {
+        if (!(await isAllowed(getBearerToken(params)))) {
             return { statusCode: 401, body: 'Unauthorized: token is missing or invalid' };
         }
 

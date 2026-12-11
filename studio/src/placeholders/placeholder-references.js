@@ -9,9 +9,6 @@ import { showToast, extractLocaleFromPath } from '../utils.js';
 import { isGeoTag } from '../editors/variation-utils.js';
 import { Fragment } from '../aem/fragment.js';
 
-/** Below this duration, a publish reference check is fast enough to safely offer Proceed. */
-export const REFERENCE_CHECK_PROCEED_THRESHOLD_MS = 15000;
-
 function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -84,36 +81,11 @@ async function findReferences(aem, path, key, excludePath, signal, locale) {
  * Publish-side search is not available, so this only reflects the author state (known limitation).
  * @param {import('../aem/aem.js').AEM} aem
  * @param {{ key: string, surface: string, locale: string, excludePath?: string, signal?: AbortSignal }} params
- * @returns {Promise<{ references: object[], durationMs: number, allowProceed: boolean }>}
+ * @returns {Promise<{ references: object[] }>}
  */
 export async function findPlaceholderReferences(aem, { key, excludePath, signal, surface, locale } = {}) {
     showToast('Searching for references ...');
     const path = surface === 'acom' ? ROOT_PATH : `${ROOT_PATH}/${surface}`;
     const references = await findReferences(aem, path, key, excludePath, signal, locale !== 'en_US' ? locale : null);
     return { references };
-}
-
-export async function findPlaceholderReferencesWithTimeout(aem, args) {
-    const processAbortController = new AbortController();
-    args.signal = processAbortController.signal;
-    const startedAt = Date.now();
-    const refsPromise = findPlaceholderReferences(aem, args);
-
-    let timeoutId;
-    let timedOut = false;
-    const timeoutPromise = new Promise((resolve) => {
-        timeoutId = setTimeout(() => {
-            timedOut = true;
-            resolve({ references: [] });
-        }, REFERENCE_CHECK_PROCEED_THRESHOLD_MS);
-    });
-
-    const promises = [refsPromise];
-    if (args.mode === 'publish') promises.push(timeoutPromise);
-    const result = await Promise.race(promises);
-    clearTimeout(timeoutId);
-    result.durationMs = Date.now() - startedAt;
-    result.allowProceed = args.mode === 'publish' ? !timedOut : result.references.length === 0;
-    if (timedOut) processAbortController.abort();
-    return result;
 }

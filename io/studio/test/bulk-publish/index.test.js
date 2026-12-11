@@ -29,7 +29,7 @@ describe('bulk-publish/index.js — dispatcher', () => {
     afterEach(() => sinon.restore());
 
     const valid = {
-        odinEndpoint: 'https://odin',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         Authorization: 'Bearer token',
         projectId: 'proj-1',
         publishedBy: 'u@x.com',
@@ -43,7 +43,7 @@ describe('bulk-publish/index.js — dispatcher', () => {
         expect(params.projectId).to.equal('proj-1');
         expect(params.publishedBy).to.equal('u@x.com');
         expect(params.authToken).to.equal('token');
-        expect(params.aemOdinEndpoint).to.equal('https://odin');
+        expect(params.aemOdinEndpoint).to.equal('https://author-p22655-test.adobeaemcloud.com');
     });
 
     it('returns 401 without invoking anything when the request names another action', async () => {

@@ -29,7 +29,11 @@ describe('bulk-publish/check-modifications-action.js', function () {
     });
     afterEach(() => sinon.restore());
 
-    const valid = { odinEndpoint: 'https://odin', Authorization: 'Bearer token', entries: ['{"id":"frag-1"}'] };
+    const valid = {
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
+        Authorization: 'Bearer token',
+        entries: ['{"id":"frag-1"}'],
+    };
 
     it('returns 200 with checkModifications results for a valid request', async () => {
         const res = await action.main(valid);
@@ -37,8 +41,14 @@ describe('bulk-publish/check-modifications-action.js', function () {
         expect(res.body).to.deep.equal([{ id: 'frag-1', modified: true }]);
         const callArg = checkModificationsStub.firstCall.args[0];
         expect(callArg.entries).to.deep.equal(valid.entries);
-        expect(callArg.odinEndpoint).to.equal('https://odin');
+        expect(callArg.odinEndpoint).to.equal('https://author-p22655-test.adobeaemcloud.com');
         expect(callArg.authToken).to.equal('token');
+    });
+
+    it('returns 400 and does not call AEM when the endpoint is not a MAS author host', async () => {
+        const res = await action.main({ ...valid, odinEndpoint: 'https://attacker.example.com' });
+        expect(res.statusCode).to.equal(400);
+        expect(checkModificationsStub).to.not.have.been.called;
     });
 
     it('returns 400 when neither aemOdinEndpoint nor odinEndpoint is provided', async () => {

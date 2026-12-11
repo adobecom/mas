@@ -365,7 +365,7 @@ class AEM {
     /**
      * Save tags on a fragment, skipping tag ids AEM does not know: it rejects the whole request
      * when one id is unknown, which would drop the valid ones too. Mirrors applyValidTags in
-     * io/operations/src/lib/aem-client.js.
+     * io/studio/src/operations/lib/aem-client.js.
      * @param {string} id - fragment id
      * @param {string[]} tags - tag ids
      * @returns {Promise<string[]>} the tag ids saved

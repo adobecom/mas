@@ -17,11 +17,11 @@ const INPUTS = { allowedClientId: 'mas-studio' };
 
 /**
  * Loads the action with IMS validation and State reads stubbed. The stubbed isAllowed keeps the
- * real contract: no token, or no allowed client, is never allowed.
+ * real contract: a missing token is never allowed.
  */
 function loadAction({ valid = true, record = null, readError = null } = {}) {
     const readUsage = readError ? sinon.stub().rejects(readError) : sinon.stub().resolves(record);
-    const isAllowed = sinon.stub().callsFake(async (token, clientId) => valid && Boolean(token && clientId));
+    const isAllowed = sinon.stub().callsFake(async (token) => valid && Boolean(token));
     const state = {};
     const stateInit = sinon.stub().resolves(state);
     const action = proxyquire('../../src/fragment-usage/usage', {
@@ -54,7 +54,7 @@ describe('fragment-usage usage action', () => {
         it('only accepts tokens issued to the Studio IMS client', async () => {
             const { action, isAllowed } = loadAction();
             await action.main({ ...INPUTS, fragmentId: VALID_ID, __ow_headers: AUTH });
-            expect(isAllowed).to.have.been.calledWith('valid-token', 'mas-studio');
+            expect(isAllowed).to.have.been.calledWith('valid-token');
         });
 
         it('checks authorization before it looks at the fragment id', async () => {

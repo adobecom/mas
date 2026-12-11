@@ -1631,6 +1631,13 @@ class MerchCardEditor extends LitElement {
         return buildFragmentTitle({ ...this.#titleParts, org: this.titleOrg, state: this.titleState });
     }
 
+    #setTitleParts(title) {
+        const { org, state, blockPage } = parseFragmentTitle(title, this.#titleParts);
+        this.titleOrg = org;
+        this.titleState = state;
+        this.titleBlockPage = blockPage;
+    }
+
     willUpdate(changedProperties) {
         this.#cachedGlobalDefaults = null;
         this.#cachedBaselineGlobalSettings = null;
@@ -1656,10 +1663,7 @@ class MerchCardEditor extends LitElement {
             this.#updateAvailableColors();
             this.#updateBackgroundColors();
             this.#ensureSettingsLoaded();
-            const { org, state, blockPage } = parseFragmentTitle(this.fragment.title ?? '', this.#titleParts);
-            this.titleOrg = org;
-            this.titleState = state;
-            this.titleBlockPage = blockPage;
+            this.#setTitleParts(this.fragment.title ?? '');
             this.titleOrgTouched = false;
         }
         if (changedProperties.has('localeDefaultFragment')) {
@@ -3440,6 +3444,16 @@ class MerchCardEditor extends LitElement {
         this.fragmentStore.updateFieldInternal('title', this.#fragmentTitle);
     }
 
+    /** A variation's title starts as a copy of its parent's, so a different title means Org or State was changed. */
+    get #parentTitle() {
+        return this.effectiveIsVariation ? (this.localeDefaultFragment?.title ?? '') : '';
+    }
+
+    #resetTitleToParent() {
+        this.fragmentStore.updateFieldInternal('title', this.#parentTitle);
+        this.#setTitleParts(this.#parentTitle);
+    }
+
     #handleTitlePartChange(field, e) {
         this[field] = e.target.value;
         this.#handleFragmentTitleUpdate();
@@ -3461,13 +3475,22 @@ class MerchCardEditor extends LitElement {
         const orgInvalid = this.titleOrgTouched && !this.titleOrg.trim();
         const [orgPart, rest] = splitFragmentTitle(this.#fragmentTitle, this.titleOrg);
         const preview = html`<span class="title-preview-org">${orgPart}</span><span class="title-preview-rest">${rest}</span>`;
+        const parentTitle = this.#parentTitle;
+        const titleOverridden = Boolean(parentTitle) && (this.fragment.title ?? '') !== parentTitle;
+        const parentParts = titleOverridden ? parseFragmentTitle(parentTitle, this.#titleParts) : null;
+        const partState = (part, value) => (parentParts && value !== parentParts[part] ? 'overridden' : 'default');
         return html`<sp-field-group id="fragment-title-group" vertical>
             <sp-field-label>Fragment title</sp-field-label>
-            <div class="fragment-title-fields">
+            ${this.#fieldStatus(
+                titleOverridden,
+                () => inheritedText(parentTitle),
+                () => this.#resetTitleToParent(),
+                html`<div class="fragment-title-fields">
                 <sp-field-group vertical>
                     <sp-field-label for="fragment-org" required>Org</sp-field-label>
                     <sp-textfield
                         id="fragment-org"
+                        data-field-state=${partState('org', this.titleOrg)}
                         class="uppercase"
                         placeholder="i.e. MERCH, OPT, EDU, HOMEPAGE"
                         value="${this.titleOrg}"
@@ -3481,12 +3504,14 @@ class MerchCardEditor extends LitElement {
                     <sp-field-label for="fragment-state">State (optional)</sp-field-label>
                     <sp-textfield
                         id="fragment-state"
+                        data-field-state=${partState('state', this.titleState)}
                         placeholder="i.e. default, bf-26-variation"
                         value="${this.titleState}"
                         @input=${(e) => this.#handleTitlePartChange('titleState', e)}
                     ></sp-textfield>
                 </sp-field-group>
-            </div>
+            </div>`,
+            )}
             ${HEADLESS_STYLE_CTA_VARIANTS.includes(this.getEffectiveFieldValue('variant'))
                 ? html`<sp-field-group vertical>
                       <sp-field-label for="fragment-block-page">Block/Page (optional)</sp-field-label>

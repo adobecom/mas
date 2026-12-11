@@ -866,6 +866,30 @@
                         expect(editor.getFieldState('footerRows')).to.equal('inherited');
                     });
 
+                    it('shows an override with its own reset when a variation changes Org or State', async () => {
+                        await setupTestEnvironment({ title: parentWithAllFields.title }, 'title-override');
+                        const group = editor.querySelector('#fragment-title-group');
+                        const org = editor.querySelector('#fragment-org');
+                        const state = editor.querySelector('#fragment-state');
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+                        expect(org.getAttribute('data-field-state')).to.equal('default');
+
+                        org.value = 'EEF';
+                        org.dispatchEvent(new Event('input', { bubbles: true }));
+                        await editor.updateComplete;
+                        expect(fragmentStore.get().title).to.not.equal(parentWithAllFields.title);
+                        expect(org.getAttribute('data-field-state')).to.equal('overridden');
+                        expect(state.getAttribute('data-field-state')).to.equal('default');
+                        expect(statusLine(group)).to.equal(`Default: "${parentWithAllFields.title}"`);
+
+                        group.querySelector('.field-status-reset').click();
+                        await editor.updateComplete;
+                        expect(fragmentStore.get().title).to.equal(parentWithAllFields.title);
+                        expect(editor.titleOrg).to.equal('');
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+                        expect(org.getAttribute('data-field-state')).to.equal('default');
+                    });
+
                     it('renders grouped-variation-tags as readonly in non en_US locales', async () => {
                         await setupTestEnvironment(
                             { path: '/content/dam/mas/nala/en_AU/pzn/test-grouped-variation-readonly' },

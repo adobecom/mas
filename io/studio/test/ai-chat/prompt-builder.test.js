@@ -20,6 +20,56 @@ describe('prompt-builder', () => {
         expect(prompt).to.include('ASK_USER');
     });
 
+    it('routes knowledge questions and card search to ASK_MASA when MASA is available', () => {
+        expect(buildPrompt({ masa: true })).to.include(
+            'Hand every knowledge or troubleshooting question, and every request to find, list, show or count cards or fragments, to ASK_MASA instead of answering or searching yourself; card operations and the release flow never use ASK_MASA.',
+        );
+        expect(buildPrompt()).to.not.include('ASK_MASA');
+    });
+
+    it('leaves card search out of the prompt when MASA is available', () => {
+        const prompt = buildPrompt({ masa: true });
+        expect(prompt).to.not.include('emit_search');
+        expect(prompt).to.not.include('`search_cards`');
+        expect(prompt).to.match(/`get_card`.*\[req: id\]/);
+    });
+
+    it('keeps the card search guide when MASA is not offered', () => {
+        const prompt = buildPrompt();
+        expect(prompt).to.include('CARD SEARCH — to find, list, show, or count cards or fragments, call the emit_search tool');
+        expect(prompt).to.include('`search_cards` (read-only)');
+    });
+
+    it('does not tell the model to answer MAS questions itself when MASA is available', () => {
+        const prompt = buildPrompt({ masa: true });
+        expect(prompt).to.not.include('Do not answer them from general knowledge');
+        expect(prompt).to.include(
+            'For questions about how MAS itself works, how to do something in Studio, or why something behaves as it does, emit ASK_MASA; never answer them in user_message.',
+        );
+    });
+
+    it('treats a problem report as a troubleshooting question when MASA is available', () => {
+        const sentence =
+            'A message that reports a problem (what the user did and what went wrong) is a troubleshooting question even without a question mark; links or IDs in it are evidence for MASA, not a request to fetch them.';
+        expect(buildPrompt({ masa: true })).to.include(sentence);
+        expect(buildPrompt()).to.not.include(sentence);
+    });
+
+    it('describes ASK_MASA among the meta intents when MASA is available', () => {
+        expect(buildPrompt({ masa: true })).to.include(
+            '- ASK_MASA — hand a card search or a knowledge, how-to or troubleshooting question to MASA, with empty slots and no user_message.',
+        );
+    });
+
+    it('declines MAS questions instead of guessing when MASA is not offered', () => {
+        const prompt = buildPrompt();
+        expect(prompt).to.include('say you cannot answer product questions right now and suggest asking MASA again');
+        expect(prompt).to.include('leaving clarification_question empty');
+        expect(prompt).to.include('Do not answer them from general knowledge.');
+        expect(prompt).to.include('are actions, not questions: handle them with the matching intent as usual.');
+        expect(buildPrompt({ masa: false })).to.equal(prompt);
+    });
+
     it('states an empty required-slot list rather than omitting it', () => {
         const prompt = buildPrompt({});
         // The long "no required slots" filler is gone, but the fact itself is
@@ -30,12 +80,6 @@ describe('prompt-builder', () => {
         // Intents that do have slots still declare them.
         expect(prompt).to.match(/`get_card`.*\[req: id\]/);
         expect(prompt).to.match(/`list_products`.*\[req: none; opt: searchText/);
-    });
-
-    it('leaves documentation grounding to the turns that actually retrieve it', () => {
-        // The instruction only means something when retrieved context is in
-        // the request, so it rides with that context instead of every turn.
-        expect(buildPrompt({})).to.not.include('ANSWERING QUESTIONS ABOUT MAS FEATURES');
     });
 
     it('lists every registered intent name in the prompt', () => {

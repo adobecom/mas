@@ -1,5 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+import Events from '../../src/events.js';
+import { ODIN_PREVIEW_ORIGIN } from '../../src/constants.js';
 import {
     MAX_LOGS_PER_DOMAIN,
     REQUEST_TYPE,
@@ -11,6 +13,7 @@ import {
 
 const SLOW = SLOW_REQUEST_THRESHOLD_MS + 1;
 const AEM_URL = 'https://author.example.com/adobe/sites/cf/fragments/abc';
+const RUNTIME_URL = 'https://14257-masstudio.adobeioruntime.net/api/v1/web/MerchAtScaleStudio/listMembers';
 const OPERATIONS_URL = 'https://io.example.com/api/v1/web/MerchAtScaleOperations';
 
 function formData(entries) {
@@ -23,7 +26,7 @@ function okResponse(headers = { 'X-Request-Id': 'req-1' }) {
     return new Response('{}', { status: 200, headers });
 }
 
-function setup({ fetch = async () => okResponse(), duration = SLOW } = {}) {
+function setup({ fetch = async () => okResponse(), duration = SLOW, odinHosts = ['author.example.com'] } = {}) {
     let clock = 0;
     const log = sinon.stub();
     const warn = sinon.stub();
@@ -31,7 +34,7 @@ function setup({ fetch = async () => okResponse(), duration = SLOW } = {}) {
         clock += duration;
         return clock;
     };
-    return { log, warn, trackedFetch: createTrackedFetch({ fetch, log, warn, now }) };
+    return { log, warn, trackedFetch: createTrackedFetch({ fetch, log, warn, odinHosts, now }) };
 }
 
 describe('classifyRequest', () => {
@@ -202,6 +205,43 @@ describe('createTrackedFetch', () => {
         expect(warn.calledOnce).to.be.true;
     });
 
+    it('logs a slow Adobe I/O Runtime request without warning', async () => {
+        const { trackedFetch, log, warn } = setup();
+        await trackedFetch(RUNTIME_URL);
+        expect([log.callCount, warn.callCount]).to.deep.equal([1, 0]);
+    });
+
+    it('does not use up the warning on a slow Runtime request', async () => {
+        const { trackedFetch, warn } = setup();
+        await trackedFetch(RUNTIME_URL);
+        await trackedFetch(AEM_URL);
+        expect(warn.calledOnce).to.be.true;
+        expect(warn.firstCall.args[0]).to.include('author.example.com');
+    });
+
+    it('warns for a listed Odin preview host', async () => {
+        const { trackedFetch, warn } = setup({ odinHosts: ['odinpreview.corp.adobe.com'] });
+        await trackedFetch('https://odinpreview.corp.adobe.com/content/dam/mas/x.json');
+        expect(warn.calledOnce).to.be.true;
+    });
+
+    it('logs but never warns without Odin hosts', async () => {
+        const { trackedFetch, log, warn } = setup({ odinHosts: [] });
+        await trackedFetch(AEM_URL);
+        expect([log.callCount, warn.callCount]).to.deep.equal([1, 0]);
+    });
+
+    it('keeps logging Runtime requests after an Odin domain hits the cap', async () => {
+        const { trackedFetch, log } = setup();
+        for (let i = 0; i <= MAX_LOGS_PER_DOMAIN; i++) await trackedFetch(AEM_URL);
+        await trackedFetch(RUNTIME_URL);
+        expect(log.callCount).to.equal(MAX_LOGS_PER_DOMAIN + 1);
+        expect(log.lastCall.args[0]).to.include({
+            domain: '14257-masstudio.adobeioruntime.net',
+            requestType: REQUEST_TYPE.GET,
+        });
+    });
+
     it('returns the response when reporting throws', async () => {
         const response = okResponse();
         const { trackedFetch, log } = setup({ fetch: async () => response });
@@ -260,5 +300,82 @@ describe('startNetworkLatencyMonitor', () => {
         startNetworkLatencyMonitor();
         expect(await window.fetch(AEM_URL)).to.equal(response);
         expect(stub.calledOnce).to.be.true;
+    });
+
+    describe('with a slow request', () => {
+        let emit;
+        let meta;
+        let lana;
+        let originalLana;
+        let nowStub;
+
+        function startMonitor(authorUrl) {
+            if (authorUrl !== undefined) {
+                meta = document.createElement('meta');
+                meta.name = 'aem-base-url';
+                meta.content = authorUrl;
+                document.head.append(meta);
+            }
+            window.fetch = sinon.stub().resolves(okResponse());
+            startNetworkLatencyMonitor();
+        }
+
+        beforeEach(() => {
+            emit = sinon.stub(Events.toast, 'emit');
+            originalLana = window.lana;
+            lana = { log: sinon.stub() };
+            window.lana = lana;
+            nowStub = sinon.stub(performance, 'now');
+            nowStub.onFirstCall().returns(0);
+            nowStub.returns(SLOW);
+        });
+
+        afterEach(() => {
+            emit.restore();
+            nowStub.restore();
+            window.lana = originalLana;
+            meta?.remove();
+            meta = undefined;
+        });
+
+        it('warns for the aem-base-url host', async () => {
+            startMonitor('https://author.example.com');
+            await window.fetch(AEM_URL);
+            expect(emit.calledOnce).to.be.true;
+            expect(emit.firstCall.args[0]).to.include({ warning: true, long: true });
+            expect(emit.firstCall.args[0].content).to.include('author.example.com took longer than 5 seconds');
+        });
+
+        it('warns for the Odin preview origin', async () => {
+            startMonitor();
+            await window.fetch(`${ODIN_PREVIEW_ORIGIN}/content/dam/mas/x.json`);
+            expect(emit.calledOnce).to.be.true;
+        });
+
+        it('does not warn for an Adobe I/O Runtime request', async () => {
+            startMonitor('https://author.example.com');
+            await window.fetch(RUNTIME_URL);
+            expect(emit.called).to.be.false;
+        });
+
+        it('does not warn for the author host when the meta is empty', async () => {
+            startMonitor('');
+            await window.fetch(AEM_URL);
+            expect(emit.called).to.be.false;
+        });
+
+        it('logs to LANA for merch-at-scale-studio at 100% sampling', async () => {
+            startMonitor('https://author.example.com');
+            await window.fetch(RUNTIME_URL);
+            const [message, options] = lana.log.firstCall.args;
+            expect(message).to.include('Slow Studio network request');
+            expect(message).to.include('14257-masstudio.adobeioruntime.net');
+            expect(options).to.deep.equal({
+                clientId: 'merch-at-scale-studio',
+                delimiter: '¶',
+                sampleRate: 100,
+                tags: 'studio',
+            });
+        });
     });
 });

@@ -31,6 +31,34 @@ describe('mas-toast', () => {
         expect([long.textContent, long.open]).to.deep.equal(['keep me', true]);
     });
 
+    it('shows a yellow warning toast with a Warning header', async () => {
+        const { long } = await setup();
+        Events.toast.emit({ warning: true, content: 'slow', long: true });
+        expect(long.classList.contains('warning')).to.be.true;
+        expect(long.variant).to.equal('');
+        expect(long.firstElementChild.tagName).to.equal('STRONG');
+        expect(long.firstElementChild.textContent).to.equal('Warning');
+        expect(long.textContent).to.contain('slow');
+        expect(getComputedStyle(long).getPropertyValue('--mod-toast-background-color-default')).to.not.equal('');
+    });
+
+    it('keeps regular toasts free of the warning style', async () => {
+        const { regular } = await setup();
+        Events.toast.emit({ variant: 'positive', content: 'saved' });
+        expect(regular.classList.contains('warning')).to.be.false;
+        expect(regular.querySelector('strong')).to.be.null;
+        expect([regular.variant, regular.textContent, regular.timeout]).to.deep.equal(['positive', 'saved', 6000]);
+    });
+
+    it('drops the warning style when a negative long toast follows', async () => {
+        const { long } = await setup();
+        Events.toast.emit({ warning: true, content: 'slow', long: true });
+        Events.toast.emit({ variant: 'negative', content: 'failed', long: true });
+        expect(long.classList.contains('warning')).to.be.false;
+        expect(long.querySelector('strong')).to.be.null;
+        expect([long.variant, long.textContent]).to.deep.equal(['negative', 'failed']);
+    });
+
     it('takes no space while a toast is closed', async () => {
         const { long } = await setup();
         expect(getComputedStyle(long).display).to.equal('none');

@@ -29,12 +29,17 @@ describe('io/studio source does not trust request-supplied security fields', () 
 
     it('sends bearer tokens to other hosts only from files that validate the host', () => {
         // fetchOdin refuses hosts outside the MAS author hosts; history validates its endpoint;
-        // access.js and grafana.js call fixed hosts. Any new file that builds a Bearer header must be reviewed.
+        // access.js, grafana.js and ims-validator.js call fixed hosts; the MASA client only calls the validated,
+        // deploy-time MASA_API_BASE_URL; operations' auth-manager feeds AEMClient, whose host resolveAemBaseUrl
+        // restricts to AEM Cloud. Any new file that builds a Bearer header must be reviewed.
         const reviewed = new Set([
             'common.js',
             'bulk-publish/access.js',
             'fragment-usage/grafana.js',
             'history/service.js',
+            'masa-api/client.js',
+            'operations/lib/auth-manager.js',
+            'operations/lib/ims-validator.js',
             'translation/project-start-worker.js',
         ]);
         const found = filesMatching(/Bearer \$\{/).filter((file) => !file.startsWith('ai-chat'));

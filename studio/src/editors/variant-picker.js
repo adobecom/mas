@@ -13,6 +13,7 @@ export const VARIANT_NAMES = {
     BRAND_CONCIERGE_PRODUCT: 'brand-concierge-product',
     PRODUCT_PRICING: 'product-pricing',
     PRODUCT_C2: 'product-c2',
+    CANDY: 'candy',
     SEGMENT: 'segment',
     SLICES: 'ccd-slice',
     SPECIAL_OFFERS: 'special-offers',
@@ -83,6 +84,7 @@ export const VARIANTS = [
         value: VARIANT_NAMES.PRODUCT_C2,
         surfaces: [SURFACES.ACOM_CC, SURFACES.ACOM_DC],
     },
+    { label: 'Candy', value: VARIANT_NAMES.CANDY, surfaces: [SURFACES.SANDBOX], sandboxOnly: true },
     {
         label: 'Segment',
         value: VARIANT_NAMES.SEGMENT,
@@ -209,7 +211,8 @@ export const getVariantTreeData = (surface) =>
     VARIANTS.filter((v) => {
         if (v.value === VARIANT_NAMES.ALL) return false;
         if (!surface) return true;
-        if ([SURFACES.SANDBOX.name, SURFACES.NALA.name].includes(surface)) return true;
+        if (surface === SURFACES.SANDBOX.name) return true;
+        if (surface === SURFACES.NALA.name) return !v.sandboxOnly;
         return v.surfaces.some((s) => s.name === surface);
     })
         .map((v) => ({

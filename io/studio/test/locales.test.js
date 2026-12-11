@@ -9,4 +9,11 @@ describe('io/studio DEFAULT_LOCALES', () => {
             expect(DEFAULT_LOCALES[surface], surface).to.equal(DEFAULT_LOCALES.acom);
         }
     });
+
+    it('mirrors the io/www DEFAULT_LOCALES for every surface', async () => {
+        const { getDefaultLocales } = await import('../../www/src/fragment/locales.js');
+        for (const [surface, locales] of Object.entries(DEFAULT_LOCALES)) {
+            expect(locales, surface).to.deep.equal(getDefaultLocales(surface));
+        }
+    });
 });

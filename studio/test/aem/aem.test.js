@@ -1,6 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import { AEM, filterByTags } from '../../src/aem/aem.js';
 import { UserFriendlyError } from '../../src/utils.js';
+import Events from '../../src/events.js';
 
 describe('aem.js', () => {
     const aem = new AEM('test');
@@ -343,6 +344,63 @@ describe('aem.js', () => {
             const byName = (name) => putBody.fields.find((field) => field.name === name);
             expect(byName('cardTitle').values).to.deep.equal(['']);
             expect(byName('subtitle').values).to.deep.equal(['<explicit_empty/>']);
+        });
+    });
+
+    describe('fragmentChanged emission after AEM consistency', () => {
+        let originalFetch;
+        let calls;
+        const record = () => calls.push('changed');
+
+        beforeEach(() => {
+            originalFetch = window.fetch;
+            calls = [];
+            window.fetch = async () => ({
+                ok: true,
+                headers: { get: () => 'etag' },
+                json: async () => ({ id: 'f1' }),
+            });
+            Events.fragmentChanged.subscribe(record);
+        });
+
+        afterEach(() => {
+            window.fetch = originalFetch;
+            Events.fragmentChanged.unsubscribe(record);
+        });
+
+        it('saveFragment emits after pollUpdatedFragment settles', async () => {
+            const client = new AEM('test');
+            client.pollUpdatedFragment = async () => {
+                calls.push('polled');
+                return {};
+            };
+
+            await client.saveFragment({ id: 'f1', etag: 'e', title: 't', fields: [] }, { refetchEtag: false });
+
+            expect(calls).to.deep.equal(['polled', 'changed']);
+        });
+
+        it('createFragment emits after pollCreatedFragment settles', async () => {
+            const client = new AEM('test');
+            client.pollCreatedFragment = async () => {
+                calls.push('polled');
+                return {};
+            };
+
+            await client.createFragment({ parentPath: '/p', title: 't', modelId: 'm', fields: [] });
+
+            expect(calls).to.deep.equal(['polled', 'changed']);
+        });
+
+        it('createFragment still emits when polling fails', async () => {
+            const client = new AEM('test');
+            client.pollCreatedFragment = async () => {
+                throw new Error('poll timeout');
+            };
+
+            await client.createFragment({ parentPath: '/p', title: 't', modelId: 'm', fields: [] }).catch(() => {});
+
+            expect(calls).to.deep.equal(['changed']);
         });
     });
 

@@ -10,6 +10,11 @@ import {
 } from '../constants.js';
 import { getDefaultLocaleCode } from '../locales.js';
 import { findPromotionProjectIdByTag, getPromotionTagFromFragment } from '../promotions/promotion-model.js';
+import { createReferenceCache } from './reference-cache.js';
+import Events from '../events.js';
+import Store from '../store.js';
+
+export { REFERENCES_CACHE_TTL_MS } from './reference-cache.js';
 
 /**
  * Verified cap for the GET-by-id `referencedBy` endpoint. `limit=99` is rejected with a 400;
@@ -24,6 +29,22 @@ export const REFERENCED_BY_PAGE_LIMIT = 50;
 export const REFERENCED_BY_MAX_PAGES = 20;
 
 const MAS_CONTENT_ROOT = '/content/dam/mas';
+
+const referencingItemsCache = createReferenceCache();
+let referencesCacheGeneration = 0;
+
+/** Forgets every cached lookup; in-flight ones still settle for the callers already waiting. */
+export function clearReferencesCache() {
+    referencingItemsCache.clear();
+    referencesCacheGeneration += 1;
+}
+
+Events.fragmentChanged.subscribe(clearReferencesCache);
+
+/** Changes on every clear, so results memoized from an earlier generation can be recognised as stale. */
+export function getReferencesCacheGeneration() {
+    return referencesCacheGeneration;
+}
 
 /**
  * Parses a fragment path into its surface / locale / collection-relative segments in a single
@@ -201,30 +222,30 @@ export function groupFlatReferences(items, buildLink) {
  * `editor` is the Studio page and hash param a project row deep-links to.
  */
 export const REFERENCE_TYPES = [
-    { key: 'collections', label: 'Collections', grouping: 'locale', match: (r) => r.model?.path === COLLECTION_MODEL_PATH },
-    { key: 'cards', label: 'Cards', grouping: 'locale', match: (r) => r.model?.path === CARD_MODEL_PATH },
+    { key: 'collections', label: 'Collections', grouping: 'locale', matches: (r) => r.model?.path === COLLECTION_MODEL_PATH },
+    { key: 'cards', label: 'Cards', grouping: 'locale', matches: (r) => r.model?.path === CARD_MODEL_PATH },
     {
         key: 'promoProjects',
         label: 'Promo Project',
         grouping: 'flat',
-        match: (r) => r.model?.path === PROMOTION_MODEL_PATH,
+        matches: (r) => r.model?.path === PROMOTION_MODEL_PATH,
         editor: { page: PAGE_NAMES.PROMOTIONS_EDITOR, param: 'promotionId' },
     },
     {
         key: 'bulkPublishProjects',
         label: 'Bulk Publish Project',
         grouping: 'flat',
-        match: (r) => r.model?.path === BULK_PUBLISH_PROJECT_MODEL_PATH,
+        matches: (r) => r.model?.path === BULK_PUBLISH_PROJECT_MODEL_PATH,
         editor: { page: PAGE_NAMES.BULK_PUBLISH_EDITOR, param: 'bulkPublishProjectId' },
     },
     {
         key: 'localizationProjects',
         label: 'Translation Project',
         grouping: 'flat',
-        match: (r) => r.model?.path === TRANSLATION_PROJECT_MODEL_PATH,
+        matches: (r) => r.model?.path === TRANSLATION_PROJECT_MODEL_PATH,
         editor: { page: PAGE_NAMES.TRANSLATION_EDITOR, param: 'translationProjectId' },
     },
-    { key: 'other', label: 'Other', grouping: 'flat', match: () => true },
+    { key: 'other', label: 'Other', grouping: 'flat', matches: () => true },
 ];
 
 // The artifact types shown in the "Related studio artifacts" box + modal, in display order. Cards
@@ -234,7 +255,7 @@ export const ARTIFACT_TYPE_KEYS = ['collections', 'bulkPublishProjects', 'promoP
 const buildProjectLink = (editor, surface) => (item) => buildProjectDeepLink(editor.page, editor.param, item.id, surface);
 
 function getReferenceType(reference) {
-    return REFERENCE_TYPES.find((type) => type.match(reference));
+    return REFERENCE_TYPES.find((type) => type.matches(reference));
 }
 
 /**
@@ -283,29 +304,20 @@ export function bucketReferences(items, openFragmentTokens, openLocale, promotio
  * single-request client. Incomplete traversal throws so callers cannot display partial counts
  * as authoritative when the page bound is reached or the server repeats a cursor.
  *
- * `request` runs each page request with the controller it is given, so a caller can bound every
- * page with its own deadline; by default every page uses `abortController`.
- *
  * @param {import('../aem/aem.js').AEM} aem
  * @param {string} fragmentId
- * @param {{ abortController?: AbortController, request?: (send: (controller?: AbortController) => Promise<Object>) => Promise<Object> }} [options]
+ * @param {{ abortController?: AbortController }} [options]
  * @returns {Promise<Array<Object>>}
  */
-export async function fetchAllReferencingItems(
-    aem,
-    fragmentId,
-    { abortController, request = (send) => send(abortController) } = {},
-) {
+export async function fetchAllReferencingItems(aem, fragmentId, { abortController } = {}) {
     const items = [];
     let cursor;
     for (let pageIndex = 0; pageIndex < REFERENCED_BY_MAX_PAGES; pageIndex += 1) {
-        const page = await request((controller) =>
-            aem.sites.cf.fragments.getReferencedByFragmentId(fragmentId, {
-                cursor,
-                limit: REFERENCED_BY_PAGE_LIMIT,
-                abortController: controller,
-            }),
-        );
+        const page = await aem.sites.cf.fragments.getReferencedByFragmentId(fragmentId, {
+            cursor,
+            limit: REFERENCED_BY_PAGE_LIMIT,
+            abortController,
+        });
         items.push(...page.items);
         if (!page.cursor) return items;
         if (page.cursor === cursor) throw new Error('Reference lookup incomplete: repeated cursor');
@@ -375,15 +387,36 @@ export function getFragmentTokens(fragment) {
  * Fetches every page of the GET-by-id `referencedBy` endpoint for one fragment and drops the false
  * positives (self-locale variations, cross-surface clones).
  *
+ * The lookup is scoped to the AEM client, host, bucket, IMS user and credentials for
+ * `REFERENCES_CACHE_TTL_MS`, so the details panel, delete dialog and prefetch request it once.
+ * Fragment writes and session/environment changes invalidate it sooner. `signal` only stops this caller waiting; the
+ * request itself is aborted once every caller waiting on it has stopped. A failed lookup is not
+ * kept, so the next caller retries. Requests time out after 30 seconds, even if a caller still waits.
+ * Each caller gets its own copies of the cached items, so enriching them leaves the cache untouched.
+ *
  * @param {import('../aem/aem.js').AEM} aem
  * @param {{ id: string, path: string }} fragment
- * @param {{ abortController?: AbortController, request?: Function }} [options] see `fetchAllReferencingItems`
+ * @param {{ signal?: AbortSignal }} [options]
  * @returns {Promise<Array<Object>>}
  */
-export async function getReferencingItems(aem, fragment, options) {
+export async function getReferencingItems(aem, fragment, { signal } = {}) {
+    const itemsById = await referencingItemsCache.get([fragment.id], {
+        scope: [
+            aem,
+            aem.baseUrl,
+            aem.bucket,
+            Store.profile.value?.userId,
+            aem.headers?.Authorization,
+            sessionStorage.getItem('masAccessToken'),
+        ],
+        signal,
+        load: ([id], abortController) => fetchAllReferencingItems(aem, id, { abortController }),
+    });
     const fragmentTokens = getFragmentTokens(fragment);
-    const items = await fetchAllReferencingItems(aem, fragment.id, options);
-    return items.filter((item) => !isExcludedReference(item, fragmentTokens));
+    return itemsById
+        .get(fragment.id)
+        .filter((item) => !isExcludedReference(item, fragmentTokens))
+        .map((item) => ({ ...item }));
 }
 
 /**
@@ -400,7 +433,7 @@ export async function getReferencingItems(aem, fragment, options) {
  */
 export async function getReferencingFragments(aem, fragment, { abortController, loadPromotionProjects } = {}) {
     const openFragmentTokens = getFragmentTokens(fragment);
-    const kept = await getReferencingItems(aem, fragment, { abortController });
+    const kept = await getReferencingItems(aem, fragment, { signal: abortController?.signal });
     const promotion = await findPromotionProjectForVariation(fragment, loadPromotionProjects);
     return {
         buckets: bucketReferences(

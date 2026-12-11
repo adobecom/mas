@@ -23,6 +23,7 @@ describe('bulk-publish-worker — runWorker', () => {
             getProjectTitle: sinon.stub().returns('Proj'),
             getProjectSnapshots: sinon.stub().returns([]),
             publishResolved: sinon.stub(),
+            clearStagedTags: sinon.stub().resolves([]),
             createSnapshot: sinon.stub().resolves({ entries: ['{"fragmentId":"f1"}'], expandedPaths: [], failures: [] }),
             recordSnapshot: sinon.stub().resolves({ entries: preRecordedEntries, failures: [] }),
             updateProjectFragment: sinon.stub().resolves(),
@@ -41,6 +42,55 @@ describe('bulk-publish-worker — runWorker', () => {
         await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' }, deps);
 
         expect(deps.createSnapshot).to.not.have.been.called;
+    });
+
+    it('clears staged tags after publishing and reports clearing failures without changing the publish outcome', async () => {
+        const failure = { path: '/content/dam/mas/acom/en_US/a', reason: 'staged-clear-failed', error: 'boom' };
+        deps.getProjectLocales.returns([]);
+        deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
+        deps.publishDictionaryIndexes = sinon.stub().resolves([]);
+        deps.clearStagedTags.resolves([failure]);
+
+        const result = await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+
+        expect(deps.clearStagedTags).to.have.been.calledAfter(deps.publishResolved);
+        expect(deps.clearStagedTags.firstCall.args[0]).to.deep.equal([
+            { path: '/content/dam/mas/acom/en_US/a', status: 'published' },
+        ]);
+        expect(result.published).to.equal(1);
+        expect(result.stagedClearFailures).to.deep.equal([failure]);
+        expect(result.stagedClearFailuresTruncated).to.be.false;
+        const fields = deps.updateProjectFragment.lastCall.args[3];
+        expect(fields.status).to.equal('Published');
+        expect(JSON.parse(fields.lastResult).stagedClearFailures).to.deep.equal([failure]);
+    });
+
+    it('caps staged clearing failures and flags the truncation', async () => {
+        const failures = Array.from({ length: 101 }, (v, i) => ({
+            path: `/p/${i}`,
+            reason: 'staged-clear-failed',
+            error: 'x',
+        }));
+        deps.getProjectLocales.returns([]);
+        deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
+        deps.clearStagedTags.resolves(failures);
+
+        const result = await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+
+        expect(result.stagedClearFailures).to.have.length(100);
+        expect(result.stagedClearFailuresTruncated).to.be.true;
+    });
+
+    it('still completes when clearing staged tags throws', async () => {
+        deps.getProjectLocales.returns([]);
+        deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
+        deps.clearStagedTags.rejects(new Error('boom'));
+
+        const result = await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+
+        expect(result.published).to.equal(1);
+        expect(result.stagedClearFailures).to.deep.equal([]);
+        expect(deps.updateProjectFragment.lastCall.args[3].status).to.equal('Published');
     });
 
     it('only writes fields defined on the bulk-publish-project model', async () => {
@@ -760,6 +810,7 @@ describe('bulk-publish-worker — main recovers a stuck project', () => {
             getProjectSnapshots: sinon.stub().returns([PENDING]),
             publishResolved: sinon.stub().resolves([{ path: '/a', status: 'published' }]),
             resolvePaths: sinon.stub().returns(['/a']),
+            clearStagedTags: sinon.stub().resolves([]),
         };
 
         const res = await main(params, deps);

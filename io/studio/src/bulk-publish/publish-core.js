@@ -1,6 +1,19 @@
 const { publishChunk } = require('./publisher.js');
-const { fetchFragmentByPath, processBatchWithConcurrency } = require('../common.js');
+const {
+    fetchFragmentByPath,
+    processBatchWithConcurrency,
+    patchToOdin,
+    fetchOdin,
+    getValues,
+    COLLECTION_MODEL_ID,
+} = require('../common.js');
 
+const STAGED_TAG = 'mas:studio/internal/staged';
+const COLLECTION_MODEL_PATH = '/conf/mas/settings/dam/cfm/models/collection';
+const STAGED_CLEAR_CONCURRENCY = 5;
+const STAGED_CLEAR_FAILED = 'staged-clear-failed';
+const STAGED_CLEAR_CONFLICT = 'staged-clear-conflict';
+const STAGED_REPUBLISH_FAILED = 'staged-republish-failed';
 const MAX_CHUNK_SIZE = 50;
 const LOCALE_REGEX = /^\/content\/dam\/mas\/[\w-_]+\/(?<locale>[\w-_]+)\//;
 const STATUS = { PUBLISHED: 'published', SKIPPED: 'skipped', FAILED: 'failed' };
@@ -109,4 +122,117 @@ async function publishDictionaryIndexes(details, odinEndpoint, authToken, logger
     return indexDetails;
 }
 
-module.exports = { publishResolved, publishDictionaryIndexes, extractLocale, groupAndChunk, STATUS, MAX_CHUNK_SIZE };
+function isCollection(fragment) {
+    return fragment.model?.path === COLLECTION_MODEL_PATH || fragment.model?.id === COLLECTION_MODEL_ID;
+}
+
+const toTagIds = (tags) => (tags || []).map((tag) => tag.id ?? tag);
+
+async function clearFragmentStagedTag(fragment, odinEndpoint, authToken) {
+    if (!toTagIds(fragment.tags).includes(STAGED_TAG)) return false;
+    const uri = `/adobe/sites/cf/fragments/${fragment.id}/tags`;
+    const current = await fetchOdin(odinEndpoint, uri, authToken);
+    const etag = current.headers?.get('etag');
+    const liveTags = toTagIds((await current.json()).tags);
+    if (!liveTags.includes(STAGED_TAG)) return false;
+    const remaining = liveTags.filter((tag) => tag !== STAGED_TAG);
+    if (remaining.length) {
+        await fetchOdin(odinEndpoint, uri, authToken, { method: 'PUT', body: JSON.stringify({ tags: remaining }), etag });
+    } else {
+        await fetchOdin(odinEndpoint, uri, authToken, { method: 'DELETE', etag });
+    }
+    return true;
+}
+
+async function clearCardStagedTag(fragment, odinEndpoint, authToken) {
+    const tags = getValues(fragment, 'tags');
+    if (!tags?.values?.includes(STAGED_TAG)) return false;
+    const value = tags.values.filter((tag) => tag !== STAGED_TAG);
+    const { success, error } = await patchToOdin(
+        odinEndpoint,
+        fragment.id,
+        authToken,
+        [{ op: 'replace', path: `${tags.path}/values`, value }],
+        fragment.etag,
+    );
+    if (!success) throw new Error(error);
+    return true;
+}
+
+async function inStep(step, action) {
+    try {
+        return await action();
+    } catch (error) {
+        throw new Error(`${step}: ${error.message || String(error)}`);
+    }
+}
+
+async function clearStagedTag(path, odinEndpoint, authToken) {
+    const { fragment, status } = await fetchFragmentByPath(odinEndpoint, path, authToken);
+    if (!fragment) throw new Error(`fetch ${status}`);
+    if (fragment.status !== FRAGMENT_STATUS_PUBLISHED) {
+        return { conflict: `edited after publishing (status ${fragment.status})` };
+    }
+    const clearedField =
+        !isCollection(fragment) && (await inStep('tags field', () => clearCardStagedTag(fragment, odinEndpoint, authToken)));
+    const clearedTags = await inStep('fragment tags', () => clearFragmentStagedTag(fragment, odinEndpoint, authToken));
+    return { cleared: clearedField || clearedTags };
+}
+
+async function republishCleared(paths, odinEndpoint, authToken, logger) {
+    const failures = [];
+    for (const chunk of groupAndChunk(paths, MAX_CHUNK_SIZE)) {
+        const results = await publishOneChunk(chunk, odinEndpoint, authToken, logger, { filterReferencesByStatus: [] });
+        for (const result of results) {
+            if (result.status === STATUS.FAILED) {
+                failures.push({ path: result.path, reason: STAGED_REPUBLISH_FAILED, error: result.reason || 'publish failed' });
+            }
+        }
+    }
+    return failures;
+}
+
+/**
+ * Removes the staged tag from every fragment that was published successfully, then publishes the cleared
+ * fragments again (without references) so the live copy loses the tag too. Runs after publishing so a failed
+ * publish keeps its tag; fragments edited since publishing are reported as conflicts and left untouched, so a newer
+ * draft is never published. Clearing or republishing failures never change the publish outcome.
+ * @returns {Promise<Array<{ path: string, reason: string, error: string }>>} clearing and republishing failures
+ */
+async function clearStagedTagsAfterPublish(details, odinEndpoint, authToken, logger) {
+    const paths = details
+        .filter((detail) => detail.status === STATUS.PUBLISHED && !detail.path.includes(DICTIONARY_SEGMENT))
+        .map((detail) => detail.path);
+    const results = await processBatchWithConcurrency(paths, STAGED_CLEAR_CONCURRENCY, async (path) => {
+        try {
+            const { cleared, conflict } = await clearStagedTag(path, odinEndpoint, authToken);
+            if (conflict) return { path, reason: STAGED_CLEAR_CONFLICT, error: conflict };
+            return { path, cleared };
+        } catch (error) {
+            return { path, reason: STAGED_CLEAR_FAILED, error: error.message || String(error) };
+        }
+    });
+    const failures = results.filter((r) => r.reason);
+    const clearedPaths = results.filter((r) => r.cleared).map((r) => r.path);
+    const republishFailures = await republishCleared(clearedPaths, odinEndpoint, authToken, logger);
+    logger.info(
+        JSON.stringify({
+            event: 'staged-clear',
+            total: paths.length,
+            cleared: clearedPaths.length,
+            failed: failures.length,
+            republishFailed: republishFailures.length,
+        }),
+    );
+    return [...failures, ...republishFailures];
+}
+
+module.exports = {
+    publishResolved,
+    publishDictionaryIndexes,
+    clearStagedTagsAfterPublish,
+    extractLocale,
+    groupAndChunk,
+    STATUS,
+    MAX_CHUNK_SIZE,
+};

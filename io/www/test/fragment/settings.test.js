@@ -596,6 +596,68 @@ describe('settings', () => {
             expect(result.body.priceLiterals.priceUnavailableLabel).to.equal('{{price-literal-price-unavailable-label}}');
         });
 
+        it('supports cancellation policy without a global settings entry', async () => {
+            const result = await settings.process({
+                locale: 'en_US',
+                body: { fields: { variant: 'plans', showCancellationPolicy: 'true', showPlanType: 'false' } },
+            });
+            expect(result.body.settings.displayCancellationPolicy).to.be.true;
+            expect(result.body.fields.showPlanType).to.equal('false');
+            expect(result.body.priceLiterals['cancellationPolicy-abm-teams-trial']).to.equal(
+                '{{price-literal-cancellation-policy-abm-teams-trial}}',
+            );
+            expect(result.body.priceLiterals['cancellationPolicy-m2m']).to.equal('{{price-literal-cancellation-policy-m2m}}');
+        });
+
+        it('leaves cancellation policy disabled for existing cards', async () => {
+            const result = await settings.process({ locale: 'en_US', body: { fields: { variant: 'plans' } } });
+            expect(result.body.settings?.displayCancellationPolicy).to.not.equal(true);
+            expect(result.body.priceLiterals).to.not.have.property('cancellationPolicy-abm');
+        });
+
+        for (const stringValues of [false, true]) {
+            it(`resets cancellation policy after OFF -> ON -> OFF with ${stringValues ? 'string' : 'boolean'} values`, async () => {
+                const context = { locale: 'en_US', body: { fields: { variant: 'mini-compare-chart' } } };
+                for (const enabled of [false, true, false]) {
+                    context.body.fields.showCancellationPolicy = stringValues ? String(enabled) : enabled;
+                    await settings.process(context);
+                }
+                expect(context.body.settings.displayCancellationPolicy).to.be.false;
+                expect(context.body.priceLiterals).to.not.have.property('cancellationPolicy-abm');
+            });
+        }
+
+        it('preserves inherited cancellation policy when the authored setting is absent', async () => {
+            const result = await settings.process({
+                locale: 'en_US',
+                body: { fields: { variant: 'plans' }, settings: { displayCancellationPolicy: true } },
+            });
+            expect(result.body.settings.displayCancellationPolicy).to.be.true;
+            expect(result.body.priceLiterals).to.have.property('cancellationPolicy-abm');
+        });
+
+        it('resolves cancellation policy independently for collection cards', async () => {
+            const result = await settings.process({
+                locale: 'en_US',
+                body: {
+                    model: { id: COLLECTION_MODEL_ID },
+                    references: {
+                        enabled: { type: 'content-fragment', value: { fields: { showCancellationPolicy: true } } },
+                        disabled: {
+                            type: 'content-fragment',
+                            value: { fields: { showCancellationPolicy: false }, settings: { displayCancellationPolicy: true } },
+                        },
+                    },
+                },
+            });
+            const { enabled, disabled } = result.body.references;
+            expect(enabled.value.settings.displayCancellationPolicy).to.be.true;
+            expect(enabled.value.priceLiterals['cancellationPolicy-puf-teams']).to.equal(
+                '{{price-literal-cancellation-policy-puf-teams}}',
+            );
+            expect(disabled.value.settings?.displayCancellationPolicy).to.not.equal(true);
+        });
+
         it('applies settings to collection model references', async () => {
             const context = {
                 locale: 'fr_FR',

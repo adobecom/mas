@@ -58,7 +58,7 @@ import { cachedInheritanceParent } from '../aem/variation-utils.js';
 import { buildEditorHref } from '../common/utils/editor-link.js';
 
 const QUANTITY_MODEL = 'quantitySelect';
-const TOGGLE_SETTINGS = new Set(['showPlanType', 'showSecureLabel']);
+const TOGGLE_SETTINGS = new Set(['showPlanType', 'showCancellationPolicy', 'showSecureLabel']);
 const isToggleOn = (value) => hasContent([value]) && `${value}` !== 'false';
 const WHAT_IS_INCLUDED = 'whatsIncluded';
 /** Plain-text projection of an html label, for the non-edu textfield path. */
@@ -189,11 +189,11 @@ class MerchCardEditor extends LitElement {
         'Product details': ['description', 'shortDescription', 'callout'],
         'Footer rows': ['footerRows'],
         Footer: ['ctas'],
-        'Options and settings': ['addon', 'planType', 'secureLabel', 'quantitySelect'],
+        'Options and settings': ['addon', 'planType', 'cancellationPolicy', 'secureLabel', 'quantitySelect'],
         'Custom fields': ['customFields'],
     };
 
-    static SETTINGS_FIELDS = ['addon', 'showPlanType', 'showSecureLabel', 'quantitySelect'];
+    static SETTINGS_FIELDS = ['addon', 'showPlanType', 'showCancellationPolicy', 'showSecureLabel', 'quantitySelect'];
 
     availableSizes = [];
     availableColors = [];
@@ -1493,6 +1493,9 @@ class MerchCardEditor extends LitElement {
             if (field) field.style.display = 'block';
         });
 
+        if (variant.prices) {
+            this.querySelector('sp-field-group.toggle#cancellationPolicy').style.display = 'block';
+        }
         if (variant.borderColor) {
             const borderField = this.querySelector('sp-field-group.toggle#border-color');
             if (borderField) borderField.style.display = 'block';
@@ -2466,6 +2469,20 @@ class MerchCardEditor extends LitElement {
                             data-field-state="${this.isSettingVisuallyOverridden('showPlanType') ? 'overridden' : 'default'}"
                             .indicatorTemplate=${this.renderSettingOverrideIndicator('showPlanType')}
                             value="${this.getEffectiveSettingValue('showPlanType')}"
+                            @input="${this.handleSettingToggle}"
+                        ></mas-plan-type-field>
+                    </sp-field-group>
+                    <sp-field-group id="cancellationPolicy" class="toggle">
+                        <mas-plan-type-field
+                            class="settings-toggle-field"
+                            id="cancellation-policy-field"
+                            label="Show cancellation policy"
+                            data-field="showCancellationPolicy"
+                            data-field-state="${this.isSettingVisuallyOverridden('showCancellationPolicy')
+                                ? 'overridden'
+                                : 'default'}"
+                            .indicatorTemplate=${this.renderSettingOverrideIndicator('showCancellationPolicy')}
+                            value="${this.getEffectiveSettingValue('showCancellationPolicy')}"
                             @input="${this.handleSettingToggle}"
                         ></mas-plan-type-field>
                     </sp-field-group>

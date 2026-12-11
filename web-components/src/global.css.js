@@ -591,6 +591,14 @@ merch-card picture[slot='backgrounds'] img {
   content: "\\00a0";
 }
 
+merch-card span[is="inline-price"][data-display-cancellation-policy="true"],
+merch-card span[is="inline-price"][data-display-cancellation-policy="true"] .price {
+    display: block;
+    font-size: var(--consonant-merch-card-body-xs-font-size);
+    line-height: var(--consonant-merch-card-body-xxs-line-height);
+    font-weight: 400;
+}
+
 merch-card span.placeholder-resolved[data-template='priceStrikethrough'],
 merch-card span.placeholder-resolved[data-template='strikethrough'],
 merch-card span.price.price-strikethrough {

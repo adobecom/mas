@@ -15,6 +15,7 @@ describe('serializePreviewFields', () => {
         const result = serializePreviewFields([
             { name: 'showSecureLabel', values: [''] },
             { name: 'showPlanType', values: [''] },
+            { name: 'showCancellationPolicy', values: [''] },
             { name: 'addon', values: [''] },
             { name: 'description', values: [''] },
             { name: 'tags', multiple: true, values: [''] },
@@ -22,6 +23,7 @@ describe('serializePreviewFields', () => {
 
         expect(result).to.not.have.property('showSecureLabel');
         expect(result).to.not.have.property('showPlanType');
+        expect(result).to.not.have.property('showCancellationPolicy');
         expect(result).to.not.have.property('addon');
         expect(result.description).to.equal('');
         expect(result.tags).to.deep.equal(['']);
@@ -31,11 +33,13 @@ describe('serializePreviewFields', () => {
         const result = serializePreviewFields([
             { name: 'showSecureLabel', values: ['true'] },
             { name: 'showPlanType', values: ['false'] },
+            { name: 'showCancellationPolicy', values: ['false'] },
             { name: 'addon', values: ['{{addon-stock-trial}}'] },
         ]);
 
         expect(result.showSecureLabel).to.equal('true');
         expect(result.showPlanType).to.equal('false');
+        expect(result.showCancellationPolicy).to.equal('false');
         expect(result.addon).to.equal('{{addon-stock-trial}}');
     });
 });

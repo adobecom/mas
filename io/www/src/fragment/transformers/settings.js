@@ -26,6 +26,7 @@ export const SETTING_NAME_DEFINITIONS = [
     { name: 'secureLabel', valueType: 'optional-text', editor: 'text', propertyName: 'showSecureLabel' },
     { name: 'displayAnnual', valueType: 'boolean' },
     { name: 'displayPlanType', valueType: 'boolean', propertyName: 'showPlanType' },
+    { name: 'displayCancellationPolicy', valueType: 'boolean', propertyName: 'showCancellationPolicy' },
     { name: 'quantitySelect', valueType: 'optional-text', editor: 'quantity-select' },
     { name: 'hideTrialCTAs', valueType: 'boolean' },
     { name: 'hideEduDisclaimer', valueType: 'boolean' },
@@ -432,6 +433,20 @@ function applyPriceLiterals(fragment) {
     }
 }
 
+function applyCancellationPolicy(fragment) {
+    const enabled = normalizeBoolean(fragment?.fields?.showCancellationPolicy ?? fragment?.settings?.displayCancellationPolicy);
+    if (enabled !== true && enabled !== false) return;
+    fragment.settings = { ...fragment.settings, displayCancellationPolicy: enabled };
+    if (enabled !== true) return;
+    fragment.priceLiterals ??= {};
+    for (const planType of ['abm', 'm2m', 'puf']) {
+        for (const suffix of ['', '-teams', '-trial', '-teams-trial']) {
+            const key = `${planType}${suffix}`;
+            fragment.priceLiterals[`cancellationPolicy-${key}`] = `{{price-literal-cancellation-policy-${key}}}`;
+        }
+    }
+}
+
 async function settings(context) {
     applyPriceLiterals(context.body);
 
@@ -448,6 +463,13 @@ async function settings(context) {
             applyCollectionSettings(context, locale, settings, country);
         } else {
             applySettings(context, body, locale, settings, country);
+        }
+    }
+
+    applyCancellationPolicy(body);
+    if (body?.model?.id === COLLECTION_MODEL_ID) {
+        for (const ref of Object.values(body.references ?? {})) {
+            if (ref?.type === 'content-fragment') applyCancellationPolicy(ref.value);
         }
     }
 

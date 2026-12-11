@@ -201,7 +201,9 @@ describe('mas-delete-impact', () => {
         it('summarizes deleting an unused variation', async () => {
             const el = await mount({ fragment: { ...card, path: EN_CA_PATH }, isVariation: true });
 
-            expect(text(el, '.impact-summary')).to.equal("Nothing else uses this variation. This can't be undone.");
+            expect(text(el, '.impact-summary')).to.equal(
+                "Nothing else uses this variation, and no live page requested it directly. Pages that request its parent can still show it. This can't be undone.",
+            );
         });
     });
 
@@ -872,6 +874,18 @@ describe('mas-delete-impact', () => {
 
             expect(text(el, '.impact-summary')).to.equal(
                 "This deletes the card. 2 live pages showed it in the last 7 days. This can't be undone.",
+            );
+        });
+
+        it('notes that pages requesting the parent can still show a variation with live pages', async () => {
+            const el = await mount({
+                fragment: { ...card, path: EN_CA_PATH },
+                isVariation: true,
+                value: impact([], { usage: usage([page('a', 3)]) }),
+            });
+
+            expect(text(el, '.impact-summary')).to.equal(
+                "This deletes the variation. 1 live page showed it in the last 7 days. Pages that request its parent can still show it. This can't be undone.",
             );
         });
 

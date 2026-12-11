@@ -363,7 +363,13 @@ export class MasDeleteImpact extends LitElement {
         const studioItemCount = this.#studioItemCount;
         const livePageCount = this.#livePageRows.length;
         const irreversible = html` <span class="irreversible">This can't be undone.</span>`;
+        const parentNote = this.isVariation ? ' Pages that request its parent can still show it.' : '';
         if (!variationCount && !studioItemCount && !livePageCount && !this.#lookupFailed) {
+            if (this.isVariation) {
+                return html`<p class="impact-summary">
+                    Nothing else uses this variation, and no live page requested it directly.${parentNote}${irreversible}
+                </p>`;
+            }
             return html`<p class="impact-summary">Nothing else uses this ${noun}.${irreversible}</p>`;
         }
         return html`<p class="impact-summary">
@@ -373,7 +379,7 @@ export class MasDeleteImpact extends LitElement {
                 : nothing}.${studioItemCount ? html` Used in ${this.#studioItemList}.` : nothing}${livePageCount
                 ? html` <strong>${plural(livePageCount, 'live page')}</strong> showed ${variationCount ? 'them' : 'it'} in the
                       last 7 days.`
-                : nothing}${irreversible}
+                : nothing}${parentNote}${irreversible}
         </p>`;
     }
 

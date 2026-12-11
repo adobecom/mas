@@ -699,6 +699,37 @@ describe('mas-baseline-cards', () => {
         await waitForCreatable(el, 3);
     });
 
+    it('reports a pasted card whose own offer is not ABM and takes the ABM offer of the next card of its product', async () => {
+        const teamId = '66666666-6666-4666-8666-666666666666';
+        repository = createRepository({
+            [CARD_ID]: createCard({ osi: 'ccpro-m2m' }),
+            [teamId]: createCard({ id: teamId, path: `${FOLDER}/cc-pro-team`, osi: 'ccpro-abm-team' }),
+        });
+        const el = await mount();
+
+        await pasteLinks(el, `${CARD_ID}\n${teamId}`);
+        await waitUntil(() => query(el, '.link-error'), 'non ABM card not reported');
+
+        expect(query(el, '.link-error').textContent).to.equal('The offer is MONTH / MONTHLY, ABM needs YEAR / MONTHLY.');
+        await waitUntil(() => offerField(el, 'abm')?.osi === 'ccpro-abm-team', 'ABM offer of the non ABM card used');
+    });
+
+    it('clears a non ABM card error when its offer becomes ABM in Draft', async () => {
+        repository = createRepository({ [CARD_ID]: createCard({ osi: 'ccpro-m2m' }) });
+        resolveDraftOffers({ 'ccpro-m2m': wcsOffer('YEAR', 'MONTHLY') });
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitUntil(() => query(el, '.link-error'), 'non ABM card not reported');
+        expect(query(el, '.link-error').textContent).to.equal('The offer is MONTH / MONTHLY, ABM needs YEAR / MONTHLY.');
+
+        Store.landscape.set(WCS_LANDSCAPE_DRAFT);
+        await waitForCreatable(el, 3);
+
+        expect(query(el, '.link-error')).to.be.null;
+        expect(offerField(el, 'abm').osi).to.equal('ccpro-m2m');
+        expect(offerField(el, 'abm').readonly).to.be.true;
+    });
+
     it('takes the ABM offer of the next card of a product once its first card is removed', async () => {
         const teamId = '66666666-6666-4666-8666-666666666666';
         repository = createRepository({

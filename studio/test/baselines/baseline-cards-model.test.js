@@ -221,6 +221,37 @@ describe('baseline-cards-model', () => {
             });
         });
 
+        it('reports a card whose own offer is not ABM instead of grouping it with the ABM cards of its product', async () => {
+            const m2mCard = createCard({ title: 'CC: Mini Compare Mweb: CC Pro: M2M: default', osi: 'ccpro-m2m' });
+
+            const { products, invalidCards } = await groupCardsByProduct([ccProCard(), m2mCard], { cache: createCache() });
+
+            expect(products.map(({ cards }) => cards.map(({ id }) => id))).to.deep.equal([[ccProCard().id]]);
+            expect(invalidCards).to.deep.equal([
+                { card: m2mCard, error: 'The offer is MONTH / MONTHLY, ABM needs YEAR / MONTHLY.' },
+            ]);
+        });
+
+        it('reads the ABM offer of a product from its first card with an ABM offer', async () => {
+            const m2mCard = createCard({ title: 'CC: Mini Compare Mweb: CC Pro: M2M: default', osi: 'ccpro-m2m' });
+
+            const { products } = await groupCardsByProduct([m2mCard, ccProCard()], { cache: createCache() });
+
+            expect(products[0].offers.abm.osi).to.equal('ccpro-abm');
+        });
+
+        it('rejects a PUF card even when no ABM card precedes it', async () => {
+            const card = createCard({ title: 'CC Pro: PUF: default', osi: 'ccpro-puf' });
+
+            const result = await groupCardsByProduct([card], { cache: createCache() });
+
+            expect(result).to.deep.equal({
+                products: [],
+                unresolvedCards: [],
+                invalidCards: [{ card, error: 'The offer is YEAR / ANNUAL, ABM needs YEAR / MONTHLY.' }],
+            });
+        });
+
         it('reports the cards whose offer has no PA code', async () => {
             const card = createCard({ title: 'Unknown: default', osi: 'unknown-osi', trialOsi: 'x' });
 
@@ -565,6 +596,41 @@ describe('baseline-cards-model', () => {
             expect(abmCard.fields.filter(({ name }) => name === 'enableBaselines')).to.deep.equal([
                 field('enableBaselines', [true], { type: 'boolean' }),
             ]);
+        });
+
+        it('does not mutate the reused ABM card or its disabled baseline field', async () => {
+            const product = illustratorTeamProduct();
+            product.cards[0].fields.push(field('enableBaselines', [false], { type: 'boolean' }));
+            const original = structuredClone(product.cards[0]);
+
+            await buildPlan([product]);
+
+            expect(product.cards[0]).to.deep.equal(original);
+        });
+
+        it('preserves an already enabled ABM card without duplicating its baseline field', async () => {
+            const product = illustratorTeamProduct();
+            product.cards[0].fields.push(field('enableBaselines', [true], { type: 'boolean' }));
+            const original = structuredClone(product.cards[0]);
+
+            const [, abmCard] = await buildPlan([product]);
+
+            expect(abmCard.fields).to.deep.equal(original.fields);
+            expect(product.cards[0]).to.deep.equal(original);
+        });
+
+        it('reuses an ABM card without CTAs or tags and creates its other plan card', async () => {
+            const product = ccProProduct({ abm: ALL_CC_PRO_OFFERS.abm, m2m: ALL_CC_PRO_OFFERS.m2m });
+            delete product.cards[0].tags;
+            product.cards[0].fields = product.cards[0].fields.filter(({ name }) => !['ctas', 'tags'].includes(name));
+
+            const items = await buildPlan([product]);
+            const abmCard = items.find(({ type, plan }) => type === 'card' && plan === 'abm');
+            const m2mCard = items.find(({ type, plan }) => type === 'card' && plan === 'm2m');
+
+            expect(abmCard.path).to.equal(product.cards[0].path);
+            expect(getTrialOsi(abmCard)).to.be.undefined;
+            expect(m2mCard.tags).to.deep.equal(['mas:plan_type/m2m']);
         });
 
         it('builds the baseline for createBaseline with the card content as seed fields', async () => {

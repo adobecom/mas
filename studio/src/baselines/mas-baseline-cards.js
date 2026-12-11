@@ -136,6 +136,7 @@ export class MasBaselineCards extends LitElement {
         productNames: { state: true },
         grouping: { state: true },
         unresolvedIds: { state: true },
+        invalidCardErrors: { state: true },
         offers: { state: true },
         checks: { state: true },
         label: { state: true },
@@ -176,6 +177,7 @@ export class MasBaselineCards extends LitElement {
         this.productNames = new Map();
         this.grouping = false;
         this.unresolvedIds = new Set();
+        this.invalidCardErrors = new Map();
         this.offers = new Map();
         this.checks = new Map();
         this.label = '';
@@ -327,6 +329,7 @@ export class MasBaselineCards extends LitElement {
         this.freeCards = [];
         this.cardIds = [];
         this.unresolvedIds = new Set();
+        this.invalidCardErrors = new Map();
     }
 
     /**
@@ -408,7 +411,7 @@ export class MasBaselineCards extends LitElement {
         const groupingId = ++this.#groupingId;
         if (cards.length) this.#loadProductNames();
         this.#offerCache.retryFailed();
-        const { products, unresolvedCards } = await groupCardsByProduct(cards, { cache: this.#offerCache });
+        const { products, unresolvedCards, invalidCards } = await groupCardsByProduct(cards, { cache: this.#offerCache });
         if (groupingId !== this.#groupingId) return;
         const leadCardIds = new Map(this.products.map((product) => [getProductKey(product), product.cards[0].id]));
         this.offers = new Map(
@@ -420,6 +423,7 @@ export class MasBaselineCards extends LitElement {
             }),
         );
         this.unresolvedIds = new Set(unresolvedCards.map(({ id }) => id));
+        this.invalidCardErrors = new Map(invalidCards.map(({ card, error }) => [card.id, error]));
         this.products = products;
         this.grouping = false;
     }
@@ -729,7 +733,9 @@ export class MasBaselineCards extends LitElement {
 
     #linkMessage({ id, error, free }) {
         if (error) return error;
-        return !free && this.unresolvedIds.has(id) ? 'Its offer could not be resolved.' : '';
+        if (free) return '';
+        if (this.unresolvedIds.has(id)) return 'Its offer could not be resolved.';
+        return this.invalidCardErrors.get(id) ?? '';
     }
 
     /**

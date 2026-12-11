@@ -135,11 +135,11 @@ export const getProductKey = ({ productArrangementCode, marketSegment }) => `${p
 /**
  * Groups the ABM cards by the PA code & market segment of their own `osi`, in paste order. The ABM offer & trial of a
  * product are read from its first card: its `osi` and its free trial CTA. They are only checked: ABM cards are reused
- * as is.
+ * as is, so a card whose own offer is not an ABM one is not grouped.
  * @param {object[]} cards - card fragments (AEM format)
  * @param {{ cache?: Map, timeoutMs?: number }} [options] - `cache` is the `loadOfferData` cache of the page
- * @returns {Promise<{ products: Product[], unresolvedCards: object[] }>} `unresolvedCards`: cards whose offer has no PA
- * code
+ * @returns {Promise<{ products: Product[], unresolvedCards: object[], invalidCards: Array<{ card: object, error: string }> }>}
+ * `unresolvedCards`: cards whose offer has no PA code; `invalidCards`: cards whose offer is not an ABM one
  */
 export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
     const offers = await Promise.all(
@@ -147,10 +147,15 @@ export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
     );
     const products = new Map();
     const unresolvedCards = [];
+    const invalidCards = [];
     cards.forEach((card, index) => {
-        const { productArrangementCode, marketSegment, productCode } = offers[index];
+        const { productArrangementCode, marketSegment, productCode, commitment, term } = offers[index];
         if (!productArrangementCode) {
             unresolvedCards.push(card);
+            return;
+        }
+        if (getPlanType({ commitment, term }) !== 'abm') {
+            invalidCards.push({ card, error: `The offer is ${commitment} / ${term}, ABM needs ${PLAN_COMMITMENT_TERMS.abm}.` });
             return;
         }
         const key = getProductKey({ productArrangementCode, marketSegment });
@@ -167,7 +172,7 @@ export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
             offers: { abm: { osi: fieldValues(card, 'osi')[0], trialOsi: getTrialOsi(card) } },
         });
     });
-    return { products: [...products.values()], unresolvedCards };
+    return { products: [...products.values()], unresolvedCards, invalidCards };
 }
 
 /**
@@ -417,8 +422,8 @@ const buildCollectionItem = ({ card, marketSegment }, plan, label, cards, alloca
  * @param {{ surface: string, products: Product[], freeCards?: object[], cardIds?: string[], label: string }} plan -
  * `products` hold the result of `checkPlanOffers` as `offers`; `cardIds` are the ids of all pasted cards, in paste order
  * @returns {object[]} items, each with its `type` ('baseline' | 'card' | 'collection'), unique `path`, `title` and
- * AEM `fields`; baselines also carry what `createBaseline` needs, cards their `tags` & `baseline` path, collections
- * their `cards` paths
+ * AEM `fields`; baselines also carry what `createBaseline` needs, all card items their `baseline` path, new plan cards
+ * their `tags`, and collections their `cards` paths
  */
 export function buildBaselineCardsPlan({ surface, products, freeCards = [], cardIds = [], label }) {
     const baselines = new Map();

@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import { html } from 'lit';
-import { fixture, fixtureCleanup, oneEvent } from '@open-wc/testing-helpers/pure';
+import { fixture, fixtureCleanup, oneEvent, waitUntil } from '@open-wc/testing-helpers/pure';
 import sinon from 'sinon';
 import '../../src/swc.js';
 import '../../src/common/components/mas-offer-field.js';
@@ -223,5 +223,63 @@ describe('MasOfferField', () => {
 
         expect(el.shadowRoot.querySelector('sp-action-button')).to.be.null;
         expect(el.shadowRoot.querySelector('[role="group"]').textContent.trim()).to.equal('—');
+    });
+
+    it('resolves a replacement preset offer while readonly without reporting a change', async () => {
+        service.resolveOfferSelectors.onFirstCall().returns([Promise.resolve([{ productArrangementCode: 'PA-FIRST' }])]);
+        service.resolveOfferSelectors.onSecondCall().returns([Promise.resolve([{ productArrangementCode: 'PA-SECOND' }])]);
+        const change = sandbox.spy();
+        const el = await mount(html`<mas-offer-field osi="FIRST" readonly @change=${change}></mas-offer-field>`);
+        await waitUntil(() => el.details.productArrangementCode === 'PA-FIRST', 'first offer not resolved');
+
+        el.osi = 'SECOND';
+        await waitUntil(() => el.details.productArrangementCode === 'PA-SECOND', 'replacement offer not resolved');
+        await el.updateComplete;
+
+        expect(detailsText(el)).to.equal('OSI: SECOND PA code: PA-SECOND');
+        expect(el.shadowRoot.querySelector('sp-action-button')).to.be.null;
+        expect(change.called).to.be.false;
+    });
+
+    it('restores keyboard focus and offer selection when readonly is turned off', async () => {
+        const el = await mount(html`<mas-offer-field readonly></mas-offer-field>`);
+
+        el.readonly = false;
+        await el.updateComplete;
+        const button = el.shadowRoot.querySelector('sp-action-button');
+        await button.updateComplete;
+        el.focus();
+        button.click();
+
+        expect(el.shadowRoot.activeElement).to.equal(button);
+        expect(el.osiField.handleOpenOfferSelector.calledOnce).to.be.true;
+        document.dispatchEvent(new CustomEvent('ost-close'));
+    });
+
+    it('keeps the selected OST market segment when the resolved offer has none', async () => {
+        const el = await mount();
+        service.resolveOfferSelectors.returns([Promise.resolve([{ productArrangementCode: 'PA-1' }])]);
+        el.openOfferSelector();
+        const resolved = oneEvent(el, 'change');
+        selectOffer({ offerSelectorId: 'OSI-1', offer: { market_segments: ['EDU'] } });
+        await resolved;
+        await waitUntil(() => !el.resolving, 'offer not resolved');
+        await el.updateComplete;
+
+        expect(detailsText(el)).to.equal('OSI: OSI-1 PA code: PA-1 Market segment: EDU');
+    });
+
+    it('ignores focus and offer selection when readonly', async () => {
+        const el = await mount(html`<mas-offer-field label="Offer" osi="PRESET" readonly></mas-offer-field>`);
+        const change = sandbox.spy();
+        el.addEventListener('change', change);
+
+        el.focus();
+        el.openOfferSelector();
+        selectOffer({ offerSelectorId: 'OTHER', offer: { productArrangementCode: 'PA-1' } });
+
+        expect(el.osiField.handleOpenOfferSelector.called).to.be.false;
+        expect(el.osi).to.equal('PRESET');
+        expect(change.called).to.be.false;
     });
 });

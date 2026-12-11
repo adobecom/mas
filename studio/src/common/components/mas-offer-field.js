@@ -72,11 +72,13 @@ export class MasOfferField extends LitElement {
     }
 
     openOfferSelector() {
+        if (this.readonly) return;
         selectingField = this;
         this.osiField.handleOpenOfferSelector();
     }
 
     focus(options) {
+        if (this.readonly) return;
         this.shadowRoot.querySelector('sp-action-button').focus(options);
     }
 

@@ -16,7 +16,6 @@ describe('function "toPromotionCodes"', () => {
 
     it('splits a comma-separated value, preserving empty entries', () => {
         expect(toPromotionCodes('promo1,')).to.deep.equal(['promo1', '']);
-
         expect(toPromotionCodes(',cancel-context')).to.deep.equal([
             '',
             'cancel-context',

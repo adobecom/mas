@@ -236,6 +236,19 @@ describe('WCS API key onboarding', () => {
         expect(state.store).not.to.have.property('req-some-en-us-fragment-en_US');
     });
 
+    it('logs the WCS denial without a generic pipeline error or stack trace', async () => {
+        const output = sinon.stub(console, 'error');
+        try {
+            const response = await getFragment(request());
+
+            expect(response.statusCode).to.equal(403);
+            expect(output.calledWithMatch('api_key deny-listed on WCS')).to.be.true;
+            expect(output.calledWithMatch('Error occurred while processing request')).to.be.false;
+        } finally {
+            output.restore();
+        }
+    });
+
     it('rejects subsequent fragment requests in the same runtime without upstream calls or content reads', async () => {
         await getFragment(request());
         fetchStub.resetHistory();

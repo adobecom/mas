@@ -192,7 +192,9 @@ async function main(params, { openwhiskFactory = openwhisk, state, files } = {})
             returnValue = await Promise.race([mainProcess(context, triggerRefreshOfRequest), createTimeoutPromise(timeout)]);
         }
     } catch (error) {
-        logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
+        if (!(error instanceof ApiKeyNotOnboardedError)) {
+            logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
+        }
         if (error instanceof ApiKeyNotOnboardedError) {
             returnValue = { statusCode: 403, body: JSON.stringify({ message: error.message }) };
         } else if (error.isTimeout) {

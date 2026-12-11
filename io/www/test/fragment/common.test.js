@@ -198,6 +198,27 @@ describe('common utils', () => {
             global.fetch = originalFetch;
         });
 
+        it('preserves the parsed error body even when the response already has a message', async () => {
+            const body = { title: 'ErrInvalidAPIKey', error_code: 403003 };
+            const upstream = new Response(JSON.stringify(body), { status: 403 });
+            upstream.message = 'Forbidden';
+            fetchStub.resolves(upstream);
+
+            const response = await odinFetch(URL_A, publishedContext(), 'fragment');
+
+            expect(response.errorBody).to.deep.equal(body);
+            expect(response.message).to.equal('Forbidden');
+        });
+
+        it('preserves the upstream status when the error body is not JSON', async () => {
+            fetchStub.resolves(new Response('Forbidden', { status: 403 }));
+
+            const response = await odinFetch(URL_A, publishedContext(), 'fragment');
+
+            expect(response.status).to.equal(403);
+            expect(response.message).to.equal('nok');
+        });
+
         it('returns the ETag of a 200 and a body-less 304 when If-None-Match matches it', async () => {
             fetchStub.onFirstCall().callsFake(() => createResponse(200, { id: 'a' }, 'OK', { etag: '"e1"' }));
             fetchStub.onSecondCall().callsFake(() => createResponse(304, null, 'Not Modified'));

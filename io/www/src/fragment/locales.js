@@ -378,7 +378,7 @@ const EXPRESS = [
     { lang: 'ar', country: 'SA' },
     { lang: 'da', country: 'DK' },
     { lang: 'de', country: 'DE', regions: ['AT', 'CH', 'LU', 'US'] },
-    { lang: 'en', country: 'GB', regions: ['US'] },
+    { lang: 'en', country: 'GB' },
     {
         lang: 'en',
         country: 'US',
@@ -490,8 +490,8 @@ const EXPRESS = [
     { lang: 'pt', country: 'BR', regions: ['PT', 'US'] },
     { lang: 'es', country: 'ES', regions: ['AR', 'CL', 'CO', 'CR', 'EC', 'GT', 'MX', 'PE', 'PR', 'US'] },
     { lang: 'sv', country: 'SE', regions: ['FI'] },
-    { lang: 'zh', country: 'CN', regions: ['HK', 'TW', 'US'] },
-    { lang: 'zh', country: 'TW', regions: ['HK', 'US'] },
+    { lang: 'zh', country: 'CN' },
+    { lang: 'zh', country: 'TW' },
 ];
 
 const COMMERCE = [

@@ -13,6 +13,9 @@ on:
         types: [opened, synchronize, reopened]
         paths:
             - 'io/studio/**'
+            - '.github/workflows/io-studio-*.yaml'
+            - '.github/workflows/resolve-aio-identity.yaml'
+            - '.github/scripts/io-branch-env.mjs'
 
 jobs:
     identity:

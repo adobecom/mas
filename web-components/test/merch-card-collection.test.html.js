@@ -19,7 +19,7 @@ import {
 } from './utils.js';
 
 import '../src/sidenav/merch-sidenav.js';
-import '../src/merch-card-collection.js';
+import { getCardTemplateNames } from '../src/merch-card-collection.js';
 
 import { withWcs } from './mocks/wcs.js';
 import { withAem } from './mocks/aem.js';
@@ -1143,6 +1143,84 @@ runTests(async () => {
             // Failed card must stay hidden — collection update must not un-hide it
             expect(card3.style.display).to.equal('none');
 
+            collection.remove();
+        });
+    });
+
+    describe('getCardTemplateNames', () => {
+        it('returns unique card templates, maps bizpro to pro, keeps pro distinct from plans, and skips empty variants', () => {
+            expect(
+                getCardTemplateNames([
+                    { fields: { variant: 'pro' } },
+                    { fields: { variant: 'bizpro' } },
+                    { fields: { variant: '' } },
+                    { fields: {} },
+                    { fields: { variant: 'compare-chart-column' } },
+                ]),
+            ).to.deep.equal(['pro', 'compare-chart-column']);
+        });
+
+        it('waits for a late-registered card template during collection hydration', async () => {
+            const MerchCard = customElements.get('merch-card');
+            const templateName = 'late-collection-template';
+            const collection = document.createElement('merch-card-collection');
+            const frag = document.createElement('aem-fragment');
+            frag.setAttribute('fragment', 'late-collection');
+            frag.cache = {
+                add() {},
+                set() {},
+            };
+            collection.append(frag);
+            document.getElementById('content').append(collection);
+
+            let hydrated = false;
+            collection.hydrationReady.then(() => {
+                hydrated = true;
+            });
+
+            frag.dispatchEvent(
+                new CustomEvent('aem:load', {
+                    detail: {
+                        id: 'late-collection',
+                        fields: { defaultchild: 'late-card-1' },
+                        references: {
+                            'late-card-1': {
+                                value: {
+                                    id: 'late-card-1',
+                                    fields: {
+                                        variant: templateName,
+                                        cardTitle: 'Late Card',
+                                    },
+                                },
+                            },
+                        },
+                        referencesTree: [
+                            {
+                                fieldName: 'cards',
+                                identifier: 'late-card-1',
+                                referencesTree: [],
+                            },
+                        ],
+                    },
+                }),
+            );
+
+            await delay(10);
+            expect(hydrated).to.be.false;
+
+            MerchCard.registerVariant(templateName, class {}, {
+                supportsDefaultChild: true,
+                title: { tag: 'h3', slot: 'heading-xs' },
+                description: { tag: 'div', slot: 'body-xs' },
+            });
+
+            await collection.hydrationReady;
+            expect(hydrated).to.be.true;
+            expect(
+                collection
+                    .querySelector('merch-card')
+                    ?.getAttribute('data-default-card'),
+            ).to.equal('true');
             collection.remove();
         });
     });

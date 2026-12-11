@@ -1313,7 +1313,7 @@
                             expect(editor.getEffectiveSettingValue('showPlanType')).to.equal('true');
                         });
 
-                        it('shows parent visual override styling when variation inherits explicit parent settings', async () => {
+                        it('shows no reset for settings a variation inherits from its parent', async () => {
                             await setupSettingsTest({
                                 isVariation: true,
                                 parentOverrides: {
@@ -1334,15 +1334,14 @@
                             expect(editor.getEffectiveSettingValue('showSecureLabel')).to.equal('true');
                             expect(editor.getEffectiveSettingValue('addon')).to.equal('{{addon-mili-test}}');
 
-                            expect(editor.isSettingVisuallyOverridden('showPlanType')).to.be.true;
-                            expect(editor.isSettingVisuallyOverridden('showSecureLabel')).to.be.true;
                             expect(editor.isAddonSettingVisuallyOverridden()).to.be.true;
 
                             const restoreAllLink = editor.querySelector('.restore-all-link');
                             expect(restoreAllLink).to.exist;
 
-                            expectSettingOverrideIndicators(SETTINGS_OVERRIDE_FIELDS);
-                            expectSettingOverrideFieldState('overridden');
+                            expectSettingOverrideIndicators(['addon']);
+                            expectSettingOverrideFieldState('overridden', ['addon']);
+                            expectSettingOverrideFieldState('default', ['showPlanType', 'showSecureLabel']);
                         });
 
                         it('resolves global settings for variations that inherit variant from the parent', async () => {

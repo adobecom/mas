@@ -1132,14 +1132,6 @@ class MerchCardEditor extends LitElement {
         return true;
     }
 
-    hasFragmentExplicitSettingOverride(fragment, fieldName) {
-        const field = fragment?.getField(fieldName);
-        const values = field?.values || [];
-        if (values.length === 0) return false;
-        if (values.length === 1 && values[0] === '') return false;
-        return true;
-    }
-
     #baselineSetsSetting(fieldName) {
         return hasContent(this.baselinesController.parent?.getFieldValues(fieldName));
     }
@@ -1183,22 +1175,6 @@ class MerchCardEditor extends LitElement {
 
     get isAnySettingOverridden() {
         return MerchCardEditor.SETTINGS_FIELDS.some((fieldName) => this.isSettingOverridden(fieldName));
-    }
-
-    isSettingVisuallyOverridden(fieldName) {
-        if (this.isSettingOverridden(fieldName)) {
-            return true;
-        }
-
-        if (!this.effectiveIsVariation) {
-            return false;
-        }
-
-        return this.hasFragmentExplicitSettingOverride(this.localeDefaultFragment, fieldName);
-    }
-
-    get isAnySettingVisuallyOverridden() {
-        return MerchCardEditor.SETTINGS_FIELDS.some((fieldName) => this.isSettingVisuallyOverridden(fieldName));
     }
 
     isAddonWebComponent(html) {
@@ -1363,7 +1339,7 @@ class MerchCardEditor extends LitElement {
 
     renderSettingOverrideIndicator(fieldName) {
         const overridden =
-            (fieldName !== ADDON || this.isAddonSettingVisuallyOverridden()) && this.isSettingVisuallyOverridden(fieldName);
+            (fieldName !== ADDON || this.isAddonSettingVisuallyOverridden()) && this.isSettingOverridden(fieldName);
         if (overridden) return this.restoreSettingsToDefault(this.resetSettingToDefault, fieldName);
         return nothing;
     }
@@ -1371,7 +1347,7 @@ class MerchCardEditor extends LitElement {
     resetAllSettings() {
         let restoredAny = false;
         for (const fieldName of MerchCardEditor.SETTINGS_FIELDS) {
-            if (!this.isSettingVisuallyOverridden(fieldName)) continue;
+            if (!this.isSettingOverridden(fieldName)) continue;
             restoredAny = this.resetSettingToDefault(fieldName, true) || restoredAny;
         }
         if (restoredAny) {
@@ -1385,7 +1361,7 @@ class MerchCardEditor extends LitElement {
     };
 
     get settingsRestoreAllTemplate() {
-        if (!this.isAnySettingVisuallyOverridden) return nothing;
+        if (!this.isAnySettingOverridden) return nothing;
         return html`
             <sp-link href="#" class="restore-all-link" @click=${this.#handleRestoreAllSettingsClick}>Restore all</sp-link>
         `;
@@ -3000,7 +2976,7 @@ class MerchCardEditor extends LitElement {
                             label="Show plan type"
                             tooltip=${PLAN_TYPE_TOOLTIP}
                             data-field="showPlanType"
-                            data-field-state="${this.isSettingVisuallyOverridden('showPlanType') ? 'overridden' : 'default'}"
+                            data-field-state="${this.isSettingOverridden('showPlanType') ? 'overridden' : 'default'}"
                             .indicatorTemplate=${this.renderSettingOverrideIndicator('showPlanType')}
                             value="${this.getEffectiveSettingValue('showPlanType')}"
                             @input="${this.handleSettingToggle}"
@@ -3067,7 +3043,7 @@ class MerchCardEditor extends LitElement {
                             id="secure-text-field"
                             label="Secure transaction"
                             data-field="showSecureLabel"
-                            data-field-state="${this.isSettingVisuallyOverridden('showSecureLabel') ? 'overridden' : 'default'}"
+                            data-field-state="${this.isSettingOverridden('showSecureLabel') ? 'overridden' : 'default'}"
                             .indicatorTemplate=${this.renderSettingOverrideIndicator('showSecureLabel')}
                             value="${this.getEffectiveSettingValue('showSecureLabel')}"
                             @input="${this.handleSettingToggle}"

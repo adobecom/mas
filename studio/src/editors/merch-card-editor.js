@@ -1606,6 +1606,7 @@ class MerchCardEditor extends LitElement {
                 <sp-field-label for="card-title">Title</sp-field-label>
                 <rte-field
                     id="card-title"
+                    enable-spellcheck
                     inline
                     link
                     mnemonic
@@ -1626,6 +1627,7 @@ class MerchCardEditor extends LitElement {
                 <sp-field-label for="promo-text">Promo Text</sp-field-label>
                 <rte-field
                     id="promo-text"
+                    enable-spellcheck
                     link
                     upt-link
                     multiline
@@ -2263,6 +2265,7 @@ class MerchCardEditor extends LitElement {
                     <sp-field-label for="prices">Product price</sp-field-label>
                     <rte-field
                         id="prices"
+                        enable-spellcheck
                         styling
                         link
                         mnemonic
@@ -2339,6 +2342,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-label>
                     <rte-field
                         id="description"
+                        enable-spellcheck
                         ?styling=${variantValue !== VARIANT_NAMES.FAQ}
                         ?countdown=${supportsCountdown(normalizeVariantName(variantValue))}
                         link
@@ -2363,6 +2367,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-label>
                     <rte-field
                         id="shortDescription"
+                        enable-spellcheck
                         ?styling=${variantValue !== VARIANT_NAMES.FAQ}
                         link
                         upt-link
@@ -2385,6 +2390,7 @@ class MerchCardEditor extends LitElement {
                     </sp-field-label>
                     <rte-field
                         id="callout"
+                        enable-spellcheck
                         link
                         ?icon=${variantValue !== VARIANT_NAMES.FAQ}
                         ?list=${variantValue === VARIANT_NAMES.FAQ}
@@ -2422,6 +2428,7 @@ class MerchCardEditor extends LitElement {
                 <sp-field-group class="toggle" id="ctas">
                     <rte-field
                         id="ctas"
+                        enable-spellcheck
                         link
                         divider="${this.fragment.variant === 'product' ? '' : nothing}"
                         .formatMarks=${HEADLESS_STYLE_CTA_VARIANTS.includes(variantValue) ? [] : undefined}
@@ -2679,6 +2686,7 @@ class MerchCardEditor extends LitElement {
         if (this.#whatsIncludedLabelIsRich)
             return html`<rte-field
                 id="whatsIncludedLabel"
+                enable-spellcheck
                 link
                 inline
                 data-field-state="${state}"
@@ -3247,6 +3255,7 @@ class MerchCardEditor extends LitElement {
             ${this.currentVariantMapping.badge
                 ? html`<badge-section
                       field="badge"
+                      ?rte-spellcheck=${true}
                       ?show-icon=${!!this.currentVariantMapping.badgeIcon}
                       .value=${this.getEffectiveFieldValue('badge', 0) || ''}
                       .colors=${this.availableBadgeColors}
@@ -3268,6 +3277,7 @@ class MerchCardEditor extends LitElement {
             ${this.currentVariantMapping.trialBadge
                 ? html`<badge-section
                       field="trialBadge"
+                      ?rte-spellcheck=${true}
                       .value=${this.getEffectiveFieldValue('trialBadge', 0) || ''}
                       .colors=${this.availableBadgeColors}
                       .borderColors=${this.availableBadgeColors}

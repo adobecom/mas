@@ -3,6 +3,7 @@ const sinon = require('sinon');
 const sinonChai = require('sinon-chai');
 const chai = require('chai');
 const proxyquire = require('proxyquire');
+const { buildSiblingActionName } = require('../../src/common.js');
 
 chai.use(sinonChai);
 
@@ -14,7 +15,7 @@ describe('bulk-publish/index.js — dispatcher', () => {
         action = proxyquire('../../src/bulk-publish/index.js', {
             '../common.js': {
                 invokeAsyncAction: invokeAsyncActionStub,
-                buildSiblingActionName: () => 'MerchAtScaleStudio/bulk-publish-worker',
+                buildSiblingActionName,
             },
             '../../utils.js': {
                 errorResponse: (status, message) => ({ statusCode: status, body: { error: message } }),
@@ -27,7 +28,12 @@ describe('bulk-publish/index.js — dispatcher', () => {
     });
     afterEach(() => sinon.restore());
 
-    const valid = { odinEndpoint: 'https://odin', Authorization: 'Bearer token', projectId: 'proj-1', publishedBy: 'u@x.com' };
+    const valid = {
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
+        Authorization: 'Bearer token',
+        projectId: 'proj-1',
+        publishedBy: 'u@x.com',
+    };
 
     it('returns 202 and invokes the worker with projectId, publishedBy, authToken', async () => {
         const res = await action.main(valid);
@@ -37,14 +43,20 @@ describe('bulk-publish/index.js — dispatcher', () => {
         expect(params.projectId).to.equal('proj-1');
         expect(params.publishedBy).to.equal('u@x.com');
         expect(params.authToken).to.equal('token');
-        expect(params.aemOdinEndpoint).to.equal('https://odin');
+        expect(params.aemOdinEndpoint).to.equal('https://author-p22655-test.adobeaemcloud.com');
+    });
+
+    it('returns 401 without invoking anything when the request names another action', async () => {
+        const res = await action.main({ ...valid, bulkPublishWorkerActionName: 'MerchAtScaleStudio/zzprobe' });
+        expect(res.error.statusCode).to.equal(401);
+        expect(invokeAsyncActionStub).to.not.have.been.called;
     });
 
     it('returns 400 and does not invoke worker when projectId missing', async () => {
         action = proxyquire('../../src/bulk-publish/index.js', {
             '../common.js': {
                 invokeAsyncAction: invokeAsyncActionStub,
-                buildSiblingActionName: () => 'MerchAtScaleStudio/bulk-publish-worker',
+                buildSiblingActionName,
             },
             '../../utils.js': {
                 errorResponse: (status, message) => ({ statusCode: status, body: { error: message } }),
@@ -65,6 +77,16 @@ describe('bulk-publish/index.js — dispatcher', () => {
         const res = await action.main(valid);
         expect(res.statusCode).to.equal(401);
         expect(invokeAsyncActionStub).to.not.have.been.called;
+    });
+
+    it('dispatches with the existing token check without additional IMS or membership cache requests', async () => {
+        const fetchStub = sinon.stub(global, 'fetch').rejects(new Error('Membership service unavailable'));
+
+        const result = await action.main(valid);
+
+        expect(result.statusCode).to.equal(202);
+        expect(isAllowedStub).to.have.been.calledOnce;
+        expect(fetchStub).not.to.have.been.called;
     });
 
     it('returns 500 when invoking the worker rejects', async () => {

@@ -10,7 +10,7 @@ describe('bulk-publish/snapshot.js', () => {
     let snapshot;
     let fetchOdinStub;
 
-    const odinEndpoint = 'https://odin.example';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'token';
 
     function fetchResponse(body = {}, { ok = true, status = 200, location = null } = {}) {
@@ -42,6 +42,34 @@ describe('bulk-publish/snapshot.js', () => {
     });
 
     afterEach(() => sinon.restore());
+
+    for (const operation of ['createSnapshot', 'recordSnapshot']) {
+        it(`${operation} records a version service status error without aborting healthy paths`, async () => {
+            fetchOdinStub.callsFake((endpoint, uri) => {
+                if (uri.includes('?path=')) {
+                    const path = uri.split('?path=')[1];
+                    return fetchResponse({ items: [{ id: path.endsWith('/bad') ? 'bad' : 'good', path }] });
+                }
+                if (uri.includes('/bad/versions')) {
+                    throw Object.assign(new Error('Version service unavailable'), { statusCode: 502 });
+                }
+                return fetchResponse({ items: [{ id: 'v-good' }] }, { location: '/versions/v-good' });
+            });
+
+            const result = await snapshot[operation]({
+                paths: ['/content/dam/mas/ccd/en_US/bad', '/content/dam/mas/ccd/en_US/good'],
+                projectId: 'project',
+                projectTitle: 'Project',
+                odinEndpoint,
+                authToken,
+            });
+
+            expect(result.entries.map((entry) => JSON.parse(entry).fragmentId)).to.deep.equal(['good']);
+            expect(result.failures).to.deep.equal([
+                { path: '/content/dam/mas/ccd/en_US/bad', error: 'Version service unavailable' },
+            ]);
+        });
+    }
 
     // ── createSnapshot ──────────────────────────────────────────────────────
 

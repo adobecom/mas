@@ -504,7 +504,8 @@ async function findPromotionProjects(repository, fragment, variationsToDelete, d
  * @param {number} [options.totalTimeoutMs]
  * @param {number} [options.resolutionTimeoutMs]
  * @param {typeof fetchFragmentsUsage|null} [options.fetchUsage] live page lookup; null skips it
- * @param {Object} [options.previousImpact] retry failed reference targets only, reusing all other results
+ * @param {Object} [options.previousImpact] retry failed reference targets only, reusing all other results; live pages
+ *   are reused only when complete, otherwise requested again for every target
  * @returns {Promise<{ buckets: Array<Object>, usage: Object|null, variationsByPath: Map<string, Object>, checked: number, total: number, failedTargets: string[], promotionLookupFailed: boolean }>}
  */
 export async function loadDeleteImpact(repository, fragment, variationsToDelete, options) {
@@ -590,8 +591,8 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
     );
     const knownUsageTargets = [[fragment.id, null]];
     const resolvingUsageTargets = [];
-    for (const [index, path] of (previousImpact ? [] : variationsToDelete).entries()) {
-        const id = referencesByPath.get(path)?.id;
+    for (const [index, path] of variationsToDelete.entries()) {
+        const id = referencesByPath.get(path)?.id ?? previousImpact?.variationsByPath.get(path)?.id;
         if (id) {
             knownUsageTargets.push([id, path]);
             continue;
@@ -607,14 +608,15 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
     for (let index = 0; index < knownUsageTargets.length; index += USAGE_BATCH_LIMIT) {
         knownUsageBatches.push(new Map(knownUsageTargets.slice(index, index + USAGE_BATCH_LIMIT)));
     }
-    const liveLookup = previousImpact
-        ? previousImpact.usage
-        : findLivePages(
-              fetchUsage,
-              [...knownUsageBatches, ...resolvingUsageTargets],
-              (work) => usageRequest(loadSignal, work),
-              signal,
-          );
+    const liveLookup =
+        previousImpact?.usage?.available && !previousImpact.usage.incomplete
+            ? previousImpact.usage
+            : findLivePages(
+                  fetchUsage,
+                  [...knownUsageBatches, ...resolvingUsageTargets],
+                  (work) => usageRequest(loadSignal, work),
+                  signal,
+              );
     await Promise.all([fragmentCheck, ...variationChecks]);
     const [promotion, usage] = await Promise.all([promotionLookup, liveLookup]);
     for (const { item, via } of promotion.referrers) addReferrers(referrers, [item], via);

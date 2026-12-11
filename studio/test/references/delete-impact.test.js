@@ -666,9 +666,9 @@ describe('loadDeleteImpact', () => {
         const fetchUsage = sandbox.stub().resolves({
             available: true,
             items: {
-                'card-id': { pages: [] },
-                'ca-id': { pages: [] },
-                'ie-id': { pages: [] },
+                'card-id': { available: true, pages: [] },
+                'ca-id': { available: true, pages: [] },
+                'ie-id': { available: true, pages: [] },
             },
         });
         const previousImpact = await load([EN_CA_PATH, EN_IE_PATH], { fetchUsage });
@@ -689,6 +689,35 @@ describe('loadDeleteImpact', () => {
         expect(bucket(impact, 'collections').rows.map(({ title }) => title)).to.have.members(['plans', 'other-plans']);
         expect(impact.failedTargets).to.deep.equal([]);
         expect(impact).to.include({ checked: 3, total: 3 });
+    });
+
+    it('requests live pages again on retry for a variation that resolves only then', async () => {
+        const fetchUsage = sandbox.stub().callsFake(async (ids) => ({
+            available: true,
+            items: Object.fromEntries(
+                ids.map((id) => [
+                    id,
+                    {
+                        available: true,
+                        pages: [{ url: `https://www.adobe.com/${id}`, locale: 'en_US', requests: 1, countries: [] }],
+                    },
+                ]),
+            ),
+        }));
+        fragmentsByPath = {};
+        const previousImpact = await load([EN_IE_PATH], { fetchUsage });
+        fragmentsByPath = { [EN_IE_PATH]: { id: 'ie-id' } };
+        fetchUsage.resetHistory();
+
+        const impact = await load([EN_IE_PATH], { previousImpact, fetchUsage });
+
+        expect(previousImpact.usage.incomplete).to.be.true;
+        expect(fetchUsage.args.map(([ids]) => ids)).to.deep.equal([['card-id'], ['ie-id']]);
+        expect(impact.usage.incomplete).to.be.false;
+        expect(impact.usage.pages.map(({ url }) => url)).to.have.members([
+            'https://www.adobe.com/card-id',
+            'https://www.adobe.com/ie-id',
+        ]);
     });
 
     it('keeps partial reference results and permits another retry when a reference check fails again', async () => {

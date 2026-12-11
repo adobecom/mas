@@ -34,6 +34,7 @@ import {
 
 export const DELETE_IMPACT_TIMEOUT_MS = 10_000;
 export const DELETE_IMPACT_TOTAL_TIMEOUT_MS = 15_000;
+const DELETE_IMPACT_RESOLUTION_TIMEOUT_MS = 30_000;
 const MAX_PARENT_RESOLUTION_ATTEMPTS = 2;
 const ENRICHED_REFERRER_KEYS = ['title', 'model', 'fields'];
 
@@ -269,7 +270,7 @@ async function resolveMissingReferrers(
  * the POST finds. Either endpoint failing is reported as `error`, keeping what the other found.
  * A retry reuses the `parentReferences` and `settledReferences` of the previous attempt, so it neither
  * repeats a POST that answered nor resolves the parents that attempt already resolved. The parents are
- * resolved with `resolutionDeadline`, which is not bound by the load's total timeout.
+ * resolved with `resolutionDeadline`, which has its own overall timeout instead of the load's.
  *
  * @returns {Promise<{ items: Array<Object>, parentReferences?: Array<Object>, settledReferences?: Map<string, Object>, error?: Error }>}
  */
@@ -483,8 +484,9 @@ async function findPromotionProjects(repository, fragment, variationsToDelete, d
  * The AEM lookups share a five-wide request limiter; the live page requests, sent to IO rather than AEM,
  * use their own five-wide limiter. Every request is aborted after `timeoutMs` from dispatch, and the whole load after
  * `totalTimeoutMs`: the lookups still pending or not yet started then fail like a timed-out request. Resolving the
- * parents only the POST finds is exempt from `totalTimeoutMs`, since a heavily referenced fragment has too many to
- * resolve in time; each of those requests is still bounded by `timeoutMs`. Resolved variation display data is keyed by path in
+ * parents only the POST finds is bounded by the longer `resolutionTimeoutMs` instead, since a heavily referenced
+ * fragment has too many to resolve within `totalTimeoutMs`; the parents still unresolved then are kept as unverified
+ * and the fragment is reported as unchecked. Each of those requests is still bounded by `timeoutMs`. Resolved variation display data is keyed by path in
  * `variationsByPath`. A target whose lookup fails is listed in
  * `failedTargets` instead of failing the whole load, so the result is always usable. Once
  * `abortController` aborts, the remaining targets are skipped and none is reported as failed.
@@ -499,6 +501,7 @@ async function findPromotionProjects(repository, fragment, variationsToDelete, d
  * @param {(progress: { checked: number, total: number }) => void} [options.onProgress]
  * @param {number} [options.timeoutMs]
  * @param {number} [options.totalTimeoutMs]
+ * @param {number} [options.resolutionTimeoutMs]
  * @param {typeof fetchFragmentsUsage|null} [options.fetchUsage] live page lookup; null skips it
  * @param {Object} [options.previousImpact] retry failed reference targets only, reusing all other results
  * @returns {Promise<{ buckets: Array<Object>, usage: Object|null, variationsByPath: Map<string, Object>, checked: number, total: number, failedTargets: string[], promotionLookupFailed: boolean }>}
@@ -511,6 +514,7 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
         previousImpact,
         timeoutMs = DELETE_IMPACT_TIMEOUT_MS,
         totalTimeoutMs = DELETE_IMPACT_TOTAL_TIMEOUT_MS,
+        resolutionTimeoutMs = DELETE_IMPACT_RESOLUTION_TIMEOUT_MS,
         fetchUsage = canFetchFragmentUsage() ? fetchFragmentsUsage : null,
     } = options;
     const { aem } = repository;
@@ -518,7 +522,8 @@ export async function loadDeleteImpact(repository, fragment, variationsToDelete,
     const loadSignal = AbortSignal.any([signal, AbortSignal.timeout(totalTimeoutMs)]);
     const aemRequest = createLimitedRequest(timeoutMs);
     const deadline = (work) => aemRequest(loadSignal, work);
-    const resolutionDeadline = (work) => aemRequest(signal, work);
+    const resolutionSignal = AbortSignal.any([signal, AbortSignal.timeout(resolutionTimeoutMs)]);
+    const resolutionDeadline = (work) => aemRequest(resolutionSignal, work);
     const usageRequest = createLimitedRequest(timeoutMs);
     const fragmentTokens = getFragmentTokens(fragment);
     const ignoredPaths = new Set([fragment.path, ...variationsToDelete]);

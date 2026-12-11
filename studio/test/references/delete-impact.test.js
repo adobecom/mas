@@ -840,6 +840,27 @@ describe('loadDeleteImpact', () => {
             expect(bucket(impact, 'collections').rows).to.have.lengthOf(6);
         });
 
+        it('stops resolving stalled POST-only parents after the resolution timeout, keeping them as unverified', async () => {
+            parentReferences = ['plans', 'all-apps', 'photo', 'video', 'design', 'acrobat', 'stock', 'express'].map((name) => ({
+                path: `${ROOT}/en_US/${name}`,
+                title: name,
+            }));
+            fragments.getByPath = sandbox.stub().returns(new Promise(() => {}));
+            let settled = false;
+
+            const loading = load([], { timeoutMs: 100, totalTimeoutMs: 50, resolutionTimeoutMs: 150 }).then((impact) => {
+                settled = true;
+                return impact;
+            });
+            await clock.tickAsync(150);
+
+            expect(settled).to.equal(true);
+            const impact = await loading;
+            expect(bucket(impact, 'other').rows).to.have.lengthOf(8);
+            expect(bucket(impact, 'other').rows.every(({ availability }) => availability === 'unverified')).to.equal(true);
+            expect(impact.failedTargets).to.deep.equal([CARD_PATH]);
+        });
+
         it('bounds every page of a paginated reference lookup with one deadline', async () => {
             fragments.getReferencedByFragmentId = sandbox
                 .stub()

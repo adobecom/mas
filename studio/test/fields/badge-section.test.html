@@ -728,7 +728,7 @@
                         expect(el.querySelector('sp-field-group#badgeBorderColor .field-status-indicator')).to.be.null;
                     });
 
-                    it('shows "-" when the overridden badge part has no inherited value', async () => {
+                    it('shows empty when the overridden badge part has no inherited value', async () => {
                         const el = await mount(
                             html`<badge-section
                                 show-icon
@@ -742,7 +742,7 @@
                                 .querySelector('sp-field-group#badgeIcon .field-status-indicator')
                                 .textContent.replace(/\s+/g, ' ')
                                 .trim(),
-                        ).to.equal('Baseline: "-"');
+                        ).to.equal('Baseline: empty');
                     });
 
                     it('fires a restore event from the reset button when a component is overridden', async () => {

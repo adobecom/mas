@@ -732,6 +732,33 @@
                     const statusLine = (root) =>
                         root.querySelector('.field-status-indicator').textContent.replace(/\s+/g, ' ').trim();
 
+                    it('keeps the same description rte-field connected and focused when typing makes it overridden', async () => {
+                        await setupTestEnvironment({}, 'focus-description');
+                        expect(editor.getFieldState('description')).to.equal('inherited');
+                        const rte = editor.querySelector('rte-field#description');
+                        await rte.updateComplete;
+
+                        rte.editorView.focus();
+                        const { state } = rte.editorView;
+                        rte.editorView.dispatch(state.tr.setSelection(state.selection.constructor.atEnd(state.doc)));
+                        await sendKeys({ type: 'X' });
+                        await waitFor(() => editor.getFieldState('description') === 'overridden');
+                        await editor.updateComplete;
+                        await rte.updateComplete;
+
+                        expect(editor.getFieldState('description')).to.equal('overridden');
+                        expect(editor.querySelector('rte-field#description')).to.equal(rte);
+                        expect(rte.isConnected).to.be.true;
+                        let active = document.activeElement;
+                        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+                        expect(rte.shadowRoot.contains(active)).to.be.true;
+                        expect(rte.matches(':focus-within')).to.be.true;
+
+                        await sendKeys({ type: 'Y' });
+                        await waitFor(() => fragmentStore.get().getFieldValue('description', 0)?.includes('XY'));
+                        expect(fragmentStore.get().getFieldValue('description', 0)).to.include('XY');
+                    });
+
                     it('shows the default value under an overridden field of a variation, with its own reset button', async () => {
                         await setupTestEnvironment(
                             {
@@ -755,6 +782,7 @@
                         // Measure only once the button has rendered; under CI load it can still be 0x0 here.
                         await customElements.whenDefined('sp-action-button');
                         await reset.updateComplete;
+                        await waitFor(() => reset.getBoundingClientRect().width > 0, 5000);
                         const resetBox = reset.getBoundingClientRect();
                         expect(resetBox.width).to.be.closeTo(32, 0.5);
                         expect(resetBox.height).to.be.closeTo(32, 0.5);
@@ -838,6 +866,30 @@
                         expect(editor.getFieldState('footerRows')).to.equal('inherited');
                     });
 
+                    it('shows an override with its own reset when a variation changes Org or State', async () => {
+                        await setupTestEnvironment({ title: parentWithAllFields.title }, 'title-override');
+                        const group = editor.querySelector('#fragment-title-group');
+                        const org = editor.querySelector('#fragment-org');
+                        const state = editor.querySelector('#fragment-state');
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+                        expect(org.getAttribute('data-field-state')).to.equal('default');
+
+                        org.value = 'EEF';
+                        org.dispatchEvent(new Event('input', { bubbles: true }));
+                        await editor.updateComplete;
+                        expect(fragmentStore.get().title).to.not.equal(parentWithAllFields.title);
+                        expect(org.getAttribute('data-field-state')).to.equal('overridden');
+                        expect(state.getAttribute('data-field-state')).to.equal('default');
+                        expect(statusLine(group)).to.equal(`Default: "${parentWithAllFields.title}"`);
+
+                        group.querySelector('.field-status-reset').click();
+                        await editor.updateComplete;
+                        expect(fragmentStore.get().title).to.equal(parentWithAllFields.title);
+                        expect(editor.titleOrg).to.equal('');
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+                        expect(org.getAttribute('data-field-state')).to.equal('default');
+                    });
+
                     it('renders grouped-variation-tags as readonly in non en_US locales', async () => {
                         await setupTestEnvironment(
                             { path: '/content/dam/mas/nala/en_AU/pzn/test-grouped-variation-readonly' },
@@ -858,6 +910,40 @@
                         const groupedTagsPicker = editor.querySelector('#grouped-variation-tags aem-tag-picker-field');
                         expect(groupedTagsPicker).to.exist;
                         expect(groupedTagsPicker.readonly).to.be.false;
+                    });
+
+                    it('shows a reset to the saved grouped variation tags once they change', async () => {
+                        await setupTestEnvironment(
+                            { path: '/content/dam/mas/nala/en_US/pzn/test-grouped-variation-tags-reset' },
+                            'grouped-variation-tags-reset',
+                        );
+                        const fragment = fragmentStore.get();
+                        fragment.fields.push({ name: 'pznTags', type: 'tag', multiple: true, values: ['mas:locale/es_CL'] });
+                        fragment.initialValue.fields.push({
+                            name: 'pznTags',
+                            type: 'tag',
+                            multiple: true,
+                            values: ['mas:locale/es_CL'],
+                        });
+                        fragmentStore.notify();
+                        await editor.updateComplete;
+
+                        const group = editor.querySelector('#grouped-variation-tags');
+                        const picker = group.querySelector('aem-tag-picker-field');
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
+
+                        picker.value = ['mas:locale/es_CL', 'mas:locale/AR/es_AR'];
+                        picker.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                        await editor.updateComplete;
+
+                        expect(statusLine(group)).to.equal('Saved: "es_CL"');
+                        expect(picker.parentTags).to.deep.equal(['mas:locale/es_CL']);
+
+                        group.querySelector('.field-status-reset').click();
+                        await editor.updateComplete;
+
+                        expect(fragmentStore.get().getFieldValues('pznTags')).to.deep.equal(['mas:locale/es_CL']);
+                        expect(group.querySelector('.field-status-reset')).to.not.exist;
                     });
 
                     it('updates grouped locale tags without splitting values into characters', async () => {
@@ -1063,6 +1149,51 @@
                             return { store, editor };
                         }
 
+                        it('shows "Off" for an overridden variation addon whose default addon is off', async () => {
+                            await setupSettingsTest({
+                                isVariation: true,
+                                parentOverrides: { addon: ['{{}}'] },
+                                variationOverrides: { addon: ['{{addon-x}}'] },
+                                testId: 'addon-off-variation',
+                            });
+                            const container = document.createElement('div');
+                            render(editor.renderSettingOverrideIndicator('addon'), container);
+                            expect(statusLine(container)).to.equal('Default: "Off"');
+                        });
+
+                        it('shows the parent setting turned off as "Off", not the global value', async () => {
+                            await setupSettingsTest({
+                                isVariation: true,
+                                parentOverrides: { showPlanType: [false] },
+                                variationOverrides: { showPlanType: [true] },
+                                testId: 'plan-type-parent-off',
+                            });
+                            const container = document.createElement('div');
+                            render(editor.renderSettingOverrideIndicator('showPlanType'), container);
+                            expect(statusLine(container)).to.equal('Default: "Off"');
+                        });
+
+                        it('does not show the variation own quantity selector as its default', async () => {
+                            const settingsRows = createDefaultSettingsRows();
+                            settingsRows.find((row) => row.value.name === 'quantitySelect').value.templateIds = ['catalog'];
+                            await setupSettingsTest({
+                                settingsRows,
+                                isVariation: true,
+                                variationOverrides: {
+                                    quantitySelect: [
+                                        '<merch-quantity-select title="QS" min="1" max="10" step="1"></merch-quantity-select>',
+                                    ],
+                                },
+                                testId: 'quantity-select-own-not-default',
+                            });
+                            const selectContainer = document.createElement('div');
+                            render(editor.renderQuantitySelectOverrideIndicator(), selectContainer);
+                            expect(statusLine(selectContainer)).to.equal('Default: "Off"');
+                            const titleContainer = document.createElement('div');
+                            render(editor.renderQuantitySelectSettingOverrideIndicator('title'), titleContainer);
+                            expect(statusLine(titleContainer)).to.equal('Default: empty');
+                        });
+
                         it('shows global defaults when no card-level override exists', async () => {
                             await setupSettingsTest({ isVariation: false, testId: 'global-shown' });
 
@@ -1240,7 +1371,7 @@
                             expect(editor.getEffectiveSettingValue('showPlanType')).to.equal('true');
                         });
 
-                        it('shows parent visual override styling when variation inherits explicit parent settings', async () => {
+                        it('shows no reset for settings a variation inherits from its parent', async () => {
                             await setupSettingsTest({
                                 isVariation: true,
                                 parentOverrides: {
@@ -1261,15 +1392,14 @@
                             expect(editor.getEffectiveSettingValue('showSecureLabel')).to.equal('true');
                             expect(editor.getEffectiveSettingValue('addon')).to.equal('{{addon-mili-test}}');
 
-                            expect(editor.isSettingVisuallyOverridden('showPlanType')).to.be.true;
-                            expect(editor.isSettingVisuallyOverridden('showSecureLabel')).to.be.true;
                             expect(editor.isAddonSettingVisuallyOverridden()).to.be.true;
 
                             const restoreAllLink = editor.querySelector('.restore-all-link');
                             expect(restoreAllLink).to.exist;
 
-                            expectSettingOverrideIndicators(SETTINGS_OVERRIDE_FIELDS);
-                            expectSettingOverrideFieldState('overridden');
+                            expectSettingOverrideIndicators(['addon']);
+                            expectSettingOverrideFieldState('overridden', ['addon']);
+                            expectSettingOverrideFieldState('default', ['showPlanType', 'showSecureLabel']);
                         });
 
                         it('resolves global settings for variations that inherit variant from the parent', async () => {
@@ -4329,6 +4459,20 @@
                                     render(editor.renderSettingOverrideIndicator(fieldName), container);
                                     return container;
                                 };
+
+                                it('shows "Off" for an overridden addon whose baseline addon is off', () => {
+                                    const editor = withBaselineSettings(
+                                        makeBaselineCard([{ name: 'addon', values: ['{{own}}'] }]),
+                                        [{ name: 'addon', values: ['{{}}'] }],
+                                    );
+                                    const text = indicator(editor, 'addon')
+                                        .querySelector('.field-status-indicator')
+                                        .textContent.replace(/\s+/g, ' ')
+                                        .trim();
+                                    expect(text).to.equal('Baseline: "Off"');
+                                    expect(text).to.not.include('{{}}');
+                                    editor.fragmentStore.previewStore.dispose();
+                                });
 
                                 it('marks a setting the card does not set as inherited from the baseline', () => {
                                     const editor = withBaselineSettings(makeBaselineCard([]), [

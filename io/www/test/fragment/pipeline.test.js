@@ -126,8 +126,8 @@ function decompress(response) {
 // refresh invocations are not triggered from the tests, unless they pass their own openwhisk client
 const noRefresh = { openwhiskFactory: () => ({ actions: { invoke: async () => ({}) } }) };
 
-async function getFragment(params, deps = noRefresh) {
-    return decompress(await action({ api_key: 'wcms-commerce-ims-ro-user-milo', ...params }, deps));
+async function getFragment({ state, files, ...params }, deps = noRefresh) {
+    return decompress(await action({ api_key: 'wcms-commerce-ims-ro-user-milo', ...params }, { ...deps, state, files }));
 }
 
 const EXPECTED_HEADERS = {
@@ -458,12 +458,14 @@ describe('pipeline corner cases', () => {
         const state = new MockState();
         await state.put('configuration', `{"networkConfig":{"mainTimeout":10,"retries": 1}}`);
 
-        const result = await action({
-            api_key: 'wcms-commerce-ims-ro-user-milo',
-            id: 'some-en-us-fragment',
-            state,
-            locale: 'fr_FR',
-        });
+        const result = await action(
+            {
+                api_key: 'wcms-commerce-ims-ro-user-milo',
+                id: 'some-en-us-fragment',
+                locale: 'fr_FR',
+            },
+            { state },
+        );
         expect(result.statusCode).to.equal(504);
         expect(result.message).to.equal('Fragment pipeline timed out');
     });
@@ -473,12 +475,14 @@ describe('pipeline corner cases', () => {
     });
 
     it('should reject preview mode with 400', async () => {
-        const result = await action({
-            id: 'some-en-us-fragment',
-            locale: 'en_US',
-            preview: true,
-            state: new MockState(),
-        });
+        const result = await action(
+            {
+                id: 'some-en-us-fragment',
+                locale: 'en_US',
+                preview: true,
+            },
+            { state: new MockState() },
+        );
         expect(result.statusCode).to.equal(400);
         expect(result.message).to.equal('Preview mode is not supported in this pipeline');
         expect(fetchStub.called).to.be.false;
@@ -525,6 +529,20 @@ describe('pipeline corner cases', () => {
         expect(keys).to.include.members(['req-some-en-us-fragment-en_US.y-text', 'req-some-en-us-fragment-en_US.y-json']);
     });
 
+    it('ignores request parameters that are not part of the request', async () => {
+        setupFragmentMocks(fetchStub, {});
+        const result = await getFragment({
+            id: 'some-en-us-fragment',
+            locale: 'en_US',
+            state: new MockState(),
+            fragmentsIds: { 'settings-id': 'other-id', 'default-locale-id': 'other-id' },
+            offerId: 'other-offer',
+            networkConfig: { mainTimeout: 1 },
+        });
+        expect(result.statusCode).to.equal(200);
+        expect(fetchStub.getCalls().some(({ args: [url] }) => url.includes('other-'))).to.be.false;
+    });
+
     it('serves the fields as authored without type nor api key default', async () => {
         setupFragmentMocks(fetchStub, {});
         const state = new MockState();
@@ -549,11 +567,13 @@ describe('pipeline corner cases', () => {
     });
 
     it('should 400 when api_key param is missing', async () => {
-        const result = await action({
-            id: 'some-en-us-fragment',
-            locale: 'en_US',
-            state: new MockState(),
-        });
+        const result = await action(
+            {
+                id: 'some-en-us-fragment',
+                locale: 'en_US',
+            },
+            { state: new MockState() },
+        );
         expect(result.statusCode).to.equal(400);
         expect(result.message).to.equal('missing api_key');
         expect(fetchStub.called).to.be.false;
@@ -722,11 +742,7 @@ describe('pipeline corner cases', () => {
     });
 
     it('unknown locale should return 400 without hitting Odin', async () => {
-        const result = await getFragment({
-            id: 'some-fragment',
-            locale: 'zz_ZZ',
-            state: new MockState(),
-        });
+        const result = await getFragment({ id: 'some-fragment', locale: 'zz_ZZ', state: new MockState() });
         expect(result.statusCode).to.equal(400);
         expect(result.body.message).to.match(/unknown locale/i);
         expect(fetchStub.called).to.be.false;

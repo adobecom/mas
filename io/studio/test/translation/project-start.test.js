@@ -136,7 +136,7 @@ describe('Translation project-start', () => {
         surface: 'acom',
         batchSize: 10,
         allowedClientId: 'test-client-id',
-        odinEndpoint: 'https://test-odin.com',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
     };
 
     const createMockProjectCF = (overrides = {}) => ({
@@ -507,7 +507,9 @@ describe('Translation project-start', () => {
                 .find((call) => call.args[0].includes('/adobe/sites/cf/fragments/test-project-123'));
 
             expect(projectFetchCall).to.exist;
-            expect(projectFetchCall.args[0]).to.equal('https://test-odin.com/adobe/sites/cf/fragments/test-project-123');
+            expect(projectFetchCall.args[0]).to.equal(
+                'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/test-project-123',
+            );
             expect(projectFetchCall.args[1]).to.deep.include({
                 headers: {
                     Authorization: 'Bearer token',
@@ -846,7 +848,10 @@ describe('Translation project-start', () => {
             expect(callCounts['/adobe/sites/cf/fragments?path=/content/dam/mas/foo/de_DE/dictionary/index']).to.equal(1);
             const dictionarySyncCalls = stub
                 .getCalls()
-                .filter((call) => call.args[0] === 'https://test-odin.com/adobe/sites/cf/fragments/dict-de-id');
+                .filter(
+                    (call) =>
+                        call.args[0] === 'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/dict-de-id',
+                );
             expect(dictionarySyncCalls).to.have.lengthOf(1);
             expect(lastCallOptions['/adobe/sites/cf/fragments/dict-de-id'].method).to.equal('PATCH');
             expect(lastCallOptions['/adobe/sites/cf/fragments/dict-de-id'].headers).to.deep.include({
@@ -981,7 +986,10 @@ describe('Translation project-start', () => {
             expect(callCounts['/adobe/sites/cf/fragments?path=/content/dam/mas/foo/de_DE/default-fragment']).to.equal(1);
             const parentSyncCalls = stub
                 .getCalls()
-                .filter((call) => call.args[0] === 'https://test-odin.com/adobe/sites/cf/fragments/parent-de-id');
+                .filter(
+                    (call) =>
+                        call.args[0] === 'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/parent-de-id',
+                );
             expect(parentSyncCalls).to.have.lengthOf(1);
 
             // Verify sync request for de_DE locale (variations use PUT, not PATCH)
@@ -1056,7 +1064,10 @@ describe('Translation project-start', () => {
             expect(callCounts['/adobe/sites/cf/fragments?path=/content/dam/mas/foo/de_DE/default-fragment']).to.equal(1);
             const parentSyncCalls = stub
                 .getCalls()
-                .filter((call) => call.args[0] === 'https://test-odin.com/adobe/sites/cf/fragments/parent-de-id');
+                .filter(
+                    (call) =>
+                        call.args[0] === 'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/parent-de-id',
+                );
             expect(parentSyncCalls).to.have.lengthOf(0);
         });
 
@@ -1197,7 +1208,10 @@ describe('Translation project-start', () => {
 
             const parentSyncCalls = stub
                 .getCalls()
-                .filter((call) => call.args[0] === 'https://test-odin.com/adobe/sites/cf/fragments/parent-de-id');
+                .filter(
+                    (call) =>
+                        call.args[0] === 'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/parent-de-id',
+                );
             expect(parentSyncCalls).to.have.lengthOf(1);
 
             const deSyncOptions = lastCallOptions['/adobe/sites/cf/fragments/parent-de-id'];

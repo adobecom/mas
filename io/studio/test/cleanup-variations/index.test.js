@@ -68,7 +68,7 @@ describe('cleanup-variations/index.js', () => {
     let fetchFragmentByPathStub;
     let processBatchWithConcurrencyStub;
 
-    const odinEndpoint = 'https://test-odin.example.com';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'test-token';
     const baseParams = {
         __ow_headers: { authorization: `Bearer ${authToken}` },
@@ -101,6 +101,7 @@ describe('cleanup-variations/index.js', () => {
             '@adobe/aio-sdk': {
                 Core: { Logger: sinon.stub().returns(mockLogger) },
             },
+            '../../utils': { isAllowed: sinon.stub().resolves(true) },
             '../common': {
                 fetchOdin: fetchStub,
                 fetchFragmentByPath: fetchFragmentByPathStub,
@@ -129,9 +130,9 @@ describe('cleanup-variations/index.js', () => {
             expect(result).to.deep.equal(['ja_JP']);
         });
 
-        it('includes pt_PT for express pt_BR (MWPW-214992)', () => {
+        it('includes pt_PT and pt_US for express pt_BR (MWPW-214992, MWPW-217702)', () => {
             const result = action.getValidVariationsLocales('express', 'pt_BR');
-            expect(result).to.deep.equal(['pt_BR', 'pt_PT']);
+            expect(result).to.deep.equal(['pt_BR', 'pt_PT', 'pt_US']);
         });
 
         it('returns default locale + region locales for de_DE (acom)', () => {

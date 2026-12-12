@@ -150,7 +150,7 @@ describe('project.js', () => {
             ]);
             getFragmentWithEtagStub.resolves({ fragment, etag: '"etag-1"' });
 
-            await mod.updateProjectFragment('https://odin.example', 'proj-1', 'token', {
+            await mod.updateProjectFragment('https://author-p22655-test.adobeaemcloud.com', 'proj-1', 'token', {
                 status: 'Publishing',
                 lastError: '',
             });
@@ -167,7 +167,7 @@ describe('project.js', () => {
             const fragment = makeFragment([{ name: 'status', type: 'text', values: ['Draft'] }]);
             getFragmentWithEtagStub.resolves({ fragment, etag: '"e"' });
 
-            await mod.updateProjectFragment('https://odin.example', 'proj-1', 'token', {
+            await mod.updateProjectFragment('https://author-p22655-test.adobeaemcloud.com', 'proj-1', 'token', {
                 snapshots: ['entry1', 'entry2'],
                 publishedAt: '2025-01-01T00:00:00.000Z',
             });
@@ -187,7 +187,9 @@ describe('project.js', () => {
             putToOdinStub.onFirstCall().rejects(err412);
             putToOdinStub.onSecondCall().resolves({ success: true });
 
-            await mod.updateProjectFragment('https://odin.example', 'proj-1', 'token', { status: 'Published' });
+            await mod.updateProjectFragment('https://author-p22655-test.adobeaemcloud.com', 'proj-1', 'token', {
+                status: 'Published',
+            });
 
             expect(putToOdinStub.calledTwice).to.be.true;
             expect(getFragmentWithEtagStub.calledTwice).to.be.true;
@@ -201,7 +203,9 @@ describe('project.js', () => {
             putToOdinStub.onFirstCall().rejects(err412);
             putToOdinStub.onSecondCall().resolves({ success: true });
 
-            await mod.updateProjectFragment('https://odin.example', 'proj-1', 'token', { status: 'Published' });
+            await mod.updateProjectFragment('https://author-p22655-test.adobeaemcloud.com', 'proj-1', 'token', {
+                status: 'Published',
+            });
 
             expect(putToOdinStub.calledTwice).to.be.true;
             expect(getFragmentWithEtagStub.calledTwice).to.be.true;
@@ -216,7 +220,9 @@ describe('project.js', () => {
 
             let threw = false;
             try {
-                await mod.updateProjectFragment('https://odin.example', 'proj-1', 'token', { status: 'Published' });
+                await mod.updateProjectFragment('https://author-p22655-test.adobeaemcloud.com', 'proj-1', 'token', {
+                    status: 'Published',
+                });
             } catch (err) {
                 threw = true;
                 expect(err.message).to.include('400');

@@ -40,8 +40,6 @@ const UNTRUSTED_LENGTH_CAPS = {
     'offer-commitment': 32,
     'offer-id': 64,
     osi: 64,
-    'rag-chunk': 2048,
-    'rag-context': 6144,
     surface: 32,
     locale: 16,
     path: 256,
@@ -386,15 +384,6 @@ export class FoundryClient {
 
             if (context.flowContext) {
                 contextBlock += `\n${context.flowContext}\n`;
-            }
-
-            if (context.ragContext) {
-                // The grounding rule only says anything on a turn that
-                // actually retrieved documentation, so it rides with the
-                // documentation instead of costing every turn.
-                contextBlock +=
-                    '\nDOCUMENTATION CONTEXT — it reflects the current product, so ground your answer in it and let it override your prior knowledge.\n';
-                contextBlock += `${wrapUntrusted('rag-context', context.ragContext)}\n`;
             }
 
             if (context.lastOperation) {

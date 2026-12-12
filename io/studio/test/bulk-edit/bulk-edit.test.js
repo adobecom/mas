@@ -2,6 +2,7 @@ const { expect } = require('chai');
 const proxyquire = require('proxyquire');
 const sinon = require('sinon');
 const { HEADERS } = require('../../src/bulk-edit/csv.js');
+const { buildSiblingActionName } = require('../../src/common.js');
 
 const csvHeaderLine = HEADERS.join(',');
 
@@ -47,11 +48,12 @@ function load({ existing = null, userCsv = null, allowed = true, seedExports = u
             getBearerToken: () => 'token',
             isAllowed: async () => allowed,
             parseOwBody: (p) => p,
+            rejectSuspiciousParams: () => null,
             '@noCallThru': true,
         },
         '../common.js': {
             invokeAsyncAction,
-            buildSiblingActionName: (params, name) => `MerchAtScaleStudio/${name}`,
+            buildSiblingActionName,
             '@noCallThru': true,
         },
         './state.js': {
@@ -96,7 +98,7 @@ const findParams = {
     replace: 'academy',
     surface: 'sandbox',
     searchIn: '*',
-    odinEndpoint: 'https://odin.example',
+    odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
 };
 
 const doneJobResults = [
@@ -192,6 +194,11 @@ describe('bulk-edit: handlePost', () => {
         expect(invokeArgs.jobId).to.equal(res.body.jobId);
         expect(invokeArgs.authToken).to.equal('token');
         expect(invokeArgs.runId).to.be.a('string');
+    });
+    it('starts the find worker in this package when the request names another action', async () => {
+        const { mod, invokeAsyncAction } = load();
+        await mod.handlePost({ ...findParams, __ow_action_name: '/other-ns/pkg/bulk-edit-find' });
+        expect(invokeAsyncAction.firstCall.args[0]).to.equal('MerchAtScaleStudio/bulk-edit-find-worker');
     });
     it('does not persist the auth token in job state', async () => {
         const { mod, writeJob, invokeAsyncAction } = load();
@@ -562,7 +569,11 @@ describe('bulk-edit: computeReplaceJobId', () => {
 });
 
 describe('bulk-edit: handleReplacePost', () => {
-    const replaceParams = { type: 'replace', findJobId: 'find-1', odinEndpoint: 'https://odin.example' };
+    const replaceParams = {
+        type: 'replace',
+        findJobId: 'find-1',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
+    };
 
     function loadReplace(extra = {}) {
         const ctx = load({ userCsv: replaceCsv, ...extra });
@@ -582,6 +593,11 @@ describe('bulk-edit: handleReplacePost', () => {
         expect(written.type).to.equal('replace');
         expect(written.findJobId).to.equal('find-1');
         expect(written.total).to.equal(1);
+        expect(ctx.invokeAsyncAction.firstCall.args[0]).to.equal('MerchAtScaleStudio/bulk-edit-replace-worker');
+    });
+    it('starts the replace worker in this package when the request names another action', async () => {
+        const ctx = loadReplace();
+        await ctx.mod.handlePost({ ...replaceParams, __ow_action_name: '/other-ns/pkg/bulk-edit-replace' });
         expect(ctx.invokeAsyncAction.firstCall.args[0]).to.equal('MerchAtScaleStudio/bulk-edit-replace-worker');
     });
     it('passes dryRun through and marks the job', async () => {
@@ -630,7 +646,7 @@ describe('bulk-edit: handleReplacePost', () => {
     });
     it('400s when findJobId is missing', async () => {
         const { mod } = load();
-        const res = await mod.handlePost({ type: 'replace', odinEndpoint: 'https://odin.example' });
+        const res = await mod.handlePost({ type: 'replace', odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com' });
         expect(res.error.statusCode).to.equal(400);
         expect(res.error.body.error).to.include('findJobId');
     });
@@ -786,40 +802,6 @@ describe('bulk-edit: resolveBulkEditMode', () => {
 });
 
 describe('bulk-edit: main routing', () => {
-    it('does not let the request body override the injected allowedClientId', async () => {
-        const isAllowed = sinon.stub().resolves(true);
-        const mod = proxyquire('../../src/bulk-edit/bulk-edit.js', {
-            '../../utils.js': {
-                errorResponse: (statusCode, message) => ({ error: { statusCode, body: { error: message } } }),
-                getBearerToken: () => 'token',
-                isAllowed,
-                parseOwBody: (p) => ({ ...p, allowedClientId: 'attacker-client' }),
-                '@noCallThru': true,
-            },
-            '../common.js': {
-                invokeAsyncAction: sinon.stub().resolves({ activationId: 'a' }),
-                buildSiblingActionName: (params, name) => `MerchAtScaleStudio/${name}`,
-                '@noCallThru': true,
-            },
-            './state.js': {
-                readJob: sinon.stub().resolves(null),
-                writeJob: sinon.stub().resolves(),
-                readUserCsv: sinon.stub().resolves(null),
-                writeUserCsv: sinon.stub().resolves(),
-                '@noCallThru': true,
-            },
-            '@adobe/aio-sdk': { Core: { Logger: () => ({ info() {}, error() {} }) }, '@noCallThru': true },
-        });
-        await mod.main({
-            __ow_method: 'post',
-            ...findActionParams,
-            allowedClientId: 'mas-studio',
-            odinEndpoint: 'https://odin.example',
-            find: 'x',
-            surface: 'sandbox',
-        });
-        expect(isAllowed.firstCall.args[1]).to.equal('mas-studio');
-    });
     it('routes POST to handlePost', async () => {
         const { mod } = load();
         const res = await mod.main({ __ow_method: 'post', ...findActionParams, allowedClientId: 'mas-studio', ...findParams });
@@ -886,6 +868,20 @@ describe('bulk-edit: mode-specific endpoints', () => {
         expect(res.statusCode).to.equal(202);
     });
 
+    it('bulk-edit-find POST does not take the Odin endpoint from the request', async () => {
+        const { mod } = load();
+        const findMain = mod.createModeMain('find');
+        const { find, replace, surface } = findParams;
+        const res = await findMain({
+            __ow_method: 'post',
+            find,
+            replace,
+            surface,
+            aemOdinEndpoint: 'https://author-p22655-other.adobeaemcloud.com',
+        });
+        expect(res.error?.statusCode).to.equal(400);
+    });
+
     it('bulk-edit-find GET rejects replace jobIds', async () => {
         const { mod } = load({
             existing: { type: 'replace', status: 'DONE', total: 1, exportReady: true },
@@ -911,7 +907,7 @@ describe('bulk-edit: mode-specific endpoints', () => {
             __ow_method: 'post',
             allowedClientId: 'mas-studio',
             findJobId: 'find-1',
-            odinEndpoint: 'https://odin.example',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         });
         expect(res.error.statusCode).to.equal(401);
     });

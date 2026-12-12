@@ -370,6 +370,9 @@ function checkoutOptionsProvider(element, options) {
     options.promotionCode = promoCode;
 }
 
+const ADDON_STYLE_BY_BACKGROUND = { grey: 'Grey', transparent: 'Transparent' };
+const ADDON_BACKGROUND_BY_STYLE = { Grey: 'grey', Transparent: 'transparent' };
+
 const CTA_MODIFICATION_WARNING =
     'Changing these CTAs may affect the user experience on pages using this fragment. Removing or reordering CTAs may affect existing page references. Review the impact before publishing.';
 
@@ -4815,9 +4818,9 @@ class MerchCardEditor extends LitElement {
     #renderAddonStylePicker() {
         const addonHtml = this.getEffectiveSettingValue(ADDON);
         const currentBg = this.#getAddonBackground(addonHtml);
-        const selectedValue = currentBg === 'grey' ? 'Grey' : 'Default';
+        const selectedValue = ADDON_STYLE_BY_BACKGROUND[currentBg] ?? 'Default';
 
-        const handleChange = (e) => this.#setAddonBackground(e.target.value === 'Grey' ? 'grey' : undefined);
+        const handleChange = (e) => this.#setAddonBackground(ADDON_BACKGROUND_BY_STYLE[e.target.value]);
 
         return html`
             <sp-field-group class="toggle" id="addonStyle">
@@ -4831,6 +4834,7 @@ class MerchCardEditor extends LitElement {
                     >
                         <sp-menu-item value="Default">Default</sp-menu-item>
                         <sp-menu-item value="Grey">Grey</sp-menu-item>
+                        <sp-menu-item value="Transparent">Transparent</sp-menu-item>
                     </sp-picker>`,
                 )}
             </sp-field-group>

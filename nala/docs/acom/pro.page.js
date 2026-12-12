@@ -7,9 +7,9 @@ export default class MasPro {
             title: { color: 'rgb(255, 255, 255)', 'font-size': '24px', 'font-weight': '900', 'line-height': '24px' },
             subtitle: {
                 color: 'rgba(255, 255, 255, 0.64)',
-                'font-size': '16px',
+                'font-size': '14px',
                 'font-weight': '700',
-                'line-height': '20px',
+                'line-height': '18px',
             },
             price: { color: 'rgb(255, 255, 255)', 'font-size': '18px', 'font-weight': '900', 'line-height': '21px' },
             description: { color: 'rgb(255, 255, 255)', 'font-size': '14px', 'font-weight': '400', 'line-height': '18px' },

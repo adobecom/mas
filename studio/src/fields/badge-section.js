@@ -4,7 +4,10 @@ import './mnemonic-field.js';
 import { EMPTY_INHERITED_TEXT, fieldStatus } from '../common/fields/item-status.js';
 
 const isDarkBadgeBg = (bgColor) =>
-    bgColor.includes('-green-900-') || bgColor.includes('-gray-700-') || bgColor === 'gradient-purple-blue';
+    bgColor.includes('-green-900-') ||
+    bgColor.includes('-gray-700-') ||
+    bgColor === 'gradient-purple-blue' ||
+    bgColor === 'color-black';
 
 export function parseBadgeHtml(value) {
     if (!value) return { text: '', bgColor: '', borderColor: '', icon: '' };
@@ -243,13 +246,15 @@ class BadgeSection extends LitElement {
                               bgColor,
                               'bgColor',
                           )}
-                          ${this.#renderColorPicker(
-                              isTrial ? 'Trial badge border color' : 'Badge border color',
-                              `${this.field}BorderColor`,
-                              this.borderColors,
-                              borderColor,
-                              'borderColor',
-                          )}
+                          ${this.variant === 'pro'
+                              ? nothing
+                              : this.#renderColorPicker(
+                                    isTrial ? 'Trial badge border color' : 'Badge border color',
+                                    `${this.field}BorderColor`,
+                                    this.borderColors,
+                                    borderColor,
+                                    'borderColor',
+                                )}
                       </div>
                   `
                 : nothing}

@@ -12,7 +12,7 @@ describe('common.js - fetchOdin', () => {
     let fetchStub;
     let performanceStub;
 
-    const odinEndpoint = 'https://test-odin.example.com';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'test-auth-token';
 
     beforeEach(function () {
@@ -88,7 +88,7 @@ describe('common.js - fetchOdin', () => {
 
             expect(fetchStub).to.have.been.calledOnce;
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/test',
+                'https://author-p22655-test.adobeaemcloud.com/api/test',
                 sinon.match({
                     headers: {
                         Authorization: 'Bearer test-auth-token',
@@ -113,7 +113,7 @@ describe('common.js - fetchOdin', () => {
             await common.fetchOdin(odinEndpoint, '/api/test', authToken, { userAgent: 'mas-bulk-edit' });
 
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/test',
+                'https://author-p22655-test.adobeaemcloud.com/api/test',
                 sinon.match({ headers: { 'User-Agent': 'mas-bulk-edit' } }),
             );
         });
@@ -136,7 +136,7 @@ describe('common.js - fetchOdin', () => {
             });
 
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/resource',
+                'https://author-p22655-test.adobeaemcloud.com/api/resource',
                 sinon.match({
                     headers: {
                         Authorization: 'Bearer test-auth-token',
@@ -168,7 +168,7 @@ describe('common.js - fetchOdin', () => {
             });
 
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/resource/123',
+                'https://author-p22655-test.adobeaemcloud.com/api/resource/123',
                 sinon.match({
                     headers: {
                         Authorization: 'Bearer test-auth-token',
@@ -325,6 +325,18 @@ describe('common.js - fetchOdin', () => {
     });
 
     describe('error handling', () => {
+        it('refuses a host outside the MAS author hosts and sends nothing', async () => {
+            let error;
+            try {
+                await common.fetchOdin('https://other-host.example', '/api/test', authToken);
+            } catch (e) {
+                error = e;
+            }
+
+            expect(error).to.be.an.instanceOf(Error);
+            expect(fetchStub).to.not.have.been.called;
+        });
+
         it('should throw error for non-ok response not in ignoreErrors', async () => {
             const mockResponse = {
                 ok: false,
@@ -482,7 +494,7 @@ describe('common.js - fetchOdin', () => {
             await common.fetchOdin(odinEndpoint, '/api/test', authToken, {});
 
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/test',
+                'https://author-p22655-test.adobeaemcloud.com/api/test',
                 sinon.match({
                     method: 'GET',
                     body: null,
@@ -504,7 +516,7 @@ describe('common.js - fetchOdin', () => {
             await common.fetchOdin(odinEndpoint, '/api/test', authToken);
 
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/test',
+                'https://author-p22655-test.adobeaemcloud.com/api/test',
                 sinon.match({
                     method: 'GET',
                     body: null,
@@ -549,9 +561,9 @@ describe('common.js - fetchOdin', () => {
             };
             fetchStub.resolves(mockResponse);
 
-            await common.fetchOdin('https://api.example.com', '/v1/resource/123', authToken);
+            await common.fetchOdin(odinEndpoint, '/v1/resource/123', authToken);
 
-            expect(fetchStub).to.have.been.calledWith('https://api.example.com/v1/resource/123', sinon.match.object);
+            expect(fetchStub).to.have.been.calledWith(`${odinEndpoint}/v1/resource/123`, sinon.match.object);
         });
 
         it('should handle URI with query parameters', async () => {
@@ -568,7 +580,7 @@ describe('common.js - fetchOdin', () => {
             await common.fetchOdin(odinEndpoint, '/api/search?query=test&limit=10', authToken);
 
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/api/search?query=test&limit=10',
+                'https://author-p22655-test.adobeaemcloud.com/api/search?query=test&limit=10',
                 sinon.match.object,
             );
         });
@@ -694,7 +706,7 @@ describe('common.js - fetchOdin', () => {
 
             expect(fetchStub).to.have.been.calledOnce;
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/adobe/sites/cf/fragments/fragment-123',
+                'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/fragment-123',
                 sinon.match({
                     method: 'GET',
                     headers: sinon.match({
@@ -751,7 +763,7 @@ describe('common.js - fetchOdin', () => {
 
             expect(fetchStub).to.have.been.calledOnce;
             expect(fetchStub).to.have.been.calledWith(
-                'https://test-odin.example.com/adobe/sites/cf/fragments/fragment-789',
+                'https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/fragment-789',
                 sinon.match({
                     method: 'DELETE',
                     body: null,
@@ -1020,7 +1032,7 @@ describe('common.js - postToOdin retry behaviour', () => {
     let mockLogger;
     let fetchStub;
 
-    const odinEndpoint = 'https://test-odin.example.com';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'test-auth-token';
 
     function makeOkResponse() {
@@ -1123,7 +1135,7 @@ describe('common.js - putToOdin retry behaviour', () => {
     let mockLogger;
     let fetchStub;
 
-    const odinEndpoint = 'https://test-odin.example.com';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'test-auth-token';
     const fragmentId = 'fragment-abc';
     const payload = { title: 'Test', description: '', fields: [], etag: '"etag-1"' };

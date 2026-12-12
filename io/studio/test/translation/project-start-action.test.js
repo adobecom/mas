@@ -29,7 +29,6 @@ describe('Translation project-start action', function () {
     let putProjectSummary;
     let patchProjectSummary;
     let enqueueJob;
-    let buildSiblingActionName;
     let invokeAsyncAction;
     let projectStartAction;
 
@@ -37,14 +36,10 @@ describe('Translation project-start action', function () {
         __ow_headers: {
             authorization: 'Bearer token',
         },
-        __ow_action_name: '/ns/MerchAtScaleStudio/translation-project-start',
-        __ow_api_key: 'api-key',
-        __ow_api_host: 'runtime.example.com',
-        __ow_namespace: 'ns',
         projectId: 'project-1',
         surface: 'acom',
         allowedClientId: 'mas-studio',
-        odinEndpoint: 'https://odin.example.com',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         translationMapping: {
             acom: 'transcreation',
         },
@@ -83,7 +78,6 @@ describe('Translation project-start action', function () {
         putProjectSummary = sinon.stub().resolves();
         patchProjectSummary = sinon.stub().resolves();
         enqueueJob = sinon.stub().resolves();
-        buildSiblingActionName = sinon.stub().returns('/ns/MerchAtScaleStudio/translation-project-dispatcher');
         invokeAsyncAction = sinon.stub().resolves({ activationId: 'dispatcher-activation-1' });
         global.fetch = fetchStub;
 
@@ -108,7 +102,6 @@ describe('Translation project-start action', function () {
             },
             '../common.js': {
                 ...common,
-                buildSiblingActionName,
                 invokeAsyncAction,
             },
         });
@@ -135,6 +128,19 @@ describe('Translation project-start action', function () {
 
         expect(result.error.statusCode).to.equal(401);
         expect(result.error.body.error).to.equal('Authorization failed');
+    });
+
+    it('should return 401 without starting anything when the request names another action', async () => {
+        mockIms.validateTokenAllowList.resolves({ valid: true });
+
+        const response = await projectStartAction.main({
+            ...baseParams,
+            translationProjectStartDispatcherActionName: 'other-ns/pkg/zzprobe',
+        });
+
+        expect(response.error.statusCode).to.equal(401);
+        expect(invokeAsyncAction).to.not.have.been.called;
+        expect(fetchStub).to.not.have.been.called;
     });
 
     it('should queue the project and return 202 with a jobId', async () => {
@@ -205,14 +211,9 @@ describe('Translation project-start action', function () {
             { params: baseParams, updatedAt: '2026-03-25T16:00:00Z' },
         );
         expect(enqueueJob).to.have.been.calledOnceWith('project-1');
-        expect(buildSiblingActionName).to.have.been.calledOnceWith(baseParams, 'translation-project-dispatcher', {
-            overrideParamName: 'translationProjectStartDispatcherActionName',
+        expect(invokeAsyncAction).to.have.been.calledOnceWithExactly('MerchAtScaleStudio/translation-project-dispatcher', {
+            jobId: 'project-1',
         });
-        expect(invokeAsyncAction).to.have.been.calledOnceWith(
-            '/ns/MerchAtScaleStudio/translation-project-dispatcher',
-            { jobId: 'project-1' },
-            baseParams,
-        );
         expect(patchProjectSummary).to.have.been.calledOnceWith(
             'project-1',
             {
@@ -224,7 +225,7 @@ describe('Translation project-start action', function () {
         );
 
         const patchCall = fetchStub.secondCall;
-        expect(patchCall.args[0]).to.equal('https://odin.example.com/adobe/sites/cf/fragments/project-1');
+        expect(patchCall.args[0]).to.equal('https://author-p22655-test.adobeaemcloud.com/adobe/sites/cf/fragments/project-1');
         expect(patchCall.args[1].method).to.equal('PATCH');
         const patchBody = JSON.parse(patchCall.args[1].body);
         expect(patchBody).to.deep.equal([

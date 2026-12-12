@@ -1,6 +1,17 @@
 name: IO WWW Deploy
 on:
     workflow_call:
+        inputs:
+            branch:
+                description: 'Deploys the branch env MerchAtScale-<slug> instead of MerchAtScale, then sweeps stale branch envs'
+                type: string
+                required: false
+                default: ''
+            pr:
+                description: "The branch's open PR, for the info action: a push event carries none"
+                type: string
+                required: false
+                default: ''
         secrets:
             ENV_CONTENT:
                 required: true
@@ -60,6 +71,12 @@ jobs:
                   printf '%s' "$ENV_CONTENT" > .env
                   printf '%s' "$AIO_CONTENT" > .aio
 
+            - name: Rename the package for the branch
+              if: inputs.branch != ''
+              env:
+                  BRANCH: ${{ inputs.branch }}
+              run: node ../../.github/scripts/io-branch-env.mjs prepare "$BRANCH"
+
             - name: Record deploy time for the info action
               run: echo "DEPLOY_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
@@ -67,8 +84,16 @@ jobs:
               env:
                   # Read by the info action. A PR deploy runs GitHub's test merge of the PR, so it reports the PR head instead.
                   DEPLOY_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-                  DEPLOY_BRANCH: ${{ github.event.pull_request.merged && github.event.pull_request.base.ref || github.event.pull_request.head.ref }}
-                  DEPLOY_COMMIT: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
-                  DEPLOY_PR: ${{ github.event.pull_request.number }}
+                  DEPLOY_BRANCH: ${{ inputs.branch || (github.event.pull_request.merged && github.event.pull_request.base.ref || github.event.pull_request.head.ref) }}
+                  DEPLOY_COMMIT: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha || github.sha }}
+                  DEPLOY_PR: ${{ inputs.pr || github.event.pull_request.number }}
                   DEPLOY_RUN_ID: ${{ github.run_id }}
               run: aio app deploy -v
+
+            # Best effort: a later deploy to the workspace retries.
+            - name: Delete stale branch envs
+              if: inputs.branch != ''
+              continue-on-error: true
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: node ../../.github/scripts/io-branch-env.mjs sweep MerchAtScale

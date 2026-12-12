@@ -89,6 +89,7 @@ jobs:
         uses: ./.github/workflows/resolve-aio-identity.yaml
         with:
             login: ${{ github.event.pull_request.user.login }}
+            branch: ${{ github.event.pull_request.head.ref }}
 
     check-paths:
         name: Check Changed Paths
@@ -322,13 +323,15 @@ jobs:
                   ACTOR_NS: ${{ secrets[format('AIO_NS_{0}', needs.identity.outputs.secret_suffix)] }}
                   ACTOR_LOGIN: ${{ github.event.pull_request.user.login }}
                   ACTOR_SUFFIX: ${{ needs.identity.outputs.secret_suffix }}
+                  SLUG: ${{ needs.identity.outputs.slug }}
               run: |
                   if [ -z "$ACTOR_NS" ]; then
                     echo "::error::Missing AIO namespace secret AIO_NS_${ACTOR_SUFFIX} for PR author ${ACTOR_LOGIN}"
                     exit 1
                   fi
                   echo "Using AIO namespace for PR author ${ACTOR_LOGIN}"
-                  echo "MAS_IO_URL=?mas-io-url=https://${ACTOR_NS}.adobeioruntime.net/api/v1/web/MerchAtScale" >> "$GITHUB_ENV"
+                  # The branch env io-pr.yaml deploys.
+                  echo "MAS_IO_URL=?mas-io-url=https://${ACTOR_NS}.adobeioruntime.net/api/v1/web/MerchAtScale-${SLUG}" >> "$GITHUB_ENV"
 
             - name: Run Nala Docs Tests via gh.run.sh
               run: ./nala/utils/gh.run.sh

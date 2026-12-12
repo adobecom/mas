@@ -86,17 +86,17 @@ To point a local Studio at actions running under `aio app dev`, add `?mcp.server
 
 ## CI/CD for I/O studio
 
-Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth — they are **no longer stored as GitHub Action secrets**. The workflows do the following:
+Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets are fetched from the corporate **Vault** (HashiCorp, KV v2, mount `cloudtech_wcms`) at runtime via AppRole auth. The one exception is an author without a Vault path, whose branch envs use their io/www GitHub secrets (see preflight below). The workflows do the following:
 
-- detect PRs touching `io/studio/**`
-- **preflight**: confirm the PR author's Vault path exists, failing fast if it isn't seeded yet
-- build and run tests
-- auto-deploy the I/O studio actions to the personal I/O runtime workspace of the person who opened the PR (`github.event.pull_request.user.login`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path
-- run a health-check against the deployed workspace
+- detect branches touching `io/studio/**`: deploy on their PR's events, which also run the tests, or on push while the branch has no PR
+- **preflight**: pick the author's workspace creds: their Vault path when seeded, else their io/www GitHub secrets (`AIO_WWW_ENV_<login>`, `AIO_WWW_AIO_<login>`), so Studio deploys to their io/www workspace
+- auto-deploy the I/O studio actions as a branch env, the package `MerchAtScaleStudio-<slug>`, to the personal I/O runtime workspace of the author of the branch's open PR, else the pusher (Piñata: `14257-merchatscale-pinata`), reading that workspace's `env`/`aio` as preflight picked them and the `odin_bucket` from the shared QA path. Branches never overwrite each other: the slug is the branch name in lowercase, every run of characters outside `[a-z0-9-]` and of dashes replaced by one `-`, cut to 60 characters, without a leading or trailing `-`. Open Studio with `?io.studio.env=<label or full namespace>&io.studio.branch=<slug>`, e.g. `?io.studio.env=14257-merchatscale-pinata&io.studio.branch=mwpw-123456`. Branch envs get no triggers or rules (namespace-wide), so no hourly `fragment-usage-rollup`. Branches no longer deploy the plain `MerchAtScaleStudio` package: only stage/prod merges and local `aio app deploy` update it, so a URL without `io.studio.branch` shows that code
+- run a health-check against the deployed branch env
+- delete the branch env when its PR closes, or when a branch that never had a PR is deleted (`.github/workflows/io-branch-cleanup.yaml`), and on every deploy the workspace's stale ones, by the same rules as io/www (`.github/scripts/io-branch-env.mjs`)
 - on merge, auto-deploy to stage (with health-check) then prod, reading each environment's secrets from its own Vault path
-- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A PR deploy reports the PR branch and head commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
+- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio[-<slug>]/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A branch deploy reports the branch, its commit and its open PR (none when pushed before the PR was opened), a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
 
-There is no QA fallback: if your personal Vault path is missing, the PR run fails at preflight.
+There is no QA fallback: without a Vault path or io/www GitHub secrets, the deploy fails. An io/www workspace's `.env` lacks the Studio-only `IMS_CLIENT_*` (translation webhook) and translation TTLs; everything else is injected by CI.
 
 ## CI/CD Prerequisites
 
@@ -107,7 +107,7 @@ Two repository-level GitHub secrets provide Vault access (set once, shared by ev
 | `VAULT_ROLE_ID`   | AppRole `role_id`   |
 | `VAULT_SECRET_ID` | AppRole `secret_id` |
 
-Beyond that, each developer who wants PR auto-deploy to their personal workspace seeds their **own** Vault path (self-service, see below). There are no longer any per-developer GitHub secrets.
+Beyond that, each developer who wants PR auto-deploy to their personal workspace seeds their **own** Vault path (self-service, see below). Without one, Studio deploys with their io/www GitHub secrets to their io/www workspace.
 
 ## Seed your Vault secrets
 
@@ -136,7 +136,7 @@ Once seeded, opening a PR against `io/studio` deploys to your personal workspace
 
 ### Bot PR authors
 
-`.github/workflows/resolve-aio-identity.yaml` resolves every PR author to the credentials their deploy uses. A GitHub App login carries a `[bot]` suffix (`pinatacode[bot]`) that is not legal in a GitHub secret name, so its `AIO_WWW_ENV_<login>` can never resolve. Bots on the resolver's allowlist deploy `io/www` to the shared **QA** namespace instead. QA is safe to share because no other workflow deploys to it, unlike `STAGE`, which `io-merge.yaml` owns for `main`. Every other author still needs their own secrets, and fails the check without them.
+`.github/workflows/resolve-aio-identity.yaml` resolves every PR author to the credentials their deploy uses. A GitHub App login carries a `[bot]` suffix (`pinatacode[bot]`) that is not legal in a GitHub secret name, so its `AIO_WWW_ENV_<login>` can never resolve. Bots on the resolver's allowlist deploy `io/www` to the shared **QA** namespace instead. QA is safe to share because no other workflow deploys to it, unlike `STAGE`, which `io-merge.yaml` owns for `main`. Other GitHub Apps get no IO deploy. Every other author still needs their own secrets, and fails the check without them.
 
 `io/studio` has **no** QA mapping. Its credentials come from Vault, and the `qa` path holds only `odin_bucket`, no `env`/`aio`. The resolver only strips a trailing `[bot]` to produce a legal path segment, so `pinatacode[bot]` reads `cloudtech_wcms/merch-at-scale/aio-studio/pinatacode`, seeded exactly like a developer path above.
 

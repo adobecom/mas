@@ -5,27 +5,46 @@ name: Resolve AIO Identity
 # Every author deploys to their own workspace, keyed by GitHub login. The one exception is
 # the bot allowlist below: a GitHub App login carries a "[bot]" suffix, and brackets are not
 # legal in a GitHub secret name, so `secrets[format('AIO_WWW_ENV_{0}', login)]` can never
-# resolve for it. Allowlisted bots share the QA workspace instead.
+# resolve for it. Allowlisted bots share the QA workspace instead. Other GitHub Apps have no
+# workspace: their secret_suffix and vault_login are empty, and callers skip the deploy.
 #
 # QA is safe to share: AIO_WWW_ENV_QA / AIO_WWW_AIO_QA / AIO_NS_QA are deployed to by no
 # other workflow, unlike STAGE, which io-merge.yaml owns for main.
+#
+# Within a workspace each branch deploys its own package, <Package>-<slug>: see
+# .github/scripts/io-branch-env.mjs.
 
 on:
     workflow_call:
         inputs:
             login:
-                description: 'GitHub login of the PR author (github.event.pull_request.user.login)'
+                description: >
+                    GitHub login of the PR author. When empty: the author of the branch's open PR,
+                    else the actor, so that a push deploys where the branch's PR does.
                 type: string
-                required: true
+                required: false
+                default: ''
+            branch:
+                description: 'Branch whose env is deployed; resolves an empty login and the slug output'
+                type: string
+                required: false
+                default: ''
         outputs:
             secret_suffix:
-                description: 'Suffix for the AIO_WWW_ENV_/AIO_WWW_AIO_/AIO_NS_ secret names'
+                description: 'Suffix for the AIO_WWW_ENV_/AIO_WWW_AIO_/AIO_NS_ secret names, empty when the login has no workspace'
                 value: ${{ jobs.resolve.outputs.secret_suffix }}
             vault_login:
                 description: >
                     Path segment for merch-at-scale/aio-studio/<login>, minus any trailing
                     [bot]. Never QA: that Vault path holds only odin_bucket, no env/aio.
+                    Empty when the login has no workspace.
                 value: ${{ jobs.resolve.outputs.vault_login }}
+            slug:
+                description: 'Package suffix of the branch env, empty without a branch input'
+                value: ${{ jobs.resolve.outputs.slug }}
+            pr:
+                description: "Number of the branch's open PR, empty without one"
+                value: ${{ jobs.resolve.outputs.pr }}
 
 jobs:
     resolve:
@@ -33,21 +52,56 @@ jobs:
         outputs:
             secret_suffix: ${{ steps.map.outputs.secret_suffix }}
             vault_login: ${{ steps.map.outputs.vault_login }}
+            slug: ${{ steps.slug.outputs.slug }}
+            pr: ${{ steps.login.outputs.pr }}
         steps:
+            - name: Checkout the branch env script
+              if: inputs.branch != ''
+              uses: actions/checkout@v4
+              with:
+                  sparse-checkout: .github/scripts
+
+            - name: Find the deploying login
+              id: login
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  LOGIN: ${{ inputs.login }}
+                  BRANCH: ${{ inputs.branch }}
+              run: |
+                  set -euo pipefail
+                  author='' pr=''
+                  if [ -n "$BRANCH" ]; then
+                      found=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
+                          -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0] // empty | "\(.user.login) \(.number)"')
+                      read -r author pr <<< "$found" || true
+                  fi
+                  LOGIN=${LOGIN:-$author}
+                  { echo "login=${LOGIN:-$GITHUB_ACTOR}"; echo "pr=$pr"; } >> "$GITHUB_OUTPUT"
+
             - name: Map author to deploy identity
               id: map
               env:
-                  LOGIN: ${{ inputs.login }}
+                  LOGIN: ${{ steps.login.outputs.login }}
               run: |
                   set -euo pipefail
 
                   case "$LOGIN" in
                       'pinatacode[bot]') secret_suffix=QA ;;
+                      *'[bot]') secret_suffix= ;;
                       *) secret_suffix="$LOGIN" ;;
                   esac
 
                   vault_login=$(printf '%s' "$LOGIN" | sed 's/\[bot\]$//')
+                  [ -z "$secret_suffix" ] && vault_login=
 
                   echo "Resolved '$LOGIN' to secret suffix '$secret_suffix', vault login '$vault_login'"
+                  [ -z "$secret_suffix" ] && echo "::notice::'$LOGIN' has no AIO workspace: IO deploys are skipped"
                   echo "secret_suffix=$secret_suffix" >> "$GITHUB_OUTPUT"
                   echo "vault_login=$vault_login" >> "$GITHUB_OUTPUT"
+
+            - name: Slug the branch
+              id: slug
+              if: inputs.branch != ''
+              env:
+                  BRANCH: ${{ inputs.branch }}
+              run: echo "slug=$(node .github/scripts/io-branch-env.mjs slug "$BRANCH")" >> "$GITHUB_OUTPUT"

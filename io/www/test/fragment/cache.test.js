@@ -64,6 +64,18 @@ describe('request metadata key', () => {
         expect(await requestKey(params)).not.to.equal(await requestKey({ ...params, serveLatest: false }));
     });
 
+    it('keys a branch env apart from its workspace and from other branches', async () => {
+        const params = { id: 'some-id', locale: 'fr_FR', country: 'CA' };
+        try {
+            process.env.__OW_ACTION_NAME = '/14257-merchatscale-qa/MerchAtScale/fragment';
+            expect(await requestKey(params)).to.equal('req-some-id-fr_FR-CA');
+            process.env.__OW_ACTION_NAME = '/14257-merchatscale-qa/MerchAtScale-mwpw-1/fragment';
+            expect(await requestKey(params)).to.equal('req-some-id-fr_FR-CA.b-mwpw-1');
+        } finally {
+            delete process.env.__OW_ACTION_NAME;
+        }
+    });
+
     it('keys a fragment id request by id, locale & country', async () => {
         expect(await requestKey({ id: 'some-id', locale: 'fr_FR', country: 'CA' })).to.equal('req-some-id-fr_FR-CA');
     });

@@ -10,6 +10,10 @@ const escapeKeyValue = (value) =>
         .replace(/[.!~*'()]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
         .replaceAll('%', '.');
 
+// A branch env (package MerchAtScale-<slug>, see .github/scripts/io-branch-env.mjs) shares its workspace's State and
+// Files with the other branches: its entries carry its slug, so that no branch serves another one's responses.
+const branchEnv = () => /^\/[^/]+\/MerchAtScale-([a-z0-9-]+)\//.exec(process.env.__OW_ACTION_NAME ?? '')?.[1];
+
 // e.g. `req-<id>-fr_FR-CA.p-edu.m-catalog`, or `req-.offer-en_US.o-<offer>.t-plans.s-acom.y-json` without a fragment id;
 // `-latest-v2` / `-legacy` follow the geo for explicit WCS selection; stage-only defaults also use `-legacy`.
 // Mixed configurations default to `-stage-legacy`, keeping production defaults apart from explicit legacy selection.
@@ -36,7 +40,7 @@ const getRequestMetadataKey = ({
         [`req-${id ? escapeKeyValue(id) : '.offer'}`, geo.locale, geo.country].filter(Boolean).join('-') +
         selectionSuffix +
         (selectionSuffix === '-latest' ? '-v2' : '');
-    const parameters = Object.entries({ p: pzn, m: mask, o: offer, t: template, s: surface, y: type })
+    const parameters = Object.entries({ p: pzn, m: mask, o: offer, t: template, s: surface, y: type, b: branchEnv() })
         .filter(([, value]) => value)
         .map(([tag, value]) => `.${tag}-${escapeKeyValue(value)}`);
     return [fragment, ...parameters].join('');

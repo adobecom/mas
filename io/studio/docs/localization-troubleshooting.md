@@ -106,7 +106,7 @@ Compare the affected Studio page, its Runtime request URL and the action's `ODIN
 environment. Studio obtains the API prefix from `<meta name="io-base-url">`; use the actual Network request as the routing
 evidence, not a guessed namespace.
 
-The action package is `MerchAtScaleStudio`. PR deployments use the PR author's personal Runtime workspace and QA Odin;
+The action package is `MerchAtScaleStudio`. Branch deployments use the package `MerchAtScaleStudio-<slug>` in the PR author's personal Runtime workspace and QA Odin;
 merge deployments use stage then production. A personal workspace is not proof of a production-content failure.
 Workspace setup and CI routing are documented in the Runtime README linked below.
 

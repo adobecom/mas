@@ -365,23 +365,38 @@ const MAS_IO_RUNTIME_HOST =
 const MAS_IO_RUNTIME_WORKSPACE = /^[a-z0-9-]+$/;
 const MAS_IO_ADOBE_HOST = /^([a-z0-9-]+\.)+adobe\.com$/;
 const MAS_IO_RUNTIME_PATH = '/api/v1/web/MerchAtScale';
+// A branch env, package MerchAtScale-<slug> (see .github/scripts/io-branch-env.mjs).
+const MAS_IO_BRANCH = /^[a-z0-9-]{1,60}$/;
+const MAS_IO_BRANCH_PATH =
+    /^\/api\/v1\/web\/MerchAtScale-([a-z0-9-]{1,60})\/?$/;
 
-const runtimeUrl = (namespace) =>
-    `https://${namespace}.adobeioruntime.net${MAS_IO_RUNTIME_PATH}`;
+const runtimeUrl = (namespace, branch) =>
+    `https://${namespace}.adobeioruntime.net${MAS_IO_RUNTIME_PATH}${branch ? `-${branch}` : ''}`;
 
-function resolveMasIOHost(host) {
+function resolveMasIOHost(host, branch) {
     const namespace = MAS_IO_RUNTIME_HOST.exec(host)?.[1];
-    if (namespace) return runtimeUrl(namespace);
+    if (namespace) return runtimeUrl(namespace, branch);
     if (MAS_IO_ADOBE_HOST.test(host)) return `https://${host}/mas/io`;
     return undefined;
 }
 
+function resolveMasIOBranch(workspace, branch) {
+    if (!MAS_IO_BRANCH.test(branch)) return undefined;
+    if (MAS_IO_RUNTIME_NAMESPACE.test(workspace))
+        return runtimeUrl(workspace, branch);
+    if (MAS_IO_RUNTIME_WORKSPACE.test(workspace))
+        return runtimeUrl(`14257-merchatscale-${workspace}`, branch);
+    return undefined;
+}
+
 /**
- * Builds the MAS IO base url from a mas-io-url value. Only the host is kept,
- * protocol and path are always added here, so the fragment payload (rendered as card HTML)
+ * Builds the MAS IO base url from a mas-io-url value. Only the host and a branch env package
+ * are kept, protocol and path are always added here, so the fragment payload (rendered as card HTML)
  * can only come from an Adobe-controlled origin.
  * Accepted values (full https urls with one of these hosts are accepted too):
  * - `axel`, `14257-merchatscale-axel` or `14257-merchatscale-axel.adobeioruntime.net` (I/O Runtime workspace)
+ * - `axel/mwpw-123456` or `https://14257-merchatscale-axel.adobeioruntime.net/api/v1/web/MerchAtScale-mwpw-123456`
+ *   (the env of branch MWPW-123456 in that workspace)
  * - `www.stage.adobe.com` (I/O Runtime behind the adobe.com CDN)
  * @param {string} value
  * @returns {string|undefined} the resolved url, or undefined if the value is not allowed
@@ -390,11 +405,21 @@ export function resolveMasIOUrl(value) {
     if (!value) return undefined;
     if (value.startsWith('https://')) {
         try {
-            return resolveMasIOHost(new URL(value).hostname);
+            const url = new URL(value);
+            return resolveMasIOHost(
+                url.hostname,
+                MAS_IO_BRANCH_PATH.exec(url.pathname)?.[1],
+            );
         } catch {
             return undefined;
         }
     }
+    const slash = value.indexOf('/');
+    if (slash !== -1)
+        return resolveMasIOBranch(
+            value.slice(0, slash),
+            value.slice(slash + 1),
+        );
     if (MAS_IO_RUNTIME_NAMESPACE.test(value)) return runtimeUrl(value);
     if (MAS_IO_RUNTIME_WORKSPACE.test(value))
         return runtimeUrl(`14257-merchatscale-${value}`);

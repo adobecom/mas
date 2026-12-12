@@ -1,24 +1,46 @@
 name: IO Studio PR Check
+# Every branch gets its own env, MerchAtScaleStudio-<slug>, in its author's workspace: a push deploys it,
+# io-branch-cleanup.yaml deletes it once the PR closes or the branch is deleted.
 on:
+    push:
+        branches-ignore: [main, 'dependabot/**', 'consolidate-dependabot-*']
+        paths:
+            - 'io/studio/**'
+            - '.github/workflows/io-studio-*.yaml'
+            - '.github/workflows/resolve-aio-identity.yaml'
+            - '.github/scripts/io-branch-env.mjs'
     pull_request:
         types: [opened, synchronize, reopened]
         paths:
             - 'io/studio/**'
+            - '.github/workflows/io-studio-*.yaml'
+            - '.github/workflows/resolve-aio-identity.yaml'
+            - '.github/scripts/io-branch-env.mjs'
 
 jobs:
     identity:
+        # A branch with an open PR deploys on its PR events, which run this file as merged with main, so that
+        # PRs opened before a change to it get it too. A push deploys only a branch without one (Piñata, before
+        # it opens its PR).
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         uses: ./.github/workflows/resolve-aio-identity.yaml
         with:
             login: ${{ github.event.pull_request.user.login }}
+            branch: ${{ github.head_ref || github.ref_name }}
 
     preflight:
         needs: identity
+        if: needs.identity.outputs.vault_login != '' && (github.event_name != 'push' || needs.identity.outputs.pr == '')
         runs-on: self-hosted
+        outputs:
+            source: ${{ steps.vault.outputs.source }}
         steps:
-            # Fail fast: confirm Vault is reachable and the PR author's path is seeded.
+            # Fail fast: confirm Vault is reachable, and pick the author's workspace creds: their Vault
+            # path when seeded, else their io/www GitHub secrets (AIO_WWW_ENV_/AIO_WWW_AIO_<login>).
             # KV v2 data read, status only — the response body (secret values) is sent to
             # /dev/null, never stored or logged. Uses the data-read permission deploy needs.
             - name: Check Vault path exists
+              id: vault
               env:
                   VAULT_ADDR: https://vault-amer.adobe.net
                   ROLE_ID: ${{ secrets.VAULT_ROLE_ID }}
@@ -38,13 +60,20 @@ jobs:
                   status=$(curl -s -o /dev/null -w '%{http_code}' \
                       -H "X-Vault-Token: $token" \
                       "$VAULT_ADDR/v1/cloudtech_wcms/data/$path")
-                  if [ "$status" != "200" ]; then
-                      echo "::error::No Vault secrets at 'cloudtech_wcms/$path' (HTTP $status). Seed your personal workspace secrets in Vault before opening this PR (see io/studio/README.md)."
-                      exit 1
-                  fi
-                  echo "Vault path 'cloudtech_wcms/$path' exists."
+                  case "$status" in
+                      200)
+                          echo "Vault path 'cloudtech_wcms/$path' exists."
+                          echo "source=vault" >> "$GITHUB_OUTPUT" ;;
+                      404)
+                          echo "::notice::No Vault secrets at 'cloudtech_wcms/$path': deploying with the io/www GitHub secrets of the author (see io/studio/README.md)."
+                          echo "source=www" >> "$GITHUB_OUTPUT" ;;
+                      *)
+                          echo "::error::Vault read of 'cloudtech_wcms/$path' failed (HTTP $status)."
+                          exit 1 ;;
+                  esac
 
     tests:
+        if: github.event_name == 'pull_request'
         runs-on: ubuntu-latest
         defaults:
             run:
@@ -78,16 +107,26 @@ jobs:
                   node test/ai-chat-eval.mjs --mock-llm
 
     deploy:
-        needs: [preflight, tests, identity]
+        needs: [preflight, identity]
+        # Shared with io-branch-cleanup.yaml, which cancels a deploy still running when the branch goes.
+        concurrency:
+            group: io-studio-env-${{ github.head_ref || github.ref_name }}
+            cancel-in-progress: true
         uses: ./.github/workflows/io-studio-deploy.yaml
         with:
             run_tests: false
-            vault-path: merch-at-scale/aio-studio/${{ needs.identity.outputs.vault_login }}
+            vault-path: ${{ needs.preflight.outputs.source == 'vault' && format('merch-at-scale/aio-studio/{0}', needs.identity.outputs.vault_login) || '' }}
+            www-secret-suffix: ${{ needs.preflight.outputs.source == 'www' && needs.identity.outputs.secret_suffix || '' }}
             odin-bucket-path: merch-at-scale/aio-studio/qa
+            branch: ${{ github.head_ref || github.ref_name }}
+            pr: ${{ needs.identity.outputs.pr }}
         secrets: inherit
 
     test-deployed:
-        needs: deploy
+        needs: [deploy, identity, preflight]
         uses: ./.github/workflows/io-studio-tests.yaml
         with:
             namespace: ${{ needs.deploy.outputs.namespace }}
+            package: MerchAtScaleStudio-${{ needs.identity.outputs.slug }}
+        secrets:
+            workspace: ${{ needs.preflight.outputs.source == 'www' && secrets[format('AIO_NS_{0}', needs.identity.outputs.secret_suffix)] || '' }}

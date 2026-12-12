@@ -91,7 +91,10 @@ components only; `aem.env=stage` selects a deployed Studio service, not the
 candidate's IO code. Before removing this gate, provide a separate `io/www`
 dependency install and tests, deploy candidate IO to an isolated workspace,
 and route previews to it using `mas-io-url` or `io.studio.env` as appropriate.
-No IO deployment or additional dependency installation is added by this PR.
+Branch envs now provide the isolated deployment: a push to a branch without a PR
+deploys `MerchAtScale-<slug>` to `qa` and `MerchAtScaleStudio-<slug>` to
+`14257-merchatscale-pinata` (see io/www/README.md). Routing previews to them and
+relaxing this gate remain.
 
 ### Ownership and configuration protection
 

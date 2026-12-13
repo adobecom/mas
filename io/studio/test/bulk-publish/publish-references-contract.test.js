@@ -19,6 +19,7 @@ describe('bulk-publish — reference publishing pipeline contract', () => {
             });
         });
         deps = {
+            requireBulkPublishAccess: sinon.stub().resolves({ allowed: true }),
             readProjectFragment: sinon.stub().resolves({
                 fragment: {
                     fields: [

@@ -9,6 +9,7 @@ describe('bulk-publish/access.js', () => {
     let validateToken;
     let fetchStub;
     let originalFetch;
+    let profileEmail, cachedUsers, getUsers, initState;
 
     function organizations(groupName, ident = orgId) {
         return [{ orgRef: { ident, authSrc: 'AdobeOrg' }, groups: [{ groupName }] }];
@@ -16,6 +17,10 @@ describe('bulk-publish/access.js', () => {
 
     beforeEach(() => {
         originalFetch = global.fetch;
+        profileEmail = 'test@adobetest.com';
+        cachedUsers = [{ userPrincipalName: 'curator@adobe.com', groups: ['GRP-ODIN-MAS-ACOM-CURATORS'] }];
+        getUsers = sinon.stub().callsFake(async () => ({ value: JSON.stringify(cachedUsers) }));
+        initState = sinon.stub().resolves({ get: getUsers });
         validateToken = sinon.stub().resolves(true);
         fetchStub = sinon.stub().resolves({
             ok: true,
@@ -23,10 +28,11 @@ describe('bulk-publish/access.js', () => {
         });
         global.fetch = (url, options) =>
             url.endsWith('/profile/v1')
-                ? Promise.resolve({ ok: true, json: async () => ({ id: 'test-user', email: 'test@adobetest.com' }) })
+                ? Promise.resolve({ ok: true, json: async () => ({ id: 'test-user', email: profileEmail }) })
                 : fetchStub(url, options);
         action = proxyquire('../../src/bulk-publish/access.js', {
             '../../utils.js': { isAllowed: validateToken },
+            '@adobe/aio-lib-state': { init: initState },
         });
     });
 
@@ -61,12 +67,66 @@ describe('bulk-publish/access.js', () => {
         expect((await action.main(params)).body).to.deep.equal({ allowed: true, scopedCurator: true });
     });
 
-    it('uses the existing IMS organization lookup for normal accounts without consulting the users cache', async () => {
-        global.fetch = fetchStub;
-
+    it('keeps test accounts on the IMS organization lookup without consulting the users cache', async () => {
         expect((await action.main(params)).body).to.deep.equal({ allowed: true });
         expect(fetchStub.calledOnce).to.be.true;
         expect(fetchStub.firstCall.args[0]).to.equal('https://ims-na1.adobelogin.com/ims/organizations/v5');
+        expect(initState.called).to.be.false;
+    });
+
+    for (const [groups, expected] of [
+        [['grp-odin-mas-acom-curators'], { allowed: true }],
+        [['GRP-ODIN-MAS-ADMINS'], { allowed: true }],
+        [['GRP-ODIN-MAS-CCDAH-CURATORS'], { allowed: true, scopedCurator: true, surfaces: ['ccd', 'adobe-home'] }],
+        [['GRP-ODIN-MAS-ACOM-EDITORS'], { allowed: false }],
+    ]) {
+        it(`uses LDAP membership for normal accounts with ${groups[0]}`, async () => {
+            profileEmail = 'CURATOR@adobe.com';
+            cachedUsers[0].groups = groups;
+            fetchStub.rejects(new Error('IMS organizations should not be requested'));
+            expect((await action.main(params)).body).to.deep.equal(expected);
+            expect(getUsers.firstCall.args).to.deep.equal(['mas-users']);
+            expect(fetchStub.called).to.be.false;
+        });
+    }
+
+    it('does not trust request-supplied identity or groups when looking up LDAP membership', async () => {
+        profileEmail = 'outsider@adobe.com';
+        const result = await action.main({
+            ...params,
+            email: 'curator@adobe.com',
+            groups: ['GRP-ODIN-MAS-ADMINS'],
+        });
+        expect(result.body).to.deep.equal({ allowed: false });
+    });
+
+    for (const cached of [null, {}, [{ userPrincipalName: 'curator@adobe.com', groups: [null] }]]) {
+        it(`fails closed when the normal-account membership cache is invalid: ${JSON.stringify(cached)}`, async () => {
+            profileEmail = 'curator@adobe.com';
+            cachedUsers = cached;
+            expect((await action.main(params)).error.statusCode).to.equal(503);
+        });
+    }
+
+    it('fails closed when the membership cache cannot be read', async () => {
+        profileEmail = 'curator@adobe.com';
+        getUsers.rejects(new Error('State unavailable'));
+        expect((await action.main(params)).error.statusCode).to.equal(503);
+    });
+
+    it('rejects an IMS profile without a verified email', async () => {
+        profileEmail = undefined;
+        expect((await action.main(params)).error.statusCode).to.equal(401);
+        expect(initState.called).to.be.false;
+        expect(fetchStub.called).to.be.false;
+    });
+
+    it('fails closed when IMS identity verification is unavailable', async () => {
+        global.fetch = sinon.stub().rejects(new Error('caller-token'));
+        const result = await action.main(params);
+        expect(result.error.statusCode).to.equal(502);
+        expect(JSON.stringify(result)).not.to.include('caller-token');
+        expect(initState.called).to.be.false;
     });
 
     it('compares group names case-insensitively', async () => {

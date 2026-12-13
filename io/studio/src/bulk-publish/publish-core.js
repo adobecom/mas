@@ -47,14 +47,14 @@ async function publishOneChunk({ locale, paths }, odinEndpoint, authToken, logge
     return results;
 }
 
-async function publishResolved(resolved, odinEndpoint, authToken, logger, { publishReferences = true } = {}) {
+async function publishResolved(resolved, odinEndpoint, authToken, logger, { publishReferences = true, access } = {}) {
     const chunks = [false, true].flatMap((replicate) => {
         const paths = resolved.filter((path) => path.endsWith(INDEX_SUFFIX) === replicate);
         return groupAndChunk(paths, MAX_CHUNK_SIZE).map((chunk) => ({ ...chunk, replicate }));
     });
     logger.info(JSON.stringify({ event: 'resolved', total: resolved.length, chunks: chunks.length }));
     const details = [];
-    const publishOptions = publishReferences === false ? { filterReferencesByStatus: [] } : {};
+    const publishOptions = { access, ...(publishReferences === false ? { filterReferencesByStatus: [] } : {}) };
     for (const { replicate, ...chunk } of chunks) {
         const chunkResults = await publishOneChunk(chunk, odinEndpoint, authToken, logger, { replicate, ...publishOptions });
         details.push(...chunkResults);
@@ -92,7 +92,7 @@ async function partitionIndexesByPublishState(indexPaths, odinEndpoint, authToke
     return { toPublish, skipped };
 }
 
-async function publishDictionaryIndexes(details, odinEndpoint, authToken, logger) {
+async function publishDictionaryIndexes(details, odinEndpoint, authToken, logger, access) {
     const indexPaths = deriveIndexPaths(details);
     if (!indexPaths.length) return [];
     const { toPublish, skipped } = await partitionIndexesByPublishState(indexPaths, odinEndpoint, authToken);
@@ -103,6 +103,7 @@ async function publishDictionaryIndexes(details, odinEndpoint, authToken, logger
         const results = await publishOneChunk(chunk, odinEndpoint, authToken, logger, {
             filterReferencesByStatus: [],
             replicate: true,
+            access,
         });
         indexDetails.push(...results);
     }

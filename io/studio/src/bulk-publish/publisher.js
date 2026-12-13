@@ -1,4 +1,5 @@
 const { fetchOdin } = require('../common.js');
+const { assertBulkPublishTargets } = require('./access.js');
 
 const PUBLISH_URI = '/adobe/sites/cf/fragments/publish';
 const WORKFLOW_MODEL_ID = '/var/workflow/models/scheduled_activation_with_references';
@@ -20,7 +21,15 @@ async function publishChunk({
     maxRetries = DEFAULT_MAX_RETRIES,
     filterReferencesByStatus = ['DRAFT', 'MODIFIED', 'UNPUBLISHED'],
     replicate = false,
+    access,
 }) {
+    await assertBulkPublishTargets({
+        paths: chunk,
+        odinEndpoint,
+        authToken,
+        access,
+        includeReferences: !replicate && filterReferencesByStatus.length > 0,
+    });
     const chunks = replicate ? chunk.map((path) => [path]) : [chunk];
     const results = [];
     const csrfTokenCache = {};

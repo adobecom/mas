@@ -10,6 +10,7 @@ const {
 const { revertSnapshot } = require('./snapshot.js');
 const { PROJECT_STATUS, readProjectFragment, updateProjectFragment, getProjectSnapshots } = require('./project.js');
 const { exposeRequestId } = require('../response-headers.js');
+const { requireBulkPublishAccess, assertBulkPublishProject } = require('./access.js');
 
 const logger = Core.Logger('bulk-revert', { level: 'info' });
 
@@ -25,9 +26,11 @@ async function main(params) {
         if (!(await isAllowed(authToken))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
+        const access = await requireBulkPublishAccess(authToken);
 
         if (params.projectId) {
-            return revertWithProject(params, odinEndpoint, authToken);
+            await assertBulkPublishProject({ projectId: params.projectId, odinEndpoint, authToken, access });
+            return await revertWithProject(params, odinEndpoint, authToken, access);
         }
 
         const missing = checkMissingRequestInputs(params, ['entries'], ['Authorization']);
@@ -38,15 +41,15 @@ async function main(params) {
             return errorResponse(400, 'entries must be a non-empty array', logger);
         }
 
-        const result = await revertSnapshot({ entries, odinEndpoint, authToken });
+        const result = await revertSnapshot({ entries, odinEndpoint, authToken, access });
         return { statusCode: 200, body: result };
     } catch (error) {
         logger.error(JSON.stringify({ event: 'revert-error', error: error.message }));
-        return errorResponse(500, error.message || 'Internal server error', logger);
+        return errorResponse(error.statusCode || 500, error.message || 'Internal server error', logger);
     }
 }
 
-async function revertWithProject(params, odinEndpoint, authToken) {
+async function revertWithProject(params, odinEndpoint, authToken, access) {
     const { projectId } = params;
     logger.info(JSON.stringify({ event: 'project-revert-start', projectId }));
 
@@ -80,13 +83,14 @@ async function revertWithProject(params, odinEndpoint, authToken) {
 
     let revertResult;
     try {
-        revertResult = await revertSnapshot({ entries, odinEndpoint, authToken });
+        revertResult = await revertSnapshot({ entries, odinEndpoint, authToken, access });
     } catch (err) {
         const lastError = `REVERT:\n${err.message}`;
         await updateProjectFragment(odinEndpoint, projectId, authToken, {
             status: PROJECT_STATUS.PUBLISHED,
             lastError,
         }).catch(() => {});
+        if (err.statusCode === 403) throw err;
         return { statusCode: 200, body: { status: PROJECT_STATUS.PUBLISHED, lastError } };
     }
 

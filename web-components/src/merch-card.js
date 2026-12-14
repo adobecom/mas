@@ -671,29 +671,29 @@ export class MerchCard extends LitElement {
 
     makeElementModalTrigger(tag, slot) {
         const isIcon = tag === 'merch-icon';
-        const trigger = this.querySelector(
+        this.querySelectorAll(
             `${tag}[slot="${slot}"]:not(.modal-trigger)`,
-        );
-        if (!trigger) return;
-        const cta = this.querySelector(
-            'a.button.placeholder-resolved[data-modal]',
-        );
-        if (!cta) return;
-        trigger.setAttribute('tabindex', '0');
-        trigger.addEventListener('click', (e) => {
-            cta.checkoutActionHandler?.(e);
+        ).forEach((trigger, i) => {
+            const cta = this.querySelector(
+                'a.button.placeholder-resolved[data-modal]',
+            );
+            if (!cta) return;
+            trigger.setAttribute('tabindex', '0');
+            trigger.addEventListener('click', (e) => {
+                cta.checkoutActionHandler?.(e);
+            });
+            trigger.addEventListener('keypress', (e) => {
+                if (e.code === 'Enter') cta.checkoutActionHandler?.(e);
+            });
+            trigger.classList.add('modal-trigger');
+            const titleDaaLL = this.title.replace(/\s+/g, '-').toLowerCase();
+            const daaLL = `${titleDaaLL}${isIcon ? '-icon' : ''}-${i + 1}--${this.analyticsId}--card`;
+            trigger.setAttribute('daa-ll', daaLL);
+            trigger.setAttribute('role', 'link');
+            if (isIcon) {
+                trigger.setAttribute('alt', this.title);
+            }
         });
-        trigger.addEventListener('keypress', (e) => {
-            if (e.code === 'Enter') cta.checkoutActionHandler?.(e);
-        });
-        trigger.classList.add('modal-trigger');
-        const titleDaaLL = this.title.replace(/\s+/g, '-').toLowerCase();
-        const daaLL = `${titleDaaLL}${isIcon ? '-icon' : ''}--${this.analyticsId}--card`;
-        trigger.setAttribute('daa-ll', daaLL);
-        trigger.setAttribute('role', 'link');
-        if (isIcon) {
-            trigger.setAttribute('alt', this.title);
-        }
     }
 
     disconnectedCallback() {

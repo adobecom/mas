@@ -99,7 +99,7 @@ Cards keep about 3,800 values whatever the structure (descriptions, CTAs, prices
 
 - Content is authored once, at the most generic level where it holds. Cards only override what differs.
 - A card can be rendered from `offer` + `template` + `surface` alone, with no card fragment.
-- Every customized fragment exposes the ids of the baselines it was built from (`offerBaselineId`, `fragmentBaselineId`, `fragmentSegmentBaselineId`), so the result is traceable.
+- Every customized fragment exposes the ids of the baselines it was built from (`offerBaselineId`, `fragmentBaselineId`, `fragmentSegmentBaselineId`), and the fields each of them provides (`sources`), so the result is traceable.
 
 ### Costs and risks
 

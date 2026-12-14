@@ -284,20 +284,19 @@ function isPromoVariationIgnored(root, selectedPromoProject) {
     return fragmentOsis(root).some((osi) => ignored.has(osi));
 }
 
-// Selects the best default+region promo variation for `fragmentPath`, merging both when both exist.
-function resolvePromoVariationForPath(project, fragmentPath, { regionLocale, country, pzn }) {
-    const defaultVar = selectBestPromoVariation(collectPromoVariationCandidates(project.defaultVariations, fragmentPath), {
-        regionLocale,
-        country,
-        pzn,
-    });
-    const regionVar = selectBestPromoVariation(collectPromoVariationCandidates(project.regionVariations, fragmentPath), {
-        regionLocale,
-        country,
-        pzn,
-    });
-    return defaultVar && regionVar ? mergeLayer(defaultVar, regionVar) : defaultVar || regionVar;
+// Selects the best default and region promo variations for `fragmentPath`, the region one last as it overrides the default.
+function resolvePromoVariationsForPath(project, fragmentPath, criteria) {
+    return [project.defaultVariations, project.regionVariations]
+        .map((variations) => selectBestPromoVariation(collectPromoVariationCandidates(variations, fragmentPath), criteria))
+        .filter(Boolean);
 }
+
+// The promo variations of a path merged into one, along with each of them to report their sources.
+const promoVariationOf = (variations, label) => ({
+    variation: variations.reduce((merged, variation) => mergeLayer(merged, variation)),
+    label,
+    variations,
+});
 
 // A matching audience PZN uses its own promo variation when available, otherwise it suppresses
 // the default promo. Geo-only and regional precedence stay unchanged. Offers flagged to ignore
@@ -326,31 +325,31 @@ function findPromoVariation(root, customizeContext, selectedPromoProject) {
             (rawMatchPath ? groupedVariationReferences.get(rawMatchPath) : null);
         if (personalizationVariation) {
             const { fragmentPath: groupedFragmentPath } = PATH_TOKENS.exec(personalizationVariation.path).groups;
-            const promoPersonalizationVariation = resolvePromoVariationForPath(project, groupedFragmentPath, {
+            const promoPersonalizationVariations = resolvePromoVariationsForPath(project, groupedFragmentPath, {
                 regionLocale,
                 country,
                 pzn,
             });
-            if (promoPersonalizationVariation) {
+            if (promoPersonalizationVariations.length) {
                 logDebug(
                     () =>
-                        `Merging promo variation ${promoPersonalizationVariation.id} for grouped variation ${personalizationVariation.id}`,
+                        `Merging promo variation ${promoPersonalizationVariations[0].id} for grouped variation ${personalizationVariation.id}`,
                     customizeContext,
                 );
-                return { variation: promoPersonalizationVariation, label };
+                return promoVariationOf(promoPersonalizationVariations, label);
             }
         }
     }
     if (findPznVariationForPromotion(root, customizeContext)) return {};
-    const variation = resolvePromoVariationForPath(project, fragmentPath, { regionLocale, country, pzn });
-    if (!variation) {
+    const variations = resolvePromoVariationsForPath(project, fragmentPath, { regionLocale, country, pzn });
+    if (!variations.length) {
         if (rawMatchPath && groupedVariationPaths?.size && !groupedVariationPaths.has(rawMatchPath)) {
             return { variation: {}, label };
         }
         return {};
     }
-    logDebug(() => `Merging promo variation ${variation.id} for fragment ${root.id}`, customizeContext);
-    return { variation, label };
+    logDebug(() => `Merging promo variation ${variations[0].id} for fragment ${root.id}`, customizeContext);
+    return promoVariationOf(variations, label);
 }
 
 function findPromoMapsForFragment(root, customizeContext) {
@@ -428,20 +427,31 @@ function selectPromoProjectForFragment(root, customizeContext) {
     return selected;
 }
 
+// A variation layer of `sources`: `promo` (from a promo project), `regional` or `grouped` (personalization).
+const variationLayer = (type, { id, fields }, project) => ({
+    source: { source: 'variation', type, id, ...(project && { project }) },
+    fields,
+});
+
+/** Merges the variation applying to `root`, if any; resolves to the merged fragment and the variation layers applied. */
 function mergeVariations(root, customizeContext, selectedPromoProject) {
-    const { variation, label } = findPromoVariation(root, customizeContext, selectedPromoProject);
+    const {
+        variation,
+        label,
+        variations: promoVariations = [],
+    } = findPromoVariation(root, customizeContext, selectedPromoProject);
     if (variation) {
         const merged = mergeLayer(root, variation);
         merged.variationId = variation.id;
         if (Object.keys(variation).length) {
             merged.promoVariationProject = label;
         }
-        return merged;
+        return { fragment: merged, variations: promoVariations.map((layer) => variationLayer('promo', layer, label)) };
     }
     const variations = root?.fields?.variations;
     if (!variations?.length) {
         logDebug(() => `No variations to merge for fragment ${root.id}`, customizeContext);
-        return root;
+        return { fragment: root, variations: [] };
     }
     logDebug(() => `found variations ${JSON.stringify(variations)} in ${root.id}`, customizeContext);
     const { isRegionLocale } = customizeContext;
@@ -450,7 +460,7 @@ function mergeVariations(root, customizeContext, selectedPromoProject) {
         logDebug(() => `Merging regional variation ${regionalVariation.id} for fragment ${root.id}`, customizeContext);
         const merged = mergeLayer(root, regionalVariation);
         merged.variationId = regionalVariation.id;
-        return merged;
+        return { fragment: merged, variations: [variationLayer('regional', regionalVariation)] };
     }
     const personalizationVariation = findPersonalizationVariation(variations, customizeContext);
     if (personalizationVariation) {
@@ -460,9 +470,9 @@ function mergeVariations(root, customizeContext, selectedPromoProject) {
         );
         const merged = mergeLayer(root, personalizationVariation);
         merged.variationId = personalizationVariation.id;
-        return merged;
+        return { fragment: merged, variations: [variationLayer('grouped', personalizationVariation)] };
     }
-    return root;
+    return { fragment: root, variations: [] };
 }
 
 /**
@@ -581,21 +591,63 @@ function withoutInheritedEmptyFields(fragment, baselines) {
 
 /**
  * ADR CONT-0005: layers `offerBaseline` < `fragmentBaseline` < `fragmentSegmentBaseline` < fragment, as resolved by the
- * `offer` transformer for that fragment. Applied before variations, so they override baselines too.
+ * `offer` transformer for that fragment. Applied before variations, so they override baselines too. Resolves to the
+ * merged fragment and the baseline layers applied, lowest first.
  */
 function applyBaselines(fragment, { baselines }) {
     const { offerBaseline, fragmentBaseline, fragmentSegmentBaseline } = baselines?.[fragment.id] ?? {};
-    const layers = [offerBaseline, fragmentBaseline, fragmentSegmentBaseline].filter(
-        (baseline) => baseline && baseline.id !== fragment.id,
-    );
-    if (!layers.length) return fragment;
-    const preparedLayers = withoutLowerIcons(layers, fragment).map(prepareBaseline);
+    const layers = [
+        ['product', offerBaseline],
+        ['template', fragmentBaseline],
+        ['segment', fragmentSegmentBaseline],
+    ].filter(([, baseline]) => baseline && baseline.id !== fragment.id);
+    if (!layers.length) return { fragment, layers: [] };
+    const preparedLayers = withoutLowerIcons(
+        layers.map(([, baseline]) => baseline),
+        fragment,
+    ).map(prepareBaseline);
     const card = withoutInheritedEmptyFields(fragment, preparedLayers);
     const merged = deepMerge(card, ...preparedLayers, card);
     if (offerBaseline) merged.offerBaselineId = offerBaseline.id;
     if (fragmentBaseline) merged.fragmentBaselineId = fragmentBaseline.id;
     if (fragmentSegmentBaseline) merged.fragmentSegmentBaselineId = fragmentSegmentBaseline.id;
-    return merged;
+    return {
+        fragment: merged,
+        layers: preparedLayers.map(({ id, fields }, index) => ({
+            source: { source: layers[index][0], id },
+            fields,
+            baseline: true,
+        })),
+    };
+}
+
+/** fields holding only M@S elements: priced with the fragment's offer, they belong to the fragment */
+const OFFER_FIELDS = ['prices', 'ctas'];
+
+/**
+ * `sources`: the layers a customized fragment is built from, in merge order, each listing the content fields it provides
+ * (identity & system fields excepted). The highest layer setting a field provides it, every layer for arrays concatenated
+ * across layers. M@S elements a baseline prices with the fragment's offer belong to the fragment: alone for prices & ctas,
+ * alongside the baseline elsewhere (e.g. a description embedding a price).
+ */
+function sourcesOf({ fields = {} }, layers, osi) {
+    const concatenated = MERGE_CONFIG[fields.variant]?.arraysToMerge ?? [];
+    const fragment = layers.find(({ source }) => source.source === 'fragment').source;
+    const providers = {};
+    for (const { source, fields: layerFields = {}, baseline } of layers) {
+        for (const [name, value] of Object.entries(layerFields)) {
+            if (NON_INHERITED_FIELDS.has(name) || isEmptyFieldValue(value)) continue;
+            let provided = [source];
+            if (baseline && osi && JSON.stringify(value).includes(osi)) {
+                provided = OFFER_FIELDS.includes(name) ? [fragment] : [source, fragment];
+            }
+            providers[name] = concatenated.includes(name) ? [...(providers[name] ?? []), ...provided] : provided;
+        }
+    }
+    const names = Object.keys(providers).filter((name) => !isEmptyFieldValue(fields[name]));
+    return layers
+        .map(({ source }) => ({ ...source, fields: names.filter((name) => providers[name].includes(source)) }))
+        .filter(({ fields: provided }) => provided.length);
 }
 
 function applyMask(fragment, maskFragment) {
@@ -610,12 +662,13 @@ export function resolveActiveFragment(
     customizeContext,
     selectedPromoProject = selectPromoProjectForFragment(root, customizeContext),
 ) {
-    const { references, referencesTree, ...fragment } = mergeVariations(root, customizeContext, selectedPromoProject);
+    const { fragment: merged, variations } = mergeVariations(root, customizeContext, selectedPromoProject);
+    const { references, referencesTree, ...fragment } = merged;
     if (references) {
         customizeContext.references = { ...references, ...customizeContext.references };
     }
     fragment.fields = normalizeExplicitEmptyInFields(fragment.fields);
-    return { fragment, referencesTree };
+    return { fragment, referencesTree, variations };
 }
 
 /**
@@ -626,17 +679,25 @@ export function resolveActiveFragment(
  * @returns
  */
 function customizeTree(fragment, referencesTree = [], customizeContext) {
-    const root = applyBaselines(fragment, customizeContext);
+    const { fragment: root, layers: baselineLayers } = applyBaselines(fragment, customizeContext);
     const selectedPromoProject = selectPromoProjectForFragment(root, customizeContext);
-    const { fragment: mergedRoot, referencesTree: variationReferencesTree } = resolveActiveFragment(
-        root,
-        customizeContext,
-        selectedPromoProject,
-    );
+    const {
+        fragment: mergedRoot,
+        referencesTree: variationReferencesTree,
+        variations,
+    } = resolveActiveFragment(root, customizeContext, selectedPromoProject);
     let customizedRoot = mergedRoot;
-    if (customizeContext.maskFragment && customizedRoot.model?.id === CARD_MODEL_ID) {
-        customizedRoot = applyMask(customizedRoot, customizeContext.maskFragment);
+    const layers = [
+        ...baselineLayers,
+        { source: { source: 'fragment', id: fragment.id }, fields: fragment.fields },
+        ...variations,
+    ];
+    const { maskFragment } = customizeContext;
+    if (maskFragment && customizedRoot.model?.id === CARD_MODEL_ID) {
+        customizedRoot = applyMask(customizedRoot, maskFragment);
+        layers.push({ source: { source: 'mask', id: maskFragment.id }, fields: maskFragment.fields });
     }
+    customizedRoot.sources = sourcesOf(customizedRoot, layers, [fragment.fields?.osi].flat()[0]);
     if (selectedPromoProject) {
         // set data-promotion-project attribute, even when the project
         // only substitutes the OSI (no promo code and no variation).

@@ -200,8 +200,7 @@
                 },
                 "settings": {
                     "secureLabel": "Secure transaction",
-                    "displayPlanType": true,
-                    "market": "US"
+                    "displayPlanType": true
                 }
             }
         },
@@ -223,8 +222,7 @@
                 },
                 "settings": {
                     "secureLabel": "Secure transaction",
-                    "displayPlanType": true,
-                    "market": "US"
+                    "displayPlanType": true
                 }
             }
         }

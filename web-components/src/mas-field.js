@@ -817,7 +817,7 @@ class MasField extends HTMLElement {
         };
         for (const name of CONTEXT_ATTRIBUTES)
             stamp(name, this.getAttribute(name));
-        stamp('data-country', this.settings?.market);
+        stamp('data-country', this.settings?.market || null);
         stamp('data-promotion-code', resolveContextPromotionCode(this));
     }
 

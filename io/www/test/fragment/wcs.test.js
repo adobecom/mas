@@ -29,10 +29,16 @@ describe('fragment commerce market', () => {
             country: 'PR',
             wcsCountry: 'US',
             body: {
-                fields: {},
+                fields: { prices: '<span is="inline-price" data-wcs-osi="ROOT"></span>' },
                 settings: { displayAnnual: true },
                 references: {
-                    card: { value: { fields: {}, settings: { hideTrialCTAs: true } } },
+                    card: {
+                        value: {
+                            fields: { prices: '<span is="inline-price" data-wcs-osi="CARD"></span>' },
+                            settings: { hideTrialCTAs: true },
+                        },
+                    },
+                    unpriced: { value: { fields: { cardTitle: 'No price' } } },
                     tag: { value: { title: 'Tag' } },
                 },
             },
@@ -43,7 +49,45 @@ describe('fragment commerce market', () => {
 
         expect(body.settings).to.deep.equal({ displayAnnual: true, market: 'US' });
         expect(body.references.card.value.settings).to.deep.equal({ hideTrialCTAs: true, market: 'US' });
+        expect(body.references.unpriced.value).not.to.have.property('settings');
         expect(body.references.tag.value).to.deep.equal({ title: 'Tag' });
+    });
+
+    it('does not add settings to a collection without its own commerce elements', () => {
+        const context = {
+            country: 'BR',
+            body: {
+                fields: { cards: ['card'] },
+                references: {
+                    card: { value: { fields: { ctas: '<a is="checkout-link" data-wcs-osi="CARD">Buy</a>' } } },
+                },
+            },
+        };
+
+        updateOffers(context);
+
+        expect(context.body).not.to.have.property('settings');
+        expect(context.body.references.card.value.settings).to.deep.equal({ market: 'BR' });
+    });
+
+    it('exposes the market for settings-only prices', () => {
+        const context = {
+            country: 'PR',
+            wcsCountry: 'US',
+            body: { fields: {}, settings: { addon: '<span is="inline-price" data-wcs-osi="ADDON"></span>' } },
+        };
+
+        updateOffers(context);
+
+        expect(context.body.settings.market).to.equal('US');
+    });
+
+    it('does not change settings without commerce elements', () => {
+        const context = { country: 'BR', body: { fields: {}, settings: { displayAnnual: true } } };
+
+        updateOffers(context);
+
+        expect(context.body.settings).to.deep.equal({ displayAnnual: true });
     });
 });
 

@@ -10,7 +10,7 @@ describe('bulk-publish/snapshot.js', () => {
     let snapshot;
     let fetchOdinStub;
 
-    const odinEndpoint = 'https://odin.example';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'token';
 
     function fetchResponse(body = {}, { ok = true, status = 200, location = null } = {}) {

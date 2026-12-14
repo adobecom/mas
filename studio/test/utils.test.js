@@ -18,7 +18,7 @@ import {
     resolveContentTypeFilters,
     createKeyedAsyncLoader,
     getCreateProjectErrorMessage,
-    describeVariationsToDelete,
+    classifyVariationsToDelete,
     extractImageUrl,
     getFragmentEditorUrl,
     resolvePromoVariationDefaultCard,
@@ -459,6 +459,24 @@ describe('buildCardsDeepLink', () => {
         expect(href).to.include('content-type=merch-card-collection');
         expect(href).to.include(`query=${uuid}`);
     });
+
+    for (const [value, contentType] of [
+        ['<table></table>', 'mas-compare-chart'],
+        ['  ', 'merch-card-collection'],
+    ]) {
+        it(`builds ${contentType} URL for ${value.trim() ? 'populated' : 'empty'} compareChart fields`, () => {
+            const href = buildCardsDeepLink(
+                {
+                    id: uuid,
+                    model: { path: COLLECTION_MODEL_PATH },
+                    fields: [{ name: COMPARE_CHART_FIELD, values: [value] }],
+                },
+                'sandbox',
+            );
+            expect(href).to.include(`content-type=${contentType}`);
+            expect(href).to.include(`query=${uuid}`);
+        });
+    }
 
     it('returns null when fragment id is missing', () => {
         expect(buildCardsDeepLink({ model: { path: CARD_MODEL_PATH } }, 'sandbox', 'content')).to.be.null;
@@ -954,69 +972,54 @@ describe('getCreateProjectErrorMessage', () => {
     });
 });
 
-describe('describeVariationsToDelete', () => {
+describe('classifyVariationsToDelete', () => {
     const fragment = { path: '/content/dam/mas/sandbox/en_US/my-fragment' };
     const localePath1 = '/content/dam/mas/sandbox/en_BE/my-fragment';
     const localePath2 = '/content/dam/mas/sandbox/en_CA/my-fragment';
     const groupedPath1 = '/content/dam/mas/sandbox/en_US/pzn/my-fragment-a';
     const groupedPath2 = '/content/dam/mas/sandbox/en_US/pzn/my-fragment-b';
-    const groupedPath3 = '/content/dam/mas/sandbox/en_US/pzn/my-fragment-c';
     const promoPath1 = '/content/dam/mas/sandbox/en_US/promotions/summer-sale/my-fragment';
-    const promoPath2 = '/content/dam/mas/sandbox/en_US/promotions/black-friday/my-fragment';
 
-    it('lists only locale variations when that is the only category present', () => {
-        expect(describeVariationsToDelete(fragment, [localePath1, localePath2])).to.equal('2 locale variation(s)');
-    });
-
-    it('lists only promo variations when that is the only category present', () => {
-        expect(describeVariationsToDelete(fragment, [promoPath1])).to.equal('1 promo variation(s)');
-    });
-
-    it('combines locale and promo counts, separated by a comma', () => {
-        expect(describeVariationsToDelete(fragment, [localePath1, localePath2, promoPath1])).to.equal(
-            '2 locale, 1 promo variation(s)',
-        );
-    });
-
-    it('combines all three categories when present', () => {
+    it('splits the paths into locale, grouped and promo variations', () => {
         expect(
-            describeVariationsToDelete(fragment, [
-                localePath1,
-                groupedPath1,
-                groupedPath2,
-                groupedPath3,
-                promoPath1,
-                promoPath2,
-            ]),
-        ).to.equal('1 locale, 3 grouped, 2 promo variation(s)');
+            classifyVariationsToDelete(fragment, [localePath1, groupedPath1, groupedPath2, promoPath1, localePath2]),
+        ).to.deep.equal({
+            locale: [localePath1, localePath2],
+            grouped: [groupedPath1, groupedPath2],
+            promo: [promoPath1],
+        });
     });
 
-    it('omits zero-count categories', () => {
-        expect(describeVariationsToDelete(fragment, [groupedPath1, groupedPath2, groupedPath3])).to.equal(
-            '3 grouped variation(s)',
-        );
+    it('leaves out a path that is not a variation of the fragment', () => {
+        const otherFragmentPath = '/content/dam/mas/sandbox/en_CA/other-fragment';
+        const otherFamilyPath = '/content/dam/mas/sandbox/fr_FR/pzn/my-fragment-a';
+        expect(classifyVariationsToDelete(fragment, [otherFragmentPath, otherFamilyPath])).to.deep.equal({
+            locale: [],
+            grouped: [],
+            promo: [],
+        });
     });
 
     it('defaults variationsToDelete to an empty list when omitted', () => {
-        expect(describeVariationsToDelete(fragment)).to.equal(' variation(s)');
+        expect(classifyVariationsToDelete(fragment)).to.deep.equal({ locale: [], grouped: [], promo: [] });
     });
 
-    it('handles a fragment without a path', () => {
-        expect(describeVariationsToDelete(null, [promoPath1])).to.equal('1 promo variation(s)');
+    it('still classifies promo variations for a fragment without a path', () => {
+        expect(classifyVariationsToDelete(null, [promoPath1]).promo).to.deep.equal([promoPath1]);
     });
 
-    it('counts a path missing from fragment.references, unlike listLocaleVariations()', () => {
+    it('classifies a path missing from fragment.references, unlike listLocaleVariations()', () => {
         const fragmentWithNoReferences = { ...fragment, references: [] };
-        expect(describeVariationsToDelete(fragmentWithNoReferences, [localePath1, groupedPath1])).to.equal(
-            '1 locale, 1 grouped variation(s)',
-        );
+        const { locale, grouped } = classifyVariationsToDelete(fragmentWithNoReferences, [localePath1, groupedPath1]);
+        expect(locale).to.deep.equal([localePath1]);
+        expect(grouped).to.deep.equal([groupedPath1]);
     });
 
-    it('counts a promo variation generated from a grouped variation as promo', () => {
+    it('classifies a promo variation generated from a grouped variation as promo', () => {
         const promoFromGroupedPath = '/content/dam/mas/sandbox/en_US/promotions/summer-sale/pzn/smb/my-fragment';
-        expect(describeVariationsToDelete(fragment, [groupedPath1, promoFromGroupedPath])).to.equal(
-            '1 grouped, 1 promo variation(s)',
-        );
+        const { grouped, promo } = classifyVariationsToDelete(fragment, [groupedPath1, promoFromGroupedPath]);
+        expect(grouped).to.deep.equal([groupedPath1]);
+        expect(promo).to.deep.equal([promoFromGroupedPath]);
     });
 });
 

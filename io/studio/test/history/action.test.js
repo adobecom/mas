@@ -13,7 +13,7 @@ describe('History web actions', () => {
     it('decodes JSON POST bodies without trusting caller authorization or endpoint overrides', async () => {
         const result = await handle('list', {
             __ow_method: 'post',
-            odinEndpoint: 'https://configured.example.com',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
             __ow_headers: { authorization: 'Bearer original' },
             __ow_body: Buffer.from(
                 JSON.stringify({
@@ -25,7 +25,7 @@ describe('History web actions', () => {
             ).toString('base64'),
         });
         expect(result.statusCode).to.equal(200);
-        expect(execute.firstCall.args[1].odinEndpoint).to.equal('https://configured.example.com');
+        expect(execute.firstCall.args[1].odinEndpoint).to.equal('https://author-p22655-test.adobeaemcloud.com');
         expect(execute.firstCall.args[1].__ow_headers.authorization).to.equal('Bearer original');
         expect(execute.firstCall.args[1].rootId).to.equal('root');
         expect(execute.firstCall.args[1].scopeType).to.equal('promotion');

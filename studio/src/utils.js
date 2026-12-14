@@ -349,14 +349,14 @@ export function buildStudioFolderHref({ surface, query, locale }) {
 }
 
 /**
- * Cards deep link for a merch card or merch-card-collection
- * @param {{ id: string, model?: { path?: string } }} fragment
+ * Content deep link for a merch card, collection or compare chart.
+ * @param {{ id: string, model?: { path?: string }, fields?: Array }} fragment
  * @param {string} [path] surface path
  * @param {string} [page] hash page param
  * @returns {string | null}
  */
 export function buildCardsDeepLink(fragment, path, page = 'content') {
-    const webComponentName = MODEL_WEB_COMPONENT_MAPPING[fragment?.model?.path];
+    const webComponentName = getWebComponentName(fragment);
     if (!webComponentName || !fragment?.id) return null;
     return buildStudioFragmentHref({ webComponentName, fragmentId: fragment.id, page, path });
 }
@@ -761,26 +761,23 @@ export function createKeyedAsyncLoader() {
 }
 
 /**
- * Generates the delete confirmation summary, omitting categories with a zero count.
- * Classifies `variationsToDelete` directly by path, so the count always matches what's actually deleted.
+ * Classifies `variationsToDelete` by path into locale, grouped (pzn) and promo variations. A path that is
+ * none of these for the fragment (another locale family, another fragment) is left out.
  * @param {import('./aem/fragment.js').Fragment} fragment
  * @param {string[]} [variationsToDelete]
- * @returns {string}
+ * @returns {{ locale: string[], grouped: string[], promo: string[] }}
  */
-export function describeVariationsToDelete(fragment, variationsToDelete = []) {
+export function classifyVariationsToDelete(fragment, variationsToDelete = []) {
     const { surface, parsedLocale: currentLocale, fragmentPath } = fragment?.path?.match(PATH_TOKENS)?.groups || {};
-
-    let localeCount = 0;
-    let groupedCount = 0;
-    let promoCount = 0;
+    const classified = { locale: [], grouped: [], promo: [] };
 
     for (const path of variationsToDelete) {
         if (isPromoVariationPath(path)) {
-            promoCount += 1;
+            classified.promo.push(path);
             continue;
         }
         if (path.includes(`/${PZN_FOLDER}/`)) {
-            if (isVariationPathInParentLocaleFamily(surface, currentLocale, path)) groupedCount += 1;
+            if (isVariationPathInParentLocaleFamily(surface, currentLocale, path)) classified.grouped.push(path);
             continue;
         }
         const pathGroups = surface && currentLocale && fragmentPath ? path.match(PATH_TOKENS)?.groups : null;
@@ -790,15 +787,10 @@ export function describeVariationsToDelete(fragment, variationsToDelete = []) {
             pathGroups?.parsedLocale !== currentLocale &&
             isVariationPathInParentLocaleFamily(surface, currentLocale, path)
         ) {
-            localeCount += 1;
+            classified.locale.push(path);
         }
     }
-
-    const parts = [];
-    if (localeCount) parts.push(`${localeCount} locale`);
-    if (groupedCount) parts.push(`${groupedCount} grouped`);
-    if (promoCount) parts.push(`${promoCount} promo`);
-    return `${parts.join(', ')} variation(s)`;
+    return classified;
 }
 
 /** Extracts the base asset URL back out of picture markup built by buildPictureInnerMarkup

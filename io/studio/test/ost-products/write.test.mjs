@@ -43,7 +43,7 @@ describe('getProducts', () => {
 
     it('should fetch and combine products from different landscapes and locales', async () => {
         const params = {
-            AOS_URL: 'https://mock-aos-url.com',
+            AOS_URL: 'https://aos.adobe.io/offers',
             AOS_API_KEY: 'mock-api-key',
         };
 
@@ -63,7 +63,7 @@ describe('getProducts', () => {
         });
 
         const params = {
-            AOS_URL: 'https://mock-aos-url.com',
+            AOS_URL: 'https://aos.adobe.io/offers',
             AOS_API_KEY: 'mock-api-key',
         };
 

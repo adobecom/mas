@@ -45,7 +45,6 @@ class MasPlaceholderReferencesModal extends LitElement {
         mode: { type: String },
         placeholderKey: { type: String },
         references: { type: Array },
-        allowProceed: { type: Boolean },
     };
 
     constructor() {
@@ -54,7 +53,6 @@ class MasPlaceholderReferencesModal extends LitElement {
         this.mode = 'remove';
         this.placeholderKey = '';
         this.references = [];
-        this.allowProceed = false;
         this.handleKeyDown = this.handleKeyDown.bind(this);
     }
 
@@ -82,19 +80,7 @@ class MasPlaceholderReferencesModal extends LitElement {
         this.dispatchEvent(new CustomEvent('cancel', { bubbles: true, composed: true }));
     };
 
-    showTimeoutWarning() {
-        if (this.mode === 'publish' && !this.allowProceed && !this.references.length) {
-            return html`<p class="reference-warning">
-                The reference check took too long to confirm it is safe to proceed with publishing, so this action is blocked.
-            </p>`;
-        }
-
-        return nothing;
-    }
-
     showNoUsageMsg() {
-        if (this.mode === 'publish' && !this.allowProceed) return nothing;
-
         return html`<p><strong>No usage detected</strong> for the placeholder <strong>${this.placeholderKey}</strong>.</p>`;
     }
 
@@ -105,8 +91,7 @@ class MasPlaceholderReferencesModal extends LitElement {
     render() {
         if (!this.open) return nothing;
         const hasReferences = this.references.length > 0;
-        const showProceed = (this.mode === 'publish' && this.allowProceed) || (this.mode === 'remove' && !hasReferences);
-        const headline = this.mode === 'publish' ? 'Publish placeholder' : 'Delete placeholder';
+        const headline = this.mode === 'unpublish' ? 'Unpublish placeholder' : 'Delete placeholder';
         const subline = hasReferences ? `The placeholder "${this.placeholderKey}" is referenced` : '';
         return html`
             <sp-dialog-wrapper
@@ -114,17 +99,17 @@ class MasPlaceholderReferencesModal extends LitElement {
                 mode="modal"
                 headline=${headline}
                 cancel-label="Cancel"
-                confirm-label=${showProceed ? 'Proceed' : nothing}
+                confirm-label=${!hasReferences ? 'Proceed' : nothing}
                 underlay
                 size="l"
                 no-divider
                 @cancel=${this.cancel}
-                @confirm=${showProceed ? this.proceed : nothing}
+                @confirm=${!hasReferences ? this.proceed : nothing}
                 @close=${this.cancel}
             >
                 <div class="modal-content">
                     ${this.mode === 'remove' && !hasReferences
-                        ? html`<p>Are you sure you want to delete the placeholder? This action cannot be undone.</p>`
+                        ? html`<p>Are you sure you want to ${this.mode} the placeholder? This action cannot be undone.</p>`
                         : nothing}
                     ${subline ? html`<p><strong>${subline}</strong></p>` : nothing}
                     ${hasReferences
@@ -147,13 +132,12 @@ class MasPlaceholderReferencesModal extends LitElement {
                               </ul>
                           `
                         : this.showNoUsageMsg()}
-                    ${this.showTimeoutWarning()}
                 </div>
             </sp-dialog-wrapper>
         `;
     }
 
-    static show(placeholderKey, references, allowProceed, mode) {
+    static show(placeholderKey, references, mode) {
         return new Promise((resolve) => {
             const dialog = document.createElement('mas-placeholder-references-modal');
             const container = document.querySelector('sp-theme') ?? document.body;
@@ -170,7 +154,6 @@ class MasPlaceholderReferencesModal extends LitElement {
             dialog.open = true;
             dialog.placeholderKey = placeholderKey;
             dialog.references = references;
-            dialog.allowProceed = allowProceed;
             dialog.mode = mode;
         });
     }

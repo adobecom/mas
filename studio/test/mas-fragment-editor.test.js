@@ -1,5 +1,7 @@
-import { expect, fixture, fixtureSync, html } from '@open-wc/testing';
+import { expect, fixture, fixtureSync, html, nextFrame, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
+import { sendKeys } from '@web/test-runner-commands';
+import '../src/swc.js';
 import '../src/mas-fragment-editor.js';
 import MasFragmentEditor, { snapFilterToPathDefault, syncGroupedPreviewLocale } from '../src/mas-fragment-editor.js';
 import Store from '../src/store.js';
@@ -24,6 +26,7 @@ import Events from '../src/events.js';
 import { extractLocaleFromPath } from '../src/utils.js';
 import { nothing, render } from 'lit';
 import { makeSearchStub } from './helpers/aem-tag-fetch.js';
+import { DELETE_IMPACT_TIMEOUT_MS } from '../src/references/delete-impact.js';
 
 describe('MasFragmentEditor', () => {
     let sandbox;
@@ -42,7 +45,14 @@ describe('MasFragmentEditor', () => {
         const repository = {
             resolveHydratedParentFragment: resolveHydratedParentFragment || sandbox.stub().resolves(null),
             aem: aem || {
-                sites: { cf: { fragments: { getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }) } } },
+                sites: {
+                    cf: {
+                        fragments: {
+                            getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
+                            getReferencedBy: sandbox.stub().resolves({ parentReferences: [] }),
+                        },
+                    },
+                },
             },
             loadPromotions: sandbox.stub().resolves(),
         };
@@ -361,6 +371,7 @@ describe('MasFragmentEditor', () => {
                                 getById: sandbox.stub(),
                                 getTranslations: sandbox.stub().resolves({ languageCopies: [] }),
                                 getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
+                                getReferencedBy: sandbox.stub().resolves({ parentReferences: [] }),
                             },
                         },
                     },
@@ -395,7 +406,9 @@ describe('MasFragmentEditor', () => {
             Store.placeholders.previewByLocale.value = {};
         });
 
-        afterEach(() => {
+        afterEach(async () => {
+            el.cancelDelete();
+            await el.deleteImpactLoad;
             el.remove();
             disposePreviewStore(Store.fragments.inEdit.get());
             Store.fragments.list.data.get().forEach((store) => disposePreviewStore(store));
@@ -1572,6 +1585,18 @@ describe('MasFragmentEditor', () => {
             mockRepo = {
                 deleteFragmentWithVariations: sandbox.stub().resolves({ success: true, failedVariations: [] }),
                 deleteVariationFragment: sandbox.stub().resolves({ deleted: true, failedVariations: [] }),
+                loadPromotions: sandbox.stub().resolves(),
+                aem: {
+                    sites: {
+                        cf: {
+                            fragments: {
+                                getByPath: sandbox.stub().resolves({ id: 'variation-id' }),
+                                getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
+                                getReferencedBy: sandbox.stub().resolves({ parentReferences: [] }),
+                            },
+                        },
+                    },
+                },
             };
             sandbox.stub(el, 'repository').get(() => mockRepo);
             // Bypass structuredClone
@@ -1583,7 +1608,9 @@ describe('MasFragmentEditor', () => {
             });
         });
 
-        afterEach(() => {
+        afterEach(async () => {
+            el.cancelDelete();
+            await el.deleteImpactLoad;
             Store.profile.set(originalProfile);
             Store.users.set(originalUsers);
         });
@@ -1706,6 +1733,7 @@ describe('MasFragmentEditor', () => {
             sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
             await el.deleteFragment();
             expect(el.showDeleteDialog).to.be.true;
+            await waitUntil(() => !el.deleteImpactLoading);
             Store.users.set([{ userPrincipalName: 'author@adobe.com', groups: ['GRP-ODIN-MAS-PROMO-EDITORS'] }]);
             const toast = sandbox.spy(Events.toast, 'emit');
 
@@ -1763,6 +1791,48 @@ describe('MasFragmentEditor', () => {
             await el.confirmDelete();
             expect(mockRepo.deleteFragmentWithVariations.calledOnce).to.be.true;
         });
+
+        it('ignores a repeated confirm while the delete is in progress', async () => {
+            sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+
+            await Promise.all([el.confirmDelete(), el.confirmDelete()]);
+
+            expect(mockRepo.deleteFragmentWithVariations.calledOnce).to.be.true;
+        });
+
+        for (const { title, model, fields = [], isVariation = false, heading } of [
+            { title: 'My card', model: CARD_MODEL_PATH, heading: 'Delete "My card"?' },
+            { title: '  ', model: CARD_MODEL_PATH, heading: 'Delete this card?' },
+            { title: '', model: COLLECTION_MODEL_PATH, heading: 'Delete this collection?' },
+            {
+                title: '',
+                model: COLLECTION_MODEL_PATH,
+                fields: [{ name: 'compareChart', values: ['<table></table>'] }],
+                heading: 'Delete this compare chart?',
+            },
+            {
+                title: '',
+                model: COLLECTION_MODEL_PATH,
+                fields: [{ name: 'compareChart', values: ['<table></table>'] }],
+                isVariation: true,
+                heading: 'Delete this variation?',
+            },
+            { title: '', model: CARD_MODEL_PATH, isVariation: true, heading: 'Delete this variation?' },
+        ]) {
+            it(`titles the delete dialog "${heading}"`, () => {
+                sandbox.stub(el.editorContextStore, 'isVariation').returns(isVariation);
+                const fragment = new Fragment({
+                    id: 'card-id',
+                    path: '/content/dam/mas/sandbox/en_US/card',
+                    title,
+                    model: { path: model },
+                    fields,
+                });
+                el.inEdit.value = { get: () => fragment };
+
+                expect(el.deleteDialogHeading).to.equal(heading);
+            });
+        }
 
         it('delegates variation delete to the repository with the locale default parent and staged promo variations', async () => {
             sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
@@ -1866,6 +1936,454 @@ describe('MasFragmentEditor', () => {
 
             expect(toastEmitSpy.calledWithMatch({ variant: 'warning' })).to.be.true;
             expect(toastEmitSpy.calledWithMatch({ variant: 'positive' })).to.be.false;
+        });
+
+        describe('impact', () => {
+            let getReferencedByFragmentId;
+            let pendingLookup;
+
+            const deleteButton = () => {
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                return container.querySelector('sp-button[variant="negative"]');
+            };
+            beforeEach(() => {
+                sandbox.stub(console, 'error');
+                pendingLookup = Promise.withResolvers();
+                getReferencedByFragmentId = sandbox.stub().returns(pendingLookup.promise);
+                mockRepo.aem = {
+                    sites: {
+                        cf: {
+                            fragments: {
+                                getReferencedByFragmentId,
+                                getReferencedBy: sandbox.stub().resolves({ parentReferences: [] }),
+                            },
+                        },
+                    },
+                };
+                const fragment = new Fragment({ id: 'card-id', path: '/content/dam/mas/sandbox/en_US/card', fields: [] });
+                el.inEdit.value = { get: () => fragment };
+                sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
+            });
+
+            it('starts loading when the dialog opens, with Delete disabled until it ends', async () => {
+                await el.deleteFragment();
+
+                expect(el.showDeleteDialog).to.be.true;
+                expect(el.deleteImpactLoading).to.be.true;
+                expect(deleteButton().hasAttribute('disabled')).to.be.true;
+                await waitUntil(() => getReferencedByFragmentId.called);
+                expect(getReferencedByFragmentId.firstCall.args[0]).to.equal('card-id');
+
+                pendingLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(el.deleteImpact).to.include({ checked: 1, total: 1 });
+                expect(deleteButton().hasAttribute('disabled')).to.be.false;
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                expect(container.querySelector('sp-dialog').hasAttribute('size')).to.be.false;
+            });
+
+            describe('keyboard and assistive technology', function () {
+                this.timeout(20000);
+
+                const modalTransition = { timeout: 8000 };
+                let container;
+
+                const renderDialog = () => render(el.deleteConfirmationDialog, container, { host: el });
+                const dialogHasFocus = () => container.querySelector('sp-dialog').matches(':focus-within');
+
+                beforeEach(async () => {
+                    container = await fixture(html`<div></div>`);
+                    await el.deleteFragment();
+                    let opened = false;
+                    container.addEventListener('sp-opened', () => (opened = true), { once: true, capture: true });
+                    renderDialog();
+                    await waitUntil(() => opened, 'The delete dialog should finish opening', modalTransition);
+                    await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
+                });
+
+                it('initially focuses the heading', async () => {
+                    await waitUntil(
+                        () => document.activeElement === container.querySelector('#delete-dialog-heading'),
+                        'Focus should move to the delete dialog heading',
+                        modalTransition,
+                    );
+                });
+
+                it('moves from the heading to Cancel without adding the heading to the Tab order', async () => {
+                    const cancel = container.querySelector('sp-button[variant="secondary"]');
+
+                    await sendKeys({ press: 'Tab' });
+                    expect(cancel.matches(':focus-within')).to.be.true;
+
+                    await sendKeys({ down: 'Shift' });
+                    await sendKeys({ press: 'Tab' });
+                    await sendKeys({ up: 'Shift' });
+                    expect(cancel.matches(':focus-within')).to.be.true;
+                });
+
+                it('names the dialog after its heading', () => {
+                    const labelIds = container.querySelector('sp-dialog').getAttribute('aria-labelledby').split(' ');
+
+                    const name = labelIds.map((id) => document.getElementById(id).textContent).join(' ');
+
+                    expect(name).to.equal('Delete this card?');
+                });
+
+                it('describes the dialog with the impact, so the loading progress is read on open', async () => {
+                    const description = document.getElementById(
+                        container.querySelector('sp-dialog').getAttribute('aria-describedby'),
+                    );
+                    await description.updateComplete;
+
+                    expect(description.localName).to.equal('mas-delete-impact');
+                    expect(description.shadowRoot.textContent).to.include('Checking usages of the card');
+                });
+
+                it('keeps Tab focus inside the dialog while Delete is disabled', async () => {
+                    const background = await fixture(html`<button>Background</button>`);
+
+                    for (const _ of [1, 2, 3, 4]) {
+                        await sendKeys({ press: 'Tab' });
+                        expect(document.activeElement).not.to.equal(background);
+                    }
+                });
+
+                it('cancels the delete on Escape', async () => {
+                    await sendKeys({ press: 'Escape' });
+
+                    await waitUntil(() => !el.showDeleteDialog, 'Escape should cancel the delete', modalTransition);
+                });
+
+                for (const close of ['Escape', 'Cancel']) {
+                    it(`returns focus to the opener after closing with ${close}`, async () => {
+                        render(nothing, container);
+                        const opener = await fixture(html`<button>Delete</button>`);
+                        opener.focus();
+                        renderDialog();
+                        await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
+
+                        if (close === 'Escape') await sendKeys({ press: 'Escape' });
+                        else container.querySelector('sp-button[variant="secondary"]').click();
+                        renderDialog();
+
+                        await waitUntil(
+                            () => document.activeElement === opener,
+                            'Focus should return to the opener',
+                            modalTransition,
+                        );
+                    });
+                }
+
+                it('ignores Escape while the delete is in progress', async () => {
+                    pendingLookup.resolve({ items: [] });
+                    await waitUntil(() => !el.deleteImpactLoading);
+                    const pendingDelete = Promise.withResolvers();
+                    mockRepo.deleteFragmentWithVariations = sandbox.stub().returns(pendingDelete.promise);
+                    sandbox.stub(router, 'navigateToPage').returns(sandbox.stub().resolves());
+                    const deleting = el.confirmDelete();
+                    renderDialog();
+
+                    await sendKeys({ press: 'Escape' });
+
+                    expect(el.showDeleteDialog).to.be.true;
+                    expect(container.querySelector('sp-overlay').open).to.be.true;
+                    pendingDelete.resolve({});
+                    await deleting;
+                });
+            });
+
+            it('widens the dialog only once the impact has a table to show', async () => {
+                const variationPath = '/content/dam/mas/sandbox/en_CA/card';
+                const fragment = new Fragment({
+                    id: 'card-id',
+                    path: '/content/dam/mas/sandbox/en_US/card',
+                    fields: [{ name: 'variations', values: [variationPath] }],
+                    references: [{ id: 'variation-id', path: variationPath }],
+                });
+                el.inEdit.value = { get: () => fragment };
+                getReferencedByFragmentId.withArgs('variation-id').resolves({ items: [] });
+                const dialogSize = () => {
+                    const container = document.createElement('div');
+                    render(el.deleteConfirmationDialog, container);
+                    return container.querySelector('sp-dialog').getAttribute('size');
+                };
+
+                await el.deleteFragment();
+                expect(dialogSize()).to.be.null;
+
+                pendingLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+                expect(dialogSize()).to.equal('l');
+            });
+
+            it('widens the dialog when only referrers have rows', async () => {
+                await el.deleteFragment();
+                pendingLookup.resolve({
+                    items: [
+                        {
+                            id: 'collection-id',
+                            path: '/content/dam/mas/sandbox/en_US/collection',
+                            title: 'Collection',
+                            model: { path: COLLECTION_MODEL_PATH },
+                        },
+                    ],
+                });
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(el.variationsToDelete).to.deep.equal([]);
+                expect(el.deleteImpact.buckets.some(({ rows }) => rows.length)).to.be.true;
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                expect(container.querySelector('sp-dialog').getAttribute('size')).to.equal('l');
+            });
+
+            it('aborts the previous load when delete is triggered again', async () => {
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.calledOnce);
+                const { abortController: first } = getReferencedByFragmentId.firstCall.args[1];
+
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.calledTwice);
+                const { abortController: second } = getReferencedByFragmentId.secondCall.args[1];
+
+                expect(first.signal.aborted).to.be.true;
+                expect(second.signal.aborted).to.be.false;
+                pendingLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+            });
+
+            it('reports progress as each target is checked', async () => {
+                const variationPath = '/content/dam/mas/sandbox/en_CA/card';
+                const fragment = new Fragment({
+                    id: 'card-id',
+                    path: '/content/dam/mas/sandbox/en_US/card',
+                    fields: [{ name: 'variations', values: [variationPath] }],
+                    references: [{ id: 'variation-id', path: variationPath }],
+                });
+                el.inEdit.value = { get: () => fragment };
+                const pendingVariationLookup = Promise.withResolvers();
+                getReferencedByFragmentId.withArgs('variation-id').returns(pendingVariationLookup.promise);
+
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.calledWith('variation-id'));
+                expect(el.deleteImpact).to.include({ checked: 0, total: 2 });
+
+                pendingLookup.resolve({ items: [] });
+                await waitUntil(() => el.deleteImpact.checked === 1);
+                expect(el.deleteImpactLoading).to.be.true;
+
+                pendingVariationLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+                expect(el.deleteImpact).to.include({ checked: 2, total: 2 });
+            });
+
+            it('coalesces progress into one update per frame without overwriting the result', async () => {
+                const frames = [];
+                sandbox.stub(window, 'requestAnimationFrame').callsFake((callback) => frames.push(callback));
+                const variationPath = '/content/dam/mas/sandbox/en_CA/card';
+                const fragment = new Fragment({
+                    id: 'card-id',
+                    path: '/content/dam/mas/sandbox/en_US/card',
+                    fields: [{ name: 'variations', values: [variationPath] }],
+                    references: [{ id: 'variation-id', path: variationPath }],
+                });
+                el.inEdit.value = { get: () => fragment };
+                const pendingVariationLookup = Promise.withResolvers();
+                getReferencedByFragmentId.withArgs('variation-id').returns(pendingVariationLookup.promise);
+
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.calledWith('variation-id'));
+                expect(frames).to.have.length(1);
+                frames.shift()();
+                expect(el.deleteImpact).to.include({ checked: 0, total: 2 });
+
+                pendingLookup.resolve({ items: [] });
+                pendingVariationLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+                const result = el.deleteImpact;
+                expect(frames).to.have.length(1);
+                frames.shift()();
+                expect(el.deleteImpact).to.equal(result);
+            });
+
+            it('ignores confirm while the load is running', async () => {
+                await el.deleteFragment();
+
+                await el.confirmDelete();
+
+                expect(mockRepo.deleteFragmentWithVariations.called).to.be.false;
+                expect(el.showDeleteDialog).to.be.true;
+                pendingLookup.resolve({ items: [] });
+                await waitUntil(() => !el.deleteImpactLoading);
+            });
+
+            it('waits for the locale default parent and leaves it out of the impact when deleting a variation', async () => {
+                const parent = {
+                    id: 'parent-id',
+                    path: '/content/dam/mas/sandbox/en_US/card',
+                    model: { path: CARD_MODEL_PATH },
+                };
+                const fragment = new Fragment({
+                    id: 'variation-id',
+                    path: '/content/dam/mas/sandbox/en_US/pzn/card',
+                    fields: [],
+                });
+                el.inEdit.value = { get: () => fragment };
+                el.editorContextStore.isVariation.returns(true);
+                sandbox.stub(el, 'localeDefaultFragment').get(() => null);
+                const parentFetch = Promise.withResolvers();
+                sandbox.stub(el.editorContextStore, 'getLocaleDefaultFragmentAsync').returns(parentFetch.promise);
+
+                await el.deleteFragment();
+                parentFetch.resolve(parent);
+                pendingLookup.resolve({ items: [parent] });
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(el.deleteImpact.buckets).to.deep.equal([]);
+                expect(el.deleteImpact.parentLookupFailed).to.be.false;
+                const container = document.createElement('div');
+                render(el.deleteConfirmationDialog, container);
+                expect(container.querySelector('mas-delete-impact').isVariation).to.be.true;
+            });
+
+            it('aborts the load on cancel and ignores its late result', async () => {
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.called);
+                const { abortController } = getReferencedByFragmentId.firstCall.args[1];
+
+                el.cancelDelete();
+                pendingLookup.resolve({ items: [] });
+                await pendingLookup.promise;
+                await nextFrame();
+
+                expect(abortController.signal.aborted).to.be.true;
+                expect(el.deleteImpact).to.be.null;
+                expect(el.deleteImpactLoading).to.be.false;
+            });
+
+            it('closes the dialog and ignores the late result when the fragment switches', async () => {
+                await el.deleteFragment();
+                await waitUntil(() => getReferencedByFragmentId.called);
+                const { abortController } = getReferencedByFragmentId.firstCall.args[1];
+                sandbox.stub(el, 'fragmentId').get(() => null);
+
+                await el.initFragment();
+                pendingLookup.resolve({ items: [] });
+                await pendingLookup.promise;
+                await nextFrame();
+
+                expect(abortController.signal.aborted).to.be.true;
+                expect(el.showDeleteDialog).to.be.false;
+                expect(el.deleteImpact).to.be.null;
+                expect(el.deleteImpactLoading).to.be.false;
+            });
+
+            it('enables Delete after a failed lookup', async () => {
+                await el.deleteFragment();
+                pendingLookup.reject(new Error('500'));
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(el.deleteImpact.failedTargets).to.deep.equal(['/content/dam/mas/sandbox/en_US/card']);
+                expect(deleteButton().hasAttribute('disabled')).to.be.false;
+            });
+
+            describe('deleting a variation', () => {
+                beforeEach(() => {
+                    const fragment = new Fragment({
+                        id: 'variation-id',
+                        path: '/content/dam/mas/sandbox/en_US/pzn/card',
+                        fields: [],
+                    });
+                    el.inEdit.value = { get: () => fragment };
+                    el.editorContextStore.isVariation.returns(true);
+                    sandbox.stub(el, 'localeDefaultFragment').get(() => null);
+                });
+
+                it('still checks referrers and flags the impact as incomplete when the parent lookup fails', async () => {
+                    const parentError = new Error('500');
+                    sandbox.stub(el.editorContextStore, 'getLocaleDefaultFragmentAsync').rejects(parentError);
+
+                    await el.deleteFragment();
+                    await waitUntil(() => getReferencedByFragmentId.called);
+                    pendingLookup.resolve({ items: [] });
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(el.deleteImpact).to.include({ checked: 1, total: 1, parentLookupFailed: true });
+                    expect(el.deleteImpact.failedTargets).to.deep.equal([]);
+                    expect(console.error.calledWith('Delete impact: parent lookup failed:', parentError)).to.be.true;
+                    expect(deleteButton().hasAttribute('disabled')).to.be.false;
+                });
+
+                it('does not flag the impact when the variation has no parent', async () => {
+                    await el.deleteFragment();
+                    await waitUntil(() => getReferencedByFragmentId.called);
+                    pendingLookup.resolve({ items: [] });
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(el.deleteImpact.parentLookupFailed).to.be.false;
+                });
+
+                it('checks referrers while a hung parent lookup runs, then flags the impact once its deadline expires', async () => {
+                    const deadlines = [];
+                    sandbox.stub(AbortSignal, 'timeout').callsFake((ms) => {
+                        const deadline = new AbortController();
+                        deadlines.push({ ms, deadline });
+                        return deadline.signal;
+                    });
+                    sandbox
+                        .stub(el.editorContextStore, 'getLocaleDefaultFragmentAsync')
+                        .returns(Promise.withResolvers().promise);
+
+                    await el.deleteFragment();
+                    await waitUntil(() => getReferencedByFragmentId.called);
+                    const { abortController } = getReferencedByFragmentId.firstCall.args[1];
+                    pendingLookup.resolve({ items: [] });
+                    await new Promise((resolve) => setTimeout(resolve));
+                    expect(el.deleteImpactLoading).to.be.true;
+
+                    for (const { ms, deadline } of deadlines) {
+                        if (ms === DELETE_IMPACT_TIMEOUT_MS) deadline.abort(new DOMException('Timed out', 'TimeoutError'));
+                    }
+                    await waitUntil(() => !el.deleteImpactLoading);
+
+                    expect(abortController.signal.aborted).to.be.false;
+                    expect(el.deleteImpact).to.include({ checked: 1, total: 1, parentLookupFailed: true });
+                    expect(el.deleteImpact.failedTargets).to.deep.equal([]);
+                    expect(deleteButton().hasAttribute('disabled')).to.be.false;
+                });
+
+                it('stops waiting for a stalled parent lookup on cancel', async () => {
+                    sandbox
+                        .stub(el.editorContextStore, 'getLocaleDefaultFragmentAsync')
+                        .returns(Promise.withResolvers().promise);
+
+                    await el.deleteFragment();
+                    el.cancelDelete();
+                    await nextFrame();
+
+                    expect(getReferencedByFragmentId.called).to.be.false;
+                    expect(el.deleteImpact).to.be.null;
+                    expect(el.deleteImpactLoading).to.be.false;
+                });
+            });
+
+            it('reports every target as failed and enables Delete when the load throws', async () => {
+                Object.defineProperty(mockRepo, 'aem', {
+                    get() {
+                        throw new Error('boom');
+                    },
+                });
+
+                await el.deleteFragment();
+                await waitUntil(() => !el.deleteImpactLoading);
+
+                expect(el.deleteImpactLoading).to.be.false;
+                expect(el.deleteImpact.failedTargets).to.deep.equal(['/content/dam/mas/sandbox/en_US/card']);
+                expect(deleteButton().hasAttribute('disabled')).to.be.false;
+            });
         });
     });
 
@@ -2044,10 +2562,24 @@ describe('MasFragmentEditor', () => {
 
         it('shows and cancels delete dialog', async () => {
             sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
-            sandbox.stub(el, 'repository').get(() => ({ getPromoVariationPaths: sandbox.stub().resolves([]) }));
+            const repository = {
+                getPromoVariationPaths: sandbox.stub().resolves([]),
+                aem: {
+                    sites: {
+                        cf: {
+                            fragments: {
+                                getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
+                                getReferencedBy: sandbox.stub().resolves({ parentReferences: [] }),
+                            },
+                        },
+                    },
+                },
+            };
+            sandbox.stub(el, 'repository').get(() => repository);
             await el.deleteFragment();
             expect(el.showDeleteDialog).to.be.true;
             el.cancelDelete();
+            await el.deleteImpactLoad;
             expect(el.showDeleteDialog).to.be.false;
         });
 

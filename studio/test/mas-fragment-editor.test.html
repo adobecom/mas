@@ -52,8 +52,8 @@
             import router from '../src/router.js';
             import Events from '../src/events.js';
             import { extractLocaleFromPath } from '../src/utils.js';
-            import { waitUntil } from '@open-wc/testing-helpers/pure';
-            import { nothing } from 'lit';
+            import { nextFrame, waitUntil } from '@open-wc/testing-helpers/pure';
+            import { nothing, render } from 'lit';
             runTests(async () => {
                 describe('MasFragmentEditor', () => {
                     let sandbox;
@@ -1234,17 +1234,35 @@
 
                     describe('dialog visibility', () => {
                         let el;
+                        let aem;
                         beforeEach(() => {
                             el = document.createElement('mas-fragment-editor');
                             const fragment = new Fragment({ id: 'test-id', path: '/path' });
                             el.inEdit.value = { get: () => fragment };
+                            sandbox.stub(el.editorContextStore, 'getLocaleDefaultFragmentAsync').resolves(null);
+                            aem = {
+                                sites: {
+                                    cf: {
+                                        fragments: {
+                                            getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
+                                            getReferencedBy: sandbox.stub().resolves({ parentReferences: [] }),
+                                        },
+                                    },
+                                },
+                            };
                             // Mock Store.editor
                             sandbox.stub(Store.editor, 'hasChanges').get(() => false);
                         });
 
+                        afterEach(async () => {
+                            el.cancelDelete();
+                            await nextFrame();
+                        });
+
                         it('shows and cancels delete dialog', async () => {
                             sandbox.stub(el.editorContextStore, 'isVariation').returns(false);
-                            sandbox.stub(el, 'repository').get(() => ({ getPromoVariationPaths: sandbox.stub().resolves([]) }));
+                            const repository = { getPromoVariationPaths: sandbox.stub().resolves([]), aem };
+                            sandbox.stub(el, 'repository').get(() => repository);
                             await el.deleteFragment();
                             expect(el.showDeleteDialog).to.be.true;
                             el.cancelDelete();
@@ -1254,7 +1272,8 @@
                         it('does not probe promo variations when deleting a variation fragment', async () => {
                             sandbox.stub(el.editorContextStore, 'isVariation').returns(true);
                             const getPromoVariationPaths = sandbox.stub().resolves(['should-not-be-used']);
-                            sandbox.stub(el, 'repository').get(() => ({ getPromoVariationPaths }));
+                            const repository = { getPromoVariationPaths, aem };
+                            sandbox.stub(el, 'repository').get(() => repository);
 
                             await el.deleteFragment();
 
@@ -1263,14 +1282,15 @@
                             expect(el.showDeleteDialog).to.be.true;
                         });
 
-                        it('renders the promo-variation warning in the delete confirmation dialog', () => {
+                        it('passes the staged promo variation to the delete impact in the confirmation dialog', () => {
+                            const promoPath = '/content/dam/mas/sandbox/en_US/promotions/nbbdsa/f';
                             el.showDeleteDialog = true;
-                            el.variationsToDelete = ['/content/dam/mas/sandbox/en_US/promotions/nbbdsa/f'];
+                            el.variationsToDelete = [promoPath];
+                            const container = document.createElement('div');
 
-                            const dialog = el.deleteConfirmationDialog;
-                            const message = dialog.values.find((value) => value?.strings);
+                            render(el.deleteConfirmationDialog, container);
 
-                            expect(message.values).to.include('1 promo variation(s)');
+                            expect(container.querySelector('mas-delete-impact').variationsToDelete).to.deep.equal([promoPath]);
                         });
 
                         it('shows and cancels clone dialog', async () => {

@@ -3,7 +3,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { Core } = require('@adobe/aio-sdk');
 const { init } = require('@adobe/aio-lib-state');
 const Files = require('@adobe/aio-lib-files');
-const { getBearerToken, isAllowed } = require('../../utils.js');
+const { getBearerToken, isAllowed, isTrustedOdinEndpoint, logSuspicious } = require('../../utils.js');
 const { versionFieldValues, compareVersionValues, restoreVersionFields } = require('../common/fragment-version.cjs');
 const { resolveScope } = require('./components/index.js');
 const { createVersion } = require('../common/aem-version.js');
@@ -64,7 +64,7 @@ async function authenticate(params) {
     if (!token) fail(401, 'Authorization required');
     let valid;
     try {
-        valid = await isAllowed(token, 'mas-studio');
+        valid = await isAllowed(token);
     } catch {
         fail(401, 'Token validation failed');
     }
@@ -82,6 +82,10 @@ async function authenticate(params) {
 }
 
 function endpoint(params) {
+    if (!isTrustedOdinEndpoint(params.odinEndpoint)) {
+        logSuspicious('untrusted-odin-host', { host: String(params.odinEndpoint) });
+        fail(500, 'Invalid configured AEM endpoint');
+    }
     let url;
     try {
         url = new URL(params.odinEndpoint);

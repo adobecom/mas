@@ -1,5 +1,5 @@
 import { LitElement, html, unsafeCSS } from 'lit';
-import { toRelativeAssetUrl } from './utils.js';
+import { toRelativeAssetUrl, redirectDexterToMiloDam } from './utils.js';
 import { styles } from './merch-icon.css.js';
 
 // Self-contained tooltip detection for MAS
@@ -82,7 +82,8 @@ export default class MerchIcon extends LitElement {
 
     render() {
         const { href } = this;
-        const src = toRelativeAssetUrl(this.src);
+        const miloDamSrc = redirectDexterToMiloDam(this.src);
+        const src = toRelativeAssetUrl(miloDamSrc);
         return href
             ? html`<a href="${href}">
                   <img

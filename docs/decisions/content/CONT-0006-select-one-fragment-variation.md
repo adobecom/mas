@@ -30,7 +30,8 @@ We will model these adaptations as **variations**: partial fragments of the same
     - A promotion can also target a PZN variation, at `promotions/{campaign}/{fragmentPath}/pzn/{name}`.
 2. **Regional variation**, at `{surface}/{regionLocale}/{fragmentPath}`, e.g. `fr_LU` for `fr_FR` + `country=LU`.
     - Applies only when the request resolves to a region locale.
-3. **PZN variation**, at `{surface}/{defaultLocale}/{fragmentPath}/pzn/{name}`.
+    - **Deprecated** in favour of PZN (grouped) variations tagged with `mas:pzn/country/{xx}`: Studio flags them for migration, and the pipeline still merges existing ones until they are migrated.
+3. **PZN (grouped) variation**, at `{surface}/{defaultLocale}/{fragmentPath}/pzn/{name}`.
     - Lives next to its parent fragment, in the default locale only. Translation copies it with its parent.
     - Its `pznTags` field targets the variation: `mas:pzn/{segment}` tags match the `pzn` request tokens, and `mas:pzn/country/{xx}` / locale tags match the request geo.
     - Scoring: each matched `pzn` token is worth 100 and a geo match 10. The highest non-zero score wins, and a score of zero applies nothing.

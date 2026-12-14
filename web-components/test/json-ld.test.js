@@ -1,4 +1,5 @@
 import { injectJsonLd } from '../src/json-ld.js';
+import { resolvePriceOffers } from '../src/inline-price.js';
 import { expect } from '@esm-bundle/chai';
 
 function makeOffer({
@@ -8,15 +9,16 @@ function makeOffer({
     term = 'MONTHLY',
     currencyCode = 'USD',
 } = {}) {
-    const analytics = JSON.stringify({
-        offerId: 'ABC123',
-        currencyCode,
-    });
     const priceDetails = { price };
     if (priceWithoutDiscount !== undefined) {
         priceDetails.priceWithoutDiscount = priceWithoutDiscount;
     }
-    return { priceDetails, commitment, term, analytics };
+    return {
+        priceDetails,
+        commitment,
+        term,
+        priceInfo: { format: { currencyCode } },
+    };
 }
 
 function makeFields({
@@ -87,13 +89,66 @@ describe('injectJsonLd', () => {
         );
     });
 
-    it('uses currency code from offer analytics', () => {
+    it('uses currency code from priceInfo.format without analytics', () => {
         const offer = makeOffer({ currencyCode: 'JPY', price: 3300 });
         const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
         const data = JSON.parse(script.textContent);
         expect(data.offers[0].priceCurrency).to.equal('JPY');
         expect(data.offers[0].priceSpecification.priceCurrency).to.equal('JPY');
     });
+
+    for (const { name, prices, options, expectedPrice } of [
+        {
+            name: 'tax-exclusive conversion',
+            prices: [77.99],
+            options: { country: 'DE', forceTaxExclusive: true },
+            expectedPrice: '65.54',
+        },
+        {
+            name: 'soft-bundle summation',
+            prices: [77.99, 20],
+            options: { country: 'DE' },
+            expectedPrice: '97.99',
+        },
+        {
+            name: 'dual-OSI discount selection',
+            prices: [77.99, 100],
+            options: { country: 'DE', template: 'discount' },
+            expectedPrice: '77.99',
+        },
+    ]) {
+        it(`preserves the WCS currency for JSON-LD after ${name}`, async () => {
+            const resolvedOfferArrays = prices.map((price) => {
+                const offer = makeOffer({ price, currencyCode: 'EUR' });
+                Object.assign(offer.priceDetails, {
+                    priceWithoutTax: 65.54,
+                    taxDisplay: 'TAX_INCLUSIVE_DETAILS',
+                });
+                offer.priceInfo.asIs = {
+                    withDiscount: {
+                        withTax: { integer: '77', decimals: '99' },
+                    },
+                };
+                return [offer];
+            });
+            const [offer] = await resolvePriceOffers(
+                resolvedOfferArrays,
+                { ...options },
+                options,
+            );
+
+            const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
+
+            expect(script).to.not.be.null;
+            const data = JSON.parse(script.textContent);
+            expect(data.offers[0].priceCurrency).to.equal('EUR');
+            expect(data.offers[0].priceSpecification.priceCurrency).to.equal(
+                'EUR',
+            );
+            expect(data.offers[0].price).to.equal(expectedPrice);
+            expect(offer.priceInfo).to.not.have.property('asIs');
+        });
+    }
 
     it('includes promo pricing from priceWithoutDiscount', () => {
         const offer = makeOffer({ price: 29.99, priceWithoutDiscount: 59.99 });
@@ -173,18 +228,47 @@ describe('injectJsonLd', () => {
         expect(result).to.be.null;
     });
 
-    it('returns null when analytics has no currencyCode', () => {
+    it('returns null when priceInfo.format has no currencyCode', () => {
         const offer = makeOffer();
-        offer.analytics = JSON.stringify({ offerId: 'ABC123' });
+        offer.priceInfo = { format: { currencySymbol: 'US$' } };
+        offer.analytics = JSON.stringify({ currencyCode: 'USD' });
         const result = injectJsonLd(makeFields(), offer, null, PAGE_URL);
         expect(result).to.be.null;
     });
 
-    it('returns null when analytics is malformed', () => {
+    it('returns null when priceInfo.format is missing', () => {
         const offer = makeOffer();
-        offer.analytics = 'not-json';
+        offer.priceInfo = { currencyCode: 'USD' };
+        expect(injectJsonLd(makeFields(), offer, null, PAGE_URL)).to.be.null;
+    });
+
+    it('returns null when priceInfo.format.currencyCode is empty', () => {
+        const offer = makeOffer({ currencyCode: '' });
+        expect(injectJsonLd(makeFields(), offer, null, PAGE_URL)).to.be.null;
+    });
+
+    it('returns null when priceInfo is missing', () => {
+        const offer = makeOffer();
+        delete offer.priceInfo;
         const result = injectJsonLd(makeFields(), offer, null, PAGE_URL);
         expect(result).to.be.null;
+    });
+
+    it('ignores malformed analytics when priceInfo.format has a currency code', () => {
+        const offer = makeOffer();
+        offer.analytics = 'not-json';
+        const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
+        expect(script).to.not.be.null;
+        const data = JSON.parse(script.textContent);
+        expect(data.offers[0].priceCurrency).to.equal('USD');
+    });
+
+    it('uses priceInfo.format currency code when analytics has a different code', () => {
+        const offer = makeOffer({ currencyCode: 'CAD' });
+        offer.analytics = JSON.stringify({ currencyCode: 'USD' });
+        const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
+        const data = JSON.parse(script.textContent);
+        expect(data.offers[0].priceCurrency).to.equal('CAD');
     });
 
     it('deduplicates by page URL', () => {
@@ -283,14 +367,14 @@ describe('injectJsonLd', () => {
         expect(data).to.not.have.property('image');
     });
 
-    it('supports CAD currency from offer analytics', () => {
+    it('supports CAD currency from priceInfo.format', () => {
         const offer = makeOffer({ currencyCode: 'CAD', price: 68.99 });
         const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
         const data = JSON.parse(script.textContent);
         expect(data.offers[0].priceCurrency).to.equal('CAD');
     });
 
-    it('supports EUR currency from offer analytics', () => {
+    it('supports EUR currency from priceInfo.format', () => {
         const offer = makeOffer({ currencyCode: 'EUR', price: 35.99 });
         const script = injectJsonLd(makeFields(), offer, null, PAGE_URL);
         const data = JSON.parse(script.textContent);

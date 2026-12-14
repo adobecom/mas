@@ -38,7 +38,12 @@ describe('AOSClient.createOfferSelector', () => {
     });
 
     it('throws on an AOS error', async () => {
-        globalThis.fetch = async () => ({ ok: false, status: 403, statusText: 'Forbidden', json: async () => ({ message: 'nope' }) });
+        globalThis.fetch = async () => ({
+            ok: false,
+            status: 403,
+            statusText: 'Forbidden',
+            json: async () => ({ message: 'nope' }),
+        });
         let error;
         await client.createOfferSelector(OFFER).catch((e) => (error = e));
         expect(error.message).to.include('403');

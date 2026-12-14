@@ -52,6 +52,12 @@ describe('bulk-publish/report-action.js', function () {
         expect(generateReportStub.firstCall.args[0]).to.include({ projectId: 'p1', odinEndpoint: 'https://odin' });
     });
 
+    it('ignores a request supplied aemOdinEndpoint and uses the server-owned odinEndpoint', async () => {
+        await action.main({ ...valid, aemOdinEndpoint: 'https://evil.example' });
+        expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal('https://odin');
+        expect(readProjectStub.firstCall.args[0]).to.equal('https://odin');
+    });
+
     it('returns 400 when the endpoint is missing', async () => {
         const { odinEndpoint, ...withoutEndpoint } = valid;
         const res = await action.main(withoutEndpoint);

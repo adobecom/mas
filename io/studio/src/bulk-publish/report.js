@@ -1,5 +1,5 @@
 const { fetchFragmentByPath, getValue, processBatchWithConcurrency } = require('../common.js');
-const { getProjectPaths, getProjectLocales } = require('./project.js');
+const { getProjectPaths, getProjectLocales, getProjectSnapshots } = require('./project.js');
 const { resolvePaths } = require('./resolver.js');
 const { extractLocale, indexPathOf, DICTIONARY_SEGMENT, INDEX_SUFFIX } = require('./publish-core.js');
 
@@ -9,6 +9,7 @@ const ROW_TYPE = { ITEM: 'item', PLACEHOLDER: 'placeholder', DICTIONARY_INDEX: '
 const REPORT_CONCURRENCY = 5;
 const REPORT_RPS_LIMIT = 5;
 const MAX_REPORT_PATHS = 200;
+const REPORT_DEADLINE_MS = 45000;
 
 const INDEX_ENTRIES_FIELD = 'entries';
 const INDEX_READ_TIMEOUT_MS = 10000;
@@ -20,6 +21,18 @@ const NOT_LIVE_AEM_STATUSES = new Set(['DRAFT', 'NEW', 'UNPUBLISHED']);
 const LABEL_FIELDS = new Set(['variant', 'cardTitle', 'name', 'tags']);
 
 const CHECK = { OK: 'ok', NOT_FOUND: 'not-found', ERROR: 'error' };
+const DEADLINE_MESSAGE = 'report deadline exceeded';
+
+function getSnapshotPaths(project) {
+    return getProjectSnapshots(project).flatMap((entry) => {
+        try {
+            const { path } = JSON.parse(entry);
+            return typeof path === 'string' && path ? [path] : [];
+        } catch {
+            return [];
+        }
+    });
+}
 
 async function checkFragment(path, { odinEndpoint, authToken }) {
     const { fragment, status } = await fetchFragmentByPath(odinEndpoint, path, authToken);
@@ -130,14 +143,28 @@ function parseReportedResult(project) {
  * @returns {Promise<object>} report with summary, missingIndexes, rows and errors
  */
 async function generateReport({ projectId, project, odinEndpoint, authToken, deps = {} }) {
-    const check = deps.checkFragment || ((path) => checkFragment(path, { odinEndpoint, authToken }));
+    const now = deps.now || Date.now;
+    const startedAt = now();
+    const isPastDeadline = () => now() - startedAt > REPORT_DEADLINE_MS;
+    const rawCheck = deps.checkFragment || ((path) => checkFragment(path, { odinEndpoint, authToken }));
+    const check = async (path) => {
+        if (isPastDeadline()) return { state: CHECK.ERROR, message: DEADLINE_MESSAGE };
+        try {
+            return await rawCheck(path);
+        } catch (error) {
+            return { state: CHECK.ERROR, message: error.message };
+        }
+    };
     const readEntries = deps.readPublishedIndexEntries || ((fragment) => readPublishedIndexEntries(fragment, odinEndpoint));
     const runBatches = deps.processBatchWithConcurrency || processBatchWithConcurrency;
 
     const projectPublishedAt = getValue(project, 'publishedAt')?.value || '';
     const reported = parseReportedResult(project);
 
-    const itemPaths = resolvePaths(getProjectPaths(project), getProjectLocales(project));
+    const itemPaths = resolvePaths(
+        [...new Set([...getProjectPaths(project), ...getSnapshotPaths(project)])],
+        getProjectLocales(project),
+    );
     const placeholdersByIndex = groupPlaceholdersByIndex(itemPaths);
     const paths = [...new Set([...itemPaths, ...placeholdersByIndex.keys()])].sort();
     if (paths.length > MAX_REPORT_PATHS) {
@@ -156,7 +183,7 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
     const entries = await runBatches(
         indexPaths,
         REPORT_CONCURRENCY,
-        (path) => readEntries(checkByPath.get(path).fragment),
+        async (path) => (isPastDeadline() ? null : readEntries(checkByPath.get(path).fragment)),
         REPORT_RPS_LIMIT,
     );
     const entriesByIndex = new Map(indexPaths.map((path, i) => [path, entries[i]]));
@@ -182,6 +209,8 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
             const liveEntries = indexPath ? entriesByIndex.get(indexPath) : null;
             if (verdict.status === REPORT_STATUS.LIVE && indexPath && !entriesByIndex.has(indexPath)) {
                 verdict = { status: REPORT_STATUS.FAILED, reason: 'placeholder-index-not-live' };
+            } else if (verdict.status === REPORT_STATUS.LIVE && indexPath && !liveEntries) {
+                verdict = { status: REPORT_STATUS.FAILED, reason: 'check-failed' };
             } else if (verdict.status === REPORT_STATUS.LIVE && liveEntries && !liveEntries.includes(result.fragment.id)) {
                 verdict = { status: REPORT_STATUS.FAILED, reason: 'not-in-published-index' };
             }

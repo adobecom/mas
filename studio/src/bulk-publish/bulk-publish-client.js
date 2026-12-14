@@ -76,11 +76,9 @@ export async function checkModificationsAction({ ioBaseUrl, entries, token }) {
  * Requests the live-status report of a completed bulk publish project.
  * @returns {Promise<object>} report with summary, missingIndexes and rows
  */
-export async function reportAction({ ioBaseUrl, projectId, token, aemOdinEndpoint }) {
+export async function reportAction({ ioBaseUrl, projectId, token }) {
     if (!projectId) throw new BulkPublishError('projectId is required');
-    const payload = { projectId };
-    if (aemOdinEndpoint) payload.aemOdinEndpoint = aemOdinEndpoint;
-    return callAction(ioBaseUrl, REPORT_ENDPOINT, payload, token);
+    return callAction(ioBaseUrl, REPORT_ENDPOINT, { projectId }, token);
 }
 
 export async function saveSnapshotAction({ ioBaseUrl, projectId, token }) {

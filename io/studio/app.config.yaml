@@ -242,6 +242,7 @@ application:
                             timeout: 60000 # ms — 1 min (web action ceiling)
                         annotations:
                             require-adobe-auth: false
+                            final: true
                     cleanup-variations:
                         function: src/cleanup-variations/index.js
                         web: 'yes'

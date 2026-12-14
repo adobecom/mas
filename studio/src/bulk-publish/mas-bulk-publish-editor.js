@@ -896,12 +896,10 @@ class MasBulkPublishEditor extends LitElement {
                     import('./bulk-publish-client.js'),
                     import('./csv.js'),
                 ]);
-                const aemBaseUrl = this.repository?.aem?.baseUrl;
                 const report = await reportAction({
                     ioBaseUrl: this.ioBaseUrl,
                     projectId: this.project.id,
                     token: this.token,
-                    aemOdinEndpoint: aemBaseUrl?.startsWith('http://localhost') ? undefined : aemBaseUrl,
                 });
                 const url = URL.createObjectURL(new Blob([toReportCsv(report)], { type: 'text/csv' }));
                 const link = document.createElement('a');

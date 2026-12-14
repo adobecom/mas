@@ -241,7 +241,7 @@ describe('bulk-publish/report.js', () => {
             sinon.stub(global, 'fetch').resolves({ ok: true, json: async () => ({ fields: {} }) });
             const report = await generate();
             expect(report.rows.find((row) => row.path === INDEX).reason).to.equal('published-index-unreadable');
-            expect(report.rows.find((row) => row.path === placeholder).status).to.equal(REPORT_STATUS.LIVE);
+            expect(report.rows.find((row) => row.path === placeholder).status).to.equal(REPORT_STATUS.FAILED);
         });
 
         it('bounds each published index read with a 10s abort signal', async () => {
@@ -347,5 +347,89 @@ describe('bulk-publish/report.js', () => {
         expect(error.statusCode).to.equal(413);
         expect(error.message).to.include(String(MAX_REPORT_PATHS));
         expect(check.called).to.equal(false);
+    });
+
+    it('includes cards and variations published through the persisted snapshot paths', async () => {
+        const card = `${ROOT}/card-a`;
+        const cascaded = `${ROOT}/cascaded-card`;
+        const project = projectFragment([card]).fragment;
+        project.fields.push({
+            name: 'snapshots',
+            values: [JSON.stringify({ path: card }), JSON.stringify({ path: cascaded })],
+        });
+        const report = await run([card], {
+            project,
+            fragments: { [card]: found(card, 'PUBLISHED'), [cascaded]: found(cascaded, 'DRAFT') },
+        });
+        expect(report.rows.map((r) => r.path)).to.include(cascaded);
+        expect(report.rows.find((r) => r.path === cascaded).status).to.equal(REPORT_STATUS.NOT_LIVE);
+    });
+
+    it('ignores snapshot entries without a path', async () => {
+        const card = `${ROOT}/card-a`;
+        const project = projectFragment([card]).fragment;
+        project.fields.push({ name: 'snapshots', values: [JSON.stringify({ publishComplete: false }), 'not-json'] });
+        const report = await run([card], { project, fragments: { [card]: found(card, 'PUBLISHED') } });
+        expect(report.rows).to.have.length(1);
+    });
+
+    it('does not count a placeholder as live when the published index cannot be read', async () => {
+        const placeholder = `${ROOT}/dictionary/new-key`;
+        const fragments = { [placeholder]: found(placeholder, 'PUBLISHED'), [INDEX]: found(INDEX, 'PUBLISHED') };
+        const report = await run([placeholder], { fragments, entries: null });
+        const row = report.rows.find((r) => r.path === placeholder);
+        expect(row.status).to.equal(REPORT_STATUS.FAILED);
+        expect(row.reason).to.equal('check-failed');
+        expect(report.summary.live).to.equal(0);
+    });
+
+    it('turns a check that throws into a check-failed row without failing the report', async () => {
+        const good = `${ROOT}/card-a`;
+        const bad = `${ROOT}/card-b`;
+        const report = await generateReport({
+            projectId: 'p1',
+            project: projectFragment([good, bad]).fragment,
+            odinEndpoint: 'https://odin',
+            authToken: 'tok',
+            deps: {
+                checkFragment: async (path) => {
+                    if (path === bad) throw new Error('Unexpected token');
+                    return found(path, 'PUBLISHED');
+                },
+                processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)),
+            },
+        });
+        expect(report.rows.find((r) => r.path === good).status).to.equal(REPORT_STATUS.LIVE);
+        const row = report.rows.find((r) => r.path === bad);
+        expect(row.status).to.equal(REPORT_STATUS.FAILED);
+        expect(row.reason).to.equal('check-failed');
+        expect(report.errors).to.deep.include({ path: bad, message: 'Unexpected token' });
+    });
+
+    it('marks items check-failed once the report deadline has passed', async () => {
+        const first = `${ROOT}/card-a`;
+        const second = `${ROOT}/card-b`;
+        const check = sinon.stub().callsFake(async (path) => found(path, 'PUBLISHED'));
+        const times = [0, 0, 100000, 100000, 100000, 100000];
+        const report = await generateReport({
+            projectId: 'p1',
+            project: projectFragment([first, second]).fragment,
+            odinEndpoint: 'https://odin',
+            authToken: 'tok',
+            deps: {
+                checkFragment: check,
+                now: () => times.shift() ?? 100000,
+                processBatchWithConcurrency: async (items, size, processor) => {
+                    const results = [];
+                    for (const item of items) results.push(await processor(item));
+                    return results;
+                },
+            },
+        });
+        expect(report.rows.find((r) => r.path === first).status).to.equal(REPORT_STATUS.LIVE);
+        const late = report.rows.find((r) => r.path === second);
+        expect(late.status).to.equal(REPORT_STATUS.FAILED);
+        expect(late.reason).to.equal('check-failed');
+        expect(report.errors.map((e) => e.message)).to.include('report deadline exceeded');
     });
 });

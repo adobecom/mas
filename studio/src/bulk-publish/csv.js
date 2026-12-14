@@ -7,8 +7,9 @@ const HEADERS = ['url', 'resolved_path', 'locale', 'status', 'reason', 'workflow
 
 function escape(value) {
     if (value === null || value === undefined) return '';
-    const str = String(value);
-    if (/[",\n]/.test(str)) {
+    let str = String(value);
+    if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+    if (/[",\n\r]/.test(str)) {
         return `"${str.replace(/"/g, '""')}"`;
     }
     return str;

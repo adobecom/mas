@@ -11,9 +11,9 @@ const COMPLETE_STATUSES = [PROJECT_STATUS.PUBLISHED, PROJECT_STATUS.PARTIALLY_PU
 async function main(params) {
     if (!params.projectId) params = parseOwBody(params);
     try {
-        const odinEndpoint = params.aemOdinEndpoint || params.odinEndpoint;
+        const { odinEndpoint } = params;
         if (!odinEndpoint) {
-            return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
+            return errorResponse(400, 'missing parameter(s) [odinEndpoint]', logger);
         }
 
         const missing = checkMissingRequestInputs(params, ['projectId'], ['Authorization']);

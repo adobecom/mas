@@ -88,4 +88,13 @@ describe('toReportCsv', () => {
     it('does not write fields outside the report columns', () => {
         expect(toReportCsv(report([row()]))).to.not.include('secret-id');
     });
+
+    ['=SUM(1)', '+1', '-1', '@cmd', '\tx', '\rx'].forEach((title) => {
+        it(`prefixes a title starting with ${JSON.stringify(title[0])} so spreadsheets do not evaluate it`, () => {
+            const csv = toReportCsv(report([row({ title })]));
+            const dataLine = csv.split('\n').filter(Boolean).pop();
+            expect(dataLine).to.include(`'${title[0]}`);
+            expect(dataLine).to.not.match(/(^|,)"?[=+\-@\t\r]/);
+        });
+    });
 });

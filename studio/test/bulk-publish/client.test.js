@@ -174,6 +174,17 @@ describe('reportAction', () => {
         expect(JSON.parse(init.body).projectId).to.equal('proj-1');
     });
 
+    it('does not send an AEM endpoint with the report request', async () => {
+        fetchStub.resolves(new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }));
+        await reportAction({
+            ioBaseUrl: 'https://io.example',
+            projectId: 'proj-1',
+            token: 'tok',
+            aemOdinEndpoint: 'https://x',
+        });
+        expect(JSON.parse(fetchStub.firstCall.args[1].body)).to.deep.equal({ projectId: 'proj-1' });
+    });
+
     it('rejects immediately when projectId is missing', async () => {
         try {
             await reportAction({ ioBaseUrl: 'https://io.example', token: 't' });

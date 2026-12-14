@@ -1549,6 +1549,35 @@ describe('mas-field – stamps context promo code on CTA anchors', () => {
     const CHECKOUT_ANCHOR =
         '<a is="checkout-link" href="" data-wcs-osi="osi1" class="accent">Buy now</a>';
 
+    for (const [field, content] of [
+        ['prices', '<span is="inline-price" data-wcs-osi="osi1"></span>'],
+        ['ctas', CHECKOUT_ANCHOR],
+        ['ctas[1]', CHECKOUT_ANCHOR],
+    ]) {
+        it(`preserves the resolved market after unwrapping ${field}`, () => {
+            const el = document.createElement('mas-field');
+            el.setAttribute('field', field);
+            el.append(document.createElement('aem-fragment'));
+            document.body.append(el);
+            el.aemFragment.dispatchEvent(
+                new CustomEvent('aem:load', {
+                    bubbles: true,
+                    detail: {
+                        settings: { market: 'BR' },
+                        fields: { [field.split('[')[0]]: content },
+                    },
+                }),
+            );
+            const commerce = el.querySelector('[data-wcs-osi]');
+            el.after(commerce);
+            el.remove();
+
+            expect(commerce.closest('mas-field')).to.be.null;
+            expect(commerce.dataset.country).to.equal('BR');
+            commerce.remove();
+        });
+    }
+
     function makeCtaField(field, ctasHtml, data) {
         const el = document.createElement('mas-field');
         el.setAttribute('field', field);

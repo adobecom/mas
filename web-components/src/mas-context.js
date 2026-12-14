@@ -73,6 +73,11 @@ export function applyDisplayAnnualDefault(host, options) {
     }
 }
 
+function marketOptionsProvider(element, options) {
+    const market = element.closest('merch-card, mas-field')?.settings?.market;
+    if (market) options.country = market;
+}
+
 /**
  * Registers `priceProvider`/`checkoutProvider` (plus the shared
  * planTypeTextOptionsProvider) on `service`, guarding against double
@@ -86,6 +91,10 @@ export function registerContextOptionsProviders(
     if (!service?.providers || service.providers.has(priceProvider)) return;
     service.providers.price(priceProvider);
     service.providers.checkout(checkoutProvider);
+    if (!service.providers.has(marketOptionsProvider)) {
+        service.providers.price(marketOptionsProvider);
+        service.providers.checkout(marketOptionsProvider);
+    }
     if (!service.providers.has(planTypeTextOptionsProvider)) {
         service.providers.price(planTypeTextOptionsProvider);
     }

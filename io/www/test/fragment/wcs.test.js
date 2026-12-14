@@ -22,6 +22,31 @@ const CONFIGURATION = () => [
     },
 ];
 
+describe('fragment commerce market', () => {
+    it('propagates the resolved pricing country to collection cards without losing their settings', async () => {
+        const context = {
+            locale: 'es_PR',
+            country: 'PR',
+            wcsCountry: 'US',
+            body: {
+                fields: {},
+                settings: { displayAnnual: true },
+                references: {
+                    card: { value: { fields: {}, settings: { hideTrialCTAs: true } } },
+                    tag: { value: { title: 'Tag' } },
+                },
+            },
+            promises: { wcs: Promise.resolve([]) },
+        };
+
+        const { body } = await wcs.process(context);
+
+        expect(body.settings).to.deep.equal({ displayAnnual: true, market: 'US' });
+        expect(body.references.card.value.settings).to.deep.equal({ hideTrialCTAs: true, market: 'US' });
+        expect(body.references.tag.value).to.deep.equal({ title: 'Tag' });
+    });
+});
+
 describe('Orion WCS prefill', () => {
     let fetchStub;
     const tokens = [{ osi: 'test-osi' }];

@@ -70,7 +70,8 @@
                 },
                 "settings": {
                     "secureLabel": "Secure transaction",
-                    "displayPlanType": true
+                    "displayPlanType": true,
+                    "market": "US"
                 },
                 "placeholders": {
                     "countdownTimerText": "countdown-timer-text"
@@ -172,7 +173,8 @@
                 },
                 "settings": {
                     "secureLabel": "Secure transaction",
-                    "displayPlanType": true
+                    "displayPlanType": true,
+                    "market": "US"
                 },
                 "placeholders": {
                     "countdownTimerText": "countdown-timer-text"
@@ -198,7 +200,8 @@
                 },
                 "settings": {
                     "secureLabel": "Secure transaction",
-                    "displayPlanType": true
+                    "displayPlanType": true,
+                    "market": "US"
                 }
             }
         },
@@ -220,7 +223,8 @@
                 },
                 "settings": {
                     "secureLabel": "Secure transaction",
-                    "displayPlanType": true
+                    "displayPlanType": true,
+                    "market": "US"
                 }
             }
         }

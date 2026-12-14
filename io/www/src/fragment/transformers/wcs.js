@@ -316,6 +316,12 @@ function updateOffers(context, offerMap = {}) {
     for (const fragment of fragmentsOf(context.body)) {
         const { scope, substituteMap } = scopeOf(fragment);
         const { fields } = fragment;
+        if (fields) {
+            fragment.settings = {
+                ...fragment.settings,
+                market: (context.wcsCountry ?? getCountry(context)).toUpperCase(),
+            };
+        }
         const elements = scanMasElements(fields, substituteMap, context, scope?.promoMap);
         if (scope && fields) {
             resolvePromoCode(fields, elements.length > 0, scope, context);

@@ -179,6 +179,45 @@ export class AOSClient {
         throw new Error(`Failed to get offer: ${lastError?.message || `Offer ${offerId} not found`}`);
     }
 
+    /**
+     * Create (or fetch, AOS is idempotent) the offer selector id for an offer.
+     * Mirrors ost/src/utils/aos-client.js resolveOfferSelector.
+     */
+    async createOfferSelector(offer) {
+        if (offer.offer_type?.startsWith('fake-')) return offer.offer_type;
+        const authHeader = await this.authManager.getAuthHeader();
+        const marketSegment = Array.isArray(offer.market_segments) ? offer.market_segments[0] : offer.market_segments;
+        const body = {
+            product_arrangement_code: offer.product_arrangement_code,
+            buying_program: offer.buying_program,
+            commitment: offer.commitment,
+            term: offer.term,
+            customer_segment: offer.customer_segment,
+            market_segment: marketSegment,
+            sales_channel: offer.sales_channel,
+            offer_type: offer.offer_type,
+            price_point: offer.price_point,
+            merchant: offer.merchant,
+        };
+        const response = await fetch(`${this.baseUrl}/offer_selectors?${new URLSearchParams({ api_key: this.apiKey })}`, {
+            method: 'POST',
+            headers: {
+                Authorization: authHeader,
+                'x-api-key': this.apiKey,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({ message: response.statusText }));
+            throw new Error(`AOS createOfferSelector failed (${response.status}): ${error.message || response.statusText}`);
+        }
+        const data = await response.json();
+        const id = data?.id ?? data?.data?.id;
+        if (!id) throw new Error('AOS createOfferSelector returned no id');
+        return id;
+    }
+
     async resolveOfferSelector(offerSelectorId, country, { arrangementCode, verifyIdentity = false } = {}) {
         if (typeof offerSelectorId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(offerSelectorId)) return [];
         if (/^[0-9a-f]{32}$/i.test(offerSelectorId)) {

@@ -718,7 +718,7 @@ User: "what's the offer for card xyz-new" (not in workingSet)
 → Then call resolve_offer_selector
 
 ## GET OFFER BY ID
-Get offer details directly by offer ID (not OSI).
+Get offer details directly by offer ID (not OSI). The response includes \`osi\`, the offer selector ID for that offer; use it to answer "convert offer IDs to OSIs" (one call per offer ID, with the user's country). If \`osi\` is null, report \`osiError\` instead of inventing one.
 
 **When to use**: User provides a specific offer ID like "offer abc123"
 

@@ -39,6 +39,15 @@ async function main(params) {
         // about the offer, so pass it through and this becomes a real lookup.
         const offer = await aosClient.getOffer(offerId, country, { arrangementCode });
 
+        // Best effort: the offer details are still useful when AOS refuses the selector.
+        let osi = null;
+        let osiError;
+        try {
+            osi = await aosClient.createOfferSelector(offer);
+        } catch (error) {
+            osiError = error.message;
+        }
+
         const studioLinks = urlBuilder.createOfferLinks({
             product_arrangement_code: offer.product_arrangement_code,
             customer_segment: offer.customer_segment,
@@ -51,6 +60,8 @@ async function main(params) {
                 success: true,
                 operation: 'get_offer_by_id',
                 offer,
+                osi,
+                ...(osiError && { osiError }),
                 studioLinks,
             },
         };

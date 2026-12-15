@@ -3638,3 +3638,56 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro info-icon tooltip placement (MWPW-199445)', () => {
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+    const TOOLTIP_CARD =
+        '<div slot="heading-m"><span class="price-plan-type">Fee applies <span class="icon-button tooltip-visible" data-tooltip="A fairly long tooltip text that must wrap inside the card instead of running off the edge of the screen."></span></span></div>';
+    let card;
+
+    after(async () => {
+        await setViewport(initialViewport);
+    });
+
+    afterEach(() => card?.remove());
+
+    it('opens above the icon inside the card width at 390px', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(TOOLTIP_CARD);
+        const heading = card.querySelector('[slot="heading-m"]');
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).position).to.equal('static');
+        expect(getComputedStyle(heading).position).to.equal('relative');
+        const bubble = getComputedStyle(icon, '::before');
+        expect(bubble.display).to.equal('block');
+        expect(bubble.left).to.equal('0px');
+        expect(bubble.right).to.equal('0px');
+        expect(parseFloat(bubble.width)).to.be.closeTo(heading.clientWidth, 2);
+        expect(bubble.transform).to.not.equal('none');
+        expect(bubble.whiteSpace).to.equal('normal');
+        const rect = heading.getBoundingClientRect();
+        expect(rect.left).to.be.at.least(0);
+        expect(rect.right).to.be.at.most(window.innerWidth);
+        expect(getComputedStyle(icon, '::after').borderTopColor).to.equal(
+            'rgb(4, 105, 227)',
+        );
+    });
+
+    it('keeps the shared tablet placement at 1024px', async () => {
+        await setViewport({ width: 1024, height: 900 });
+        card = await renderCard(TOOLTIP_CARD);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon, '::before').left).to.equal('-111px');
+    });
+
+    it('keeps the side placement at 1280px', async () => {
+        await setViewport({ width: 1280, height: 900 });
+        card = await renderCard(TOOLTIP_CARD);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        expect(getComputedStyle(icon, '::before').left).to.equal('18px');
+    });
+});

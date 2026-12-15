@@ -1701,13 +1701,18 @@ describe('customize icon alt text', function () {
 describe('customize sources', function () {
     const CARD_PATH = '/content/dam/mas/sandbox/en_US/card';
     const baseline = (id, fields) => ({ id, path: `/content/dam/mas/sandbox/en_US/baselines/${id}`, fields });
-    const processCard = (fields, { variation, locale = 'en_US', country = 'US', baselines, maskFragment } = {}) =>
+    const processCard = (
+        fields,
+        { variation, locale = 'en_US', country = 'US', baselines, maskFragment, offer, offerId } = {},
+    ) =>
         process({
             ...FAKE_CONTEXT,
             fragmentPath: 'card',
             locale,
             country,
             maskFragment,
+            offer,
+            offerId,
             baselines: baselines && { card: baselines },
             body: {
                 id: 'card',
@@ -1757,6 +1762,39 @@ describe('customize sources', function () {
             { source: 'template', id: 'template', fields: ['description', 'cardTitle'] },
             { source: 'fragment', id: 'card', fields: ['prices', 'description'] },
         ]);
+    });
+
+    describe('with the fragment offers', function () {
+        const price = (osi) => ({ value: `<span is="inline-price" data-wcs-osi="${osi}"></span>` });
+        const pricedBaselines = { fragmentBaseline: baseline('template', { prices: price('osi-b'), cardTitle: 'Template' }) };
+        const priced = [
+            { source: 'template', id: 'template', fields: ['cardTitle'] },
+            { source: 'fragment', id: 'card', fields: ['prices'] },
+        ];
+        const unpriced = [{ source: 'template', id: 'template', fields: ['prices', 'cardTitle'] }];
+
+        it('checks each of an osi list', async function () {
+            const { body } = await processCard({ osi: ['osi-a', 'osi-b'] }, { baselines: pricedBaselines });
+            expect(body.sources).to.deep.equal(priced);
+        });
+
+        it('checks each of comma separated osis', async function () {
+            const { body } = await processCard({ osi: 'osi-a, osi-b' }, { baselines: pricedBaselines });
+            expect(body.sources).to.deep.equal(priced);
+        });
+
+        it('checks the requested offer over the fragment osi', async function () {
+            const { body } = await processCard({ osi: 'osi-a' }, { baselines: pricedBaselines, offer: 'osi-b' });
+            expect(body.sources).to.deep.equal(priced);
+        });
+
+        it('keeps the fragment osi with an offer id', async function () {
+            const { body } = await processCard(
+                { osi: 'osi-a' },
+                { baselines: pricedBaselines, offer: 'osi-b', offerId: 'aos' },
+            );
+            expect(body.sources).to.deep.equal(unpriced);
+        });
     });
 
     it('lists features concatenated across layers under each of them', async function () {
@@ -2458,6 +2496,85 @@ describe('customize promo variation', function () {
         expect(result.body.sources).to.deep.equal([
             { source: 'variation', type: 'promo', id: 'promo-var-id', project: label, fields: ['badge'] },
             { source: 'variation', type: 'promo', id: 'promo-region-id', project: label, fields: ['title'] },
+        ]);
+    });
+
+    it('should not report default promo features the region ones replace', async function () {
+        const project = {
+            ...ACTIVE_PROJECT,
+            defaultVariations: { 'my-card': { ...PROMO_VARIATION, fields: { features: { value: ['default'] } } } },
+            regionVariations: {
+                'my-card': {
+                    id: 'promo-region-id',
+                    path: '/content/dam/mas/sandbox/fr_BE/promotions/black-friday/my-card',
+                    fields: { features: { value: ['region'] } },
+                },
+            },
+        };
+        const rootFragment = {
+            id: 'root-id',
+            path: '/content/dam/mas/sandbox/en_US/my-card',
+            fields: { variant: 'compare-chart-column', features: { value: ['root'] } },
+            references: {},
+            referencesTree: [],
+        };
+
+        const result = await processWithPromos(
+            { ...FAKE_CONTEXT, fragmentPath: 'my-card', parsedLocale: 'en_US', body: rootFragment },
+            project,
+            { '*': 'WILDCARD-PROMO' },
+        );
+
+        expect(result.body.fields.features.value).to.deep.equal(['root', 'region']);
+        expect(result.body.sources).to.deep.equal([
+            { source: 'fragment', id: 'root-id', fields: ['variant', 'features'] },
+            {
+                source: 'variation',
+                type: 'promo',
+                id: 'promo-region-id',
+                project: result.body.promoVariationProject,
+                fields: ['features'],
+            },
+        ]);
+    });
+
+    it('should report both promo features when the pair concatenates them', async function () {
+        const project = {
+            ...ACTIVE_PROJECT,
+            defaultVariations: {
+                'my-card': {
+                    ...PROMO_VARIATION,
+                    fields: { variant: 'compare-chart-column', features: { value: ['default'] } },
+                },
+            },
+            regionVariations: {
+                'my-card': {
+                    id: 'promo-region-id',
+                    path: '/content/dam/mas/sandbox/fr_BE/promotions/black-friday/my-card',
+                    fields: { features: { value: ['region'] } },
+                },
+            },
+        };
+        const rootFragment = {
+            id: 'root-id',
+            path: '/content/dam/mas/sandbox/en_US/my-card',
+            fields: { variant: 'compare-chart-column', features: { value: ['root'] } },
+            references: {},
+            referencesTree: [],
+        };
+
+        const result = await processWithPromos(
+            { ...FAKE_CONTEXT, fragmentPath: 'my-card', parsedLocale: 'en_US', body: rootFragment },
+            project,
+            { '*': 'WILDCARD-PROMO' },
+        );
+
+        const label = result.body.promoVariationProject;
+        expect(result.body.fields.features.value).to.deep.equal(['root', 'default', 'region']);
+        expect(result.body.sources).to.deep.equal([
+            { source: 'fragment', id: 'root-id', fields: ['features'] },
+            { source: 'variation', type: 'promo', id: 'promo-var-id', project: label, fields: ['variant', 'features'] },
+            { source: 'variation', type: 'promo', id: 'promo-region-id', project: label, fields: ['features'] },
         ]);
     });
 

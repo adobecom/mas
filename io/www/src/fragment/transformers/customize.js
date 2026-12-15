@@ -291,12 +291,24 @@ function resolvePromoVariationsForPath(project, fragmentPath, criteria) {
         .filter(Boolean);
 }
 
-// The promo variations of a path merged into one, along with each of them to report their sources.
-const promoVariationOf = (variations, label) => ({
-    variation: variations.reduce((merged, variation) => mergeLayer(merged, variation)),
-    label,
-    variations,
-});
+/**
+ * The promo variations of a path merged into one, along with each of them to report their sources: merged together
+ * first, a variation only keeps the fields no later one overrides, arrays the merged pair concatenates excepted.
+ */
+function promoVariationOf(variations, label) {
+    const variation = variations.reduce((merged, layer) => mergeLayer(merged, layer));
+    const concatenated = MERGE_CONFIG[variation.fields?.variant]?.arraysToMerge ?? [];
+    const overridden = (name, index) =>
+        !concatenated.includes(name) && variations.slice(index + 1).some(({ fields }) => !isEmptyFieldValue(fields?.[name]));
+    return {
+        variation,
+        label,
+        variations: variations.map(({ id, fields = {} }, index) => ({
+            id,
+            fields: Object.fromEntries(Object.entries(fields).filter(([name]) => !overridden(name, index))),
+        })),
+    };
+}
 
 // A matching audience PZN uses its own promo variation when available, otherwise it suppresses
 // the default promo. Geo-only and regional precedence stay unchanged. Offers flagged to ignore
@@ -627,10 +639,10 @@ const OFFER_FIELDS = ['prices', 'ctas'];
 /**
  * `sources`: the layers a customized fragment is built from, in merge order, each listing the content fields it provides
  * (identity & system fields excepted). The highest layer setting a field provides it, every layer for arrays concatenated
- * across layers. M@S elements a baseline prices with the fragment's offer belong to the fragment: alone for prices & ctas,
+ * across layers. M@S elements a baseline prices with one of the fragment's offers belong to the fragment: alone for prices & ctas,
  * alongside the baseline elsewhere (e.g. a description embedding a price).
  */
-function sourcesOf({ fields = {} }, layers, osi) {
+function sourcesOf({ fields = {} }, layers, osis) {
     const concatenated = MERGE_CONFIG[fields.variant]?.arraysToMerge ?? [];
     const fragment = layers.find(({ source }) => source.source === 'fragment').source;
     const providers = {};
@@ -638,7 +650,7 @@ function sourcesOf({ fields = {} }, layers, osi) {
         for (const [name, value] of Object.entries(layerFields)) {
             if (NON_INHERITED_FIELDS.has(name) || isEmptyFieldValue(value)) continue;
             let provided = [source];
-            if (baseline && osi && JSON.stringify(value).includes(osi)) {
+            if (baseline && osis.some((osi) => JSON.stringify(value).includes(osi))) {
                 provided = OFFER_FIELDS.includes(name) ? [fragment] : [source, fragment];
             }
             providers[name] = concatenated.includes(name) ? [...(providers[name] ?? []), ...provided] : provided;
@@ -697,7 +709,10 @@ function customizeTree(fragment, referencesTree = [], customizeContext) {
         customizedRoot = applyMask(customizedRoot, maskFragment);
         layers.push({ source: { source: 'mask', id: maskFragment.id }, fields: maskFragment.fields });
     }
-    customizedRoot.sources = sourcesOf(customizedRoot, layers, [fragment.fields?.osi].flat()[0]);
+    // effective offers, as the `offer` transformer looked baselines up with: an AOS offer id never overrides the osi
+    const { rootId, offer, offerId } = customizeContext;
+    const offerFragment = fragment.id === rootId && offer && !offerId ? { fields: { osi: offer } } : mergedRoot;
+    customizedRoot.sources = sourcesOf(customizedRoot, layers, fragmentOsis(offerFragment));
     if (selectedPromoProject) {
         // set data-promotion-project attribute, even when the project
         // only substitutes the OSI (no promo code and no variation).
@@ -790,6 +805,7 @@ async function customize(context) {
         promoProjects,
         regionLocale,
         references,
+        rootId: baseFragment.id,
         surface,
         pzn: getValidatedPzn(context),
         // Accumulates each in-scope fragment's promo scope by fragment id, consumed by the wcs transformer.

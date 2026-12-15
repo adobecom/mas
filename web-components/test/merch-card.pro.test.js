@@ -3638,3 +3638,78 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro info-icon tooltip placement', () => {
+    let card;
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+    const text =
+        'Fee applies of half of your remaining annual commitment if you cancel after 14 days.';
+    afterEach(() => card?.remove());
+    after(() => setViewport(initialViewport));
+
+    async function render(width) {
+        await setViewport({ width, height: 900 });
+        card = await renderCard(
+            `<p slot="heading-m"><span class="price price-legal"><span class="price-plan-type"><em>Fee applies of half your remaining annual commitment if you cancel after 14 days.</em> <span class="icon-button tooltip-visible" data-tooltip="${text}"></span></span></span></p>`,
+        );
+        const icon = card.querySelector('.icon-button');
+        const legal = card.querySelector('.price-legal');
+        return {
+            icon,
+            legal,
+            before: getComputedStyle(icon, '::before'),
+            after: getComputedStyle(icon, '::after'),
+        };
+    }
+
+    [360, 390, 414].forEach((width) => {
+        it(`keeps the bubble inside the card at ${width}px`, async () => {
+            const { icon, legal, before, after } = await render(width);
+            expect(getComputedStyle(icon).position).to.equal('static');
+            expect(before.display).to.equal('block');
+            expect(before.left).to.equal('0px');
+            expect(before.right).to.equal('0px');
+            const legalRect = legal.getBoundingClientRect();
+            expect(parseFloat(before.width) + 20).to.be.closeTo(
+                legalRect.width,
+                2,
+            );
+            const cardRect = card.getBoundingClientRect();
+            expect(legalRect.left).to.be.at.least(Math.max(0, cardRect.left));
+            expect(legalRect.right).to.be.at.most(
+                Math.min(window.innerWidth, cardRect.right),
+            );
+            expect(after.borderTopColor).to.equal('rgb(4, 105, 227)');
+            expect(after.borderLeftColor).to.equal('rgba(0, 0, 0, 0)');
+            expect(after.borderRightColor).to.equal('rgba(0, 0, 0, 0)');
+        });
+    });
+
+    [360, 390, 414].forEach((width) => {
+        it(`opens the bubble above the icon line at ${width}px`, async () => {
+            const { icon, before } = await render(width);
+            const iconRect = icon.getBoundingClientRect();
+            const center = iconRect.top + iconRect.height / 2;
+            // static position centers the bubble on the icon; the transform
+            // then lifts it, so its bottom edge is center + (height + padding) / 2 + ty
+            const ty = new DOMMatrix(before.transform).m42;
+            const bottom = center + (parseFloat(before.height) + 20) / 2 + ty;
+            expect(bottom).to.be.at.most(iconRect.top);
+            expect(iconRect.top - bottom).to.be.closeTo(10, 2);
+        });
+    });
+
+    it('keeps the side placement on desktop', async () => {
+        const { icon, before } = await render(1280);
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        expect(before.top).to.not.equal('auto');
+    });
+
+    it('keeps the above-icon placement on tablet', async () => {
+        const { before } = await render(1024);
+        expect(before.bottom).to.not.equal('auto');
+    });
+});

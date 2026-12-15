@@ -847,6 +847,40 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     .section:not(.container) > .content > .collection-container.plans:has(merch-card[variant="pro"]) {
         padding-inline: 24px;
     }
+
+    /* Info-icon tooltip (MWPW-199445): anchor the bubble to the legal line
+       instead of the 18px icon so it spans the text column and cannot leave
+       the screen or card. The icon is static so the pseudo-elements keep their
+       static position on the icon: the bubble sits above it and the pointer
+       stays over it. */
+    merch-card[variant="pro"] [slot="heading-m"] .price.price-legal {
+        position: relative;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button {
+        position: static;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: auto;
+        bottom: auto;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        transform: translateY(calc(-50% - 19px));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: auto;
+        bottom: auto;
+        left: auto;
+        right: auto;
+        margin-left: 0;
+        transform: translateY(-11px);
+        border-color: #0469E3 transparent transparent transparent;
+    }
 }
 
 /* Section grid — the same C2 columns and caps as the collection grid above, for

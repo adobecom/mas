@@ -25,6 +25,12 @@ egress:
     - host: main--da-dc--adobecom.aem.live
     - host: main--da-express-milo--adobecom.aem.live
     - host: main--milo--adobecom.aem.page
+    # da-dc/da-cc consumer surfaces declare .aem.live URLs but preview.yaml captures
+    # them on their .aem.page preview host (capture_hosts capture_on:); without the
+    # preview host the capture navigation fails with ERR_BLOCKED_BY_CLIENT and the
+    # visual gate reports "did not run" instead of judging the change.
+    - host: main--da-dc--adobecom.aem.page
+    - host: main--da-cc--adobecom.aem.page
     # what those pages and the galleries load: Milo, the shared header and footer, cards and prices, fonts
     - host: main--milo--adobecom.aem.live
     - host: main--federal--adobecom.aem.live

@@ -31,9 +31,9 @@ async function publishFragment(fragment) {
     });
 
     if (!response.ok) {
-        throw new Error(`Failed to publish fragment: ${response.status} ${response.statusText}`);
+        console.error(`Failed to publish fragment: ${response.status} ${response.statusText}`);
     }
-    await wait(5000);
+    await wait(2000);
 }
 
 function findAllIndexes(a, b) {

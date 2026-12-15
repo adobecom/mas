@@ -31,6 +31,7 @@ import {
     FF_DEFAULTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TEMPLATE_PRICE_LEGAL,
+    MOBILE_LANDSCAPE,
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
@@ -603,6 +604,47 @@ export class MerchCard extends LitElement {
         }
     }
 
+    // pro plan-type tooltip on mobile: keeps the bubble inside the viewport
+    // (same clamp as mas-mnemonic) and makes a tap toggle it.
+    handlePlanTypeTooltip = (event) => {
+        if (
+            this.variant !== 'pro' ||
+            !window.matchMedia(MOBILE_LANDSCAPE).matches
+        )
+            return;
+        const icon = event.target?.closest?.('.price-plan-type .icon-button');
+        if (!icon || !this.contains(icon)) return;
+        const gutter = 16;
+        const width =
+            parseFloat(getComputedStyle(icon, '::before').width) || 140;
+        const rect = icon.getBoundingClientRect();
+        const natural = rect.left + rect.width / 2 - width / 2;
+        const left = Math.max(
+            gutter,
+            Math.min(natural, window.innerWidth - gutter - width),
+        );
+        icon.style.setProperty(
+            '--merch-card-tooltip-shift',
+            `${left - natural}px`,
+        );
+        if (event.type !== 'click') return;
+        const open = !icon.classList.contains('tooltip-visible');
+        this.querySelectorAll('.price-plan-type .icon-button').forEach((el) =>
+            el.classList.remove('tooltip-visible'),
+        );
+        if (!open) return;
+        icon.classList.add('tooltip-visible');
+        const close = (e) => {
+            if (e.type === 'keydown' && e.key !== 'Escape') return;
+            if (e.type === 'pointerdown' && icon.contains(e.target)) return;
+            icon.classList.remove('tooltip-visible');
+            document.removeEventListener('pointerdown', close);
+            document.removeEventListener('keydown', close);
+        };
+        document.addEventListener('pointerdown', close);
+        document.addEventListener('keydown', close);
+    };
+
     additionalModalTriggers() {
         if (!this.settings?.additionalModalTriggers) return;
 
@@ -659,6 +701,9 @@ export class MerchCard extends LitElement {
         this.addEventListener(EVENT_AEM_LOAD, this.handleAemFragmentEvents);
         this.addEventListener(EVENT_MAS_READY, this.handleMasReady);
         this.addEventListener('change', this.changeHandler);
+        ['pointerover', 'focusin', 'click'].forEach((type) =>
+            this.addEventListener(type, this.handlePlanTypeTooltip),
+        );
 
         if (this.variantLayout) {
             this.variantLayout.connectedCallbackHook();
@@ -708,6 +753,9 @@ export class MerchCard extends LitElement {
         this.removeEventListener(EVENT_AEM_LOAD, this.handleAemFragmentEvents);
         this.removeEventListener(EVENT_MAS_READY, this.handleMasReady);
         this.removeEventListener('change', this.changeHandler);
+        ['pointerover', 'focusin', 'click'].forEach((type) =>
+            this.removeEventListener(type, this.handlePlanTypeTooltip),
+        );
         this.removeEventListener(
             EVENT_MERCH_ADDON_AND_QUANTITY_UPDATE,
             this.handleAddonAndQuantityUpdate,

@@ -3638,3 +3638,98 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro plan-type tooltip on mobile', () => {
+    const initialViewport = { width: 800, height: 600 };
+    const LONG =
+        'A long tooltip text that has to wrap inside the bubble on a phone';
+    const ICON = `<div slot="heading-m"><span class="price-plan-type"><span class="icon-button" tabindex="0" data-tooltip="${LONG}"></span></span></div>`;
+    let card;
+
+    afterEach(() => {
+        card?.remove();
+        card = undefined;
+    });
+    after(() => setViewport(initialViewport));
+
+    const placeIcon = (icon, side) => {
+        icon.parentElement.style.display = 'block';
+        icon.parentElement.style.textAlign = side;
+    };
+
+    it('opens on top of the icon on tap', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.icon-button');
+        icon.click();
+        expect(icon.classList.contains('tooltip-visible')).to.be.true;
+        const before = getComputedStyle(icon, '::before');
+        expect(before.display).to.equal('block');
+        expect(before.bottom).to.not.equal('auto');
+        expect(before.transform).to.not.equal('none');
+        icon.click();
+        expect(icon.classList.contains('tooltip-visible')).to.be.false;
+    });
+
+    ['left', 'right'].forEach((side) => {
+        it(`keeps the bubble inside the screen for an icon at the ${side} edge`, async () => {
+            await setViewport({ width: 390, height: 844 });
+            card = await renderCard(ICON);
+            card.style.width = '390px';
+            card.style.margin = '0';
+            const icon = card.querySelector('.icon-button');
+            placeIcon(icon, side);
+            icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+            const width =
+                parseFloat(getComputedStyle(icon, '::before').width) || 140;
+            const shift = parseFloat(
+                icon.style.getPropertyValue('--merch-card-tooltip-shift'),
+            );
+            const rect = icon.getBoundingClientRect();
+            const center = rect.left + rect.width / 2;
+            expect(center - width / 2 + shift).to.be.at.least(16 - 0.5);
+            expect(center + width / 2 + shift).to.be.at.most(
+                window.innerWidth - 16 + 0.5,
+            );
+        });
+    });
+
+    it('does not overlap the icon', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.icon-button');
+        icon.click();
+        const before = getComputedStyle(icon, '::before');
+        expect(parseFloat(before.marginBottom)).to.equal(8);
+        expect(before.bottom).to.equal(
+            `${parseFloat(getComputedStyle(icon).height)}px`,
+        );
+    });
+
+    it('keeps the shared placement on desktop', async () => {
+        await setViewport({ width: 1280, height: 900 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.icon-button');
+        icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        icon.focus();
+        const before = getComputedStyle(icon, '::before');
+        expect(before.marginLeft).to.equal('8px');
+        expect(before.transform).to.match(/^matrix\(1, 0, 0, 1, 0, -?\d/);
+        expect(
+            icon.style.getPropertyValue('--merch-card-tooltip-shift'),
+        ).to.equal('');
+    });
+
+    it('leaves other variants on the shared placement', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(ICON);
+        card.setAttribute('variant', 'plans');
+        await card.updateComplete;
+        const icon = card.querySelector('.icon-button');
+        icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        expect(getComputedStyle(icon, '::before').transform).to.equal('none');
+        expect(
+            icon.style.getPropertyValue('--merch-card-tooltip-shift'),
+        ).to.equal('');
+    });
+});

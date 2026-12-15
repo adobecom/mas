@@ -77,7 +77,7 @@ export async function resolveOfferId(context, offerId) {
     url.search = new URLSearchParams({ country: createWcsContext(context).country, landscape: 'PUBLISHED' });
     const load = async () => {
         const aosContext = { ...context, DEFAULT_HEADERS: { ...context.DEFAULT_HEADERS, 'x-api-key': AOS_API_KEY } };
-        const response = await fetch(url.toString(), aosContext, 'aos-offer');
+        const response = await fetch(url.toString(), aosContext, 'aos-offer', { redirect: 'error' });
         if (response.status == 200 && Array.isArray(response.body)) {
             const [offer] = response.body;
             if (!offer) return { status: 404, message: `Offer '${offerId}' not found` };

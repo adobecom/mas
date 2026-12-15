@@ -347,6 +347,18 @@ export function toRelativeAssetUrl(
     }
 }
 
+/**
+ * Redirects old Dexter DAM icon URLs to Milo assets URL.
+ * @param {string} url
+ * @returns {string} redirected URL
+ */
+export function redirectDexterToMiloDam(url) {
+    return url?.replace(
+        'adobe.com/content/dam/shared/images/product-icons/svg/',
+        'adobe.com/cc-shared/assets/img/product-icons/svg/',
+    );
+}
+
 const MAS_IO_RUNTIME_NAMESPACE = /^14257-merchatscale(-[a-z0-9-]+)?$/;
 const MAS_IO_RUNTIME_HOST =
     /^(14257-merchatscale(-[a-z0-9-]+)?)\.adobeioruntime\.net$/;

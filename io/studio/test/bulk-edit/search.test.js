@@ -317,7 +317,7 @@ describe('bulk-edit/search: buildSearchPaths', () => {
 
 describe('bulk-edit/search: searchPages', () => {
     const searchParams = {
-        odinEndpoint: 'https://odin.example',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         authToken: 't',
         query: { sort: [], filter: { path: '/content/dam/mas/sandbox' } },
         limit: 50,

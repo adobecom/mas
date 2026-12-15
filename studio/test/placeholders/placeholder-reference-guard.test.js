@@ -80,7 +80,7 @@ describe('placeholder-reference-guard', () => {
                 key: 'buy-now',
                 surface: 'sandbox',
                 locale: 'en_US',
-                mode: 'publish',
+                mode: 'remove',
             });
         } finally {
             Events.toast.unsubscribe(toastSpy);
@@ -106,7 +106,7 @@ describe('placeholder-reference-guard', () => {
                 key: 'buy-now',
                 surface: 'sandbox',
                 locale: 'en_US',
-                mode: 'publish',
+                mode: 'remove',
             });
         } finally {
             Events.toast.unsubscribe(toastSpy);

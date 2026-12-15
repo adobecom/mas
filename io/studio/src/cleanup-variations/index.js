@@ -9,6 +9,7 @@ const {
     getValues,
     localeFromPath,
 } = require('../common');
+const { isAllowed } = require('../../utils');
 const { DEFAULT_LOCALES } = require('../locales.js');
 
 const logger = Core.Logger('cleanup-variations', { level: 'info' });
@@ -164,6 +165,10 @@ async function main(params) {
     const authToken = params.__ow_headers?.authorization?.replace(/^Bearer\s+/i, '');
     if (!authToken) {
         return { statusCode: 401, body: { error: 'Missing Authorization header' } };
+    }
+
+    if (!(await isAllowed(authToken))) {
+        return { statusCode: 401, body: { error: 'Authorization failed' } };
     }
 
     const odinEndpoint = params.odinEndpoint;

@@ -41,7 +41,7 @@ function conflictResponse() {
 describe('Translation project-start-service — CF mirror helpers', () => {
     let projectStartService;
     let mockLogger;
-    const baseParams = { odinEndpoint: 'https://test-odin.com' };
+    const baseParams = { odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com' };
 
     beforeEach(function () {
         this.timeout(5000);

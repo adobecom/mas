@@ -5,6 +5,8 @@ const chai = require('chai');
 
 chai.use(sinonChai);
 
+const ODIN = 'https://author-p22655-test.adobeaemcloud.com';
+
 describe('bulk-publish-worker — runWorker', () => {
     let worker, deps;
     const preRecordedEntries = [
@@ -36,7 +38,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' }, deps);
 
         expect(deps.createSnapshot).to.not.have.been.called;
     });
@@ -46,7 +48,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' }, deps);
 
         const MODEL_FIELDS = new Set([
             'title',
@@ -79,7 +81,7 @@ describe('bulk-publish-worker — runWorker', () => {
         ]);
 
         const result = await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: 'u@x.com' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: 'u@x.com' },
             deps,
         );
 
@@ -104,7 +106,7 @@ describe('bulk-publish-worker — runWorker', () => {
             .resolves([{ path: '/content/dam/mas/acom/en_US/dictionary/index', status: 'published' }]);
 
         const result = await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' },
             deps,
         );
 
@@ -123,7 +125,7 @@ describe('bulk-publish-worker — runWorker', () => {
             .resolves([{ path: '/content/dam/mas/acom/en_US/dictionary/index', status: 'failed', reason: 'not-found' }]);
 
         const result = await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' },
             deps,
         );
 
@@ -142,7 +144,7 @@ describe('bulk-publish-worker — runWorker', () => {
         ]);
 
         const result = await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' },
             deps,
         );
 
@@ -158,7 +160,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/es_MX/a', status: 'failed', reason: 'not-found' }]);
 
         const result = await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' },
             deps,
         );
 
@@ -169,7 +171,7 @@ describe('bulk-publish-worker — runWorker', () => {
     it('sets PUBLISHING with pending-marked snapshot before finalizing', async () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
         const firstUpdate = deps.updateProjectFragment.getCall(0).args[3];
         expect(firstUpdate.status).to.equal('Publishing');
         expect(firstUpdate.snapshots[0]).to.include('publishComplete');
@@ -179,7 +181,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.createSnapshot).to.have.been.calledBefore(deps.publishResolved);
         expect(deps.updateProjectFragment.getCall(0).calledBefore(deps.publishResolved.firstCall)).to.equal(true);
@@ -191,7 +193,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.updateProjectFragment.getCall(0).calledBefore(deps.publishResolved.firstCall)).to.equal(true);
         expect(deps.updateProjectFragment.getCall(0).args[3].status).to.equal('Publishing');
@@ -202,7 +204,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.createSnapshot).to.not.have.been.called;
         const firstUpdate = deps.updateProjectFragment.getCall(0).args[3];
@@ -218,7 +220,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.createSnapshot).to.have.been.calledOnce;
         expect(deps.recordSnapshot).to.not.have.been.called;
@@ -235,7 +237,7 @@ describe('bulk-publish-worker — runWorker', () => {
         await worker.runWorker(
             {
                 projectId: 'proj-1',
-                odinEndpoint: 'https://odin',
+                odinEndpoint: ODIN,
                 authToken: 't',
                 publishedBy: '',
                 includeCards: true,
@@ -281,7 +283,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.getProjectLocales.returns([]);
 
         await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '', includeCards: true },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '', includeCards: true },
             deps,
         );
 
@@ -323,7 +325,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.getProjectLocales.returns([]);
 
         await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '', includeCards: true },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '', includeCards: true },
             deps,
         );
 
@@ -362,7 +364,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         const finalSnapshots = deps.updateProjectFragment.lastCall.args[3].snapshots;
         expect(finalSnapshots).to.have.length(1);
@@ -402,7 +404,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.getProjectLocales.returns([]);
 
         await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '', includeCards: true },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '', includeCards: true },
             deps,
         );
 
@@ -427,7 +429,7 @@ describe('bulk-publish-worker — runWorker', () => {
         ]);
 
         await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '', includeCards: true },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '', includeCards: true },
             deps,
         );
 
@@ -451,7 +453,7 @@ describe('bulk-publish-worker — runWorker', () => {
         await worker.runWorker(
             {
                 projectId: 'proj-1',
-                odinEndpoint: 'https://odin',
+                odinEndpoint: ODIN,
                 authToken: 't',
                 publishedBy: '',
                 includeCards: false,
@@ -469,7 +471,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.createSnapshot).to.have.been.calledOnce;
     });
@@ -481,7 +483,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.recordSnapshot).to.have.been.calledOnce;
         expect(deps.createSnapshot).to.have.been.calledOnce;
@@ -522,7 +524,7 @@ describe('bulk-publish-worker — runWorker', () => {
         ]);
 
         await worker.runWorker(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '', includeCards: true },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '', includeCards: true },
             deps,
         );
 
@@ -547,7 +549,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.createSnapshot).to.have.been.calledOnce;
         expect(deps.recordSnapshot).to.not.have.been.called;
@@ -568,7 +570,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.recordSnapshot).to.have.been.calledOnce;
         expect(deps.createSnapshot).to.have.been.calledOnce;
@@ -582,7 +584,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         const finalLastError = deps.updateProjectFragment.lastCall.args[3].lastError;
         expect(finalLastError).to.include('SAVE_SNAPSHOT:');
@@ -594,7 +596,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
         deps.getProjectLocales.returns([]);
 
-        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', publishedBy: '' }, deps);
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', publishedBy: '' }, deps);
 
         expect(deps.recordSnapshot).to.have.been.calledOnce;
         expect(deps.createSnapshot).to.have.been.calledOnce;
@@ -605,7 +607,7 @@ describe('bulk-publish-worker — runWorker', () => {
         deps.getProjectPaths.returns([]);
         deps.getProjectSnapshots.returns([]);
 
-        const result = await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+        const result = await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' }, deps);
 
         expect(deps.createSnapshot).to.not.have.been.called;
         expect(deps.publishResolved).to.not.have.been.called;
@@ -643,7 +645,7 @@ describe('bulk-publish-worker — main', () => {
     it('recovers the project when a worker failure carries an HTTP status', async () => {
         const updateProjectFragment = sinon.stub().resolves();
         const res = await main(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin.invalid', authToken: 't' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' },
             {
                 runWorker: sinon.stub().rejects(Object.assign(new Error('Version service unavailable'), { statusCode: 502 })),
                 updateProjectFragment,
@@ -658,16 +660,16 @@ describe('bulk-publish-worker — main', () => {
 
     it('maps aemOdinEndpoint over odinEndpoint without throwing on param access', async () => {
         const runWorker = sinon.stub().resolves({});
-        const res = await main({ projectId: 'proj-1', aemOdinEndpoint: 'https://odin.invalid', authToken: 't' }, { runWorker });
+        const res = await main({ projectId: 'proj-1', aemOdinEndpoint: ODIN, authToken: 't' }, { runWorker });
         expect(res.statusCode).to.equal(200);
-        expect(runWorker.firstCall.args[0].odinEndpoint).to.equal('https://odin.invalid');
+        expect(runWorker.firstCall.args[0].odinEndpoint).to.equal(ODIN);
     });
 
     it('updates project status to Failed when runWorker throws', async () => {
         const updateProjectFragment = sinon.stub().resolves();
         const runWorkerStub = sinon.stub().rejects(new Error('snapshot failed'));
         const res = await main(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' },
             { runWorker: runWorkerStub, updateProjectFragment },
         );
         expect(res.statusCode).to.equal(500);
@@ -678,7 +680,7 @@ describe('bulk-publish-worker — main', () => {
     it('forwards includeCards and includeVariations from params to runWorker', async () => {
         const runWorkerStub = sinon.stub().resolves({ published: 1, failed: 0 });
         await main(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't', includeCards: true, includeVariations: true },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', includeCards: true, includeVariations: true },
             { runWorker: runWorkerStub },
         );
         const input = runWorkerStub.firstCall.args[0];
@@ -689,7 +691,7 @@ describe('bulk-publish-worker — main', () => {
     for (const publishReferences of [false, true, undefined]) {
         it(`forwards publishReferences=${publishReferences} to runWorker with omitted values defaulting to true`, async () => {
             const runWorkerStub = sinon.stub().resolves({ published: 1, failed: 0 });
-            const params = { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' };
+            const params = { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' };
             if (publishReferences !== undefined) params.publishReferences = publishReferences;
 
             const result = await main(params, { runWorker: runWorkerStub });
@@ -703,7 +705,7 @@ describe('bulk-publish-worker — main', () => {
         const updateProjectFragment = sinon.stub().rejects(new Error('update failed'));
         const runWorkerStub = sinon.stub().rejects(new Error('worker error'));
         const res = await main(
-            { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' },
+            { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' },
             { runWorker: runWorkerStub, updateProjectFragment },
         );
         expect(res.statusCode).to.equal(500);
@@ -716,7 +718,7 @@ describe('bulk-publish-worker — main recovers a stuck project', () => {
     const { PROJECT_STATUS } = require('../../src/bulk-publish/project.js');
 
     const PENDING = JSON.stringify({ path: '/a', versionId: 'v1', publishComplete: false });
-    const params = { projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' };
+    const params = { projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't' };
 
     function lastUpdateCall(updateProject) {
         return updateProject.lastCall.args[3];

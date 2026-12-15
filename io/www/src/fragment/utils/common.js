@@ -99,7 +99,7 @@ function measureTiming(context, label, startLabel = label) {
  * @returns response with status, out of which status 200 is success (with the response `etag`), 304 is not modified
  * (`etag` matched), 503 is fetch error, 504 is timeout, other errors code from the server
  */
-async function fetchAttempt(path, context, timeout, marker, etag) {
+async function fetchAttempt(path, context, timeout, marker, { etag, redirect } = {}) {
     try {
         mark(context, marker);
         const headers = { ...context.DEFAULT_HEADERS };
@@ -109,7 +109,7 @@ async function fetchAttempt(path, context, timeout, marker, etag) {
             headers['X-Request-ID'] = globalThis.crypto.randomUUID();
         }
         if (etag) headers['If-None-Match'] = etag;
-        const responsePromise = fetch(path, { headers });
+        const responsePromise = fetch(path, { headers, redirect });
 
         // Race the fetch promise with a timeout
         const response = await Promise.race([responsePromise, createTimeoutPromise(timeout)]);
@@ -167,16 +167,16 @@ const networkPolicy = ({ networkConfig }) => {
  * @param {*} context
  * @param {*} timeout
  * @param {*} retries
- * @param {string} [etag] sent as `If-None-Match`
+ * @param {{ etag?: string, redirect?: RequestRedirect }} [options] see internalFetch
  */
-async function fetchWithRetries(path, context, marker, etag) {
+async function fetchWithRetries(path, context, marker, options) {
     mark(context, `${marker}`);
     const { retries, fetchTimeout, retryDelay } = networkPolicy(context);
     let delay = retryDelay;
     let response;
     for (let attempt = 0; attempt < retries; attempt++) {
         // Race the fetch promise with a timeout
-        response = await fetchAttempt(path, context, fetchTimeout, `fetch-${marker}-${attempt}`, etag);
+        response = await fetchAttempt(path, context, fetchTimeout, `fetch-${marker}-${attempt}`, options);
         if ([503, 504].includes(response.status)) {
             log(
                 `fetch ${path} (attempt #${attempt}) failed with status ${response.status}, retrying in ${delay}ms...`,
@@ -214,15 +214,16 @@ const ownResponse = (response) =>
  * @param {*} path
  * @param {*} context
  * @param {*} marker
- * @param {{ etag?: string }} [options] `etag` is sent as `If-None-Match`, a match resolving a 304 without body
+ * @param {{ etag?: string, redirect?: RequestRedirect }} [options] `etag` is sent as `If-None-Match`, a match resolving a 304
+ * without body; `redirect: 'error'` keeps a credentialed request on the requested host
  */
-async function internalFetch(path, context, marker, { etag } = {}) {
-    if (!context.preview) return fetchWithRetries(path, context, marker, etag);
-    const key = JSON.stringify([path, context.DEFAULT_HEADERS ?? {}, etag, networkPolicy(context)]);
+async function internalFetch(path, context, marker, options = {}) {
+    if (!context.preview) return fetchWithRetries(path, context, marker, options);
+    const key = JSON.stringify([path, context.DEFAULT_HEADERS ?? {}, options, networkPolicy(context)]);
     let pending = pendingFetches.get(key);
     if (!pending) {
         const requests = pendingFetches;
-        pending = fetchWithRetries(path, context, marker, etag).finally(() => requests.delete(key));
+        pending = fetchWithRetries(path, context, marker, options).finally(() => requests.delete(key));
         requests.set(key, pending);
     }
     return ownResponse(await pending);

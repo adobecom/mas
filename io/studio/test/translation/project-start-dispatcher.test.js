@@ -54,26 +54,11 @@ describe('Translation project-start dispatcher', () => {
             __ow_namespace: 'ns',
         });
 
-        expect(buildSiblingActionName).to.have.been.calledOnceWith(
-            {
-                __ow_action_name: '/ns/MerchAtScaleStudio/translation-project-dispatcher',
-                __ow_api_key: 'api-key',
-                __ow_api_host: 'runtime.example.com',
-                __ow_namespace: 'ns',
-            },
-            'translation-project-start-worker',
-            {
-                overrideParamName: 'translationProjectStartWorkerActionName',
-            },
-        );
-        expect(invokeAsyncAction).to.have.been.calledOnceWith(
+        expect(buildSiblingActionName).to.have.been.calledOnceWithExactly('translation-project-start-worker');
+        expect(invokeAsyncAction).to.have.been.calledOnceWithExactly(
             '/ns/MerchAtScaleStudio/translation-project-start-worker',
-            { jobId: 'job-1' },
             {
-                __ow_action_name: '/ns/MerchAtScaleStudio/translation-project-dispatcher',
-                __ow_api_key: 'api-key',
-                __ow_api_host: 'runtime.example.com',
-                __ow_namespace: 'ns',
+                jobId: 'job-1',
             },
         );
         expect(result).to.deep.equal({

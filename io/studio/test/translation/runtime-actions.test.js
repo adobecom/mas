@@ -12,36 +12,21 @@ describe('Translation runtime actions', () => {
         sinon.restore();
     });
 
-    it('should derive a sibling action name from the current action name', () => {
+    it('should build the action name inside the Studio package', () => {
         const runtimeActions = require('../../src/common.js');
 
-        const name = runtimeActions.buildSiblingActionName(
-            {
-                __ow_action_name: '/ns/MerchAtScaleStudio/translation-project-dispatcher',
-            },
-            'translation-project-start-worker',
-        );
+        const name = runtimeActions.buildSiblingActionName('translation-project-start-worker');
 
-        expect(name).to.equal('/ns/MerchAtScaleStudio/translation-project-start-worker');
+        expect(name).to.equal('MerchAtScaleStudio/translation-project-start-worker');
     });
 
-    it('should use an explicit override action name when provided', () => {
+    it('should require a target action name', () => {
         const runtimeActions = require('../../src/common.js');
 
-        const name = runtimeActions.buildSiblingActionName(
-            {
-                translationProjectStartWorkerActionName: '/ns/custom/worker',
-            },
-            'translation-project-start-worker',
-            {
-                overrideParamName: 'translationProjectStartWorkerActionName',
-            },
-        );
-
-        expect(name).to.equal('/ns/custom/worker');
+        expect(() => runtimeActions.buildSiblingActionName()).to.throw('Target action name is required');
     });
 
-    it('should invoke an action asynchronously with runtime credentials', async () => {
+    it('should invoke an action asynchronously with environment runtime credentials', async () => {
         const invoke = sinon.stub().resolves({ activationId: 'activation-1' });
         const openwhiskFactory = sinon.stub().returns({
             actions: {
@@ -53,20 +38,14 @@ describe('Translation runtime actions', () => {
             openwhisk: openwhiskFactory,
         });
 
-        const result = await runtimeActions.invokeAsyncAction(
-            '/ns/MerchAtScaleStudio/translation-project-start-worker',
-            { jobId: 'job-1' },
-            {
-                __ow_api_key: 'api-key',
-                __ow_api_host: 'https://runtime.example.com',
-                __ow_namespace: 'ns',
-            },
-        );
+        const result = await runtimeActions.invokeAsyncAction('/ns/MerchAtScaleStudio/translation-project-start-worker', {
+            jobId: 'job-1',
+        });
 
         expect(openwhiskFactory).to.have.been.calledWith({
-            api_key: 'api-key',
-            apihost: 'https://runtime.example.com',
-            namespace: 'ns',
+            api_key: undefined,
+            apihost: undefined,
+            namespace: undefined,
         });
         expect(invoke).to.have.been.calledWith({
             name: '/ns/MerchAtScaleStudio/translation-project-start-worker',

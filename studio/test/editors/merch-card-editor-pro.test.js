@@ -245,13 +245,17 @@ describe('merch-card-editor pro appearance mapping', () => {
         expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.not.include('Transparent');
     });
 
-    it('renders a Default/Grey Add-on style picker next to the addon field, defaulting to Default', async () => {
+    it('renders a Default/Grey/Transparent Add-on style picker next to the addon field, defaulting to Default', async () => {
         const { editor } = makeAppearanceEditor();
         await finishRendering(editor);
         const group = editor.querySelector('sp-field-group#addonStyle');
         const picker = group.querySelector('sp-picker');
         expect(group.querySelector('sp-field-label').textContent.trim()).to.equal('Add-on style');
-        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal(['Default', 'Grey']);
+        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.deep.equal([
+            'Default',
+            'Grey',
+            'Transparent',
+        ]);
         expect(picker.value).to.equal('Default');
     });
 
@@ -284,6 +288,89 @@ describe('merch-card-editor pro appearance mapping', () => {
         editor.querySelector('sp-field-group#addonStyle sp-picker').value = 'Default';
         editor.querySelector('sp-field-group#addonStyle sp-picker').dispatchEvent(new Event('change'));
         expect(store.get().getFieldValue('addon')).to.equal('{{addon-placeholder}}');
+    });
+
+    it('persists Transparent and restores the selection when reopening the editor', async () => {
+        const { editor, store } = makeAppearanceEditor();
+        store.get().updateField('addon', ['<merch-addon>{{addon-placeholder}}</merch-addon>']);
+        await finishRendering(editor);
+
+        const picker = editor.querySelector('sp-field-group#addonStyle sp-picker');
+        picker.value = 'Transparent';
+        picker.dispatchEvent(new Event('change'));
+        expect(store.get().getFieldValue('addon')).to.equal(
+            '<merch-addon background="transparent">{{addon-placeholder}}</merch-addon>',
+        );
+        const saved = store.get().getFieldValue('addon');
+        editor.remove();
+        const reopened = makeAppearanceEditor();
+        reopened.store.get().updateField('addon', [saved]);
+        await finishRendering(reopened.editor);
+        const restoredPicker = reopened.editor.querySelector('sp-field-group#addonStyle sp-picker');
+        expect(restoredPicker.value).to.equal('Transparent');
+
+        restoredPicker.value = 'Default';
+        restoredPicker.dispatchEvent(new Event('change'));
+        expect(reopened.store.get().getFieldValue('addon')).to.equal('{{addon-placeholder}}');
+    });
+
+    it('offers Black in the existing badge color picker and preserves its white text on reopen', async () => {
+        const { editor, store } = makeAppearanceEditor();
+        store.get().updateField('badge', ['Save 50%']);
+        await finishRendering(editor);
+        const section = editor.querySelector('badge-section[field="badge"]');
+        await section.updateComplete;
+        const picker = section.querySelector('sp-picker[data-field="badgeColor"]');
+        expect(section.querySelector('sp-picker[data-field="badgeBorderColor"]')).to.not.exist;
+        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.include('color-black');
+        picker.value = 'color-black';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+        const saved = store.get().getFieldValue('badge');
+        expect(saved).to.contain('background-color="color-black"');
+        expect(saved).to.contain('color="#fff"');
+        expect(saved).to.contain('Save 50%');
+
+        editor.remove();
+        const reopened = makeAppearanceEditor();
+        reopened.store.get().updateField('badge', [saved]);
+        await finishRendering(reopened.editor);
+        const restored = reopened.editor.querySelector('badge-section[field="badge"]');
+        await restored.updateComplete;
+        expect(restored.querySelector('rte-field').value).to.equal('Save 50%');
+        expect(restored.querySelector('sp-picker[data-field="badgeColor"]').value).to.equal('color-black');
+    });
+
+    it('does not expose Plan add-ons or Stock controls for Pro', async () => {
+        const { editor } = makeAppearanceEditor();
+        await finishRendering(editor);
+        await editor.toggleFields();
+        expect(editor.querySelector('sp-field-group#planAddons')).to.not.exist;
+        expect(editor.querySelector('#stock-addon-checkbox')).to.not.exist;
+        expect(editor.querySelector('#ai-assistant-addon-checkbox')).to.not.exist;
+        expect(editor.querySelector('#stock-addon-label')).to.not.exist;
+    });
+
+    it('persists White badge color and restores it when reopening', async () => {
+        const { editor, store } = makeAppearanceEditor();
+        store.get().updateField('badge', ['Save 50%']);
+        await finishRendering(editor);
+        const section = editor.querySelector('badge-section[field="badge"]');
+        await section.updateComplete;
+        const picker = section.querySelector('sp-picker[data-field="badgeColor"]');
+        expect([...picker.querySelectorAll('sp-menu-item')].map((item) => item.value)).to.include('color-white');
+        picker.value = 'color-white';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+        const saved = store.get().getFieldValue('badge');
+        expect(saved).to.contain('background-color="color-white"');
+        expect(saved).to.not.contain('color="#fff"');
+        editor.remove();
+        const reopened = makeAppearanceEditor();
+        reopened.store.get().updateField('badge', [saved]);
+        await finishRendering(reopened.editor);
+        const restored = reopened.editor.querySelector('badge-section[field="badge"]');
+        await restored.updateComplete;
+        expect(restored.querySelector('rte-field').value).to.equal('Save 50%');
+        expect(restored.querySelector('sp-picker[data-field="badgeColor"]').value).to.equal('color-white');
     });
 });
 

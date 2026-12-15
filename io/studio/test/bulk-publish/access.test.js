@@ -103,9 +103,9 @@ describe('bulk-publish/access.js', () => {
         expect((await action.main(params)).body).to.deep.equal({ allowed: false });
     });
 
-    it('validates only the fixed Studio client and forwards only the caller token to fixed IMS', async () => {
+    it('validates the caller token and forwards only the caller token to fixed IMS', async () => {
         await action.main({ ...params, allowedClientId: 'untrusted', url: 'https://untrusted.example' });
-        expect(validateToken.firstCall.args).to.deep.equal(['caller-token', 'mas-studio']);
+        expect(validateToken.firstCall.args).to.deep.equal(['caller-token']);
         expect(fetchStub.firstCall.args[0]).to.equal('https://ims-na1.adobelogin.com/ims/organizations/v5');
         expect(fetchStub.firstCall.args[1].headers.Authorization).to.equal('Bearer caller-token');
         expect(fetchStub.firstCall.args[1].redirect).to.equal('error');

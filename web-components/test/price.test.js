@@ -2428,7 +2428,7 @@ describe('priceDetails-only paths (priceInfo dropped)', () => {
         expect(summed.priceDetails.price).to.equal(44.98);
     });
 
-    it('forceTaxExclusive drops gross priceInfo so the net amount renders', async () => {
+    it('forceTaxExclusive retains currency metadata but drops gross amounts so the net amount renders', async () => {
         // priceInfo carries the gross tree; forcing tax exclusive must render
         // the net price, not the gross leaf.
         const grossOffer = {
@@ -2485,7 +2485,9 @@ describe('priceDetails-only paths (priceInfo dropped)', () => {
             country: 'GB',
             forceTaxExclusive: true,
         });
-        expect(selected.priceInfo).to.equal(undefined);
+        expect(selected.priceInfo).to.deep.equal({
+            format: grossOffer.priceInfo.format,
+        });
 
         // net 100 / net 200, not gross 120 / 240
         expect(

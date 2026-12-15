@@ -6,6 +6,8 @@ const proxyquire = require('proxyquire');
 
 chai.use(sinonChai);
 
+const realUtils = require('../../utils.js');
+
 describe('bulk-publish/save-snapshot-action.js', () => {
     let action;
     let recordSnapshotStub;
@@ -17,7 +19,7 @@ describe('bulk-publish/save-snapshot-action.js', () => {
     let parseOwBodyStub;
     let errorResponseStub;
 
-    const odinEndpoint = 'https://odin.example';
+    const odinEndpoint = 'https://author-p22655-test.adobeaemcloud.com';
     const authToken = 'token';
     const projectId = 'proj-123';
 
@@ -41,6 +43,7 @@ describe('bulk-publish/save-snapshot-action.js', () => {
             },
             '../../utils.js': {
                 '@noCallThru': true,
+                resolveOdinEndpoint: realUtils.resolveOdinEndpoint,
                 getBearerToken: getBearerTokenStub,
                 isAllowed: isAllowedStub,
                 parseOwBody: parseOwBodyStub,

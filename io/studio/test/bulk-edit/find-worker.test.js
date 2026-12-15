@@ -72,6 +72,8 @@ function load(overrides = {}) {
     return { mod: proxyquire('../../src/bulk-edit/find-worker.js', stubs), patches, reports, exports };
 }
 
+const ODIN = 'https://author-p22655-test.adobeaemcloud.com';
+
 describe('bulk-edit/find-worker: runFindWorker', () => {
     it('accumulates matches across pages and finishes DONE', async () => {
         const { mod, patches, exports } = load({
@@ -83,7 +85,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
                 ],
             ],
         });
-        await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         const done = patches[patches.length - 1];
         expect(done.status).to.equal('DONE');
         expect(done.total).to.equal(2);
@@ -107,7 +109,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
             fields: [{ name: 'subtitle', values: ['School discount'] }],
         };
         const { mod, exports } = load({ pages: [[fragment]] });
-        await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         const result = exports.find((entry) => entry.stateResults)?.stateResults[0];
         expect(result.id).to.equal(fragment.id);
         expect(result.path).to.equal(fragment.path);
@@ -132,7 +134,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
                 status: 'RUNNING',
             },
         });
-        await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         const done = patches[patches.length - 1];
         expect(done.status).to.equal('DONE');
         const exportPayload = exports.find((entry) => entry.payload)?.payload;
@@ -156,7 +158,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
                 status: 'RUNNING',
             },
         });
-        await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         const final = reports[reports.length - 1];
         expect(final.total).to.equal(3);
         expect(final.byLocale).to.deep.equal({ en_US: 2, fr_FR: 1 });
@@ -165,14 +167,14 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
         const { mod, patches } = load({
             pages: [[{ id: 'a', path: '/p/a', hit: 'A' }], [{ id: 'b', path: '/p/b', hit: 'B' }]],
         });
-        await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         const progressTotals = patches.filter((p) => !p.status).map((p) => p.total);
         expect(progressTotals).to.deep.equal([1, 2]);
     });
     it('collects all matches without a result cap', async () => {
         const big = Array.from({ length: 1001 }, (_, i) => ({ id: String(i), path: `/p/${i}`, hit: 'x' }));
         const { mod, patches } = load({ pages: [big] });
-        await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         const done = patches[patches.length - 1];
         expect(done.status).to.equal('DONE');
         expect(done.total).to.equal(1001);
@@ -189,7 +191,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
                 status: 'RUNNING',
             },
         });
-        const result = await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        const result = await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         expect(result.status).to.equal('DONE');
         expect(result.total).to.equal(2);
         const exportPayload = exports.find((entry) => entry.payload)?.payload;
@@ -200,7 +202,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
         const { mod, patches } = load({ error: true });
         let threw = false;
         try {
-            await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+            await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         } catch {
             threw = true;
         }
@@ -222,7 +224,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
         const { mod } = load({ job: null });
         let threw = false;
         try {
-            await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+            await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         } catch {
             threw = true;
         }
@@ -237,7 +239,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
                 runId: 'new-run',
             },
         });
-        const result = await mod.runFindWorker('job1', { odinEndpoint: 'https://odin', runId: 'old-run' });
+        const result = await mod.runFindWorker('job1', { odinEndpoint: ODIN, runId: 'old-run' });
         expect(result.status).to.equal('SUPERSEDED');
         expect(patches.some((p) => p.status === 'DONE')).to.equal(false);
         expect(patches.length).to.equal(0);
@@ -256,7 +258,7 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
                 };
             },
         });
-        const result = await mod.runFindWorker('job1', { odinEndpoint: 'https://odin' });
+        const result = await mod.runFindWorker('job1', { odinEndpoint: ODIN });
         expect(result.status).to.equal('CANCELLED');
         expect(patches[patches.length - 1].status).to.equal('CANCELLED');
         expect(patches[patches.length - 1].exportReady).to.equal(true);
@@ -266,13 +268,13 @@ describe('bulk-edit/find-worker: runFindWorker', () => {
 describe('bulk-edit/find-worker: main', () => {
     it('returns 200 with DONE on success', async () => {
         const { mod } = load({ pages: [[{ id: 'a', path: '/p/a', hit: 'A' }]] });
-        const res = await mod.main({ jobId: 'job1', odinEndpoint: 'https://odin' });
+        const res = await mod.main({ jobId: 'job1', odinEndpoint: ODIN });
         expect(res.statusCode).to.equal(200);
         expect(res.body.status).to.equal('DONE');
     });
     it('returns 500 when the worker throws', async () => {
         const { mod } = load({ error: true });
-        const res = await mod.main({ jobId: 'job1', odinEndpoint: 'https://odin' });
+        const res = await mod.main({ jobId: 'job1', odinEndpoint: ODIN });
         expect(res.statusCode).to.equal(500);
     });
 });

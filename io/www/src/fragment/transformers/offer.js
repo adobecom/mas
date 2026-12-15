@@ -1,4 +1,4 @@
-import { CARD_MODEL_ID, fetch, markDegraded } from '../utils/common.js';
+import { CARD_MODEL_ID, fetch, markDegraded, DAY, MINUTE } from '../utils/common.js';
 import { log, logDebug, logError } from '../utils/log.js';
 import { MAS_ROOT, odinFolder, PATH_TOKENS } from '../utils/paths.js';
 import { createSwrCache } from '../utils/swr-cache.js';
@@ -22,10 +22,10 @@ const OFFERS_API_KEY = 'wcms-commerce-ims-ro-user-milo';
 const baselineCache = createSwrCache({ name: 'baselines', previewMemory: true });
 const offersCache = createSwrCache({ name: 'offers', maxEntries: 50 });
 // an AOS offer never changes its product arrangement & market segment, but an unknown one may be published any time
-const AOS_NOT_FOUND_TTL = 60 * 1000;
+const AOS_NOT_FOUND_TTL = MINUTE;
 const aosOffersCache = createSwrCache({
     name: 'aos-offers',
-    ttl: 24 * 60 * 60 * 1000,
+    ttl: DAY,
     maxEntries: 500,
     shouldCache: ({ status }) => status == 200 || { ttl: AOS_NOT_FOUND_TTL },
 });

@@ -7,6 +7,7 @@ import {
     rereadRequestMetadata,
     storeRequestMetadata,
 } from '../../src/fragment/utils/cache.js';
+import { DAY, MINUTE } from '../../src/fragment/utils/common.js';
 import { MockFiles } from './mocks/MockFiles.js';
 import { MockState } from './mocks/MockState.js';
 
@@ -150,7 +151,7 @@ describe('stored response', () => {
         expect(getStoredResponse(metadata(), null)).to.be.null;
         expect(getStoredResponse(null, { hash: 'h1', body: 'b1' })).to.be.null;
         expect(getStoredResponse(metadata({ hash: 'h2' }), { hash: 'h1', body: 'b1' })).to.be.null;
-        expect(getStoredResponse(metadata({ refreshedAt: Date.now() - 5 * 60 * 1000 - 1 }), { hash: 'h1', body: 'b1' })).to.be
+        expect(getStoredResponse(metadata({ refreshedAt: Date.now() - 5 * MINUTE - 1 }), { hash: 'h1', body: 'b1' })).to.be
             .null;
         expect(getStoredResponse(metadata({ refreshedAt: undefined }), { hash: 'h1', body: 'b1' })).to.be.null;
     });
@@ -215,7 +216,6 @@ describe('stored response', () => {
 
     it('rewrites an unchanged body on a background refresh once a day, for the cleanup to keep it', async () => {
         const unchanged = { body: 'b1', cachedResponse: { hash: 'h1', body: 'b1' } };
-        const DAY = 24 * 60 * 60 * 1000;
         await store({}, metadata({ storedAt: Date.now() - DAY - 1 }), 'h1', unchanged);
         await store({ refresh: 'r1' }, metadata({ storedAt: Date.now() - DAY }), 'h1', unchanged);
         expect(files.store).to.deep.equal({});

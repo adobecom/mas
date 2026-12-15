@@ -2,8 +2,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import filesLib from '@adobe/aio-lib-files';
 import { main } from '../src/fragment-cache-cleanup/index.js';
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY, MINUTE } from '../src/fragment/utils/common.js';
 
 describe('fragment cache cleanup', () => {
     let clock;
@@ -81,7 +80,7 @@ describe('fragment cache cleanup', () => {
     });
 
     it('stops after its time budget, leaving the next pages to the next run', async () => {
-        pages = [page(4 * DAY), () => (clock.tick(8 * 60 * 1000 + 1), page(4 * DAY)), page(4 * DAY)];
+        pages = [page(4 * DAY), () => (clock.tick(8 * MINUTE + 1), page(4 * DAY)), page(4 * DAY)];
         const { body } = await main({}, { files });
         expect(body).to.deep.equal({ pages: 2, listed: 2, expired: 2, deleted: 2, failed: 0, completed: false });
     });

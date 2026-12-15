@@ -1,4 +1,4 @@
-import { getJsonFromState, mark, measureTiming } from './common.js';
+import { getJsonFromState, mark, measureTiming, DAY, HOUR, MINUTE } from './common.js';
 import { getOfferSelection, getOfferSelectionSuffix } from './offer-selection.js';
 import { geoCacheKey } from '../locales.js';
 import { log, logError } from './log.js';
@@ -43,17 +43,17 @@ const getRequestMetadataKey = ({
 };
 
 // Memory copies of the stored values, re-read from State and Files at most every minute or so per container.
-const MEMORY_TTL = 60 * 1000;
+const MEMORY_TTL = MINUTE;
 // A stored response refreshed less than this ago is served as is (`hit`).
-const RESPONSE_MAX_AGE = 5 * 60 * 1000;
+const RESPONSE_MAX_AGE = 5 * MINUTE;
 // An older one is still served, up to this age, while it is refreshed in the background (`stale`); beyond it, it is
 // rebuilt while the request waits (`miss`).
-const STALE_MAX_AGE = 60 * 60 * 1000;
+const STALE_MAX_AGE = HOUR;
 // Larger responses are neither stored nor kept in memory (most are under 20 KB).
 const MAX_STORED_RESPONSE_LENGTH = 900 * 1024;
 // A background refresh rewrites a stored response not written for this long, even when unchanged: its Files
 // `lastModified` then tells the scheduled cleanup (`fragment-cache-cleanup`, 3 days) that it is still in use.
-const TOUCH_AGE = 24 * 60 * 60 * 1000;
+const TOUCH_AGE = DAY;
 // A Files read or write taking longer is given up: a miss rather than a slow response.
 const FILES_TIMEOUT = 500;
 const TIMED_OUT = Symbol('timed out');

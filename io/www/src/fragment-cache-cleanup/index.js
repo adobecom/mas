@@ -1,4 +1,5 @@
 import filesLib from '@adobe/aio-lib-files';
+import { DAY, MINUTE } from '../fragment/utils/common.js';
 import { log, logError } from '../fragment/utils/log.js';
 
 /**
@@ -10,11 +11,11 @@ import { log, logError } from '../fragment/utils/log.js';
  */
 
 const PREFIX = 'fragment-cache/';
-const MAX_AGE = 3 * 24 * 60 * 60 * 1000;
+const MAX_AGE = 3 * DAY;
 const PAGE_SIZE = 1000;
 const DELETE_CONCURRENCY = 10;
 // below the action timeout (10 minutes, see app.config.yaml)
-const TIME_BUDGET = 8 * 60 * 1000;
+const TIME_BUDGET = 8 * MINUTE;
 
 async function deleteFiles(context, container, names, stats) {
     const queue = [...names];

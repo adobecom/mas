@@ -31,6 +31,7 @@ import {
     FF_DEFAULTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TEMPLATE_PRICE_LEGAL,
+    MOBILE_LANDSCAPE,
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
@@ -603,6 +604,40 @@ export class MerchCard extends LitElement {
         }
     }
 
+    // Mirrors mas-mnemonic's top placement clamp for the pro plan-type tooltip.
+    positionProPlanTypeTooltip(icon) {
+        if (
+            this.variant !== 'pro' ||
+            !window.matchMedia(MOBILE_LANDSCAPE).matches ||
+            !icon?.matches?.('.price-plan-type .icon-button')
+        )
+            return;
+        const margin = 8;
+        const vw = document.documentElement.clientWidth;
+        const width = Math.min(160, vw - 2 * margin);
+        const rect = icon.getBoundingClientRect();
+        const left = Math.max(
+            margin,
+            Math.min(
+                vw - width - margin,
+                rect.left + rect.width / 2 - width / 2,
+            ),
+        );
+        icon.style.setProperty(
+            '--merch-card-pro-tooltip-left',
+            `${left - rect.left}px`,
+        );
+        icon.style.setProperty(
+            '--merch-card-pro-tooltip-max-width',
+            `${width - 20}px`,
+        );
+    }
+
+    handleProPlanTypeTooltip = (e) => {
+        const icon = e.target?.closest?.('.price-plan-type .icon-button');
+        if (icon) this.positionProPlanTypeTooltip(icon);
+    };
+
     additionalModalTriggers() {
         if (!this.settings?.additionalModalTriggers) return;
 
@@ -659,6 +694,11 @@ export class MerchCard extends LitElement {
         this.addEventListener(EVENT_AEM_LOAD, this.handleAemFragmentEvents);
         this.addEventListener(EVENT_MAS_READY, this.handleMasReady);
         this.addEventListener('change', this.changeHandler);
+        this.addEventListener('mouseover', this.handleProPlanTypeTooltip);
+        this.addEventListener('focusin', this.handleProPlanTypeTooltip);
+        this.addEventListener('touchstart', this.handleProPlanTypeTooltip, {
+            passive: true,
+        });
 
         if (this.variantLayout) {
             this.variantLayout.connectedCallbackHook();
@@ -708,6 +748,9 @@ export class MerchCard extends LitElement {
         this.removeEventListener(EVENT_AEM_LOAD, this.handleAemFragmentEvents);
         this.removeEventListener(EVENT_MAS_READY, this.handleMasReady);
         this.removeEventListener('change', this.changeHandler);
+        this.removeEventListener('mouseover', this.handleProPlanTypeTooltip);
+        this.removeEventListener('focusin', this.handleProPlanTypeTooltip);
+        this.removeEventListener('touchstart', this.handleProPlanTypeTooltip);
         this.removeEventListener(
             EVENT_MERCH_ADDON_AND_QUANTITY_UPDATE,
             this.handleAddonAndQuantityUpdate,

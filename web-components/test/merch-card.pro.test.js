@@ -3638,3 +3638,68 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro plan-type info tooltip on mobile', () => {
+    const iconHtml = (style = '') =>
+        `<div slot="heading-m"><span class="price-plan-type" style="${style}"><span class="icon-button" data-tooltip="Tooltip text that is long enough to wrap"></span></span></div>`;
+    const OFFSET = '--merch-card-pro-tooltip-left';
+    let card;
+
+    afterEach(async () => {
+        card?.remove();
+        await setViewport({ width: 1280, height: 1000 });
+    });
+
+    function tooltipBounds(icon) {
+        const rect = icon.getBoundingClientRect();
+        const left =
+            rect.left + parseFloat(icon.style.getPropertyValue(OFFSET));
+        const width =
+            parseFloat(
+                icon.style.getPropertyValue(
+                    '--merch-card-pro-tooltip-max-width',
+                ),
+            ) + 20;
+        return { rect, left, right: left + width };
+    }
+
+    for (const [name, style] of [
+        ['centered', 'margin-left: 150px'],
+        ['left edge', 'margin-left: 0'],
+        ['right edge', 'display: block; margin-left: 330px'],
+    ]) {
+        it(`keeps the tooltip above the icon and on screen (${name})`, async () => {
+            await setViewport({ width: 390, height: 1000 });
+            card = await renderCard(iconHtml(style));
+            card.style.width = '390px';
+            card.style.maxWidth = 'none';
+            const icon = card.querySelector('.price-plan-type .icon-button');
+            icon.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            const { left, right } = tooltipBounds(icon);
+            expect(left).to.be.at.least(0);
+            expect(right).to.be.at.most(390);
+            const before = getComputedStyle(icon, '::before');
+            expect(before.bottom).to.not.equal('auto');
+            expect(before.top).to.equal('auto');
+        });
+    }
+
+    it('does not set an offset at 1280px and keeps side placement', async () => {
+        await setViewport({ width: 1280, height: 1000 });
+        card = await renderCard(iconHtml());
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        icon.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        expect(icon.style.getPropertyValue(OFFSET)).to.equal('');
+        expect(getComputedStyle(icon, '::before').marginLeft).to.equal('8px');
+    });
+
+    it('does not set an offset on a plans card', async () => {
+        await setViewport({ width: 390, height: 1000 });
+        card = await renderCard(iconHtml());
+        card.setAttribute('variant', 'plans');
+        await card.updateComplete;
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        icon.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        expect(icon.style.getPropertyValue(OFFSET)).to.equal('');
+    });
+});

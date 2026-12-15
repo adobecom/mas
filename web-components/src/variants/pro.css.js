@@ -847,6 +847,27 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     .section:not(.container) > .content > .collection-container.plans:has(merch-card[variant="pro"]) {
         padding-inline: 24px;
     }
+
+    /* Plan-type info tooltip: open above the icon and stay inside the screen.
+       --merch-card-pro-tooltip-left is set by merch-card on hover/tap. */
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: auto;
+        bottom: 100%;
+        right: auto;
+        left: var(--merch-card-pro-tooltip-left, calc(50% - 80px));
+        margin: 0 0 8px 0;
+        transform: none;
+        max-width: var(--merch-card-pro-tooltip-max-width, 140px);
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: auto;
+        left: 50%;
+        margin-left: -8px;
+        transform: none;
+        bottom: calc(100% - 8px);
+        border-color: #0469E3 transparent transparent transparent;
+    }
 }
 
 /* Section grid — the same C2 columns and caps as the collection grid above, for

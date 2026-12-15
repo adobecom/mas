@@ -831,6 +831,29 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
         max-width: none;
     }
 
+    /* Info tooltip opens above the icon and stays inside the screen; the
+       shift comes from merch-card.js when the icon sits near an edge. */
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: auto;
+        bottom: calc(100% + 8px);
+        transform: none;
+        margin: 0;
+        box-sizing: border-box;
+        white-space: normal;
+        width: min(240px, calc(100vw - 32px));
+        max-width: none;
+        left: calc(50% - min(240px, calc(100vw - 32px)) / 2 + var(--merch-card-tooltip-shift, 0px));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: auto;
+        left: 50%;
+        margin-left: -8px;
+        transform: none;
+        bottom: calc(100% - 8px);
+        border-color: #0469E3 transparent transparent transparent;
+    }
+
     /* The Edu card is standalone, often in a section with no gutter, so give it
        24px per side and keep it centered (MWPW-205283). */
     merch-card[variant="pro"][size="edu"] {

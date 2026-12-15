@@ -31,6 +31,7 @@ import {
     FF_DEFAULTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TEMPLATE_PRICE_LEGAL,
+    MOBILE_LANDSCAPE,
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
@@ -135,6 +136,8 @@ const intersectionObserver = new IntersectionObserver((entries) => {
 });
 
 let idCounter = 0;
+
+const TOOLTIP_POSITION_EVENTS = ['pointerover', 'pointerdown', 'focusin'];
 
 export class MerchCard extends LitElement {
     static properties = {
@@ -306,6 +309,7 @@ export class MerchCard extends LitElement {
         this.loading = 'lazy';
         this.handleAemFragmentEvents = this.handleAemFragmentEvents.bind(this);
         this.handleMasReady = this.handleMasReady.bind(this);
+        this.positionPlanTypeTooltip = this.positionPlanTypeTooltip.bind(this);
         this.handleMerchOfferSelectReady =
             this.handleMerchOfferSelectReady.bind(this);
     }
@@ -623,6 +627,9 @@ export class MerchCard extends LitElement {
 
     connectedCallback() {
         super.connectedCallback();
+        TOOLTIP_POSITION_EVENTS.forEach((type) =>
+            this.addEventListener(type, this.positionPlanTypeTooltip),
+        );
         if (!this.#internalId) {
             this.#internalId = idCounter++;
         }
@@ -699,6 +706,9 @@ export class MerchCard extends LitElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         this.variantLayout?.disconnectedCallbackHook();
+        TOOLTIP_POSITION_EVENTS.forEach((type) =>
+            this.removeEventListener(type, this.positionPlanTypeTooltip),
+        );
 
         this.removeEventListener(
             EVENT_MERCH_QUANTITY_SELECTOR_CHANGE,
@@ -715,6 +725,26 @@ export class MerchCard extends LitElement {
     }
 
     // custom methods
+    /** Keeps the pro plan-type info tooltip inside the screen on mobile. */
+    positionPlanTypeTooltip(event) {
+        if (this.variant !== 'pro') return;
+        if (!window.matchMedia(MOBILE_LANDSCAPE).matches) return;
+        const icon = event.target?.closest?.('.price-plan-type .icon-button');
+        if (!icon || !this.contains(icon)) return;
+        const { innerWidth } = window;
+        const width = Math.min(240, innerWidth - 32);
+        const rect = icon.getBoundingClientRect();
+        const desired = rect.left + rect.width / 2 - width / 2;
+        const clamped = Math.min(
+            Math.max(desired, 16),
+            innerWidth - 16 - width,
+        );
+        icon.style.setProperty(
+            '--merch-card-tooltip-shift',
+            `${clamped - desired}px`,
+        );
+    }
+
     async handleAemFragmentEvents(e) {
         if (!this.isConnected) return;
         if (e.type === EVENT_AEM_ERROR) {

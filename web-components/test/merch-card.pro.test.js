@@ -3638,3 +3638,96 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro plan-type tooltip on mobile', () => {
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+    const TOOLTIP =
+        'A long explanation of the early termination fee that must wrap inside the bubble';
+    const openStyle = document.createElement('style');
+    let card;
+
+    before(() => {
+        // Computed pseudo-element geometry only resolves while it is shown.
+        openStyle.textContent =
+            'merch-card .price-plan-type .icon-button::before, merch-card .price-plan-type .icon-button::after { display: block !important; }';
+        document.head.appendChild(openStyle);
+    });
+
+    after(() => openStyle.remove());
+
+    const fixture = (align) =>
+        `<div slot="heading-m" style="text-align:${align}"><span class="price-plan-type"><span class="icon-button" data-tooltip="${TOOLTIP}" style="display:inline-block;width:16px;height:16px;position:relative"></span></span></div>`;
+
+    afterEach(async () => {
+        card?.remove();
+        await setViewport(initialViewport);
+    });
+
+    const bubble = (icon) => {
+        const iconRect = icon.getBoundingClientRect();
+        const style = getComputedStyle(icon, '::before');
+        const width = parseFloat(style.width);
+        const left = iconRect.left + parseFloat(style.left) - 0; // icon is the containing block
+        return { iconRect, style, width, left };
+    };
+
+    ['right', 'left'].forEach((align) => {
+        it(`keeps the bubble above the icon and on screen with the icon near the ${align} edge`, async () => {
+            await setViewport({ width: 390, height: 844 });
+            card = await renderCard(fixture(align));
+            card.style.width = '100%';
+            const icon = card.querySelector('.price-plan-type .icon-button');
+            icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+            const { iconRect, style, width, left } = bubble(icon);
+            expect(left).to.be.at.least(0);
+            expect(left + width).to.be.at.most(window.innerWidth);
+            expect(parseFloat(style.bottom)).to.be.greaterThan(0);
+            expect(iconRect.height).to.be.greaterThan(0);
+        });
+    });
+
+    it('draws a down-pointing arrow centered on the icon', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(fixture('left'));
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        const after = getComputedStyle(icon, '::after');
+        expect(after.borderTopColor).to.equal('rgb(4, 105, 227)');
+        expect(parseFloat(after.left)).to.equal(
+            icon.getBoundingClientRect().width / 2,
+        );
+    });
+
+    it('keeps the sideways bubble on desktop and sets no shift', async () => {
+        await setViewport({ width: 1280, height: 900 });
+        card = await renderCard(fixture('left'));
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        expect(getComputedStyle(icon, '::before').left).to.equal(
+            `${icon.getBoundingClientRect().width}px`,
+        );
+        expect(
+            icon.style.getPropertyValue('--merch-card-tooltip-shift'),
+        ).to.equal('');
+    });
+
+    it('does not shift tooltips on non-pro cards', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(fixture('right'));
+        card.setAttribute('variant', 'plans');
+        await card.updateComplete;
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        expect(
+            icon.style.getPropertyValue('--merch-card-tooltip-shift'),
+        ).to.equal('');
+    });
+
+    it('does not clip the bubble at the card edge', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(fixture('left'));
+        expect(getComputedStyle(card).overflow).to.equal('visible');
+    });
+});

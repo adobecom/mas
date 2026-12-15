@@ -11,6 +11,9 @@ tools:
     - '@adobe/aem-cli@16.20.5'
     - 'agent-browser@0.45.0'
 
+# The code agent reproduces the problem in a browser before it changes code (fiesta#516).
+reproduce: true
+
 # Exact host names, port 443. A host missing here does not fail loudly: the page is photographed without
 # what it would have loaded. Measured by loading every public surface of preview.yaml in a sandbox
 # (4 December 2026); the two sign-in hosts are from preview.yaml and were not measured, and the stage price

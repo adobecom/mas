@@ -20,6 +20,9 @@ egress:
     - host: registry.npmjs.org
     # the local preview: aem up's upstream and the Studio author proxy (stage)
     - host: main--mas--adobecom.aem.page
+    # consumer pages load mas.js from main--mas .aem.live; prices from commerce-stg
+    - host: main--mas--adobecom.aem.live
+    - host: commerce-stg.adobe.com
     - host: author-p22655-e59471.adobeaemcloud.com
     # consumer pages of preview.yaml that load this repository's code
     - host: main--cc--adobecom.aem.live

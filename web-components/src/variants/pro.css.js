@@ -819,6 +819,28 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
 }
 
 @media screen and ${MOBILE_LANDSCAPE} {
+    /* Info tooltip opens above the icon, centred on it like the fries
+       tooltip. merch-card.js writes the shift that keeps the box inside the
+       screen; the arrow stays on the icon. */
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: unset;
+        bottom: 100%;
+        margin-bottom: 8px;
+        left: 50%;
+        right: unset;
+        margin-left: 0;
+        transform: translateX(calc(-50% + var(--merch-card-pro-tooltip-shift, 0px)));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: unset;
+        bottom: calc(100% - 8px);
+        left: 50%;
+        margin-left: -8px;
+        transform: none;
+        border-color: #0469E3 transparent transparent transparent;
+    }
+
     /* Mobile (320–767px): the default track caps cards at 394px, leaving side
        margins wider than the 24px gutter. Collapse to a single 1fr track and
        drop the card cap so cards fill the available width. */

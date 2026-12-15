@@ -31,6 +31,7 @@ import {
     FF_DEFAULTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TEMPLATE_PRICE_LEGAL,
+    MOBILE_LANDSCAPE,
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
@@ -308,6 +309,7 @@ export class MerchCard extends LitElement {
         this.handleMasReady = this.handleMasReady.bind(this);
         this.handleMerchOfferSelectReady =
             this.handleMerchOfferSelectReady.bind(this);
+        this.placeProInfoTooltip = this.placeProInfoTooltip.bind(this);
     }
 
     static getFragmentMapping = getFragmentMapping;
@@ -667,6 +669,37 @@ export class MerchCard extends LitElement {
         if (!this.aemFragment) {
             setTimeout(() => this.checkReady(), 0);
         }
+
+        this.addEventListener('pointerover', this.placeProInfoTooltip);
+        this.addEventListener('focusin', this.placeProInfoTooltip);
+    }
+
+    /**
+     * Keeps the pro plan-type info tooltip inside the screen on mobile by
+     * writing a horizontal shift the CSS applies to the tooltip box.
+     */
+    placeProInfoTooltip(event) {
+        if (this.variant !== 'pro') return;
+        const icon = event.target?.closest?.('.price-plan-type .icon-button');
+        if (!icon || !this.contains(icon)) return;
+        if (!window.matchMedia(MOBILE_LANDSCAPE).matches) {
+            icon.style.removeProperty('--merch-card-pro-tooltip-shift');
+            return;
+        }
+        requestAnimationFrame(() => {
+            const rect = icon.getBoundingClientRect();
+            const width =
+                parseFloat(getComputedStyle(icon, '::before').width) || 160;
+            const desired = rect.left + rect.width / 2 - width / 2;
+            const clamped = Math.max(
+                8,
+                Math.min(window.innerWidth - width - 8, desired),
+            );
+            icon.style.setProperty(
+                '--merch-card-pro-tooltip-shift',
+                `${Math.round(clamped - desired)}px`,
+            );
+        });
     }
 
     makeElementModalTrigger(tag, slot) {
@@ -708,6 +741,8 @@ export class MerchCard extends LitElement {
         this.removeEventListener(EVENT_AEM_LOAD, this.handleAemFragmentEvents);
         this.removeEventListener(EVENT_MAS_READY, this.handleMasReady);
         this.removeEventListener('change', this.changeHandler);
+        this.removeEventListener('pointerover', this.placeProInfoTooltip);
+        this.removeEventListener('focusin', this.placeProInfoTooltip);
         this.removeEventListener(
             EVENT_MERCH_ADDON_AND_QUANTITY_UPDATE,
             this.handleAddonAndQuantityUpdate,

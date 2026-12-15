@@ -3638,3 +3638,99 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro info tooltip mobile placement', () => {
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+    const TOOLTIP_ICON =
+        '<div slot="heading-m"><span class="price-plan-type"><span class="icon-button" data-tooltip="Save 71% on 20+ apps, including Acrobat Pro, plus Firefly creative AI for images, video, and audio."></span></span></div>';
+    const SHIFT = '--merch-card-pro-tooltip-shift';
+    let card;
+
+    afterEach(async () => {
+        card?.remove();
+        card = undefined;
+        sinon.restore();
+        await setViewport(initialViewport);
+    });
+
+    const nextFrames = () =>
+        new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+
+    async function hover(icon, left) {
+        if (left !== undefined) {
+            sinon.stub(icon, 'getBoundingClientRect').returns({
+                left,
+                right: left + 18,
+                width: 18,
+                top: 400,
+                bottom: 418,
+                height: 18,
+            });
+        }
+        // :hover cannot be forced here; the visible class renders the box.
+        icon.classList.add('tooltip-visible');
+        icon.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        await nextFrames();
+        return parseFloat(icon.style.getPropertyValue(SHIFT));
+    }
+
+    async function render(variant = 'pro') {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(TOOLTIP_ICON);
+        card.setAttribute('variant', variant);
+        await card.updateComplete;
+        return card.querySelector('.price-plan-type .icon-button');
+    }
+
+    it('opens above the icon with a downward arrow at 390px', async () => {
+        const icon = await render();
+        await hover(icon);
+        const before = getComputedStyle(icon, '::before');
+        const after = getComputedStyle(icon, '::after');
+        expect(parseFloat(before.top)).to.be.below(0);
+        expect(before.bottom).to.equal('18px');
+        expect(after.borderTopColor).to.equal('rgb(4, 105, 227)');
+        expect(after.borderLeftColor).to.equal('rgba(0, 0, 0, 0)');
+        expect(after.borderRightColor).to.equal('rgba(0, 0, 0, 0)');
+    });
+
+    it('shifts left for an icon near the right edge', async () => {
+        const icon = await render();
+        const shift = await hover(icon, 370);
+        const width = parseFloat(getComputedStyle(icon, '::before').width);
+        expect(shift).to.be.below(0);
+        expect(370 + 9 - width / 2 + shift + width).to.be.at.most(382);
+    });
+
+    it('shifts right for an icon near the left edge', async () => {
+        const icon = await render();
+        const shift = await hover(icon, 10);
+        const width = parseFloat(getComputedStyle(icon, '::before').width);
+        expect(shift).to.be.above(0);
+        expect(10 + 9 - width / 2 + shift).to.be.at.least(8);
+    });
+
+    it('does not shift a centred icon', async () => {
+        const icon = await render();
+        expect(await hover(icon, 186)).to.equal(0);
+    });
+
+    it('writes no shift at desktop widths and keeps the side placement', async () => {
+        const icon = await render();
+        await setViewport({ width: 1280, height: 900 });
+        await hover(icon);
+        expect(icon.style.getPropertyValue(SHIFT)).to.equal('');
+        expect(getComputedStyle(icon, '::before').left).to.equal('18px');
+    });
+
+    it('writes no shift for other variants', async () => {
+        const icon = await render('plans');
+        await hover(icon, 370);
+        expect(icon.style.getPropertyValue(SHIFT)).to.equal('');
+    });
+});

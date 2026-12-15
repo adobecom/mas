@@ -59,3 +59,9 @@ egress:
     - host: 14257-masstudio-stage.adobeioruntime.net
     - host: cc-collab-stage.adobe.io
     - host: odinpreview.corp.adobe.com
+    # Studio dialogs reached only when a capture opens them: the Offer Selector
+    # Tool (offer search + country picker, ost/*) and the mas-chat / media panel
+    # (studio/src/mas-chat/*). Stage endpoints, matching aem.env=stage above.
+    - host: aos-stage.adobe.io
+    - host: countries-stage.adobe.io
+    - host: masa-studio-api.corp.adobe.com

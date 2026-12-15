@@ -9,6 +9,7 @@ test_parallelism: 2
 
 tools:
     - '@adobe/aem-cli@16.20.5'
+    - 'agent-browser@0.45.0'
 
 # Exact host names, port 443. A host missing here does not fail loudly: the page is photographed without
 # what it would have loaded. Measured by loading every public surface of preview.yaml in a sandbox

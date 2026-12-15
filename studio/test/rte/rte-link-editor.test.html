@@ -34,6 +34,7 @@
             import '../../src/rte/rte-link-editor.js';
 
             import { createFromTemplate } from '../utils.js';
+            import { ANALYTICS_LINK_IDS } from '../../src/constants.js';
 
             runTests(async () => {
                 describe('RTE regular link editor', () => {
@@ -273,6 +274,43 @@
                         expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
                     });
 
+                    it('lists every analytics ID option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        for (const id of ANALYTICS_LINK_IDS) {
+                            const option = linkEditor.linkAnalyticsIdElement.querySelector(`sp-menu-item[value="${id}"]`);
+                            expect(option, id).to.exist;
+                            expect(option.textContent.trim()).to.equal(id);
+                        }
+                    });
+
+                    it('lists the generative-credits option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        const option = linkEditor.linkAnalyticsIdElement.querySelector(
+                            'sp-menu-item[value="generative-credits"]',
+                        );
+                        expect(option).to.exist;
+                        expect(option.textContent.trim()).to.equal('generative-credits');
+                    });
+
+                    it('saves the generative-credits option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        await pickAnalyticsId(linkEditor, 'generative-credits');
+                        setTimeout(() => saveButton(linkEditor).click());
+                        const { detail } = await oneEvent(linkEditor, 'save');
+                        expect(detail.analyticsId).to.equal('generative-credits');
+                    });
+
+                    it('shows generative-credits selected for an existing link', async function () {
+                        const linkEditor = await createFromTemplate('generativeCreditsId', this.test.title);
+                        expect(linkEditor.linkAnalyticsIdElement.value).to.equal('generative-credits');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                    });
+
+                    it('prefills generative-credits from the link text', async function () {
+                        const linkEditor = await createFromTemplate('generativeCreditsText', this.test.title);
+                        expect(linkEditor.analyticsId).to.equal('generative-credits');
+                    });
+
                     it('prefills the analytics ID from the link text', async function () {
                         const linkEditor = await createFromTemplate('freeTrialText', this.test.title);
                         expect(linkEditor.analyticsId).to.equal('free-trial');
@@ -431,6 +469,18 @@
                 text="link text"
                 data-analytics-id="check-eligibility"
             ></rte-link-editor>
+        </template>
+
+        <template id="generativeCreditsId">
+            <rte-link-editor
+                href="https://www.adobe.com"
+                text="link text"
+                data-analytics-id="generative-credits"
+            ></rte-link-editor>
+        </template>
+
+        <template id="generativeCreditsText">
+            <rte-link-editor text="Generative credits"></rte-link-editor>
         </template>
 
         <template id="nonEnglishText">

@@ -63,6 +63,16 @@ describe('bulk-publish-worker — runWorker', () => {
         expect(JSON.parse(fields.lastResult).stagedClearFailures).to.deep.equal([failure]);
     });
 
+    it('passes startedAt into staged cleanup', async () => {
+        deps.getProjectLocales.returns([]);
+        deps.publishResolved.resolves([{ path: '/content/dam/mas/acom/en_US/a', status: 'published' }]);
+
+        const result = await worker.runWorker({ projectId: 'proj-1', odinEndpoint: 'https://odin', authToken: 't' }, deps);
+
+        expect(deps.clearStagedTags.firstCall.args[4]).to.equal('2026-06-04T00:00:00.000Z');
+        expect(result.startedAt).to.equal('2026-06-04T00:00:00.000Z');
+    });
+
     it('caps staged clearing failures and flags the truncation', async () => {
         const failures = Array.from({ length: 101 }, (v, i) => ({
             path: `/p/${i}`,

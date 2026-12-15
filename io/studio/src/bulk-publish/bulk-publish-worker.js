@@ -197,7 +197,7 @@ async function runWorker(input, deps = {}) {
 
     let stagedClearFailures = [];
     try {
-        stagedClearFailures = await clearStaged(details, odinEndpoint, authToken, logger);
+        stagedClearFailures = await clearStaged(details, odinEndpoint, authToken, logger, startedAt);
     } catch (error) {
         logger.error(JSON.stringify({ event: 'worker-staged-clear-error', projectId, error: error.message || String(error) }));
     }

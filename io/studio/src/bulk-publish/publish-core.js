@@ -166,11 +166,17 @@ async function inStep(step, action) {
     }
 }
 
-async function clearStagedTag(path, odinEndpoint, authToken) {
+function isEditedAfter(fragment, startedAt) {
+    const modified = Date.parse(fragment.modified?.at);
+    const started = Date.parse(startedAt);
+    return Number.isFinite(modified) && Number.isFinite(started) && modified > started;
+}
+
+async function clearStagedTag(path, odinEndpoint, authToken, startedAt) {
     const { fragment, status } = await fetchFragmentByPath(odinEndpoint, path, authToken);
     if (!fragment) throw new Error(`fetch ${status}`);
-    if (fragment.status !== FRAGMENT_STATUS_PUBLISHED) {
-        return { conflict: `edited after publishing (status ${fragment.status})` };
+    if (isEditedAfter(fragment, startedAt)) {
+        return { conflict: `edited after publishing started (modified ${fragment.modified.at})` };
     }
     const clearedField =
         !isCollection(fragment) && (await inStep('tags field', () => clearCardStagedTag(fragment, odinEndpoint, authToken)));
@@ -194,17 +200,17 @@ async function republishCleared(paths, odinEndpoint, authToken, logger) {
 /**
  * Removes the staged tag from every fragment that was published successfully, then publishes the cleared
  * fragments again (without references) so the live copy loses the tag too. Runs after publishing so a failed
- * publish keeps its tag; fragments edited since publishing are reported as conflicts and left untouched, so a newer
- * draft is never published. Clearing or republishing failures never change the publish outcome.
+ * publish keeps its tag; fragments modified after `startedAt` are reported as conflicts and left untouched, so a
+ * newer draft is never published. Clearing or republishing failures never change the publish outcome.
  * @returns {Promise<Array<{ path: string, reason: string, error: string }>>} clearing and republishing failures
  */
-async function clearStagedTagsAfterPublish(details, odinEndpoint, authToken, logger) {
+async function clearStagedTagsAfterPublish(details, odinEndpoint, authToken, logger, startedAt) {
     const paths = details
         .filter((detail) => detail.status === STATUS.PUBLISHED && !detail.path.includes(DICTIONARY_SEGMENT))
         .map((detail) => detail.path);
     const results = await processBatchWithConcurrency(paths, STAGED_CLEAR_CONCURRENCY, async (path) => {
         try {
-            const { cleared, conflict } = await clearStagedTag(path, odinEndpoint, authToken);
+            const { cleared, conflict } = await clearStagedTag(path, odinEndpoint, authToken, startedAt);
             if (conflict) return { path, reason: STAGED_CLEAR_CONFLICT, error: conflict };
             return { path, cleared };
         } catch (error) {

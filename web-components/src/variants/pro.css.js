@@ -847,6 +847,41 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     .section:not(.container) > .content > .collection-container.plans:has(merch-card[variant="pro"]) {
         padding-inline: 24px;
     }
+
+    /* The shared tooltip offsets the bubble from the icon, so near a screen
+       edge it runs off it. Anchor it to the price block instead (the icon
+       turns static): the bubble spans the block, above the icon line, and
+       the arrow stays centred on the icon. */
+    merch-card[variant="pro"] [slot="heading-m"] {
+        position: relative;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button {
+        position: static;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: auto;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        align-self: flex-start;
+        transform: translateY(calc(-100% - 8px));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        left: auto;
+        right: auto;
+        top: auto;
+        bottom: auto;
+        margin: 0;
+        align-self: flex-start;
+        transform: translateY(-8px);
+        border-color: #0469E3 transparent transparent transparent;
+    }
 }
 
 /* Section grid — the same C2 columns and caps as the collection grid above, for

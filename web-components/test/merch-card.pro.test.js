@@ -3638,3 +3638,57 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro plan-type tooltip placement', () => {
+    const initialViewport = { width: 800, height: 600 };
+    const TOOLTIP =
+        '<div slot="heading-m"><span class="price-plan-type">Subscription text <span class="icon-button" data-tooltip="A long tooltip text that must stay inside the card"></span></span></div>';
+    let card;
+
+    afterEach(async () => {
+        card?.remove();
+        await setViewport(initialViewport);
+    });
+
+    it('anchors the tooltip to the price block above the icon at 390px', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(TOOLTIP);
+        const icon = card.querySelector('.icon-button');
+        const heading = card.querySelector('[slot="heading-m"]');
+        expect(getComputedStyle(icon).position).to.equal('static');
+        expect(getComputedStyle(heading).position).to.equal('relative');
+        icon.setAttribute('tabindex', '0');
+        icon.focus();
+        const before = getComputedStyle(icon, '::before');
+        expect(before.left).to.equal('0px');
+        expect(before.right).to.equal('0px');
+        const matrix = before.transform.match(/matrix\(([^)]+)\)/);
+        expect(parseFloat(matrix[1].split(',')[5])).to.be.below(0);
+        const after = getComputedStyle(icon, '::after');
+        expect(after.borderTopColor).to.equal('rgb(4, 105, 227)');
+        const rect = heading.getBoundingClientRect();
+        expect(rect.left).to.be.at.least(0);
+        expect(rect.right).to.be.at.most(window.innerWidth);
+    });
+
+    it('keeps the side placement at 1280px', async () => {
+        await setViewport({ width: 1280, height: 800 });
+        card = await renderCard(TOOLTIP);
+        const icon = card.querySelector('.icon-button');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        const before = getComputedStyle(icon, '::before');
+        expect(before.left).to.equal('100%');
+        expect(before.marginLeft).to.equal('8px');
+        expect(before.maxWidth).to.equal('140px');
+    });
+
+    it('leaves non-pro cards unchanged at 390px', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(TOOLTIP);
+        card.setAttribute('variant', 'plans');
+        await card.updateComplete;
+        const icon = card.querySelector('.icon-button');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        expect(getComputedStyle(icon, '::before').left).to.not.equal('0px');
+    });
+});

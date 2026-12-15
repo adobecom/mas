@@ -789,6 +789,64 @@ describe('pro dark theme rendering', () => {
         expect(getComputedStyle(icon).backgroundImage).to.contain('ffffffa3');
     });
 
+    describe('plan-type tooltip placement', () => {
+        const arrow = (icon) => getComputedStyle(icon, '::after');
+
+        const restore = {
+            width: window.innerWidth,
+            height: window.innerHeight,
+        };
+
+        afterEach(() => setViewport(restore));
+
+        it('opens above the icon with a down arrow at 390px', async () => {
+            await setViewport({ width: 390, height: 844 });
+            card = await renderCard(ETF_ICON);
+            const icon = card.querySelector('.price-plan-type .icon-button');
+            icon.classList.add('tooltip-visible');
+            const bubble = getComputedStyle(icon, '::before');
+            expect(parseFloat(bubble.top)).to.be.below(0);
+            expect(bubble.transform).to.not.equal('none');
+            expect(arrow(icon).borderTopColor).to.equal('rgb(4, 105, 227)');
+            expect(arrow(icon).borderBottomColor).to.equal('rgba(0, 0, 0, 0)');
+        });
+
+        it('shifts the bubble inside the card at both edges', async () => {
+            await setViewport({ width: 390, height: 844 });
+            card = await renderCard(ETF_ICON);
+            const icon = card.querySelector('.price-plan-type .icon-button');
+            const bounds = card.getBoundingClientRect();
+            const right = Math.min(bounds.right, 390) - 12;
+            for (const center of [bounds.left + 4, bounds.right - 4]) {
+                icon.getBoundingClientRect = () => ({
+                    left: center - 8,
+                    width: 16,
+                });
+                icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+                const shift = parseFloat(
+                    icon.style.getPropertyValue('--merch-tooltip-shift'),
+                );
+                expect(center - 70 + shift).to.be.at.least(
+                    bounds.left + 12 - 0.01,
+                );
+                expect(center + 70 + shift).to.be.at.most(right + 0.01);
+            }
+        });
+
+        it('leaves desktop placement alone at 1440px', async () => {
+            await setViewport({ width: 1440, height: 900 });
+            card = await renderCard(ETF_ICON);
+            const icon = card.querySelector('.price-plan-type .icon-button');
+            icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+            expect(
+                icon.style.getPropertyValue('--merch-tooltip-shift'),
+            ).to.equal('');
+            expect(getComputedStyle(icon, '::before').transform).to.equal(
+                'none',
+            );
+        });
+    });
+
     it('outlines the CTA in white on dark and black on light at rest', async () => {
         // S2A's on-dark border is #fff, not the #dadada other variants use.
         card = await renderCard(

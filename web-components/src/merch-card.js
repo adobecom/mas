@@ -31,6 +31,7 @@ import {
     FF_DEFAULTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TEMPLATE_PRICE_LEGAL,
+    MOBILE_LANDSCAPE,
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
@@ -621,8 +622,30 @@ export class MerchCard extends LitElement {
         return this.textContent.match(new RegExp(text, 'i')) !== null;
     }
 
+    clampPlanTypeTooltip = (event) => {
+        const icon = event.target?.closest?.('.price-plan-type .icon-button');
+        if (
+            !icon ||
+            this.variant !== 'pro' ||
+            !window.matchMedia(MOBILE_LANDSCAPE).matches
+        )
+            return;
+        const inset = 12;
+        const width = 140;
+        const card = this.getBoundingClientRect();
+        const iconRect = icon.getBoundingClientRect();
+        const minX = Math.max(card.left, 0) + inset;
+        const maxX =
+            Math.min(card.right, document.documentElement.clientWidth) - inset;
+        const left = iconRect.left + iconRect.width / 2 - width / 2;
+        const clamped = Math.max(minX, Math.min(maxX - width, left));
+        icon.style.setProperty('--merch-tooltip-shift', `${clamped - left}px`);
+    };
+
     connectedCallback() {
         super.connectedCallback();
+        this.addEventListener('pointerover', this.clampPlanTypeTooltip);
+        this.addEventListener('focusin', this.clampPlanTypeTooltip);
         if (!this.#internalId) {
             this.#internalId = idCounter++;
         }
@@ -700,6 +723,8 @@ export class MerchCard extends LitElement {
         super.disconnectedCallback();
         this.variantLayout?.disconnectedCallbackHook();
 
+        this.removeEventListener('pointerover', this.clampPlanTypeTooltip);
+        this.removeEventListener('focusin', this.clampPlanTypeTooltip);
         this.removeEventListener(
             EVENT_MERCH_QUANTITY_SELECTOR_CHANGE,
             this.handleQuantitySelection,

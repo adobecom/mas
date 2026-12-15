@@ -838,6 +838,27 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
         margin-inline: auto;
     }
 
+    /* The plan-type info tooltip opens above the icon, centered on it and
+       shifted by --merch-tooltip-shift (set in merch-card.js) so the bubble
+       stays inside the card and screen. The arrow stays on the icon. */
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: unset;
+        bottom: 100%;
+        left: 50%;
+        right: auto;
+        margin: 0 0 8px;
+        transform: translateX(calc(-50% + var(--merch-tooltip-shift, 0px)));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: unset;
+        left: 50%;
+        margin-left: -8px;
+        transform: none;
+        bottom: calc(100% - 8px);
+        border-color: #0469E3 transparent transparent transparent;
+    }
+
     /* A collection inside a Milo .section.container inherits its 24px page
        gutter; one dropped straight into a plain section gets none, so the
        now-full-width cards bleed to the viewport edge. Restore the gutter on

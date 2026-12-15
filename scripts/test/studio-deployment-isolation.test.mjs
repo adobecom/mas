@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import appConfig from '@adobe/aio-cli-lib-app-config';
-import { getDeploymentActions, getDeploymentRules } from '../../io/studio/scripts/deploy-actions.mjs';
+import { deployActions, getDeploymentActions, getDeploymentRules } from '../../io/studio/scripts/deploy-actions.mjs';
 
 const manifest = await appConfig.coalesce(new URL('../../io/studio/app.config.yaml', import.meta.url).pathname);
 
@@ -133,6 +136,87 @@ test('deployment groups cover every rule without overlap', () => {
 
 test('unknown deployment groups fail closed', () => {
     assert.throws(() => getDeploymentActions(manifest.config, 'all'), /Unknown deployment group/);
+});
+
+const CACHE_FILE = 'last-deployed-actions.json';
+const MARKER_FILE = 'last-deployed-namespace.json';
+
+async function runDeploy({ marker, cacheNamespace, namespace, status = 0 }) {
+    const distDir = await mkdtemp(join(tmpdir(), 'deploy-actions-'));
+    await writeFile(join(distDir, CACHE_FILE), 'aio-cache');
+    if (marker !== undefined) await writeFile(join(distDir, MARKER_FILE), marker);
+    else if (cacheNamespace) await writeFile(join(distDir, MARKER_FILE), JSON.stringify({ namespace: cacheNamespace }));
+    const logs = [];
+    const spawned = [];
+    const spawn = (...args) => {
+        const cache = existsSync(join(distDir, CACHE_FILE)) ? readFileSync(join(distDir, CACHE_FILE), 'utf8') : undefined;
+        spawned.push({ args, cache });
+        return { status };
+    };
+    const config = {
+        coalesce: async () => manifest,
+        load: async () => ({ all: { application: { ow: { namespace } } } }),
+    };
+    const code = await deployActions('core', {
+        config,
+        spawn,
+        deployRules: async () => {},
+        distDir,
+        env: { AIO_runtime_namespace: namespace },
+        log: (line) => logs.push(line),
+    });
+    const read = (file) => readFile(join(distDir, file), 'utf8').catch(() => undefined);
+    return { code, logs, spawned, distDir, cache: await read(CACHE_FILE), marker: await read(MARKER_FILE) };
+}
+
+const spawnedActions = (spawned) => spawned[0].args[1].filter((_, i, all) => all[i - 1] === '--action');
+
+test('deploys all selected actions when the cache was recorded for a different namespace', async () => {
+    const run = await runDeploy({ cacheNamespace: 'A', namespace: 'B' });
+    assert.equal(run.spawned[0].cache, undefined);
+    assert.deepEqual(spawnedActions(run.spawned), getDeploymentActions(manifest.config, 'core'));
+    assert.deepEqual(JSON.parse(run.marker), { namespace: 'B' });
+});
+
+test('skips unchanged actions when the cache matches the current namespace', async () => {
+    const run = await runDeploy({ cacheNamespace: 'A', namespace: 'A' });
+    assert.equal(run.spawned[0].cache, 'aio-cache');
+    assert.equal(
+        run.logs.some((line) => line.includes('cache matches namespace A')),
+        true,
+    );
+});
+
+test('deploys everything when the cache is missing, unreadable or has no namespace', async () => {
+    for (const marker of [undefined, 'not json', '{}']) {
+        const run = await runDeploy({ marker, namespace: 'B' });
+        assert.equal(run.spawned[0].cache, undefined);
+        assert.deepEqual(spawnedActions(run.spawned), getDeploymentActions(manifest.config, 'core'));
+    }
+});
+
+test('records the target namespace in the cache after a deploy', async () => {
+    const ok = await runDeploy({ namespace: 'B' });
+    assert.deepEqual(JSON.parse(ok.marker), { namespace: 'B' });
+    const failed = await runDeploy({ namespace: 'B', status: 1 });
+    assert.equal(failed.code, 1);
+    assert.equal(failed.marker, undefined);
+});
+
+test('reports deployed or skipped actions and the reason, with no success message when nothing deployed because of a stale cache', async () => {
+    const run = await runDeploy({ cacheNamespace: 'A', namespace: 'B' });
+    const count = getDeploymentActions(manifest.config, 'core').length;
+    assert.equal(
+        run.logs.some(
+            (line) =>
+                line.includes(`${count} actions`) && line.includes('namespace B') && line.includes('recorded for namespace A'),
+        ),
+        true,
+    );
+    assert.equal(
+        run.logs.some((line) => /success/i.test(line)),
+        false,
+    );
 });
 
 test('AI secret retrieval is separate from required core secrets', async () => {

@@ -599,6 +599,10 @@ describe('settings', () => {
         it('supports cancellation policy without a global settings entry', async () => {
             const result = await settings.process({
                 locale: 'en_US',
+                dictionary: {
+                    'price-literal-cancellation-policy-abm-teams-trial': 'Trial team terms',
+                    'price-literal-cancellation-policy-m2m': 'Monthly terms',
+                },
                 body: { fields: { variant: 'plans', showCancellationPolicy: 'true', showPlanType: 'false' } },
             });
             expect(result.body.settings.displayCancellationPolicy).to.be.true;
@@ -607,6 +611,39 @@ describe('settings', () => {
                 '{{price-literal-cancellation-policy-abm-teams-trial}}',
             );
             expect(result.body.priceLiterals['cancellationPolicy-m2m']).to.equal('{{price-literal-cancellation-policy-m2m}}');
+        });
+
+        it('discovers authored cancellation policy keys without limiting plan types or suffixes', async () => {
+            const policy =
+                '<em>Cancellation terms</em><span class=\\"icon-button\\" data-tooltip=\\"Cancellation details\\"></span>';
+            const context = {
+                locale: 'en_US',
+                body: { fields: { variant: 'plans', showCancellationPolicy: true } },
+                promises: {
+                    replace: Promise.resolve({
+                        'price-literal-cancellation-policy-perpetual': policy,
+                        'price-literal-cancellation-policy-p3y-enterprise-promotion': policy,
+                        'unrelated-placeholder': 'Unrelated',
+                    }),
+                },
+            };
+            const result = await replace.process(await settings.process(context));
+            const expected = policy.replaceAll('\\"', '"');
+            expect(result.body.priceLiterals['cancellationPolicy-perpetual']).to.equal(expected);
+            expect(result.body.priceLiterals['cancellationPolicy-p3y-enterprise-promotion']).to.equal(expected);
+            expect(result.body.priceLiterals).to.not.have.property('unrelated-placeholder');
+            expect(result.body.priceLiterals).to.not.have.property('cancellationPolicy-abm');
+        });
+
+        it('includes cancellation policy keys supplied by the preview dictionary', async () => {
+            const result = await settings.process({
+                locale: 'en_US',
+                hasExternalDictionary: true,
+                dictionary: { 'price-literal-cancellation-policy-p3y': 'Preview terms' },
+                promises: { replace: Promise.resolve(null) },
+                body: { fields: { showCancellationPolicy: true } },
+            });
+            expect(result.body.priceLiterals['cancellationPolicy-p3y']).to.equal('{{price-literal-cancellation-policy-p3y}}');
         });
 
         it('leaves cancellation policy disabled for existing cards', async () => {
@@ -630,6 +667,7 @@ describe('settings', () => {
         it('preserves inherited cancellation policy when the authored setting is absent', async () => {
             const result = await settings.process({
                 locale: 'en_US',
+                dictionary: { 'price-literal-cancellation-policy-abm': 'Annual terms' },
                 body: { fields: { variant: 'plans' }, settings: { displayCancellationPolicy: true } },
             });
             expect(result.body.settings.displayCancellationPolicy).to.be.true;
@@ -639,6 +677,7 @@ describe('settings', () => {
         it('resolves cancellation policy independently for collection cards', async () => {
             const result = await settings.process({
                 locale: 'en_US',
+                dictionary: { 'price-literal-cancellation-policy-puf-teams': 'Prepaid team terms' },
                 body: {
                     model: { id: COLLECTION_MODEL_ID },
                     references: {

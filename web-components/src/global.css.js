@@ -830,7 +830,7 @@ merch-card [slot="body-xxs"] .icon-button,
 merch-card [slot="body-m"] .icon-button,
 merch-card [slot="legal-text"] .icon-button,
 merch-card [slot="action-menu-content"] .icon-button,
-merch-card .price-plan-type .icon-button {
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button {
   position: relative;
   text-decoration: none;
   border-bottom: none;
@@ -851,7 +851,7 @@ merch-card [slot="body-xxs"] .icon-button::before,
 merch-card [slot="body-m"] .icon-button::before,
 merch-card [slot="legal-text"] .icon-button::before,
 merch-card [slot="action-menu-content"] .icon-button::before,
-merch-card .price-plan-type .icon-button::before {
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button::before {
   content: attr(data-tooltip);
   position: absolute;
   top: 50%;
@@ -878,7 +878,7 @@ merch-card [slot="body-xxs"] .icon-button::after,
 merch-card [slot="body-m"] .icon-button::after,
 merch-card [slot="legal-text"] .icon-button::after,
 merch-card [slot="action-menu-content"] .icon-button::after,
-merch-card .price-plan-type .icon-button::after {
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button::after {
   content: "";
   position: absolute;
   left: 102%;
@@ -906,9 +906,9 @@ merch-card [slot="legal-text"] .icon-button.tooltip-visible::before,
 merch-card [slot="action-menu-content"] .icon-button:hover::before,
 merch-card [slot="action-menu-content"] .icon-button:focus::before,
 merch-card [slot="action-menu-content"] .icon-button.tooltip-visible::before,
-merch-card .price-plan-type .icon-button:hover::before,
-merch-card .price-plan-type .icon-button:focus::before,
-merch-card .price-plan-type .icon-button.tooltip-visible::before {
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button:hover::before,
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button:focus::before,
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button.tooltip-visible::before {
   display: block;
 }
 
@@ -927,9 +927,9 @@ merch-card [slot="legal-text"] .icon-button.tooltip-visible::after,
 merch-card [slot="action-menu-content"] .icon-button:hover::after,
 merch-card [slot="action-menu-content"] .icon-button:focus::after,
 merch-card [slot="action-menu-content"] .icon-button.tooltip-visible::after,
-merch-card .price-plan-type .icon-button:hover::after,
-merch-card .price-plan-type .icon-button:focus::after,
-merch-card .price-plan-type .icon-button.tooltip-visible::after {
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button:hover::after,
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button:focus::after,
+merch-card :is(.price-plan-type, .price-cancellation-policy) .icon-button.tooltip-visible::after {
   display: block;
 }
 

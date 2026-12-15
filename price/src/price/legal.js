@@ -122,10 +122,12 @@ const legalTemplate = (
         const key = [
             'cancellationPolicy',
             planType.toLowerCase(),
-            ...(customerSegment === 'TEAM' ? ['teams'] : []),
-            ...(offerType === 'TRIAL' ? ['trial'] : []),
+            ...(customerSegment && customerSegment !== 'INDIVIDUAL'
+                ? [customerSegment === 'TEAM' ? 'teams' : customerSegment.toLowerCase()]
+                : []),
+            ...(offerType && offerType !== 'BASE' ? [offerType.toLowerCase()] : []),
         ].join('-');
-        cancellationPolicy = formatLiteral(literals, locale, key, {}, logger);
+        cancellationPolicy = literals[key] ?? '';
     }
 
     let cssClass = cssClassNames.container;

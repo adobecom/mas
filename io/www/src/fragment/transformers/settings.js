@@ -12,6 +12,7 @@ import {
 } from '../utils/common.js';
 import { log, logDebug } from '../utils/log.js';
 import { supportsCountdown } from '../utils/countdown.js';
+import { getDictionary } from './replace.js';
 
 const SETTINGS_ID_PATH = 'settings/index';
 const CONFIG_CACHE_TTL = 5 * 60 * 1000;
@@ -433,17 +434,17 @@ function applyPriceLiterals(fragment) {
     }
 }
 
-function applyCancellationPolicy(fragment) {
+async function applyCancellationPolicy(fragment, context) {
     const enabled = normalizeBoolean(fragment?.fields?.showCancellationPolicy ?? fragment?.settings?.displayCancellationPolicy);
     if (enabled !== true && enabled !== false) return;
     fragment.settings = { ...fragment.settings, displayCancellationPolicy: enabled };
     if (enabled !== true) return;
     fragment.priceLiterals ??= {};
-    for (const planType of ['abm', 'm2m', 'puf']) {
-        for (const suffix of ['', '-teams', '-trial', '-teams-trial']) {
-            const key = `${planType}${suffix}`;
-            fragment.priceLiterals[`cancellationPolicy-${key}`] = `{{price-literal-cancellation-policy-${key}}}`;
-        }
+    const dictionary = { ...((await context.promises?.replace) ?? (await getDictionary(context))), ...context.dictionary };
+    for (const placeholder of Object.keys(dictionary)) {
+        if (!placeholder.startsWith('price-literal-cancellation-policy-')) continue;
+        const key = placeholder.replace('price-literal-cancellation-policy-', 'cancellationPolicy-');
+        fragment.priceLiterals[key] = `{{${placeholder}}}`;
     }
 }
 
@@ -466,10 +467,10 @@ async function settings(context) {
         }
     }
 
-    applyCancellationPolicy(body);
+    await applyCancellationPolicy(body, context);
     if (body?.model?.id === COLLECTION_MODEL_ID) {
         for (const ref of Object.values(body.references ?? {})) {
-            if (ref?.type === 'content-fragment') applyCancellationPolicy(ref.value);
+            if (ref?.type === 'content-fragment') await applyCancellationPolicy(ref.value, context);
         }
     }
 

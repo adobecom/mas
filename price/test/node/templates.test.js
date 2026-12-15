@@ -272,7 +272,63 @@ describe('legal template custom plan type label', () => {
 describe('legal template cancellation policy', () => {
     const options = { country: 'US', language: 'en', displayCancellationPolicy: true };
 
-    for (const planType of ['ABM', 'M2M', 'PUF']) {
+    it('preserves authored formatting and info-icon tooltips in the selected policy', () => {
+        const policy =
+            '<em>Cancel anytime, no fee.</em><span class="icon-button" tabindex="0" role="button" data-tooltip="Cancellation details"></span>';
+        const actual = legalTemplate(
+            { ...options, literals: { 'cancellationPolicy-m2m': policy } },
+            { planType: 'M2M', customerSegment: 'INDIVIDUAL', offerType: 'BASE' },
+        );
+        assert.ok(actual.includes(`<span class="price-cancellation-policy">${policy}</span>`));
+    });
+
+    it('renders no cancellation policy when the selected literal is missing', () => {
+        const actual = legalTemplate(options, { planType: 'M2M' });
+        assert.doesNotMatch(actual, /price-cancellation-policy/);
+    });
+
+    for (const { offer, key } of [
+        {
+            offer: { planType: 'M2M', customerSegment: 'INDIVIDUAL', offerType: 'PROMOTION' },
+            key: 'cancellationPolicy-m2m-promotion',
+        },
+        {
+            offer: { planType: 'P3Y', customerSegment: 'TEAM', offerType: 'PROMOTION' },
+            key: 'cancellationPolicy-p3y-teams-promotion',
+        },
+        {
+            offer: { planType: 'PERPETUAL', customerSegment: 'ENTERPRISE', offerType: 'BASE' },
+            key: 'cancellationPolicy-perpetual-enterprise',
+        },
+        {
+            offer: { planType: 'P3Y' },
+            key: 'cancellationPolicy-p3y',
+        },
+    ]) {
+        it(`selects ${key} from the offer and preserves its authored tooltip`, () => {
+            const policy =
+                '<em>Cancellation terms.</em><span class="icon-button" tabindex="0" role="button" data-tooltip="Offer-specific details"></span>';
+            const actual = legalTemplate({ ...options, literals: { [key]: policy } }, offer);
+            assert.ok(actual.includes(`<span class="price-cancellation-policy">${policy}</span>`));
+        });
+    }
+
+    it('does not fall back to another policy when the promotion literal is missing', () => {
+        const actual = legalTemplate(
+            {
+                ...options,
+                literals: {
+                    'cancellationPolicy-p3y': 'Individual base policy',
+                    'cancellationPolicy-p3y-teams': 'Team base policy',
+                    'cancellationPolicy-p3y-teams-trial': 'Team trial policy',
+                },
+            },
+            { planType: 'P3Y', customerSegment: 'TEAM', offerType: 'PROMOTION' },
+        );
+        assert.doesNotMatch(actual, /price-cancellation-policy/);
+    });
+
+    for (const planType of ['ABM', 'M2M', 'PUF', 'PERPETUAL', 'P3Y']) {
         for (const customerSegment of ['INDIVIDUAL', 'TEAM']) {
             for (const offerType of ['BASE', 'TRIAL']) {
                 const suffix = [

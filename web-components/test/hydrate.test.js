@@ -1613,7 +1613,7 @@ describe('hydrate', () => {
                 },
                 priceLiterals: {
                     'cancellationPolicy-abm':
-                        'Cancellation policy for this offer',
+                        '<em>Cancellation policy for this offer</em><span class="icon-button" tabindex="0" role="button" data-tooltip="Cancellation details"></span>',
                 },
                 fields: {
                     variant,
@@ -1637,6 +1637,28 @@ describe('hydrate', () => {
                 expect(
                     policy.querySelector('.price-plan-type')?.textContent,
                 ).to.equal('');
+                await card.updateComplete;
+                await card.checkReady();
+                const icon = policy.querySelector('.icon-button');
+                expect(icon).to.exist;
+                expect(icon.dataset.tooltip).to.equal('Cancellation details');
+                expect(getComputedStyle(icon).backgroundImage).not.to.equal(
+                    'none',
+                );
+                expect(getComputedStyle(icon, '::before').display).to.equal(
+                    'none',
+                );
+                icon.classList.add('tooltip-visible');
+                expect(getComputedStyle(icon, '::before').content).to.equal(
+                    '"Cancellation details"',
+                );
+                expect(getComputedStyle(icon, '::before').display).to.equal(
+                    'block',
+                );
+                icon.classList.remove('tooltip-visible');
+                expect(getComputedStyle(icon, '::before').display).to.equal(
+                    'none',
+                );
                 expect(card.textContent).to.include(
                     'Authored product description',
                 );

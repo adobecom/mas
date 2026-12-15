@@ -137,10 +137,6 @@ capture_hosts:
       auth: da-dc-token
     - host: '--mas--adobecom.aem.live'
       capture_on: '--mas--adobecom.aem.page'
-    - host: '--da-cc--adobecom.aem.live'
-      capture_on: '--da-cc--adobecom.aem.page'
-    - host: '--da-dc--adobecom.aem.live'
-      capture_on: '--da-dc--adobecom.aem.page'
 
 # IMS login for Studio surfaces (capture_hosts with auth: ims), as MAS's own
 # test account. The engine holds its user and password.

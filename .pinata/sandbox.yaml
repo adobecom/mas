@@ -23,6 +23,9 @@ egress:
     # consumer pages of preview.yaml that load this repository's code
     - host: main--cc--adobecom.aem.live
     - host: main--da-dc--adobecom.aem.live
+    # capture_on in preview.yaml moves pasted da-dc and da-cc .aem.live links to .aem.page
+    - host: main--da-dc--adobecom.aem.page
+    - host: main--da-cc--adobecom.aem.page
     - host: main--da-express-milo--adobecom.aem.live
     - host: main--milo--adobecom.aem.page
     # what those pages and the galleries load: Milo, the shared header and footer, cards and prices, fonts

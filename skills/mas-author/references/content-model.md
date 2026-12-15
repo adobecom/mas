@@ -4,7 +4,7 @@
 > relationships, and current feature boundaries. Raw AEM fields are not MAS-resolved content.
 >
 > Reviewed against `adobecom/mas` main at `b71f2ba2` (2026-12-09), with ADR feedback applied on
-> 2026-12-11. Implementation and ADR sources are linked in §12.
+> 2026-12-11 and safer authoring boundaries applied on 2026-12-15. Implementation and ADR sources are linked in §12.
 
 ## 1. Mental model
 
@@ -34,26 +34,32 @@ All model paths below are under `/conf/mas/settings/dam/cfm/models/`.
 | Bulk Edit Project    | `bulk-edit-project`    | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL2J1bGstZWRpdC1wcm9qZWN0`     | Bulk-edit project metadata                                        |
 | Settings Index       | `settings`             | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3NldHRpbmdz`                 | Surface settings index, field `entries`                           |
 | Settings Entry       | `settings-entry`       | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3NldHRpbmdzLWVudHJ5`         | A setting or scoped override                                      |
+| Offer                | `offer`                | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL29mZmVy`                     | Product baseline; not a card                                      |
+| Offer Mapping Index  | `offer-mapping-index`  | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL29mZmVyLW1hcHBpbmctaW5kZXg=` | Surface offer-mapping index; read-only in this skill              |
+| Offer Mapping Entry  | `offer-mapping-entry`  | `L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL29mZmVyLW1hcHBpbmctZW50cnk=` | Geo-scoped offer mapping; read-only in this skill                 |
 
 Only card and collection are the plain card/collection creation types in this skill. A familiar model
 does not make a baseline, mask, or project safe to create through the plain-card workflow.
+New plain cards must store numeric `compatVersion: 1`, matching Studio creation; do not use `"1"` or
+omit it and fall back to legacy compatibility behavior. This is not a collection field.
 
 ## 3. Stored fields and references
 
-| Field             | Lives on                        | Meaning                                                                        |
-| ----------------- | ------------------------------- | ------------------------------------------------------------------------------ |
-| `cards`           | collection                      | Member card references                                                         |
-| `collections`     | collection / project            | Nested or selected collections                                                 |
-| `variations`      | parent card/collection          | Regional and grouped variation references; not a complete list of promo copies |
-| `entries`         | dictionary/settings index       | Entry fragment references                                                      |
-| `defaultchild`    | collection                      | Default card id; selection rules are MAS behavior                              |
-| `offers`          | promotion                       | Offer ids, **plain text**, not content-fragment references                     |
-| `fragments`       | promotion / translation project | Selected fragment references                                                   |
-| `placeholders`    | translation project             | Selected placeholder references                                                |
-| `pznTags`         | grouped/promo variation         | Targeting tag values, separate from general fragment tags                      |
-| `enableBaselines` | card/default fragment           | Opt-in to baseline inheritance; variations follow their default card           |
-| `osi`             | default card                    | Offer selector id; variations inherit it                                       |
-| `variant`         | card                            | Template/layout name (§8)                                                      |
+| Field             | Lives on                                | Meaning                                                                        |
+| ----------------- | --------------------------------------- | ------------------------------------------------------------------------------ |
+| `cards`           | collection                              | Member card references                                                         |
+| `collections`     | collection / project                    | Nested or selected collections                                                 |
+| `variations`      | parent card/collection                  | Regional and grouped variation references; not a complete list of promo copies |
+| `entries`         | dictionary/settings/offer-mapping index | Entry fragment references                                                      |
+| `defaultchild`    | collection                              | Default card id; selection rules are MAS behavior                              |
+| `offers`          | promotion                               | Offer ids, **plain text**, not content-fragment references                     |
+| `fragments`       | promotion / translation project         | Selected fragment references                                                   |
+| `placeholders`    | translation project                     | Selected placeholder references                                                |
+| `pznTags`         | grouped/promo variation                 | Targeting tag values, separate from general fragment tags                      |
+| `enableBaselines` | card/default fragment                   | Opt-in to baseline inheritance; variations follow their default card           |
+| `osi`             | default card                            | Offer selector id; variations inherit it                                       |
+| `variant`         | card                                    | Template/layout name (§8)                                                      |
+| `compatVersion`   | card                                    | Numeric compatibility version; set to `1` for new plain cards                  |
 
 Inspect field definitions and returned values before patching. Reference fields can contain paths/ids,
 but not every multi-valued field is a reference. A fragment's top-level `description` metadata and its
@@ -121,7 +127,8 @@ A MAS variation is a **separate fragment**, not an AEM-native content-fragment v
   New Studio creation uses the `en_US` path in §4; collections use the folder code
   `merch-card-collection`. Translation may produce grouped copies under another default-language
   locale: preserve those paths. Grouped collections snapshot the parent's stored `cards` and
-  `collections` lists when created.
+  `collections` lists when created. These are Studio implementation details, **not raw creation
+  instructions**: grouped/PZN creation for cards and collections is Studio-only in this skill.
 - **Promo variation:** content under `promotions/`, or marked by `mas:promotion/{name}`. A promo can
   target a default fragment or a grouped source; do not classify a `/promotions/.../pzn/...` path as
   only an ordinary grouped variation. Promo discovery is not limited to the parent's `variations`.
@@ -163,18 +170,18 @@ edited separately in the `pznTags` field, not by changing the fragment's general
 
 ## 7. Feature map and handoff boundaries
 
-| Feature                | Stored content / current behavior                                                                                                         | Use Studio for                                                                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Cards / collections    | Sparse fields and explicit references; optional baseline inheritance                                                                      | Template validation, offers/prices, effective content, rendering                         |
-| Baselines              | Product, template, and segment defaults (§10); template/segment baselines use the card model                                              | Baseline selection, impact, restore, and Create baselines and collections                |
-| Placeholders           | Entry fields `key`, `value`, `richTextValue`, `locReady`; index `entries`                                                                 | Referring-placeholder checks, substitution, fallback, settings-based remapping           |
-| Settings               | Surface index plus entry/override fragments (§11)                                                                                         | Scope/conflict validation, effective values, role-gated management                       |
-| Promotions             | Project offers/fragments, geo/PZN variation copies, staged content                                                                        | Geo mappings, custom-field consistency, publish via Bulk Publish, history/restore        |
-| Translations / rollout | Project fields `fragments`, `collections`, `placeholders`, `targetLocales`, `projectType`, `status`, `submissionDate`, `completedLocales` | Selection/duplication rules, baseline localization, rollout, job submission and progress |
-| Bulk publish           | Saved selection and version/revert workflow                                                                                               | Project execution, check modifications, revision/snapshot validation                     |
-| Bulk edit              | Project metadata; field-aware find/replace and CSV tooling exist in code                                                                  | Execution where enabled; do not assume every deployment exposes it                       |
-| Offer mapping / masks  | Configuration and card-model mask fragments                                                                                               | Effective mapping/mask resolution and role-gated management                              |
-| Countdown timers       | Rich-text `countdown-timer` markers on Pro and Plans templates; dates are interpreted in the visitor's local time                         | Timer visibility, localized labels, and rendered behavior                                |
+| Feature                | Stored content / current behavior                                                                                                         | Use Studio for                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Cards / collections    | Sparse fields and explicit references; optional baseline inheritance                                                                      | Template validation, offers/prices, effective content, rendering                                           |
+| Baselines              | Product, template, and segment defaults (§10); template/segment baselines use the card model                                              | Baseline selection, impact, restore, and Create baselines and collections                                  |
+| Placeholders           | Entry fields `key`, `value`, `richTextValue`, `locReady`; index `entries`                                                                 | Referring-placeholder checks, substitution, fallback, settings-based remapping                             |
+| Settings               | Surface index plus entry/override fragments (§11)                                                                                         | Scope/conflict validation, effective values, role-gated management                                         |
+| Promotions             | Project offers/fragments, geo/PZN variation copies, staged content                                                                        | Geo mappings, custom-field consistency, publish via Bulk Publish, history/restore                          |
+| Translations / rollout | Project fields `fragments`, `collections`, `placeholders`, `targetLocales`, `projectType`, `status`, `submissionDate`, `completedLocales` | Selection/duplication rules, baseline localization, rollout, job submission and progress                   |
+| Bulk publish           | Saved selection and version/revert workflow                                                                                               | Project execution, check modifications, revision/snapshot validation                                       |
+| Bulk edit              | Project metadata; field-aware find/replace and CSV tooling exist in code                                                                  | Execution where enabled; do not assume every deployment exposes it                                         |
+| Offer mapping / masks  | Configuration and card-model mask fragments; offer mappings are read-only in this skill                                                   | All offer-mapping mutations/lifecycle actions; effective mapping/mask resolution and role-gated management |
+| Countdown timers       | Rich-text `countdown-timer` markers on Pro and Plans templates; dates are interpreted in the visitor's local time                         | Timer visibility, localized labels, and rendered behavior                                                  |
 
 Translation projects can select non-`en_US` content and baselines; do not impose an English-only
 selection rule. Submission uses the **saved** project and asynchronous Runtime workers. Read and report
@@ -263,16 +270,22 @@ Values can be scoped by template, country/locale, tags, and fragment fields. Rea
 values; **do not compute which override wins**.
 
 An offer-mapping index at `{surface}/offer-mapping/index` references `offer-mapping-entry` fragments
-with `sourceoffer`, `targetoffer`, and `geos`. Read/edit those stored fields as raw operations, not as
-effective OSI substitutions. Settings and mappings both have **no locale folder**.
+with `sourceoffer`, `targetoffer`, and `geos`. **Read only** in this skill; do not compute effective OSI
+substitutions or mutate either model, including its tags or versions. Creating, editing, copying,
+publishing, unpublishing, restoring, deleting, and index cleanup belong in **Studio Offer Mapping** at
+`https://mas.adobe.com/studio.html#page=offer-mapping&path={surface}`. Settings and mappings both have
+**no locale folder**.
 
-Before editing or publishing a setting/mapping, name the exact entry and its stored scope, warn that
+Before editing or publishing a setting, name the exact entry and its stored scope, warn that
 it can affect every matching card or the entire surface, and obtain explicit confirmation. Never
 present a computed effective value after baselines, settings, offer mapping, or variation selection.
+Confirmation does not make offer-mapping mutations allowed.
 
-Studio publishes the settings index along with an entry/override. It blocks deletion of published or
-modified settings/overrides. Do not route these through a generic delete to bypass that rule; use
-Studio Settings for scoped authoring, validation, and lifecycle management.
+Studio publishes the settings or offer-mapping index along with its entry/override. Both use `entries`
+for index membership and block deletion of `PUBLISHED`/`MODIFIED` entries; deleting an eligible entry
+also requires index cleanup. These explain the lifecycle constraints, not permission to reproduce the
+offer-mapping workflow with raw calls. Use Studio Settings or Studio Offer Mapping respectively for
+scoped authoring, validation, and lifecycle management; never bypass those rules with generic deletion.
 
 ## Delivery cache caveat
 
@@ -301,5 +314,7 @@ These links are maintenance/verification references, not permission to reimpleme
 - [Shared promotion projects and deletion (CONT-0003)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0003-model-promotions-as-projects-and-variations.md)
 - [Settings and offer mapping (CONT-0004)](https://github.com/adobecom/mas/blob/main/docs/decisions/content/CONT-0004-scope-settings-per-surface.md)
 - [Offer-mapping storage](https://github.com/adobecom/mas/blob/main/studio/src/offer-mapping/offer-mapping-store.js)
+- [Plain-card creation fields](https://github.com/adobecom/mas/blob/main/studio/src/mas-create-dialog.js)
+- [Card compatibility version](https://github.com/adobecom/mas/blob/main/web-components/src/compat-version.js)
 - [Localization queue and capacity (LOC-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md)
 - [Delivery cache layers (DLV-0001)](https://github.com/adobecom/mas/blob/main/docs/decisions/delivery/DLV-0001-layer-caches-from-edge-to-origins.md)

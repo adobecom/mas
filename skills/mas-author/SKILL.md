@@ -39,6 +39,12 @@ Approximating MAS resolution logic produces wrong, confidently-stated answers. R
 Never invent a result you cannot read from a fragment, and never claim a MAS rule was applied when it
 was not.
 
+**Complex operations are not raw-write shortcuts.** Refuse offer-mapping mutations and grouped/PZN
+variation creation, even when the user supplies all fields or confirms the risk. Read the stored
+content if useful, then provide the appropriate Studio link. These exclusions override every generic
+write, copy, lifecycle, version-restore, and multi-fragment operation below; do not reconstruct the
+Studio workflow from raw calls.
+
 ## Locale default (always applies)
 
 If the user does not explicitly name a locale, assume **`en_US`** — it is the source/default locale and
@@ -48,7 +54,7 @@ you before anything is created, edited, published, or deleted in the wrong local
 
 This default applies to **locale-scoped content**, not to settings or project folders that have no locale
 segment (reference §4). Existing regional locale variations remain editable, but **creating new ones is
-deprecated and not allowed**. For new regional/personalized content, use grouped variations (workflow E);
+deprecated and not allowed**. For new regional/personalized content, use Studio grouped variations (workflow E);
 for translated text or rollout, use Studio's translation projects.
 
 ## Linking to a fragment (always MAS Studio, never AEM)
@@ -118,10 +124,13 @@ editor's **Preview** action for the current surface-specific preview flow.
 - **Read before writing.** Read the model schema for field types and the current fragment for its
   field positions and ETag. Pass that ETag as `ifMatch` for patch/delete; never reuse an old field index
   or blindly retry an optimistic-lock conflict.
-- **Confirm shared-content reach before editing or publishing.** For a baseline, setting, or offer
-  mapping, state the exact entry/path and its potential PA, template, market-segment, geo, or whole-surface
+- **Confirm shared-content reach before editing or publishing.** For a baseline or setting,
+  state the exact entry/path and its potential PA, template, market-segment, geo, or whole-surface
   reach, then get explicit confirmation. These edits are allowed as raw writes, but one shared entry can
   affect many cards; do not claim to have calculated its effective impact or which override wins.
+- **Offer mappings are read-only here.** Creating, editing, copying, tagging, publishing, unpublishing,
+  restoring versions, deleting, or changing the `entries` of an offer-mapping index belongs in Studio
+  Offer Mapping. Confirmation does not authorize a raw-write workaround.
 - **Soft-purge is not end-to-end invalidation.** `softpurge-aem-paths` purges only the Odin CDN, not
   MAS pipeline, delivery CDN, or browser caches. Shared pipeline inputs add about five minutes; stored
   responses may be stale for up to an hour and other cache lifetimes also add up. Publishing or purging
@@ -141,17 +150,19 @@ session; **do not ask for a user id.** Filter `search-aem-content-fragments` by 
 
 These act on raw fragments and need no MAS code. (Tool names shown without the server prefix; in a real
 harness they appear as `mcp__odin-prod__<tool>`.)
+The stop rule and deny list take precedence: generic permissions never authorize offer-mapping
+mutations or grouped/PZN creation.
 
-| Category                                                                                                     | Allowed operations                                                                                                                                                                                                                                                 | Odin MCP tools                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Discover / read**                                                                                          | Search/read raw fragments, models, tags, folders, publish state, ACLs, and versions. For MAS variations, read the parent's `variations` field and fetch each referenced fragment; native AEM variation tools do not apply.                                         | `search-aem-content-fragments`, `get-aem-fragment`, `get-aem-fragment-model`, `resolve-aem-fragment-path`, `manage-aem-fragment-versions` (`action=list/get`), `search-aem-tags`, `search-aem-folders`, `check-aem-folder-exists`, `get-aem-publish-queue`, `get-aem-publish-log`, `get-aem-acls-for-path` |
-| **Author / write**                                                                                           | Create a fragment with the correct model id + raw field values; patch stored fields; copy a fragment; create a folder; create/update a content model; import an asset (image) referenced by a card field                                                           | `create-aem-fragment`, `patch-aem-fragment`, `copy-aem-fragment`, `create-aem-folder`, `create-aem-content-model`, `update-aem-content-model`, `import-aem-asset`                                                                                                                                          |
-| **Grouped / existing locale variations**                                                                     | MAS variations are **separate fragments**, not AEM-native variations. Read/edit existing regional variations; create grouped variations only through workflow E and link them through the parent's `variations` field. Promo variation creation belongs in Studio. | `create-aem-fragment`, `patch-aem-fragment` (on the grouped variation and parent)                                                                                                                                                                                                                          |
-| **Tags**                                                                                                     | Read / add / replace / delete tags on a fragment or a content model. A variation is itself a fragment, so its tags are **fragment** tags — use the fragment-tag tools on it.                                                                                       | `get-aem-fragment-tags`, `add-aem-fragment-tags`, `replace-aem-fragment-tags`, `delete-aem-fragment-tags`, `get-aem-model-tags`, `add-aem-model-tags`, `replace-aem-model-tags`, `delete-aem-model-tags`                                                                                                   |
-| **Lifecycle**                                                                                                | Publish/unpublish fragments; create/restore a version; soft-purge CDN cache. Native multi-fragment publish is a normal one-shot call, not a bulk project.                                                                                                          | `publish-aem-fragments`, `unpublish-aem-fragments`, `manage-aem-fragment-versions` (`action=create/restore`), `softpurge-aem-paths`                                                                                                                                                                        |
-| **Batch publish**                                                                                            | Publishing many fragments at once via the native multi-id/path array on `publish-aem-fragments`. This is the **only** allowed bulk write — batch **patch** and batch **delete** are denied (see deny list)                                                         | `publish-aem-fragments`                                                                                                                                                                                                                                                                                    |
-| **Destructive** _(confirm first — see workflow C; may be role-gated; one fragment at a time, not via batch)_ | Delete a fragment (a variation is just a fragment, deleted the same way). **Deleting a published one, or deleting more than one, requires an explicit list-and-confirm first.** Folder and content-model deletion are **denied** — see deny list                   | `delete-aem-fragment`                                                                                                                                                                                                                                                                                      |
-| **Multi-fragment patterns**                                                                                  | Cascades expressed purely as sequences of the above — e.g. publish a placeholder **and** its index; append a path to an index's `entries`; publish a variation with its confirmed default-locale parent. This does not authorize project orchestration.            | (compositions of the tools above)                                                                                                                                                                                                                                                                          |
+| Category                                                                                                     | Allowed operations                                                                                                                                                                                                                                              | Odin MCP tools                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Discover / read**                                                                                          | Search/read raw fragments, models, tags, folders, publish state, ACLs, and versions. For MAS variations, read the parent's `variations` field and fetch each referenced fragment; native AEM variation tools do not apply.                                      | `search-aem-content-fragments`, `get-aem-fragment`, `get-aem-fragment-model`, `resolve-aem-fragment-path`, `manage-aem-fragment-versions` (`action=list/get`), `search-aem-tags`, `search-aem-folders`, `check-aem-folder-exists`, `get-aem-publish-queue`, `get-aem-publish-log`, `get-aem-acls-for-path` |
+| **Author / write**                                                                                           | Create a fragment with the correct model id + raw field values; patch stored fields; copy a fragment; create a folder; create/update a content model; import an asset (image) referenced by a card field                                                        | `create-aem-fragment`, `patch-aem-fragment`, `copy-aem-fragment`, `create-aem-folder`, `create-aem-content-model`, `update-aem-content-model`, `import-aem-asset`                                                                                                                                          |
+| **Existing grouped / locale variations**                                                                     | MAS variations are **separate fragments**, not AEM-native variations. Read/edit existing regional or grouped variations within these guardrails. Creating grouped variations is a Studio handoff (workflow E); promo variation creation also belongs in Studio. | `get-aem-fragment`, `patch-aem-fragment` (on an existing variation only)                                                                                                                                                                                                                                   |
+| **Tags**                                                                                                     | Read / add / replace / delete tags on a fragment or a content model. A variation is itself a fragment, so its tags are **fragment** tags — use the fragment-tag tools on it.                                                                                    | `get-aem-fragment-tags`, `add-aem-fragment-tags`, `replace-aem-fragment-tags`, `delete-aem-fragment-tags`, `get-aem-model-tags`, `add-aem-model-tags`, `replace-aem-model-tags`, `delete-aem-model-tags`                                                                                                   |
+| **Lifecycle**                                                                                                | Publish/unpublish fragments; create/restore a version; soft-purge CDN cache. Native multi-fragment publish is a normal one-shot call, not a bulk project.                                                                                                       | `publish-aem-fragments`, `unpublish-aem-fragments`, `manage-aem-fragment-versions` (`action=create/restore`), `softpurge-aem-paths`                                                                                                                                                                        |
+| **Batch publish**                                                                                            | Publishing many fragments at once via the native multi-id/path array on `publish-aem-fragments`. This is the **only** allowed bulk write — batch **patch** and batch **delete** are denied (see deny list)                                                      | `publish-aem-fragments`                                                                                                                                                                                                                                                                                    |
+| **Destructive** _(confirm first — see workflow C; may be role-gated; one fragment at a time, not via batch)_ | Delete a fragment (a variation is just a fragment, deleted the same way). **Deleting a published one, or deleting more than one, requires an explicit list-and-confirm first.** Folder and content-model deletion are **denied** — see deny list                | `delete-aem-fragment`                                                                                                                                                                                                                                                                                      |
+| **Multi-fragment patterns**                                                                                  | Cascades expressed purely as sequences of the above — e.g. publish a placeholder **and** its index; append a path to an index's `entries`; publish a variation with its confirmed default-locale parent. This does not authorize project orchestration.         | (compositions of the tools above)                                                                                                                                                                                                                                                                          |
 
 ## ⛔ Deny list — STOP and send the user to MAS Studio
 
@@ -167,6 +178,8 @@ selection"**, even when all candidate stored values can be read.
 | Resolve or display a price / offer (OSI/OST/commerce value)                                                                                                          | Price resolution is MAS + commerce code                                                                                                                  | MAS Studio / OST                                                                        |
 | Compute which locale would actually serve (locale fallback chain)                                                                                                    | Fallback logic is the MAS IO pipeline                                                                                                                    | MAS IO                                                                                  |
 | Create a new regional locale variation, even an empty shell                                                                                                          | Studio deprecated this flow; raw creation would bypass that constraint                                                                                   | Studio grouped variations or translation/rollout projects                               |
+| Create a grouped/PZN variation, including by copying and linking an existing fragment                                                                                | Studio coordinates offer-derived paths, targeting, compatibility fields, collection snapshots, and parent links; do not reproduce that workflow          | Studio grouped-variation creation (workflow E)                                          |
+| Mutate an offer-mapping entry or index, including publish, unpublish, restore, delete, or index cleanup                                                              | Studio coordinates index membership/publishing and blocks deletion of `PUBLISHED`/`MODIFIED` entries; raw calls bypass these lifecycle rules             | Studio Offer Mapping                                                                    |
 | Resolve a baseline, compute inherited/effective values, restore baseline fields, or generate baselines/cards/collections from offers                                 | Requires offer resolution, layered merging, field/HTML-part rules, or the baseline-cards runner                                                          | Studio Baselines / Create baselines and collections / card editor                       |
 | Predict which grouped/promo variation, country override, mask, or offer mapping will apply                                                                           | MAS IO evaluates targeting, precedence, scopes, and offer mappings                                                                                       | Studio / MAS IO                                                                         |
 | Compute effective settings or placeholder remapping                                                                                                                  | Settings resolve per surface, template, geo, tags, and fragment fields                                                                                   | Studio Settings / MAS IO                                                                |
@@ -193,8 +206,8 @@ operator recovery through the MAS localization workflow instead.
 
 ## Guardrail workflows — step by step
 
-Odin MCP performs none of these cascades on its own — each is a sequence of allow-list operations.
-Run the matching workflow whenever its action is requested. Model ids, field names, and the
+Odin MCP performs none of the allowed cascades on its own — each is a sequence of allow-list operations.
+Run the matching workflow or Studio handoff whenever its action is requested. Model ids, field names, and the
 locale path segment are in `references/content-model.md`. When a step below touches **2 or more**
 fragments: **publishing** many is one native call (`publish-aem-fragments` with an array of ids/paths);
 **patching or deleting** many is **not** batched — do each as its own reviewed call so the confirm gates
@@ -204,6 +217,7 @@ and reference/index cleanup can't be skipped. Never use `aem_create_batch` for p
 ### A. Publish safely
 
 1. **Read** the fragment; from its model/path/`variant` decide what kind it is.
+   **Offer-mapping entry or index → STOP** and link to Studio Offer Mapping before any version or publish call.
 2. **Offer a version first** — `manage-aem-fragment-versions` with `action=create` (Odin MCP does not auto-version). Skip only
    if the user declines.
 3. **Cascade by kind.** Studio publishes placeholder/settings indexes with their entries. The
@@ -254,7 +268,8 @@ and reference/index cleanup can't be skipped. Never use `aem_create_batch` for p
 ### C. Delete safely
 
 1. **Read** the fragment. Settings/overrides have special lifecycle restrictions (reference §11); use
-   Studio Settings rather than the generic delete flow.
+   Studio Settings rather than the generic delete flow. **Offer-mapping entry or index → STOP** and
+   link to Studio Offer Mapping; do not delete it or patch its index through this workflow.
 2. **Find usages from raw references only:** the dictionary index `entries`, any collection `cards` /
    `collections`, a parent's `variations`, and a promotion's `fragments`.
    `aem-fragment-operation-with-references` **executes** cascades; it is not a read-only usage lookup.
@@ -317,23 +332,14 @@ This workflow covers **general fragment tags**, not the `pznTags` targeting fiel
 ### E. Create a grouped / PZN variation, not a new regional variation
 
 1. **Identify the request.** New regional locale variations are no longer authorable, including empty
-   shells. Explain that existing ones still work; offer a grouped variation or Studio translation/rollout
-   instead. Do not silently substitute one workflow for another.
-2. **Confirm the parent and target audience.** Studio permits grouped creation from `en_US` cards;
-   collections are also eligible from other locales. Confirm the parent and non-empty `pznTags` using existing locale/country/PZN tag ids
-   (reference §5). Do not manufacture tag ids from a locale string.
-3. **Require a known product arrangement code.** For cards, Studio resolves this from the offer; Odin
-   must not derive it from `osi`. Use an explicitly supplied/verified code or stop for Studio. For
-   collections, the folder code is `merch-card-collection`.
-4. **Create a separate fragment** with the parent's model, under
-   `/content/dam/mas/{surface}/en_US/{productArrangementCode}/pzn/`. Store the selected tags in `pznTags`;
-   copy the parent's general fragment tags separately. Keep it a sparse override, not a rendered copy.
-   For a grouped **collection**, snapshot its stored `cards` and `collections` fields as Studio does.
-5. **Link it to the parent.** Re-read the parent before appending the new path to `variations`; preserve
-   other references and use the revision/ETag controls exposed by the tool. On a conflict, re-read and
-   review rather than overwriting concurrent changes.
-6. **Verify and report** the created fragment and parent link. Do not claim which requests it will win
-   for; targeting and inheritance are MAS IO behavior. Publishing is workflow A.
+   shells. Existing ones remain readable/editable. Do not silently substitute grouped creation for a
+   regional or translation request.
+2. **STOP raw creation.** Grouped/PZN creation belongs in Studio for both cards and collections, even
+   with a supplied product arrangement code or audience tags. Do not create/copy a variation, snapshot
+   collection lists, or append a new variation path to the parent as a workaround.
+3. **Hand off.** Read the parent if needed and provide its Studio editor link (workflow I), directing
+   the user to grouped-variation creation there. For translated text or rollout, use Studio translation
+   projects instead. Do not claim to have created or linked anything.
 
 Existing localized grouped copies may live under another default-language locale after translation;
 do not move them to `en_US`. Promo variations of grouped content belong in Studio Promotions.
@@ -366,7 +372,9 @@ field-by-field rebuild.
    Existing translations/regional variations keep the parent's exact `fragmentPath` with only the
    locale folder changed; do not rename or move them through the plain-create collision retry.
 2. **Create** with `create-aem-fragment`. Card: `osi` is required unless you're also adding an `offerless`
-   tag. Collection: needs at least a `label` field.
+   tag; set the stored `compatVersion` field to numeric **`1`**, not the string `"1"`, so a new card
+   does not use legacy compatibility behavior. Collection: needs at least a `label` field; do not add
+   this card-only compatibility field.
 3. **On a name/path collision (409):** retry with a random suffix appended to the fragment **name** (a few
    attempts) — safe for a **brand-new** card or collection. **Never** apply this retry-with-suffix pattern
    to an existing regional variation or deterministic baseline path — stop and inspect the existing
@@ -383,7 +391,9 @@ field-by-field rebuild.
 Unpublish always acts on live content, so the same confirmation gates as delete (workflow C step 4)
 apply — an unpublish is never silent.
 
-1. **Read status.** Only published fragments can be unpublished; if it isn't published, say so and stop.
+1. **Read status and kind.** Offer-mapping entries/indexes must be handled in Studio Offer Mapping;
+   stop before any unpublish call. Only published fragments can be unpublished; if it isn't published,
+   say so and stop.
 2. **Confirm before unpublishing** — this takes content off live pages. Name the fragment and get
    explicit confirmation.
 3. **More than one → list and confirm.** For a multi-select, list every fragment (path + status) and get

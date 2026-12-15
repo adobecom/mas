@@ -1021,6 +1021,13 @@ merch-card[border-color="spectrum-red-700-plans"] {
     }
 }
 
+@media screen and ${MOBILE_LANDSCAPE} {
+    merch-card .price-plan-type .icon-button::before {
+        left: 50%;
+        transform: translateX(calc(-50% + var(--merch-tooltip-shift, 0px)));
+    }
+}
+
 /* RTL support for collection header - Mobile */
 [dir="rtl"] merch-card-collection-header {
     --merch-card-collection-header-areas: 'search search' 'sort filter'

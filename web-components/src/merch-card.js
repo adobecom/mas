@@ -306,6 +306,8 @@ export class MerchCard extends LitElement {
         this.loading = 'lazy';
         this.handleAemFragmentEvents = this.handleAemFragmentEvents.bind(this);
         this.handleMasReady = this.handleMasReady.bind(this);
+        this.handlePlanTypeTooltipEvents =
+            this.handlePlanTypeTooltipEvents.bind(this);
         this.handleMerchOfferSelectReady =
             this.handleMerchOfferSelectReady.bind(this);
     }
@@ -621,8 +623,31 @@ export class MerchCard extends LitElement {
         return this.textContent.match(new RegExp(text, 'i')) !== null;
     }
 
+    // keeps the plan-type tooltip (max 160px wide, centred on the icon) inside the viewport
+    positionPlanTypeTooltip(icon) {
+        const { left, width } = icon.getBoundingClientRect();
+        const center = left + width / 2;
+        const halfBubble = 80;
+        const gutter = 8;
+        const min = gutter + halfBubble;
+        const max = document.documentElement.clientWidth - min;
+        const clamped = Math.max(min, Math.min(max, center));
+        icon.style.setProperty(
+            '--merch-tooltip-shift',
+            `${Math.round(clamped - center)}px`,
+        );
+    }
+
+    handlePlanTypeTooltipEvents(e) {
+        const icon = e.target?.closest?.('.price-plan-type .icon-button');
+        if (icon && this.contains(icon)) this.positionPlanTypeTooltip(icon);
+    }
+
     connectedCallback() {
         super.connectedCallback();
+        ['pointerdown', 'mouseover', 'focusin'].forEach((type) =>
+            this.addEventListener(type, this.handlePlanTypeTooltipEvents),
+        );
         if (!this.#internalId) {
             this.#internalId = idCounter++;
         }
@@ -700,6 +725,9 @@ export class MerchCard extends LitElement {
         super.disconnectedCallback();
         this.variantLayout?.disconnectedCallbackHook();
 
+        ['pointerdown', 'mouseover', 'focusin'].forEach((type) =>
+            this.removeEventListener(type, this.handlePlanTypeTooltipEvents),
+        );
         this.removeEventListener(
             EVENT_MERCH_QUANTITY_SELECTOR_CHANGE,
             this.handleQuantitySelection,

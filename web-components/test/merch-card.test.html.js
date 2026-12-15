@@ -5,6 +5,7 @@ import { expect } from '@esm-bundle/chai';
 import { mockLana } from './mocks/lana.js';
 import { mockFetch } from './mocks/fetch.js';
 
+import { setViewport } from '@web/test-runner-commands';
 import { delay } from './utils.js';
 import { mockIms } from './mocks/ims.js';
 import { withWcs } from './mocks/wcs.js';
@@ -252,6 +253,68 @@ runTests(async () => {
             expect(card.iconButton.className).to.equal('icon-button');
             card.iconButton.getBoundingClientRect =
                 originalGetBoundingClientRect;
+        });
+
+        describe('plan-type info tooltip on mobile', () => {
+            const TEXT = 'Fee applies if you cancel after 14 days.';
+            let cards;
+
+            const build = async (marginLeft) => {
+                const card = document.createElement('merch-card');
+                card.setAttribute('variant', 'pro');
+                card.style.cssText = `display:block;width:200px;margin-left:${marginLeft}px`;
+                card.innerHTML = `<div slot="heading-m"><span class="price-plan-type">text <span class="icon-button" data-tooltip="${TEXT}"></span></span></div>`;
+                document.body.appendChild(card);
+                cards = [...(cards || []), card];
+                await delay(100);
+                const icon = card.querySelector('.icon-button');
+                icon.classList.add('tooltip-visible');
+                return icon;
+            };
+
+            afterEach(async () => {
+                cards?.forEach((c) => c.remove());
+                cards = undefined;
+                await setViewport({ width: 800, height: 600 });
+            });
+
+            it('centres above the icon and clamps to the viewport at 390px', async () => {
+                await setViewport({ width: 390, height: 844 });
+                const left = await build(0);
+                const right = await build(330);
+                for (const icon of [left, right]) {
+                    icon.dispatchEvent(
+                        new MouseEvent('mouseover', { bubbles: true }),
+                    );
+                    const rect = icon.getBoundingClientRect();
+                    const center = rect.left + rect.width / 2;
+                    const shift = parseInt(
+                        icon.style.getPropertyValue('--merch-tooltip-shift'),
+                        10,
+                    );
+                    expect(center + shift - 80).to.be.at.least(0);
+                    expect(center + shift + 80).to.be.at.most(390);
+                    const style = getComputedStyle(icon, '::before');
+                    expect(icon.isConnected).to.be.true;
+                    expect(style.display).to.equal('block');
+                    expect(style.transform).to.not.equal('none');
+                    expect(style.bottom).to.not.equal('auto');
+                }
+                expect(
+                    parseInt(
+                        left.style.getPropertyValue('--merch-tooltip-shift'),
+                        10,
+                    ),
+                ).to.be.greaterThan(0);
+            });
+
+            it('keeps the side placement at 1280px', async () => {
+                await setViewport({ width: 1280, height: 800 });
+                const icon = await build(0);
+                const style = getComputedStyle(icon, '::before');
+                expect(style.left).to.equal('18px');
+                expect(style.top).to.equal('9px');
+            });
         });
     });
 });

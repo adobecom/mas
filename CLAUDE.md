@@ -9,6 +9,8 @@ has Chromium at `/usr/bin/chromium` and runs as root, so pass the same flags on
 every call:
 
 ```sh
+# www.adobe.com answers "Access Denied" to the headless user agent, so cards never load without this
+export AGENT_BROWSER_USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 ab() { agent-browser --executable-path /usr/bin/chromium --args --no-sandbox "$@"; }
 ```
 

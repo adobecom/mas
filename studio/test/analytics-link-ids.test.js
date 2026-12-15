@@ -24,11 +24,16 @@ const PREVIOUS_IDS = [
     'thirty-day-trial',
     'six-month-free',
     'save-today',
+    'check-eligibility',
 ];
 
 describe('ANALYTICS_LINK_IDS', () => {
     it('includes check-eligibility', () => {
         expect(ANALYTICS_LINK_IDS).to.include('check-eligibility');
+    });
+
+    it('includes generative-credits exactly once', () => {
+        expect(ANALYTICS_LINK_IDS.filter((id) => id === 'generative-credits').length).to.equal(1);
     });
 
     it('keeps the previous ids in their original order', () => {

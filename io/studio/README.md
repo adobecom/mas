@@ -198,6 +198,10 @@ All fetched values — and the Vault token — are masked in the workflow logs.
 
 From `io/studio`, use `node scripts/deploy-actions.mjs core` for existing Studio services or `node scripts/deploy-actions.mjs assistant` for AI actions. The groups are derived from the manifest and preserve existing action URLs. The normal workspace credentials are required for both groups.
 
+Both groups exclude the separately provisioned MASA adapter; use `node scripts/deploy-actions.mjs masa` with the inputs in [MASA_API.md](MASA_API.md) to deploy it.
+
+All three groups use AIO's `--force-deploy` option to redeploy every selected action, including unchanged actions. This prevents a cached deployment from another namespace from skipping actions in the target workspace. The action filters remain in place; other groups are not deployed.
+
 Do not deploy all actions at the same time - this increases risks, provide -a <action-name> to specify what you are deploying.
 
 - `aio app test && aio app deploy -a ost-products-read` to test and deploy an action to Runtime and static files to CDN

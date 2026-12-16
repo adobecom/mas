@@ -3638,3 +3638,78 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro info icon tooltip placement', () => {
+    const ICON =
+        '<div slot="heading-m"><span class="price-plan-type"><span class="icon-button tooltip-visible" data-tooltip="Tooltip text"></span></span></div>';
+    const anchorSupported = CSS.supports('anchor-name', '--a');
+    let card;
+    let initialViewport;
+
+    before(() => {
+        initialViewport = {
+            width: window.innerWidth,
+            height: window.innerHeight,
+        };
+    });
+    afterEach(() => card?.remove());
+    after(() => setViewport(initialViewport));
+
+    const placement = (el, pseudo) => {
+        const style = getComputedStyle(el, pseudo);
+        return {
+            area: style.positionArea,
+            justify: style.justifySelf,
+        };
+    };
+
+    it('opens above and centered on the icon at 390px', async function () {
+        if (!anchorSupported) this.skip();
+        await setViewport({ width: 390, height: 900 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        ['::before', '::after'].forEach((pseudo) => {
+            const { area, justify } = placement(icon, pseudo);
+            expect(area).to.contain('top');
+            expect(justify).to.equal('anchor-center');
+        });
+    });
+
+    it('keeps the side placement at 1280px', async () => {
+        await setViewport({ width: 1280, height: 900 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(placement(icon, '::before').area).to.equal('none');
+        expect(getComputedStyle(icon, '::before').left).to.equal(
+            getComputedStyle(icon).width,
+        );
+    });
+
+    it('keeps the shared placement at 768px', async () => {
+        await setViewport({ width: 768, height: 900 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(placement(icon, '::before').area).to.equal('none');
+    });
+
+    it('does not affect other variants at 390px', async () => {
+        await setViewport({ width: 390, height: 900 });
+        card = await renderCard(ICON);
+        card.setAttribute('variant', 'plans');
+        await card.updateComplete;
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(placement(icon, '::before').area).to.equal('none');
+    });
+
+    it('follows the viewport when resized 1280 to 390 to 1280', async function () {
+        if (!anchorSupported) this.skip();
+        await setViewport({ width: 1280, height: 900 });
+        card = await renderCard(ICON);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(placement(icon, '::before').area).to.equal('none');
+        await setViewport({ width: 390, height: 900 });
+        expect(placement(icon, '::before').area).to.contain('top');
+        await setViewport({ width: 1280, height: 900 });
+        expect(placement(icon, '::before').area).to.equal('none');
+    });
+});

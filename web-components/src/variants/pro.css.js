@@ -847,6 +847,43 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     .section:not(.container) > .content > .collection-container.plans:has(merch-card[variant="pro"]) {
         padding-inline: 24px;
     }
+
+    /* Info-icon tooltip: open centered above the icon and keep it inside the
+       card, like the fries mnemonic tooltip (MWPW-199445). */
+    @supports (anchor-name: --a) {
+        merch-card[variant="pro"] {
+            anchor-scope: --pro-info-icon;
+        }
+
+        merch-card[variant="pro"] .price-plan-type .icon-button {
+            anchor-name: --pro-info-icon;
+            position: static;
+        }
+
+        merch-card[variant="pro"] .price-plan-type .icon-button::before,
+        merch-card[variant="pro"] .price-plan-type .icon-button::after {
+            inset: auto;
+            transform: none;
+            position-anchor: --pro-info-icon;
+            position-area: top;
+            justify-self: anchor-center;
+        }
+
+        merch-card[variant="pro"] .price-plan-type .icon-button::before {
+            margin: 0 0 8px 0;
+        }
+
+        merch-card[variant="pro"] .price-plan-type .icon-button::after {
+            margin: 0 0 -8px 0;
+        }
+    }
+
+    @supports not (anchor-name: --a) {
+        merch-card[variant="pro"] .price-plan-type .icon-button::before {
+            left: 50%;
+            transform: translateX(-50%);
+        }
+    }
 }
 
 /* Section grid — the same C2 columns and caps as the collection grid above, for

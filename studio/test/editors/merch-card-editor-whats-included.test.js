@@ -168,7 +168,7 @@ describe('merch-card-editor whats-included popup', () => {
 
     it('logo rows render after feature rows with 32px image, bold product name and alt text', async () => {
         const editor = await setup(VARIANT_NAMES.PLANS, '', standardSeed());
-        const children = [...editor.querySelectorAll('#whatsIncluded .feature-row-item > .image-row')];
+        const children = [...editor.querySelectorAll('#whatsIncluded .feature-row-item .field-status-row > .image-row')];
         expect(children.map((child) => child.className)).to.deep.equal([
             'image-row feature-row',
             'image-row feature-row',

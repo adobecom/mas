@@ -8,6 +8,8 @@ import { ADOBE_PRODUCTS } from '../constants/adobe-products.js';
 import { ICON_LIBRARY, renderSpIcon } from '../constants/icon-library.js';
 import {
     BASELINE_FIELD_STATE,
+    EMPTY_INHERITED_TEXT,
+    fieldStatus,
     inheritedText,
     inheritedValueLine,
     itemStatusIndicator,
@@ -581,24 +583,38 @@ class MerchCardEditor extends LitElement {
         this.fragmentStore.updateField('pznTags', normalizedTagIds);
     };
 
+    /** The parent has no grouped variation tags, so a changed set goes back to the saved one. */
+    get #savedPznTags() {
+        return (this.fragment.initialValue?.fields?.find((field) => field.name === 'pznTags')?.values ?? []).filter(Boolean);
+    }
+
     get groupedVariationTagsTemplate() {
         if (!this.isGroupedVariation || this.isPromoVariation) return nothing;
         const locale = this.fragment?.locale;
         const isReadonly = locale !== 'en_US';
+        const saved = this.#savedPznTags;
+        const overridden = [...saved].sort().join(',') !== this.pznTagsValue.split(',').filter(Boolean).sort().join(',');
         return html`
             <sp-field-group id="grouped-variation-tags">
                 <sp-field-label>Grouped variation tags</sp-field-label>
-                <aem-tag-picker-field
-                    selection="checkbox-tags"
-                    display-value
-                    ?readonly=${isReadonly}
-                    label="Locale tags"
-                    namespace="/content/cq:tags/mas"
-                    top="locale,pzn"
-                    multiple
-                    value="${this.pznTagsValue}"
-                    @change=${this.#handlePznTagsChange}
-                ></aem-tag-picker-field>
+                ${fieldStatus({
+                    overridden,
+                    prefix: 'Saved',
+                    text: inheritedText(saved.map((tag) => tag.split('/').pop())),
+                    onReset: () => this.fragmentStore.updateField('pznTags', saved),
+                    field: html`<aem-tag-picker-field
+                        selection="checkbox-tags"
+                        display-value
+                        ?readonly=${isReadonly}
+                        label="Locale tags"
+                        namespace="/content/cq:tags/mas"
+                        top="locale,pzn"
+                        multiple
+                        value="${this.pznTagsValue}"
+                        .parentTags=${saved}
+                        @change=${this.#handlePznTagsChange}
+                    ></aem-tag-picker-field>`,
+                })}
             </sp-field-group>
         `;
     }
@@ -721,17 +737,32 @@ class MerchCardEditor extends LitElement {
     #inheritedFieldText(fieldName) {
         const values = this.inheritanceParent?.getFieldValues(fieldName) ?? [];
         const texts = values.map((value) => inheritedText(fieldName === 'image' ? extractImageUrl(value) : value));
-        return texts.filter((text) => text !== '-').join(', ') || '-';
+        return texts.filter((text) => text !== EMPTY_INHERITED_TEXT).join(', ') || EMPTY_INHERITED_TEXT;
     }
 
     #overrideStatus(text, onReset, field = nothing) {
         return overrideStatus({ prefix: this.#inheritedPrefix, text, onReset, field });
     }
 
+    /** Same template whether or not the field is overridden, so Lit keeps the field element (and its focus). */
+    #fieldStatus(overridden, getText, onReset, field = nothing) {
+        return fieldStatus({
+            overridden,
+            prefix: this.#inheritedPrefix,
+            text: overridden ? getText() : EMPTY_INHERITED_TEXT,
+            onReset,
+            field,
+        });
+    }
+
     renderTagsStatusIndicator(field = nothing) {
-        if (!this.effectiveIsVariation) return field;
-        if (this.getTagsFieldState() !== 'overridden') return field;
-        return this.#overrideStatus(inheritedText(this.localeDefaultFragment?.tags), () => this.resetTagsToParent(), field);
+        const overridden = this.effectiveIsVariation && this.getTagsFieldState() === 'overridden';
+        return this.#fieldStatus(
+            overridden,
+            () => inheritedText(this.localeDefaultFragment?.tags),
+            () => this.resetTagsToParent(),
+            field,
+        );
     }
 
     async resetTagsToParent() {
@@ -807,8 +838,12 @@ class MerchCardEditor extends LitElement {
     }
 
     #fieldStateIndicator(fieldName, field) {
-        if (this.getFieldState(fieldName) !== 'overridden') return field;
-        return this.#overrideStatus(this.#inheritedFieldText(fieldName), () => this.resetFieldToParent(fieldName), field);
+        return this.#fieldStatus(
+            this.getFieldState(fieldName) === 'overridden',
+            () => this.#inheritedFieldText(fieldName),
+            () => this.resetFieldToParent(fieldName),
+            field,
+        );
     }
 
     /** The field with its inherited value and reset button when overridden; a missing required value is flagged under it. */
@@ -1114,14 +1149,6 @@ class MerchCardEditor extends LitElement {
         return true;
     }
 
-    hasFragmentExplicitSettingOverride(fragment, fieldName) {
-        const field = fragment?.getField(fieldName);
-        const values = field?.values || [];
-        if (values.length === 0) return false;
-        if (values.length === 1 && values[0] === '') return false;
-        return true;
-    }
-
     #baselineSetsSetting(fieldName) {
         return hasContent(this.baselinesController.parent?.getFieldValues(fieldName));
     }
@@ -1165,22 +1192,6 @@ class MerchCardEditor extends LitElement {
 
     get isAnySettingOverridden() {
         return MerchCardEditor.SETTINGS_FIELDS.some((fieldName) => this.isSettingOverridden(fieldName));
-    }
-
-    isSettingVisuallyOverridden(fieldName) {
-        if (this.isSettingOverridden(fieldName)) {
-            return true;
-        }
-
-        if (!this.effectiveIsVariation) {
-            return false;
-        }
-
-        return this.hasFragmentExplicitSettingOverride(this.localeDefaultFragment, fieldName);
-    }
-
-    get isAnySettingVisuallyOverridden() {
-        return MerchCardEditor.SETTINGS_FIELDS.some((fieldName) => this.isSettingVisuallyOverridden(fieldName));
     }
 
     isAddonWebComponent(html) {
@@ -1253,7 +1264,9 @@ class MerchCardEditor extends LitElement {
     /** Value a setting the card does not set takes: from the baselines, else the variation parent or the global setting. */
     #settingParentValue(fieldName) {
         if (this.inheritsSettingsFromBaseline) return this.baselineSettingValue(fieldName);
-        return this.inheritanceParent?.getFieldValue(fieldName, 0) || this.globalSettingsDefaults[fieldName];
+        if (!this.effectiveIsVariation) return this.globalSettingsDefaults[fieldName];
+        const values = this.inheritanceParent?.getFieldValues(fieldName);
+        return hasContent(values) ? values[0] : (this.#baselineGlobalSettings[fieldName] ?? '');
     }
 
     get #quantityParentHtml() {
@@ -1287,7 +1300,9 @@ class MerchCardEditor extends LitElement {
         if (QUANTITY_FIELDS.includes(fieldName))
             return inheritedText(parseQuantitySelectValue(this.#quantityParentHtml)[fieldName]);
         const parentValue = this.#settingParentValue(fieldName);
-        return inheritedText(fieldName === ADDON ? this.#addonText(parentValue) : parentValue);
+        if (fieldName !== ADDON) return inheritedText(parentValue);
+        const addonText = this.#addonText(parentValue);
+        return addonText?.trim() === ADDON_OFF ? 'Off' : inheritedText(addonText);
     }
 
     restoreSettingsToDefault(clickHandler, fieldName) {
@@ -1341,7 +1356,7 @@ class MerchCardEditor extends LitElement {
 
     renderSettingOverrideIndicator(fieldName) {
         const overridden =
-            (fieldName !== ADDON || this.isAddonSettingVisuallyOverridden()) && this.isSettingVisuallyOverridden(fieldName);
+            (fieldName !== ADDON || this.isAddonSettingVisuallyOverridden()) && this.isSettingOverridden(fieldName);
         if (overridden) return this.restoreSettingsToDefault(this.resetSettingToDefault, fieldName);
         return nothing;
     }
@@ -1349,7 +1364,7 @@ class MerchCardEditor extends LitElement {
     resetAllSettings() {
         let restoredAny = false;
         for (const fieldName of MerchCardEditor.SETTINGS_FIELDS) {
-            if (!this.isSettingVisuallyOverridden(fieldName)) continue;
+            if (!this.isSettingOverridden(fieldName)) continue;
             restoredAny = this.resetSettingToDefault(fieldName, true) || restoredAny;
         }
         if (restoredAny) {
@@ -1363,7 +1378,7 @@ class MerchCardEditor extends LitElement {
     };
 
     get settingsRestoreAllTemplate() {
-        if (!this.isAnySettingVisuallyOverridden) return nothing;
+        if (!this.isAnySettingOverridden) return nothing;
         return html`
             <sp-link href="#" class="restore-all-link" @click=${this.#handleRestoreAllSettingsClick}>Restore all</sp-link>
         `;
@@ -1633,6 +1648,13 @@ class MerchCardEditor extends LitElement {
         return buildFragmentTitle({ ...this.#titleParts, org: this.titleOrg, state: this.titleState });
     }
 
+    #setTitleParts(title) {
+        const { org, state, blockPage } = parseFragmentTitle(title, this.#titleParts);
+        this.titleOrg = org;
+        this.titleState = state;
+        this.titleBlockPage = blockPage;
+    }
+
     willUpdate(changedProperties) {
         this.#cachedGlobalDefaults = null;
         this.#cachedBaselineGlobalSettings = null;
@@ -1658,10 +1680,7 @@ class MerchCardEditor extends LitElement {
             this.#updateAvailableColors();
             this.#updateBackgroundColors();
             this.#ensureSettingsLoaded();
-            const { org, state, blockPage } = parseFragmentTitle(this.fragment.title ?? '', this.#titleParts);
-            this.titleOrg = org;
-            this.titleState = state;
-            this.titleBlockPage = blockPage;
+            this.#setTitleParts(this.fragment.title ?? '');
             this.titleOrgTouched = false;
         }
         if (changedProperties.has('localeDefaultFragment')) {
@@ -1703,11 +1722,12 @@ class MerchCardEditor extends LitElement {
     /** The divider color lives on the `<merch-whats-included>` markup, so it can't be set or restored without it.
      *  Unlike other components, an empty divider is the "Default" picker option, so it still counts as from baseline. */
     renderWhatsIncludedDividerStatusIndicator(field = nothing) {
-        if (!this.whatsIncludedElement) return field;
-        const state = this.getComponentState(WHAT_IS_INCLUDED, parseWhatsIncludedDivider, 'divider');
-        if (state !== 'overridden') return field;
-        return this.#overrideStatus(
-            inheritedText(this.#parentWhatsIncludedDivider),
+        const overridden =
+            Boolean(this.whatsIncludedElement) &&
+            this.getComponentState(WHAT_IS_INCLUDED, parseWhatsIncludedDivider, 'divider') === 'overridden';
+        return this.#fieldStatus(
+            overridden,
+            () => inheritedText(this.#parentWhatsIncludedDivider),
             () => this.#restoreWhatsIncludedDivider(),
             field,
         );
@@ -1893,11 +1913,10 @@ class MerchCardEditor extends LitElement {
     }
 
     renderWhatsIncludedLabelStatusIndicator(field = nothing) {
-        if (!this.#isWhatsIncludedLabelRestorable) return field;
-        const parentLabel = this.parentWhatsIncluded.label;
-        return this.#overrideStatus(
-            inheritedText(parentLabel),
-            () => this.#restoreWhatsIncludedPart({ label: parentLabel }),
+        return this.#fieldStatus(
+            this.#isWhatsIncludedLabelRestorable,
+            () => inheritedText(this.parentWhatsIncluded.label),
+            () => this.#restoreWhatsIncludedPart({ label: this.parentWhatsIncluded.label }),
             field,
         );
     }
@@ -2978,7 +2997,7 @@ class MerchCardEditor extends LitElement {
                             label="Show plan type"
                             tooltip=${PLAN_TYPE_TOOLTIP}
                             data-field="showPlanType"
-                            data-field-state="${this.isSettingVisuallyOverridden('showPlanType') ? 'overridden' : 'default'}"
+                            data-field-state="${this.isSettingOverridden('showPlanType') ? 'overridden' : 'default'}"
                             .indicatorTemplate=${this.renderSettingOverrideIndicator('showPlanType')}
                             value="${this.getEffectiveSettingValue('showPlanType')}"
                             @input="${this.handleSettingToggle}"
@@ -3045,7 +3064,7 @@ class MerchCardEditor extends LitElement {
                             id="secure-text-field"
                             label="Secure transaction"
                             data-field="showSecureLabel"
-                            data-field-state="${this.isSettingVisuallyOverridden('showSecureLabel') ? 'overridden' : 'default'}"
+                            data-field-state="${this.isSettingOverridden('showSecureLabel') ? 'overridden' : 'default'}"
                             .indicatorTemplate=${this.renderSettingOverrideIndicator('showSecureLabel')}
                             value="${this.getEffectiveSettingValue('showSecureLabel')}"
                             @input="${this.handleSettingToggle}"
@@ -3442,6 +3461,16 @@ class MerchCardEditor extends LitElement {
         this.fragmentStore.updateFieldInternal('title', this.#fragmentTitle);
     }
 
+    /** A variation's title starts as a copy of its parent's, so a different title means Org or State was changed. */
+    get #parentTitle() {
+        return this.effectiveIsVariation ? (this.localeDefaultFragment?.title ?? '') : '';
+    }
+
+    #resetTitleToParent() {
+        this.fragmentStore.updateFieldInternal('title', this.#parentTitle);
+        this.#setTitleParts(this.#parentTitle);
+    }
+
     #handleTitlePartChange(field, e) {
         this[field] = e.target.value;
         this.#handleFragmentTitleUpdate();
@@ -3463,32 +3492,43 @@ class MerchCardEditor extends LitElement {
         const orgInvalid = this.titleOrgTouched && !this.titleOrg.trim();
         const [orgPart, rest] = splitFragmentTitle(this.#fragmentTitle, this.titleOrg);
         const preview = html`<span class="title-preview-org">${orgPart}</span><span class="title-preview-rest">${rest}</span>`;
+        const parentTitle = this.#parentTitle;
+        const titleOverridden = Boolean(parentTitle) && (this.fragment.title ?? '') !== parentTitle;
+        const parentParts = titleOverridden ? parseFragmentTitle(parentTitle, this.#titleParts) : null;
+        const partState = (part, value) => (parentParts && value !== parentParts[part] ? 'overridden' : 'default');
         return html`<sp-field-group id="fragment-title-group" vertical>
             <sp-field-label>Fragment title</sp-field-label>
-            <div class="fragment-title-fields">
-                <sp-field-group vertical>
-                    <sp-field-label for="fragment-org" required>Org</sp-field-label>
-                    <sp-textfield
-                        id="fragment-org"
-                        class="uppercase"
-                        placeholder="i.e. MERCH, OPT, EDU, HOMEPAGE"
-                        value="${this.titleOrg}"
-                        ?invalid=${orgInvalid}
-                        @input=${this.#handleOrgInput}
-                        @focusout=${() => (this.titleOrgTouched = true)}
-                    ></sp-textfield>
-                    ${orgInvalid ? html`<sp-help-text slot="negative-help-text">Enter an org</sp-help-text>` : nothing}
-                </sp-field-group>
-                <sp-field-group vertical>
-                    <sp-field-label for="fragment-state">State (optional)</sp-field-label>
-                    <sp-textfield
-                        id="fragment-state"
-                        placeholder="i.e. default, bf-26-variation"
-                        value="${this.titleState}"
-                        @input=${(e) => this.#handleTitlePartChange('titleState', e)}
-                    ></sp-textfield>
-                </sp-field-group>
-            </div>
+            ${this.#fieldStatus(
+                titleOverridden,
+                () => inheritedText(parentTitle),
+                () => this.#resetTitleToParent(),
+                html`<div class="fragment-title-fields">
+                    <sp-field-group vertical>
+                        <sp-field-label for="fragment-org" required>Org</sp-field-label>
+                        <sp-textfield
+                            id="fragment-org"
+                            data-field-state=${partState('org', this.titleOrg)}
+                            class="uppercase"
+                            placeholder="i.e. MERCH, OPT, EDU, HOMEPAGE"
+                            value="${this.titleOrg}"
+                            ?invalid=${orgInvalid}
+                            @input=${this.#handleOrgInput}
+                            @focusout=${() => (this.titleOrgTouched = true)}
+                        ></sp-textfield>
+                        ${orgInvalid ? html`<sp-help-text slot="negative-help-text">Enter an org</sp-help-text>` : nothing}
+                    </sp-field-group>
+                    <sp-field-group vertical>
+                        <sp-field-label for="fragment-state">State (optional)</sp-field-label>
+                        <sp-textfield
+                            id="fragment-state"
+                            data-field-state=${partState('state', this.titleState)}
+                            placeholder="i.e. default, bf-26-variation"
+                            value="${this.titleState}"
+                            @input=${(e) => this.#handleTitlePartChange('titleState', e)}
+                        ></sp-textfield>
+                    </sp-field-group>
+                </div>`,
+            )}
             ${HEADLESS_STYLE_CTA_VARIANTS.includes(this.getEffectiveFieldValue('variant'))
                 ? html`<sp-field-group vertical>
                       <sp-field-label for="fragment-block-page">Block/Page (optional)</sp-field-label>
@@ -4373,10 +4413,12 @@ class MerchCardEditor extends LitElement {
     }
 
     renderComponentStatusIndicator(fieldName, parser, component, restore, fallbackHtml = '', field = nothing) {
-        if (this.getComponentState(fieldName, parser, component, fallbackHtml) !== 'overridden') return field;
-        const parentHtml = this.inheritanceParent.getFieldValue(fieldName, 0);
-        const parentValue = parser((isExplicitEmptySentinel(parentHtml) ? '' : parentHtml) || fallbackHtml)[component];
-        return this.#overrideStatus(inheritedText(parentValue), restore, field);
+        const parentText = () => {
+            const parentHtml = this.inheritanceParent.getFieldValue(fieldName, 0);
+            return inheritedText(parser((isExplicitEmptySentinel(parentHtml) ? '' : parentHtml) || fallbackHtml)[component]);
+        };
+        const overridden = this.getComponentState(fieldName, parser, component, fallbackHtml) === 'overridden';
+        return this.#fieldStatus(overridden, parentText, restore, field);
     }
 
     #showRestoredToast(fieldName) {
@@ -4689,9 +4731,9 @@ class MerchCardEditor extends LitElement {
     }
 
     renderBackgroundStatusIndicator(key, field = nothing) {
-        if (this.#getBackgroundBreakpointState(key) !== 'overridden') return field;
-        return this.#overrideStatus(
-            inheritedText(parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]),
+        return this.#fieldStatus(
+            this.#getBackgroundBreakpointState(key) === 'overridden',
+            () => inheritedText(parseBackgroundsUrls(this.#parentBackgroundsHtml)[key]),
             () => this.#resetBackgroundBreakpointToParent(key),
             field,
         );

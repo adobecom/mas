@@ -3638,3 +3638,60 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro info-icon tooltip placement', () => {
+    const TOOLTIP_FIXTURE =
+        '<div slot="heading-m"><span class="price-plan-type">Plan type text <span class="icon-button tooltip-visible" data-tooltip="A long tooltip text that needs to wrap inside the card on phones"></span></span></div>';
+    let initialViewport;
+    let card;
+
+    before(() => {
+        initialViewport = {
+            width: window.innerWidth,
+            height: window.innerHeight,
+        };
+    });
+
+    afterEach(() => {
+        card?.remove();
+    });
+
+    after(async () => {
+        await setViewport(initialViewport);
+    });
+
+    it('opens above the icon, spanning the price block, at 390px', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = await renderCard(TOOLTIP_FIXTURE);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        const heading = card.querySelector('[slot="heading-m"]');
+        expect(getComputedStyle(icon).position).to.equal('static');
+        expect(getComputedStyle(heading).position).to.equal('relative');
+        const before = getComputedStyle(icon, '::before');
+        expect(before.display).to.equal('block');
+        expect(before.left).to.equal('0px');
+        expect(before.right).to.equal('0px');
+        const after = getComputedStyle(icon, '::after');
+        expect(after.borderTopColor).to.equal('rgb(4, 105, 227)');
+        expect(after.borderBottomColor).to.equal('rgba(0, 0, 0, 0)');
+    });
+
+    it('keeps the sideways desktop placement at 1280px', async () => {
+        await setViewport({ width: 1280, height: 800 });
+        card = await renderCard(TOOLTIP_FIXTURE);
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        expect(getComputedStyle(icon, '::before').top).to.not.equal('auto');
+    });
+
+    it('does not change non-pro cards at 390px', async () => {
+        await setViewport({ width: 390, height: 844 });
+        card = document.createElement('merch-card');
+        card.setAttribute('variant', 'plans');
+        card.innerHTML = TOOLTIP_FIXTURE;
+        document.body.appendChild(card);
+        await card.updateComplete;
+        const icon = card.querySelector('.price-plan-type .icon-button');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+    });
+});

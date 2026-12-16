@@ -847,6 +847,42 @@ merch-card-collection.plans:is(.one-merch-card, .two-merch-cards, .three-merch-c
     .section:not(.container) > .content > .collection-container.plans:has(merch-card[variant="pro"]) {
         padding-inline: 24px;
     }
+
+    /* Plan-type info tooltip (MWPW-199445): the shared top placement is a fixed
+       240px box offset from the icon, which clips at the screen/card edge. Make
+       the price block the containing block so the box spans the card's text
+       column and wraps. top/bottom and the arrow's offsets stay auto so both
+       keep their static position (flex-centred on the icon); the transforms
+       lift the arrow to sit on the icon and the box on top of the arrow. */
+    merch-card[variant="pro"] [slot="heading-m"] {
+        position: relative;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button {
+        position: static;
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::before {
+        top: auto;
+        bottom: auto;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        box-sizing: border-box;
+        transform: translateY(calc(-50% - 25px));
+    }
+
+    merch-card[variant="pro"] .price-plan-type .icon-button::after {
+        top: auto;
+        bottom: auto;
+        left: auto;
+        right: auto;
+        margin: 0;
+        transform: translateY(-17px);
+        border-color: #0469e3 transparent transparent transparent;
+    }
 }
 
 /* Section grid — the same C2 columns and caps as the collection grid above, for

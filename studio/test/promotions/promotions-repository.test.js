@@ -11,7 +11,6 @@ import {
     clearPersistedPromotionsLists,
     createPromoVariation,
     duplicatePromotionProject,
-    getGeoTags,
     getProjectGeosForTag,
     getPromotionProjectsForProbe,
     getPublishedAttachedPromoVariations,
@@ -42,12 +41,6 @@ describe('promotions-repository', () => {
         Store.promotions.list.data.set([]);
         Store.promotions.list.data.removeMeta('listFetched');
         Store.promotions.list.loading.set(true);
-    });
-
-    describe('getGeoTags', () => {
-        it('keeps geo tags and drops personalization tags and empty values', () => {
-            expect(getGeoTags(['mas:pzn/pzn-edu', '', 'mas:pzn/country/fr'])).to.deep.equal(['mas:pzn/country/fr']);
-        });
     });
 
     describe('resolvePromoVariationSource', () => {
@@ -599,7 +592,7 @@ describe('promotions-repository', () => {
             }
         });
 
-        it('ignores personalization tags when checking project geos and keeps the caller tags intact', async () => {
+        it("does not mutate the caller's geo tags", async () => {
             Store.promotions.list.data.set([
                 {
                     get: () => ({

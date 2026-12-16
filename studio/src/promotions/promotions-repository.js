@@ -3,7 +3,7 @@ import { canProbePromoVariationsForFragment, getPromotionTagFromFragment, isProm
 import { normalizeTagId } from '../aem/tag-id-utils.js';
 import { mergePromoVariationReferences } from './promotion-variations.js';
 import * as promotionVariations from './promotion-variations.js';
-import { isGeoTag } from '../editors/variation-utils.js';
+import { getGeoTags } from '../editors/variation-utils.js';
 import { Fragment } from '../aem/fragment.js';
 import { Promotion } from '../aem/promotion.js';
 import { FragmentStore } from '../reactivity/fragment-store.js';
@@ -419,16 +419,6 @@ export async function probePromoVariationsForFragment(aem, defaultPath, promoTag
 function getProjectGeos(project) {
     const geos = project?.getFieldValues?.('geos') ?? [];
     return geos.length ? geos : undefined;
-}
-
-/**
- * Personalization tags kept from a grouped variation are not geos, so they must not take part
- * in geo validation.
- * @param {string[]} [tags]
- * @returns {string[]} only the geo tags
- */
-export function getGeoTags(tags = []) {
-    return tags.filter(Boolean).filter(isGeoTag);
 }
 
 /**

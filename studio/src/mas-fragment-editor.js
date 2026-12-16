@@ -23,7 +23,7 @@ import './references/mas-delete-impact.js';
 import { loadDeleteImpact, withDeadline, DELETE_IMPACT_TIMEOUT_MS } from './references/delete-impact.js';
 import { canFetchFragmentUsage } from './references/usage-repository.js';
 import { migrateLegacyVariant, normalizeVariantName, VARIANTS } from './editors/variant-picker.js';
-import { isGeoTag, getPromoVariationPersonalizationTagLabels } from './editors/variation-utils.js';
+import { isGeoTag, getGeoTags, getPromoVariationPersonalizationTagLabels } from './editors/variation-utils.js';
 import {
     extractLocaleFromPath,
     extractSurfaceFromPath,
@@ -836,7 +836,7 @@ export default class MasFragmentEditor extends LitElement {
                 return siblings
                     .filter((variation) => variation.id !== this.fragment.id)
                     .flatMap((variation) => {
-                        const geos = (variation.pznTags || []).filter(isGeoTag);
+                        const geos = getGeoTags(variation.pznTags);
                         return geos.length ? geos : this.promotionGeoOptions;
                     });
             },

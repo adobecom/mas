@@ -5,6 +5,7 @@ import {
     pznTagsValue,
     normalizePznTagIds,
     getTagsFieldState,
+    getGeoTags,
     getGroupedVariationTagsValue,
     getPromoVariationGeoTagsValue,
     getPromoVariationPersonalizationTagsValue,
@@ -22,6 +23,12 @@ import {
 } from '../../src/editors/variation-utils.js';
 
 describe('variation-utils', () => {
+    describe('getGeoTags', () => {
+        it('keeps geo tags and drops personalization tags and empty values', () => {
+            expect(getGeoTags(['mas:pzn/pzn-edu', '', 'mas:pzn/country/fr'])).to.deep.equal(['mas:pzn/country/fr']);
+        });
+    });
+
     describe('parseCtas', () => {
         it('preserves CTA metadata without deriving label formatting from variants', () => {
             const ctas = parseCtas(

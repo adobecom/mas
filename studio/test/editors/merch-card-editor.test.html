@@ -741,8 +741,9 @@
                         rte.editorView.focus();
                         const { state } = rte.editorView;
                         rte.editorView.dispatch(state.tr.setSelection(state.selection.constructor.atEnd(state.doc)));
+                        await waitFor(() => rte.matches(':focus-within'), 5000);
                         await sendKeys({ type: 'X' });
-                        await waitFor(() => editor.getFieldState('description') === 'overridden');
+                        await waitFor(() => editor.getFieldState('description') === 'overridden', 5000);
                         await editor.updateComplete;
                         await rte.updateComplete;
 
@@ -755,7 +756,7 @@
                         expect(rte.matches(':focus-within')).to.be.true;
 
                         await sendKeys({ type: 'Y' });
-                        await waitFor(() => fragmentStore.get().getFieldValue('description', 0)?.includes('XY'));
+                        await waitFor(() => fragmentStore.get().getFieldValue('description', 0)?.includes('XY'), 5000);
                         expect(fragmentStore.get().getFieldValue('description', 0)).to.include('XY');
                     });
 

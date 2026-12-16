@@ -71,6 +71,12 @@ The `surface` parameter wins, then the surface of the `id` fragment, then the ap
 - a `surface` parameter different from the `id` fragment's surface → `404` (`fragment … not found on surface '…'`);
 - without `id`, the api key's surface is used when there is no `surface` parameter.
 
+### Pricing market
+
+`settings.market` is the uppercase pricing country (`wcsCountry`) used by WCS lookups, the prefilled cache and browser
+price/checkout requests. Added only to fragments with commerce elements in their fields or the root's settings, it is
+distinct from the content country used for variations and settings.
+
 ### Response types
 
 Without a `type` (no parameter, no api key default), the rich text fields are served as authored, for web clients hydrating them (`merch-card`, `inline-price`, `checkout-link`).

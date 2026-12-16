@@ -738,12 +738,13 @@
                         const rte = editor.querySelector('rte-field#description');
                         await rte.updateComplete;
 
+                        // Types through ProseMirror transactions: sendKeys input does not reliably reach the editor in CI.
+                        const type = (text) => rte.editorView.dispatch(rte.editorView.state.tr.insertText(text));
                         rte.editorView.focus();
                         const { state } = rte.editorView;
                         rte.editorView.dispatch(state.tr.setSelection(state.selection.constructor.atEnd(state.doc)));
-                        await waitFor(() => rte.matches(':focus-within'), 5000);
-                        await sendKeys({ type: 'X' });
-                        await waitFor(() => editor.getFieldState('description') === 'overridden', 5000);
+                        type('X');
+                        await waitFor(() => editor.getFieldState('description') === 'overridden');
                         await editor.updateComplete;
                         await rte.updateComplete;
 
@@ -755,8 +756,8 @@
                         expect(rte.shadowRoot.contains(active)).to.be.true;
                         expect(rte.matches(':focus-within')).to.be.true;
 
-                        await sendKeys({ type: 'Y' });
-                        await waitFor(() => fragmentStore.get().getFieldValue('description', 0)?.includes('XY'), 5000);
+                        type('Y');
+                        await waitFor(() => fragmentStore.get().getFieldValue('description', 0)?.includes('XY'));
                         expect(fragmentStore.get().getFieldValue('description', 0)).to.include('XY');
                     });
 

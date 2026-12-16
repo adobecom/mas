@@ -238,6 +238,7 @@ class MasTopNav extends LitElement {
         return [
             PAGE_NAMES.PROMOTIONS,
             PAGE_NAMES.PROMOTIONS_EDITOR,
+            PAGE_NAMES.PROMOTIONS_HISTORY,
             PAGE_NAMES.PRODUCT_CATALOG,
             PAGE_NAMES.PRODUCT_DETAIL,
         ].includes(this.page.value);

@@ -560,6 +560,7 @@ describe('MasTopNav', () => {
         const SURFACE_INDEPENDENT = [
             PAGE_NAMES.PROMOTIONS,
             PAGE_NAMES.PROMOTIONS_EDITOR,
+            PAGE_NAMES.PROMOTIONS_HISTORY,
             PAGE_NAMES.PRODUCT_CATALOG,
             PAGE_NAMES.PRODUCT_DETAIL,
         ];
@@ -656,7 +657,6 @@ describe('MasTopNav', () => {
                 PAGE_NAMES.TRANSLATION_EDITOR,
                 PAGE_NAMES.TRANSLATIONS,
                 PAGE_NAMES.CONTENT,
-                PAGE_NAMES.PROMOTIONS_HISTORY,
                 PAGE_NAMES.OFFER_MAPPING,
             ]) {
                 const { folderPicker, localePicker } = await renderOn(page);

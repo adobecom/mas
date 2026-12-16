@@ -436,7 +436,7 @@ function applyPriceLiterals(fragment) {
 
 async function applyCancellationPolicy(fragment, context) {
     const enabled = normalizeBoolean(fragment?.fields?.showCancellationPolicy ?? fragment?.settings?.displayCancellationPolicy);
-    if (enabled !== true && enabled !== false) return;
+    if (enabled === undefined) return;
     fragment.settings = { ...fragment.settings, displayCancellationPolicy: enabled };
     if (enabled !== true) return;
     fragment.priceLiterals ??= {};

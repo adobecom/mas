@@ -234,6 +234,26 @@ class MasTopNav extends LitElement {
         return getDefaultLocaleCode(Store.surface(), locale) || locale;
     }
 
+    get isSurfaceIndependentPage() {
+        return [
+            PAGE_NAMES.PROMOTIONS,
+            PAGE_NAMES.PROMOTIONS_EDITOR,
+            PAGE_NAMES.PRODUCT_CATALOG,
+            PAGE_NAMES.PRODUCT_DETAIL,
+        ].includes(this.page.value);
+    }
+
+    get isLanguageIndependentPage() {
+        return [
+            PAGE_NAMES.PRODUCT_CATALOG,
+            PAGE_NAMES.PRODUCT_DETAIL,
+            PAGE_NAMES.SETTINGS,
+            PAGE_NAMES.SETTINGS_EDITOR,
+            PAGE_NAMES.BULK_PUBLISH,
+            PAGE_NAMES.BULK_PUBLISH_EDITOR,
+        ].includes(this.page.value);
+    }
+
     get isLocalePickerDisabled() {
         if (this.isWelcomePage || this.isContentPage || this.isPlaceholdersPage || this.isBaselinesPage) {
             return false;
@@ -519,14 +539,17 @@ class MasTopNav extends LitElement {
                               this.isBulkEditEditorPage ||
                               this.isPromotionsPage ||
                               this.isPromotionsEditorPage ||
+                              this.isSurfaceIndependentPage ||
                               Store.baselines.creating.get()}
+                              .overrideLabel=${this.isSurfaceIndependentPage ? 'All surfaces' : ''}
                           ></mas-nav-folder-picker>`
                         : nothing}
                     ${!this.pickersToHide.includes(PICKERS.LOCALE)
                         ? html` <mas-locale-picker
                               displayMode="strong"
                               @locale-changed=${this.onLocaleChanged}
-                              ?disabled=${this.isLocalePickerDisabled}
+                              ?disabled=${this.isLocalePickerDisabled || this.isLanguageIndependentPage}
+                              .overrideLabel=${this.isLanguageIndependentPage ? 'All languages' : ''}
                               surface=${Store.surface()}
                               locale=${this.topNavLocale}
                           ></mas-locale-picker>`

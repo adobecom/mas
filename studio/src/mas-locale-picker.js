@@ -16,6 +16,7 @@ import {
 export class MasLocalePicker extends LitElement {
     static properties = {
         disabled: { type: Boolean },
+        overrideLabel: { type: String, attribute: 'override-label' },
         displayMode: { type: String }, // can be 'strong' or 'light' which is default
         displayValue: { type: Boolean, attribute: 'display-value' },
         label: { type: String },
@@ -612,6 +613,20 @@ export class MasLocalePicker extends LitElement {
                     <sp-icon-chevron-down class="selection-trigger-chevron"></sp-icon-chevron-down>
                 </button>
                 ${this.renderSelectionDialog}
+            `;
+        }
+
+        if (this.overrideLabel) {
+            return html`
+                <sp-action-menu ?disabled=${this.disabled}>
+                    ${this.displayMode === 'strong'
+                        ? html`<sp-icon-globe-grid class="icon-globe" slot="icon"></sp-icon-globe-grid>`
+                        : html`<span slot="icon"></span>`}
+                    <span slot="label" class="locale-label">
+                        <span>${this.overrideLabel}</span>
+                    </span>
+                    <sp-icon-chevron-down class="chevron" slot="label"></sp-icon-chevron-down>
+                </sp-action-menu>
             `;
         }
 

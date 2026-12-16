@@ -4,6 +4,7 @@ import StoreController from './reactivity/store-controller.js';
 export class MasNavFolderPicker extends LitElement {
     static properties = {
         disabled: { type: Boolean },
+        overrideLabel: { type: String, attribute: 'override-label' },
     };
 
     static styles = css`
@@ -123,7 +124,7 @@ export class MasNavFolderPicker extends LitElement {
                         >
                             <path fill="#292929" d="M19 0h11v26zM11.1 0H0v26zM15 9.6L22.1 26h-4.6l-2.1-5.2h-5.2z"></path>
                         </svg>
-                        <span>${currentFolder?.label}</span>
+                        <span>${this.overrideLabel || currentFolder?.label}</span>
                     </span>
                     <sp-menu size="m">
                         ${options.map(({ value, label }) => {

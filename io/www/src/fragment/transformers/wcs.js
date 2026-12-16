@@ -459,15 +459,20 @@ async function computeWcsCaches(tokens, context, prefetched = {}) {
         const envKey = `${config.env}${getOfferSelectionSuffix(wcsContext.serveLatest)}`;
         const known = prefetched[envKey] ?? {};
         const missing = tokens.filter((token) => !(wcsCacheKey(token, wcsContext) in known));
-        const fetched = await computeCache(missing, wcsContext);
-        // token order (not fetch order) keeps the response, hence its ETag, stable whatever was prefetched
-        const cache = {};
-        for (const token of tokens) {
-            const key = wcsCacheKey(token, wcsContext);
-            const offers = known[key] ?? fetched[key];
-            if (offers) cache[key] = offers;
+        try {
+            const fetched = await computeCache(missing, wcsContext);
+            // token order (not fetch order) keeps the response, hence its ETag, stable whatever was prefetched
+            const cache = {};
+            for (const token of tokens) {
+                const key = wcsCacheKey(token, wcsContext);
+                const offers = known[key] ?? fetched[key];
+                if (offers) cache[key] = offers;
+            }
+            caches[envKey] = { ...cache, ...known };
+        } catch (error) {
+            if (error instanceof ApiKeyNotOnboardedError) throw error;
+            logError(`Error computing WCS cache for ${config.env}: ${error.message}`, context);
         }
-        caches[envKey] = { ...cache, ...known };
     }
     return caches;
 }

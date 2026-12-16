@@ -144,6 +144,16 @@ describe('validateApiKey', () => {
         expect(validateApiKey({ api_key: 'wcms-commerce-ims-ro-user-milo' })).to.deep.equal({ statusCode: 200 });
     });
 
+    it('accepts a Milo key with an alphabetic suffix', () => {
+        expect(validateApiKey({ api_key: 'wcms-commerce-ims-ro-user-milo-test' })).to.deep.equal({ statusCode: 200 });
+    });
+
+    for (const api_key of ['arbitrary-wcms-commerce-ims-ro-user-milo', 'arbitrary-wcms-commerce-ims-ro-user-milo-test']) {
+        it(`rejects a prefixed Milo key: ${api_key}`, () => {
+            expect(validateApiKey({ api_key })).to.deep.equal({ statusCode: 401, message: 'unauthorized api_key' });
+        });
+    }
+
     it('accepts a hardcoded regex pattern (CreativeCloud versions)', () => {
         expect(validateApiKey({ api_key: 'CreativeCloud_v42_99' })).to.deep.equal({ statusCode: 200 });
     });
@@ -202,6 +212,28 @@ describe('WCS API key deny-list', () => {
 
         expect(validateApiKey(expired)).to.deep.equal({ statusCode: 200 });
         expect(validateApiKey(rejected)).to.deep.equal({ statusCode: 403, message: 'api_key not onboarded on WCS' });
+    });
+
+    it('evicts the oldest denial when the deny-list reaches its size cap', () => {
+        sinon.stub(console, 'error');
+        for (let index = 0; index <= 1000; index++) {
+            denyApiKey({ api_key: `CreativeCloud_v1_${index}` });
+        }
+
+        expect(validateApiKey({ api_key: 'CreativeCloud_v1_0' }).statusCode).to.equal(200);
+        for (let index = 1; index <= 1000; index++) {
+            expect(validateApiKey({ api_key: `CreativeCloud_v1_${index}` }).statusCode).to.equal(403);
+        }
+    });
+
+    it('does not evict another denial when an already denied key fails at capacity', () => {
+        sinon.stub(console, 'error');
+        for (let index = 0; index < 1000; index++) {
+            denyApiKey({ api_key: `CreativeCloud_v1_${index}` });
+        }
+        denyApiKey({ api_key: 'CreativeCloud_v1_999' });
+
+        expect(validateApiKey({ api_key: 'CreativeCloud_v1_0' }).statusCode).to.equal(403);
     });
 
     for (const ttl of [2000, '2000', 0, '0', -1, '-1', 'invalid', NaN, Infinity, 'Infinity', null, undefined]) {

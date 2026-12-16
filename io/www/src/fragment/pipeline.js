@@ -192,24 +192,24 @@ async function main(params, { openwhiskFactory = openwhisk, state, files } = {})
             returnValue = await Promise.race([mainProcess(context, triggerRefreshOfRequest), createTimeoutPromise(timeout)]);
         }
     } catch (error) {
-        if (!(error instanceof ApiKeyNotOnboardedError)) {
-            logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
-        }
         if (error instanceof ApiKeyNotOnboardedError) {
             returnValue = { statusCode: 403, body: JSON.stringify({ message: error.message }) };
-        } else if (error.isTimeout) {
-            returnValue = {
-                statusCode: 504,
-                headers: RESPONSE_HEADERS,
-                message: 'Fragment pipeline timed out',
-            };
-            /* c8 ignore next 7*/
         } else {
-            returnValue = {
-                statusCode: 503,
-                message: error?.message || 'Internal Server Error',
-                headers: RESPONSE_HEADERS,
-            };
+            logError(`Error occurred while processing request: ${error.message} ${error.stack}`, context);
+            if (error.isTimeout) {
+                returnValue = {
+                    statusCode: 504,
+                    headers: RESPONSE_HEADERS,
+                    message: 'Fragment pipeline timed out',
+                };
+                /* c8 ignore next 7*/
+            } else {
+                returnValue = {
+                    statusCode: 503,
+                    message: error?.message || 'Internal Server Error',
+                    headers: RESPONSE_HEADERS,
+                };
+            }
         }
     }
     mark(context, 'end');

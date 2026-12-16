@@ -80,6 +80,27 @@ describe('WCS onboarding failures', () => {
         expect(validateApiKey(context()).statusCode).to.equal(200);
     });
 
+    it('logs unexpected cache assembly errors and continues with the next WCS environment', async () => {
+        const output = sinon.stub(console, 'error');
+        const prefetched = { prod: {} };
+        Object.defineProperty(prefetched.prod, 'test-osi-us-mult', {
+            get() {
+                throw new Error('unreadable prefetched offers');
+            },
+        });
+        fetchStub.callsFake(() => createResponse(200, { resolvedOffers: [{ offerId: 'stage-offer' }] }));
+
+        try {
+            const caches = await computeWcsCaches([{ osi: 'test-osi' }], context(), prefetched);
+
+            expect(caches).to.deep.equal({ 'stage-legacy': { 'test-osi-us-mult': [{ offerId: 'stage-offer' }] } });
+            expect(output.calledWithMatch('Error computing WCS cache for prod: unreadable prefetched offers')).to.be.true;
+            expect(validateApiKey(context()).statusCode).to.equal(200);
+        } finally {
+            output.restore();
+        }
+    });
+
     it('does not deny a production key rejected only by stage', async () => {
         const degraded = new Set();
         fetchStub

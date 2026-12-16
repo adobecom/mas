@@ -3,7 +3,7 @@ import { logDebug, logError } from './log.js';
 
 // ADR DLV-0002: accepted api keys with their request parameter defaults, in the state `apiKeyDefaults` form (merged over these)
 const API_KEY_DEFAULTS = {
-    '/wcms\\-commerce\\-ims\\-ro\\-user\\-milo(-[a-z]+)?$/': {},
+    '/^wcms\\-commerce\\-ims\\-ro\\-user\\-milo(-[a-z]+)?$/': {},
     '/^CreativeCloud_v\\d+_\\d+$/': { surface: 'ccd' },
     AdobeExpressWeb: { surface: 'express' },
     unified_checkout_client_v3: {},
@@ -23,6 +23,7 @@ let cachedConfiguration = null;
 let configurationTimestamp = null;
 const deniedApiKeys = new Map();
 const API_KEY_DENY_LIST_TTL = 60 * 1000;
+const API_KEY_DENY_LIST_MAX_SIZE = 1000;
 const API_KEY_NOT_ONBOARDED = 'api_key not onboarded on WCS';
 
 export class ApiKeyNotOnboardedError extends Error {
@@ -39,6 +40,9 @@ export function denyApiKey(context) {
     if (!deniedApiKeys.has(context.api_key)) {
         const configuredTtl = Number(context.networkConfig?.apiKeyDenyListTtl ?? API_KEY_DENY_LIST_TTL);
         const ttl = Number.isFinite(configuredTtl) && configuredTtl >= 0 ? configuredTtl : API_KEY_DENY_LIST_TTL;
+        if (deniedApiKeys.size >= API_KEY_DENY_LIST_MAX_SIZE) {
+            deniedApiKeys.delete(deniedApiKeys.keys().next().value);
+        }
         deniedApiKeys.set(context.api_key, now + ttl);
         logError(`api_key deny-listed on WCS for ${ttl}ms`, { ...context, api_key: '***' });
     }

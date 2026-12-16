@@ -257,6 +257,7 @@ describe('WCS API key onboarding', () => {
         const fragment = await getFragment({ ...request(), id: 'another-fragment' });
         expect(fragment.statusCode).to.equal(403);
         expect(fragment.body).to.deep.equal({ message: 'api_key not onboarded on WCS' });
+        expect(fragment.headers['Cache-Control']).to.equal('no-store');
         expect(fetchStub.called).to.be.false;
         expect(stateGet.getCalls().filter(({ args: [key] }) => key !== 'configuration')).to.be.empty;
     });
@@ -393,6 +394,33 @@ describe('WCS API key onboarding', () => {
             { offerId: 'valid-offer' },
         ]);
         expect(fetchStub.getCalls().filter(({ args: [url] }) => wcsUrl.test(url))).to.have.lengthOf(4);
+    });
+
+    it('propagates an in-flight WCS 403 to a joined request with the same API key without retrying', async () => {
+        let signalWcs;
+        let releaseWcs;
+        const started = new Promise((resolve) => (signalWcs = resolve));
+        const gate = new Promise((resolve) => (releaseWcs = resolve));
+        fetchStub.withArgs(wcsUrl).callsFake(async () => {
+            signalWcs();
+            await gate;
+            return createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003 });
+        });
+
+        const first = getFragment(request());
+        await started;
+        const second = getFragment(request());
+        await new Promise((resolve) => setImmediate(resolve));
+        releaseWcs();
+        const responses = await Promise.all([first, second]);
+
+        for (const response of responses) {
+            expect(response.statusCode).to.equal(403);
+            expect(response.body).to.deep.equal({ message: 'api_key not onboarded on WCS' });
+            expect(response.headers['Cache-Control']).to.equal('no-store');
+        }
+        expect(fetchStub.getCalls().filter(({ args: [url] }) => wcsUrl.test(url))).to.have.lengthOf(2);
+        expect(state.store).not.to.have.property('req-some-en-us-fragment-en_US');
     });
 
     for (const status of [400, 401, 403, 404, 429, 500, 503, 504]) {

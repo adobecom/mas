@@ -25,6 +25,12 @@ npm i
 npm run lint
 ```
 
+## Unit tests
+
+```sh
+npm test
+```
+
 ## Local development
 
 ```

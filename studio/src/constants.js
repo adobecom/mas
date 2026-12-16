@@ -55,6 +55,7 @@ export const ANALYTICS_LINK_IDS = [
     'six-month-free',
     'save-today',
     'check-eligibility',
+    'generative-credits',
 ];
 
 // TODO remove these?

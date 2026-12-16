@@ -16,10 +16,10 @@ class MasSideNavItem extends LitElement {
             align-items: center;
             justify-content: center;
             padding: 12px 8px;
-            margin: 4px;
+            margin: 4px 0;
             border-radius: 8px;
             font-size: 12px;
-            color: var(--spectrum-gray-800, #292929);
+            color: var(--spectrum-gray-700, #505050);
             text-align: center;
             min-height: 52px;
             width: 68px;
@@ -29,6 +29,10 @@ class MasSideNavItem extends LitElement {
                 background-color 0.2s ease,
                 color 0.2s ease;
             user-select: none;
+        }
+
+        :host([selected]) {
+            color: var(--spectrum-gray-800, #292929);
         }
 
         :host(:hover:not([disabled])) {
@@ -57,11 +61,6 @@ class MasSideNavItem extends LitElement {
         ::slotted(*) {
             width: 20px;
             height: 20px;
-            color: var(--spectrum-gray-800, #292929);
-        }
-
-        :host([selected]) ::slotted(*) {
-            color: var(--spectrum-white, #ffffff);
         }
 
         .label {
@@ -82,13 +81,11 @@ class MasSideNavItem extends LitElement {
         :host([rail]) {
             position: relative;
             flex-direction: row;
-            justify-content: flex-start;
             gap: 8px;
             width: auto;
             min-height: 36px;
             margin: 2px 0;
             padding: 8px;
-            text-align: start;
         }
 
         :host([rail]) .icon-container {
@@ -99,7 +96,6 @@ class MasSideNavItem extends LitElement {
         :host([rail]) .label {
             flex: 1;
             text-align: start;
-            white-space: nowrap;
         }
 
         :host([rail]:not([expanded])) .label,
@@ -109,10 +105,6 @@ class MasSideNavItem extends LitElement {
 
         :host([rail][selected]) .icon-container {
             background-color: transparent;
-        }
-
-        :host([rail][selected]) ::slotted(*) {
-            color: var(--spectrum-gray-800, #292929);
         }
 
         :host([rail][selected])::before {
@@ -178,7 +170,7 @@ class MasSideNavItem extends LitElement {
     }
 
     get chevronTemplate() {
-        if (!this.rail || !this.expanded) return nothing;
+        if (!this.rail || !this.expanded || this.classList.contains('bottom')) return nothing;
         return html`<sp-icon-chevron-right class="chevron"></sp-icon-chevron-right>`;
     }
 

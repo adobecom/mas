@@ -15,7 +15,7 @@ import {
 import { parseCtas } from './editors/variation-utils.js';
 import { parseBackgroundsUrls } from './editors/backgrounds-url.js';
 import { masaIcon } from './img/masa-icon.js';
-import { doubleChevronLeftIcon, doubleChevronRightIcon, masksIcon, surfaceBaselinesIcon } from './img/side-nav-icons.js';
+import { placeholderTextIcon, contentTemplateIcon } from './icons.js';
 import { canAccessMasks } from './groups.js';
 import { getStudioFeatures } from './mas-chat/features.js';
 import './mas-side-nav-item.js';
@@ -44,8 +44,7 @@ class MasSideNav extends LitElement {
             display: flex;
             flex-direction: column;
             height: calc(100% - 35px);
-            width: 68px;
-            padding: 32px 12px 12px 5px;
+            padding: 12px 10px;
             box-sizing: content-box;
             overflow-y: auto;
         }
@@ -54,9 +53,7 @@ class MasSideNav extends LitElement {
         :host([expanded]) {
             position: relative;
             z-index: 2;
-            width: 140px;
-            padding: 12px 10px;
-            background: var(--spectrum-gray-75, #f8f8f8);
+            width: auto;
         }
 
         .nav-toggle {
@@ -966,7 +963,7 @@ class MasSideNav extends LitElement {
         const toggleLabel = this.expanded ? 'Collapse navigation' : 'Expand navigation';
         return html`
             <button class="nav-toggle" aria-label=${toggleLabel} aria-expanded=${this.expanded} @click=${this.toggleExpanded}>
-                ${this.expanded ? doubleChevronLeftIcon : doubleChevronRightIcon}
+                ${this.expanded ? html`<sp-icon-chevron-double-left />` : html`<sp-icon-chevron-double-right />`}
             </button>
             <mas-side-nav-item
                 rail
@@ -987,7 +984,7 @@ class MasSideNav extends LitElement {
                 <sp-icon-apps slot="icon"></sp-icon-apps>
             </mas-side-nav-item>
             <mas-side-nav-item rail ?expanded=${this.expanded} label="Collections" disabled>
-                <sp-icon-aspect-ratio slot="icon"></sp-icon-aspect-ratio>
+                <sp-icon-collection slot="icon"></sp-icon-collection>
             </mas-side-nav-item>
             <mas-side-nav-item
                 rail
@@ -1005,7 +1002,7 @@ class MasSideNav extends LitElement {
                 ?selected=${page === PAGE_NAMES.PLACEHOLDERS}
                 @nav-click="${router.navigateToPage(PAGE_NAMES.PLACEHOLDERS)}"
             >
-                <sp-icon-bookmark slot="icon"></sp-icon-bookmark>
+                ${placeholderTextIcon}
             </mas-side-nav-item>
             ${canAccessMasks(Store.surface())
                 ? html`<mas-side-nav-item
@@ -1015,7 +1012,7 @@ class MasSideNav extends LitElement {
                       ?selected=${[PAGE_NAMES.MASKS, PAGE_NAMES.MASKS_EDITOR].includes(page)}
                       @nav-click="${router.navigateToPage(PAGE_NAMES.MASKS)}"
                   >
-                      ${masksIcon}
+                      <sp-icon-view-transparency slot="icon"></sp-icon-view-transparency>
                   </mas-side-nav-item>`
                 : nothing}
             <mas-side-nav-item
@@ -1025,7 +1022,7 @@ class MasSideNav extends LitElement {
                 ?selected=${[PAGE_NAMES.BASELINES, PAGE_NAMES.BASELINE_CARDS].includes(page)}
                 @nav-click="${router.navigateToPage(PAGE_NAMES.BASELINES)}"
             >
-                ${surfaceBaselinesIcon}
+                ${contentTemplateIcon}
             </mas-side-nav-item>
             <div class="nav-divider" role="separator"></div>
             <mas-side-nav-item
@@ -1045,10 +1042,10 @@ class MasSideNav extends LitElement {
                       ?selected=${page === PAGE_NAMES.PRODUCT_CATALOG}
                       @nav-click="${router.navigateToPage(PAGE_NAMES.PRODUCT_CATALOG)}"
                   >
-                      <sp-icon-market slot="icon"></sp-icon-market>
+                      <sp-icon-template slot="icon"></sp-icon-template>
                   </mas-side-nav-item>`
                 : html`<mas-side-nav-item rail ?expanded=${this.expanded} label="Products" disabled
-                      ><sp-icon-market slot="icon"></sp-icon-market
+                      ><sp-icon-template slot="icon"></sp-icon-template
                   ></mas-side-nav-item>`}
             ${features.assistant
                 ? html`<mas-side-nav-item

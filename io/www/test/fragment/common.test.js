@@ -7,6 +7,7 @@ import {
     geoMatchScore,
     matchesGeo,
     getCountry,
+    getMarket,
     isGroupedVariationFragmentPath,
     hasGeoTag,
 } from '../../src/fragment/utils/common.js';
@@ -136,6 +137,19 @@ describe('common utils', () => {
             expect(getCountry({})).to.equal('');
             expect(getCountry({ locale: 'fr' })).to.equal('');
         });
+    });
+
+    describe('getMarket', () => {
+        for (const [label, context, expected] of [
+            ['pricing country over content country', { wcsCountry: 'us', country: 'PR', locale: 'es_PR' }, 'US'],
+            ['explicit country fallback', { country: 'br', locale: 'pt_PT' }, 'BR'],
+            ['locale country fallback', { locale: 'en_gb' }, 'GB'],
+            ['missing geography', {}, ''],
+        ]) {
+            it(`resolves ${label}`, () => {
+                expect(getMarket(context)).to.equal(expected);
+            });
+        }
     });
 
     describe('isGroupedVariationFragmentPath', () => {

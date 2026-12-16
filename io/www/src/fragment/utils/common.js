@@ -352,6 +352,8 @@ function geoMatchScore(geo) {
  */
 const getCountry = (context) => context.country || context.locale?.split('_')[1] || '';
 
+const getMarket = (context) => (context.wcsCountry ?? getCountry(context)).toUpperCase();
+
 /**
  * Effective locale for region-aware operations (dictionary fetch, settings overrides, WCS).
  * Uses `regionLocale` once `defaultLanguage` has resolved it (e.g. fr_BE for fr_FR + country=BE),
@@ -386,6 +388,7 @@ export {
     internalFetch as fetch,
     clearPendingFetches,
     getCountry,
+    getMarket,
     getRegionalLocale,
     getRequestInfos,
     getFragmentId,

@@ -14,6 +14,7 @@ class MasSidenav extends HTMLElement {
       <a href="/web-components/docs/aem-fragment.html">AEM Fragment</a>
       <a href="/web-components/docs/masks.html">Masks</a>
       <a href="/web-components/docs/merch-card.html">Merch Card</a>
+      <a href="/web-components/docs/mas-compare-chart.html">Compare Chart</a>
       <a href="/web-components/docs/ccd.html">CCD Gallery</a>
       <a href="/web-components/docs/ccd-mini.html">CCD Mini</a>
       <a href="/web-components/docs/adobe-home.html">Adobe Home Gallery</a>

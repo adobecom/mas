@@ -45,6 +45,51 @@ describe('pipeline end to end', () => {
         fetchStub.restore();
     });
 
+    for (const { surface, locale, country, market } of [
+        { surface: 'acom', locale: 'pt_BR', country: 'US', market: 'BR' },
+        { surface: 'express', locale: 'pt_BR', country: 'FR', market: 'BR' },
+        { surface: 'express', locale: 'pt_BR', country: 'US', market: 'US' },
+        { surface: 'express', locale: 'pt_BR', country: 'BR', market: 'BR' },
+        { surface: 'acom', locale: 'fr_FR', country: 'BE', market: 'BE' },
+        { surface: 'acom', locale: 'es_PR', country: 'PR', market: 'US' },
+    ]) {
+        it(`exposes the WCS market ${market} for ${surface} ${locale} + ${country}`, async () => {
+            setupFragmentMocks(fetchStub, {});
+            fetchStub.withArgs('https://odin.adobe.com/adobe/contentFragments/market-fragment?references=all-hydrated').returns(
+                createResponse(200, {
+                    id: 'market-fragment',
+                    path: `/content/dam/mas/${surface}/${locale === 'es_PR' ? 'es_ES' : locale}/market-fragment`,
+                    model: { id: CARD_MODEL_ID },
+                    fields: {
+                        variant: 'headless',
+                        osi: 'market-osi',
+                        prices: {
+                            mimeType: 'text/html',
+                            value: '<span is="inline-price" data-wcs-osi="market-osi"></span>',
+                        },
+                    },
+                }),
+            );
+            fetchStub
+                .withArgs(sinon.match((url) => String(url).includes('web_commerce_artifact')))
+                .returns(createResponse(200, { resolvedOffers: [{ offerId: 'market-offer' }] }));
+
+            const result = await getFragment({
+                id: 'market-fragment',
+                state: new MockState(),
+                locale,
+                country,
+            });
+
+            expect(result.statusCode).to.equal(200);
+            expect(result.body.settings.market).to.equal(market);
+            expect(result.body.wcs.prod[`market-osi-${market.toLowerCase()}-mult`]).to.have.lengthOf(1);
+            const requests = fetchStub.getCalls().filter(({ args: [url] }) => String(url).includes('web_commerce_artifact'));
+            expect(requests).not.to.be.empty;
+            expect(requests.every(({ args: [url] }) => new URL(url).searchParams.get('country') === market)).to.be.true;
+        });
+    }
+
     it('should return fully baked /content/dam/mas/sandbox/fr_FR/someFragment', async () => {
         setupFragmentMocks(fetchStub, {
             id: 'some-en-us-fragment',

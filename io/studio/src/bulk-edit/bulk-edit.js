@@ -18,6 +18,7 @@ const {
 } = require('./state.js');
 const { normalizeLocales, invalidSearchScopes, VALID_SEARCH_SCOPES } = require('./search.js');
 const { buildWorkPlan, resolveReplaceRows } = require('./replace.js');
+const { createApply } = require('./operations.js');
 const {
     parseJobIdParam,
     filterResultsByUserCsv,
@@ -348,6 +349,13 @@ async function handleReplacePost(params, authToken) {
     const workPlan = buildWorkPlan(replaceRows);
     if (!workPlan.length) {
         return errorResponse(400, 'no rows with replace values would change fragments', logger);
+    }
+
+    if (params.undoEnabled !== undefined && typeof params.undoEnabled !== 'boolean') {
+        return errorResponse(400, 'undoEnabled must be a boolean', logger);
+    }
+    if (params.undoEnabled === true) {
+        return createApply(params, authToken, workPlan, !!findJob.params?.matchCase);
     }
 
     const dryRun = isForceRefresh(params.dryRun);
@@ -720,7 +728,7 @@ function createModeMain(mode) {
             return errorResponse(405, `method '${method}' not allowed`, logger);
         } catch (error) {
             logger.error(JSON.stringify({ event: 'bulk-edit-error', mode, error: error.message }));
-            return errorResponse(500, error.message || 'Internal server error', logger);
+            return errorResponse(error.statusCode ?? 500, error.message || 'Internal server error', logger);
         }
     };
 }

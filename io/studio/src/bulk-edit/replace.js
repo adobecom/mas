@@ -99,6 +99,11 @@ function applyCsvValuesToFragment(fragment, rows, { matchCase = false } = {}) {
     return { fields, title, description, patches, changed: patches.length > 0, rowStatuses };
 }
 
+function planReplacement(fragment, target, { matchCase = false } = {}) {
+    const { changed, patches, fields, title, description } = applyCsvValuesToFragment(fragment, target.rows, { matchCase });
+    return { changed, patches, after: { fields, title, description } };
+}
+
 function buildPatchBody(original, applied) {
     const ops = [];
     for (const field of applied.fields || []) {
@@ -148,6 +153,7 @@ module.exports = {
     resolveReplaceTargets,
     resolveReplaceRows,
     applyCsvValuesToFragment,
+    planReplacement,
     applyReplacementsToFragment: applyCsvValuesToFragment,
     buildPatchBody,
     buildWorkPlan,

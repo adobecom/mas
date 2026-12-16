@@ -814,14 +814,31 @@ export default class MasFragmentEditor extends LitElement {
             load: async () => {
                 const promoTagId = getPromotionTagFromFragment(this.fragment) || this.getActivePromotionTagId();
                 if (!promoTagId) return [];
+                let siblingsPath = this.localeDefaultFragment.path;
+                if (Fragment.isGroupedVariationPath(this.fragment.path)) {
+                    const projects = await promotionsRepository.getPromotionProjectsForProbe(() =>
+                        this.repository?.loadPromotions?.(),
+                    );
+                    const source = await promotionsRepository.resolvePromoVariationSource(
+                        this.repository.aem,
+                        this.fragment,
+                        promoTagId,
+                        projects,
+                    );
+                    if (!source) return [];
+                    siblingsPath = source.path;
+                }
                 const siblings = await promotionsRepository.probePromoVariationsForFragment(
                     this.repository.aem,
-                    this.localeDefaultFragment.path,
+                    siblingsPath,
                     promoTagId,
                 );
                 return siblings
                     .filter((variation) => variation.id !== this.fragment.id)
-                    .flatMap((variation) => (variation.pznTags?.length ? variation.pznTags : this.promotionGeoOptions));
+                    .flatMap((variation) => {
+                        const geos = (variation.pznTags || []).filter(isGeoTag);
+                        return geos.length ? geos : this.promotionGeoOptions;
+                    });
             },
             apply: (geos) => {
                 this.disabledPromoGeoOptions = geos;

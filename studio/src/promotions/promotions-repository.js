@@ -3,6 +3,7 @@ import { canProbePromoVariationsForFragment, getPromotionTagFromFragment, isProm
 import { normalizeTagId } from '../aem/tag-id-utils.js';
 import { mergePromoVariationReferences } from './promotion-variations.js';
 import * as promotionVariations from './promotion-variations.js';
+import { isGeoTag } from '../editors/variation-utils.js';
 import { Fragment } from '../aem/fragment.js';
 import { Promotion } from '../aem/promotion.js';
 import { FragmentStore } from '../reactivity/fragment-store.js';
@@ -421,6 +422,35 @@ function getProjectGeos(project) {
 }
 
 /**
+ * Personalization tags kept from a grouped variation are not geos, so they must not take part
+ * in geo validation.
+ * @param {string[]} [tags]
+ * @returns {string[]} only the geo tags
+ */
+export function getGeoTags(tags = []) {
+    return tags.filter(Boolean).filter(isGeoTag);
+}
+
+/**
+ * @param {import('../aem/aem.js').AEM} aem
+ * @param {Object} fragment - the promo variation fragment
+ * @param {string} promoTagId
+ * @param {Object[]} [projects]
+ * @returns {Promise<Object|null>} the fragment the promo variation was created from: the grouped
+ * variation for a promo copy under /pzn/, the default card otherwise
+ */
+export async function resolvePromoVariationSource(aem, fragment, promoTagId, projects = []) {
+    const project = findProjectByTag(projects, promoTagId);
+    return promotionVariations.resolveDefaultFragmentForPromoVariation(
+        aem,
+        fragment.path,
+        fragment.id,
+        getAttachedFragmentPaths(project),
+        promoTagId,
+    );
+}
+
+/**
  * Resolves the geos configured on the promotion project carrying the given tag. Reads the
  * promotions list store so the geo picker and the save-time validation share one source.
  * @param {string} promoTagId
@@ -448,18 +478,14 @@ export async function assertPromoVariationGeoTagsValid(aem, fragment, geoTags, l
 
     const projects = await getPromotionProjectsForProbe(loadPromotions, { fresh: true });
     const project = findProjectByTag(projects, promoTagId);
-    const attachedFragmentPaths = getAttachedFragmentPaths(project);
-    const defaultFragment = await promotionVariations.resolveDefaultFragmentForPromoVariation(
-        aem,
-        fragment.path,
-        fragment.id,
-        attachedFragmentPaths,
-    );
-    if (!defaultFragment) return;
+    const source = await resolvePromoVariationSource(aem, fragment, promoTagId, projects);
+    if (!source) return;
 
-    const siblings = await promotionVariations.probePromoVariationsForFragment(aem, defaultFragment.path, promoTagId);
-    const existingVariations = siblings.filter((variation) => variation.id !== fragment.id);
-    promotionVariations.assertPromoVariationGeoTagsValid(existingVariations, geoTags, getProjectGeos(project));
+    const siblings = await promotionVariations.probePromoVariationsForFragment(aem, source.path, promoTagId);
+    const existingVariations = siblings
+        .filter((variation) => variation.id !== fragment.id)
+        .map((variation) => ({ ...variation, pznTags: getGeoTags(variation.pznTags) }));
+    promotionVariations.assertPromoVariationGeoTagsValid(existingVariations, getGeoTags(geoTags), getProjectGeos(project));
 }
 
 /**

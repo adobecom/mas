@@ -11,6 +11,7 @@ import {
     clearPersistedPromotionsLists,
     createPromoVariation,
     duplicatePromotionProject,
+    getGeoTags,
     getProjectGeosForTag,
     getPromotionProjectsForProbe,
     getPublishedAttachedPromoVariations,
@@ -22,6 +23,7 @@ import {
     PROMOTIONS_LIST_MAX_AGE,
     removePromotionFromList,
     resolveDefaultFragmentForPromoVariation,
+    resolvePromoVariationSource,
     upsertPromotionInList,
 } from '../../src/promotions/promotions-repository.js';
 import { makeSearchStub as makeSharedSearchStub } from '../helpers/aem-tag-fetch.js';
@@ -40,6 +42,32 @@ describe('promotions-repository', () => {
         Store.promotions.list.data.set([]);
         Store.promotions.list.data.removeMeta('listFetched');
         Store.promotions.list.loading.set(true);
+    });
+
+    describe('getGeoTags', () => {
+        it('keeps geo tags and drops personalization tags and empty values', () => {
+            expect(getGeoTags(['mas:pzn/pzn-edu', '', 'mas:pzn/country/fr'])).to.deep.equal(['mas:pzn/country/fr']);
+        });
+    });
+
+    describe('resolvePromoVariationSource', () => {
+        it('resolves the default card for a plain promo copy', async () => {
+            const defaultPath = '/content/dam/mas/sandbox/en_US/my-card';
+            const aem = {
+                sites: {
+                    cf: {
+                        fragments: {
+                            getByPath: sandbox.stub().withArgs(defaultPath).resolves({ id: 'parent-1', path: defaultPath }),
+                        },
+                    },
+                },
+            };
+            const fragment = { id: 'var-1', path: '/content/dam/mas/sandbox/en_US/promotions/black-friday/my-card' };
+
+            const source = await resolvePromoVariationSource(aem, fragment, 'mas:promotion/black-friday', []);
+
+            expect(source.path).to.equal(defaultPath);
+        });
     });
 
     describe('getPromotionProjectsForProbe', () => {
@@ -569,6 +597,36 @@ describe('promotions-repository', () => {
             } catch (err) {
                 expect(err.message).to.include('mas:pzn/country/ar');
             }
+        });
+
+        it('ignores personalization tags when checking project geos and keeps the caller tags intact', async () => {
+            Store.promotions.list.data.set([
+                {
+                    get: () => ({
+                        getFieldValues: (name) => {
+                            if (name === 'tags') return [promoTag];
+                            if (name === 'geos') return ['mas:pzn/country/fr'];
+                            return [];
+                        },
+                    }),
+                },
+            ]);
+            const aem = {
+                sites: {
+                    cf: {
+                        fragments: {
+                            getById: sandbox.stub().resolves(variationFragment),
+                            getByPath: sandbox.stub().withArgs(defaultPath).resolves({ id: 'parent-1', path: defaultPath }),
+                            search: makeSearchStub({ [promoFolder]: [] }),
+                        },
+                    },
+                },
+            };
+            const geoTags = ['mas:pzn/pzn-edu', 'mas:pzn/country/fr'];
+
+            await assertPromoVariationGeoTagsValid(aem, variationFragment, geoTags, () => Promise.resolve());
+
+            expect(geoTags).to.deep.equal(['mas:pzn/pzn-edu', 'mas:pzn/country/fr']);
         });
 
         it('throws when a requested geo tag is not part of the promotion project', async () => {

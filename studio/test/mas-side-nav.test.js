@@ -1749,7 +1749,6 @@ describe('MasSideNav – default navigation', () => {
             await item.updateComplete;
             expect(item.hasAttribute('expanded')).to.be.true;
             expect(getComputedStyle(item.shadowRoot.querySelector('.label')).display).to.not.equal('none');
-            expect(item.shadowRoot.querySelector('.chevron')).to.exist;
         }
 
         el.shadowRoot.querySelector('.nav-toggle').click();

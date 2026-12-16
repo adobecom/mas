@@ -738,6 +738,104 @@ describe('promotions-repository', () => {
             expect(loadPromotions.calledOnce).to.be.true;
             expect(failure?.message).to.include('mas:pzn/country/fr');
         });
+
+        describe('promo variation of a grouped variation', () => {
+            const pznEdu = 'mas:pzn/pzn-edu';
+            const groupedPath = `${defaultPath}/pzn/edu`;
+            const groupedPromoPath = `${promoFolder}/my-card/pzn/edu`;
+            const groupedPromo = { id: 'var-g', path: groupedPromoPath, tags: [{ id: promoTag }] };
+            const siblingWith = (geo) => ({
+                id: 'sibling-g',
+                path: `${groupedPromoPath}-2`,
+                fields: [{ name: 'pznTags', values: [pznEdu, geo] }],
+            });
+
+            const validate = async ({ projectGeos = [], promoVariations = [], tags }) => {
+                Store.promotions.list.data.set([
+                    {
+                        get: () => ({
+                            getFieldValues: (name) => {
+                                if (name === 'tags') return [promoTag];
+                                if (name === 'geos') return projectGeos;
+                                return [];
+                            },
+                        }),
+                    },
+                ]);
+                const aem = {
+                    sites: {
+                        cf: {
+                            fragments: {
+                                getByPath: sandbox
+                                    .stub()
+                                    .withArgs(groupedPath)
+                                    .resolves({ id: 'grouped-1', path: groupedPath }),
+                                search: makeSearchStub({ [promoFolder]: promoVariations }),
+                            },
+                        },
+                    },
+                };
+                try {
+                    await assertPromoVariationGeoTagsValid(aem, groupedPromo, tags, () => Promise.resolve());
+                    return null;
+                } catch (error) {
+                    return error;
+                }
+            };
+
+            it('saves when the project lists only countries', async () => {
+                const failure = await validate({
+                    projectGeos: ['mas:pzn/country/fr'],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure).to.be.null;
+            });
+
+            it('still blocks a geo outside the project geos', async () => {
+                const failure = await validate({
+                    projectGeos: ['mas:pzn/country/fr'],
+                    tags: [pznEdu, 'mas:pzn/country/de'],
+                });
+
+                expect(failure?.message).to.equal('These geos are not part of the promotion project: mas:pzn/country/de');
+            });
+
+            it('allows a sibling of the same grouped variation with a different geo', async () => {
+                const failure = await validate({
+                    promoVariations: [siblingWith('mas:pzn/country/ar')],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure).to.be.null;
+            });
+
+            it('blocks a sibling of the same grouped variation that shares a geo', async () => {
+                const failure = await validate({
+                    promoVariations: [siblingWith('mas:pzn/country/fr')],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure?.message).to.equal(
+                    'These geos are already used by another variation of this fragment: mas:pzn/country/fr',
+                );
+            });
+
+            it('ignores promo variations of the default card', async () => {
+                const defaultCardPromo = {
+                    id: 'default-promo',
+                    path: `${promoFolder}/my-card`,
+                    fields: [{ name: 'pznTags', values: ['mas:pzn/country/fr'] }],
+                };
+
+                const failure = await validate({
+                    promoVariations: [defaultCardPromo],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure).to.be.null;
+            });
+        });
     });
 
     describe('resolveDefaultFragmentForPromoVariation', () => {

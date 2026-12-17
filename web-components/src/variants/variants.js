@@ -50,6 +50,10 @@ import {
     BANNER_BLADE_AEM_FRAGMENT_MAPPING,
 } from './banner-blade.js';
 import {
+    ContentRichModal,
+    CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING,
+} from './content-rich-modal.js';
+import {
     ProductPricing,
     PRODUCT_PRICING_AEM_FRAGMENT_MAPPING,
 } from './product-pricing.js';
@@ -206,6 +210,12 @@ registerVariant(
     BannerBlade,
     BANNER_BLADE_AEM_FRAGMENT_MAPPING,
     BannerBlade.variantStyle,
+);
+registerVariant(
+    'content-rich-modal',
+    ContentRichModal,
+    CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING,
+    ContentRichModal.variantStyle,
 );
 registerVariant(
     'product-pricing',

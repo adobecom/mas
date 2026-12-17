@@ -76,6 +76,11 @@ const UNVALIDATED_REQUIRED_FIELDS_MESSAGES = {
     [BASELINE_STATUS.ERROR]: 'Baselines could not be looked up to validate the required fields. Reload the page and try again.',
 };
 const SILENT_BASELINE_FIELDS = new Set(['cardName']);
+const CONTENT_RICH_MODAL_RTE_FIELDS = [
+    { id: 'additionalProductInformation', label: 'Additional product information' },
+    { id: 'recommendedUsage', label: 'Recommended usage' },
+    { id: 'marketingValues', label: 'Marketing values' },
+];
 
 export const parseWhatsIncludedDivider = (html) => {
     const divider =
@@ -186,7 +191,14 @@ class MerchCardEditor extends LitElement {
     static SECTION_FIELDS = {
         Visuals: ['mnemonics', 'badge', 'trialBadge', 'border-color', 'addonBackground', 'addonStyle'],
         "What's included": ['whatsIncluded', 'whatsIncludedIconPicker', 'whats-included-divider-color'],
-        'Product details': ['description', 'shortDescription', 'callout'],
+        'Product details': [
+            'description',
+            'shortDescription',
+            'callout',
+            'additionalProductInformation',
+            'recommendedUsage',
+            'marketingValues',
+        ],
         'Footer rows': ['footerRows'],
         Footer: ['ctas'],
         'Options and settings': ['addon', 'planType', 'secureLabel', 'quantitySelect'],
@@ -2400,6 +2412,25 @@ class MerchCardEditor extends LitElement {
                     ></rte-field>
                     ${this.renderFieldStatusIndicator('callout')}
                 </sp-field-group>
+                ${CONTENT_RICH_MODAL_RTE_FIELDS.map(
+                    ({ id, label }) => html`
+                        <sp-field-group class="toggle" id="${id}">
+                            <sp-field-label for="${id}">${label}</sp-field-label>
+                            <rte-field
+                                id="${id}"
+                                link
+                                list
+                                data-field="${id}"
+                                data-field-state="${this.getFieldState(id)}"
+                                .osi=${form.osi.values[0]}
+                                .value=${form[id]?.values[0] || ''}
+                                @change="${this.#handleFragmentUpdate}"
+                                ?readonly=${this.disabled}
+                            ></rte-field>
+                            ${this.renderFieldStatusIndicator(id)}
+                        </sp-field-group>
+                    `,
+                )}
                 <div class="section-title">Custom fields</div>
                 <sp-field-group class="toggle" id="customFields">
                     <mas-multifield

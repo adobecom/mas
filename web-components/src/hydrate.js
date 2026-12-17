@@ -675,6 +675,21 @@ export function processDescription(fields, merchCard, mapping, settings) {
     );
 }
 
+const ADDITIONAL_RICH_TEXT_FIELDS = [
+    'additionalProductInformation',
+    'recommendedUsage',
+    'marketingValues',
+];
+
+export function processAdditionalRichTextFields(fields, merchCard, mapping) {
+    ADDITIONAL_RICH_TEXT_FIELDS.forEach((fieldName) => {
+        if (fields[fieldName]) {
+            fields[fieldName] = processMnemonicElements(fields[fieldName]);
+        }
+        appendSlot(fieldName, fields, merchCard, mapping);
+    });
+}
+
 function processCountdown(merchCard, mapping, fragment) {
     const description = merchCard.querySelector(
         `[slot="${mapping.description?.slot}"]`,
@@ -1304,6 +1319,7 @@ export async function hydrate(fragment, merchCard) {
     );
     processBorderColor(fields, merchCard, mapping);
     processDescription(fields, merchCard, mapping, settings);
+    processAdditionalRichTextFields(fields, merchCard, mapping);
     processCountdown(merchCard, mapping, fragment);
     processFeatures(fields, merchCard, mapping);
     processWhatsIncludedDividerColor(fields, merchCard, mapping);

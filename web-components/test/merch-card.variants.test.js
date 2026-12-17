@@ -4,6 +4,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/merch-card.js';
 import { FRIES_AEM_FRAGMENT_MAPPING } from '../src/variants/fries.js';
+import { CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING } from '../src/variants/content-rich-modal.js';
 import { PRODUCT_C2_AEM_FRAGMENT_MAPPING } from '../src/variants/product-c2.js';
 
 describe('merch-card variants registry (leaf bundle)', () => {
@@ -23,6 +24,12 @@ describe('merch-card variants registry (leaf bundle)', () => {
     it('registers product-c2 via core variants', () => {
         expect(MerchCard.getFragmentMapping('product-c2')).to.equal(
             PRODUCT_C2_AEM_FRAGMENT_MAPPING,
+        );
+    });
+
+    it('registers content-rich-modal', () => {
+        expect(MerchCard.getFragmentMapping('content-rich-modal')).to.equal(
+            CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING,
         );
     });
 

@@ -103,6 +103,18 @@
         "fieldLabel": "Callout Text",
         "type": "long-text"
     },
+    "additionalProductInformation": {
+        "fieldLabel": "Additional Product Information",
+        "type": "long-text"
+    },
+    "recommendedUsage": {
+        "fieldLabel": "Recommended Usage",
+        "type": "long-text"
+    },
+    "marketingValues": {
+        "fieldLabel": "Marketing Values",
+        "type": "long-text"
+    },
     "showSecureLabel": {
         "fieldLabel": "Show Secure Label",
         "type": "boolean"

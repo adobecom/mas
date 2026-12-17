@@ -1,7 +1,7 @@
 import stateLib from '@adobe/aio-lib-state';
 import { createHash } from 'crypto';
 import zlib from 'zlib';
-import { fetch, getFromState, getJsonFromState, VALID_PARAMETER_VALUE_REGEX } from '../fragment/utils/common.js';
+import { fetch, getFromState, getJsonFromState, VALID_PARAMETER_VALUE_REGEX, DAY, SECOND } from '../fragment/utils/common.js';
 import { loadConfiguration, validateApiKey, withoutConfiguration } from '../fragment/utils/configuration.js';
 import { log, logError } from '../fragment/utils/log.js';
 import { MAS_ROOT, odinFolder } from '../fragment/utils/paths.js';
@@ -23,8 +23,8 @@ const BASELINE_PATH = /^\/content\/dam\/mas\/offers\/(?<locale>[\w-]+)\/baseline
 const PAGE_SIZE = 50;
 // aio-lib-state maximum: entries are rewritten when they change, deleted when their baseline is, and all rewritten (TTL
 // refresh) every REFRESH_INTERVAL to 2 × REFRESH_INTERVAL (randomized so that locales don't all refresh at once)
-const TTL = 365 * 24 * 60 * 60;
-const REFRESH_INTERVAL = 30 * 24 * 60 * 60 * 1000;
+const TTL = (365 * DAY) / SECOND;
+const REFRESH_INTERVAL = 30 * DAY;
 const STATE_BATCH_SIZE = 10;
 const OFFER_BASELINE_FALLBACK_LOCALE = 'en_US';
 const MAX_PRODUCT_ARRANGEMENTS = 50;

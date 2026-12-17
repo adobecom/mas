@@ -1,4 +1,4 @@
-import { createTimeoutPromise, mark, measureTiming, VALID_PARAMETER_VALUE_REGEX } from './utils/common.js';
+import { createTimeoutPromise, mark, measureTiming, VALID_PARAMETER_VALUE_REGEX, MINUTE } from './utils/common.js';
 import {
     clearRequestCaches,
     extractContextFromMetadata,
@@ -253,7 +253,7 @@ const rebuilds = new Map();
 // times of the refreshes triggered by this container, by request key, oldest first
 const refreshes = new Map();
 // a refresh is not triggered again for the same key before this delay, while the first one is (most likely) running
-const REFRESH_INTERVAL = 60 * 1000;
+const REFRESH_INTERVAL = MINUTE;
 // the (non-blocking) refresh invocation is not awaited longer, so that the stale response is not delayed
 const REFRESH_TRIGGER_TIMEOUT = 500;
 // time kept, before the request deadline, to return the stale response once the refresh invocation is not awaited anymore

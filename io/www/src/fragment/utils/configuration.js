@@ -1,4 +1,4 @@
-import { createTimeoutPromise, getJsonFromState } from './common.js';
+import { createTimeoutPromise, getJsonFromState, MINUTE } from './common.js';
 import { logDebug, logError } from './log.js';
 
 // ADR DLV-0002: accepted api keys with their request parameter defaults, in the state `apiKeyDefaults` form (merged over these)
@@ -17,7 +17,7 @@ const CONFIGURATION_KEYS = ['wcsConfiguration', 'apiKeys', 'apiKeyDefaults', 'ap
 const HARDCODED_WCS_CONFIGURATION = [{ wcsURL: 'https://www.adobe.com/web_commerce_artifact', env: 'prod' }];
 
 const REGEX_FORM = /^\/(.+)\/$/;
-const CONFIG_CACHE_TTL = 5 * 60 * 1000;
+const CONFIG_CACHE_TTL = 5 * MINUTE;
 
 let cachedConfiguration = null;
 let configurationTimestamp = null;

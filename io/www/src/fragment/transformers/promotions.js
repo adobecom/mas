@@ -65,12 +65,14 @@ import {
     markDegraded,
     matchesGeo,
     isGroupedVariationFragmentPath,
+    MINUTE,
+    SECOND,
 } from '../utils/common.js';
 import { createSwrCache, NOT_MODIFIED } from '../utils/swr-cache.js';
 import { log, logDebug, logError } from '../utils/log.js';
 
 const PROMOTIONS_PATH = `${MAS_ROOT}/promotions`;
-const PREVIEW_CACHE_TTL = 60 * 1000;
+const PREVIEW_CACHE_TTL = MINUTE;
 
 const projectsCache = createSwrCache({ name: 'promotions', previewTtl: PREVIEW_CACHE_TTL, previewMemory: true });
 const hydratedProjectsCache = createSwrCache({
@@ -85,7 +87,7 @@ const promoVariationsCache = createSwrCache({
     previewMemory: true,
     // production has ~1,800 surface/promotion/locale keys, more than the default 1,000
     maxEntries: 3000,
-    shouldCache: ({ complete }) => (complete ? true : { ttl: 10 * 1000 }),
+    shouldCache: ({ complete }) => (complete ? true : { ttl: 10 * SECOND }),
 });
 
 export function clearPromoCache(preview = false) {

@@ -1,4 +1,4 @@
-const { fetchFragmentByPath, getValue, processBatchWithConcurrency } = require('../common.js');
+const { fetchFragmentByPath, fetchOdin, getValue, processBatchWithConcurrency } = require('../common.js');
 const { getProjectPaths, getProjectLocales, getProjectSnapshots } = require('./project.js');
 const { resolvePaths } = require('./resolver.js');
 const { extractLocale, indexPathOf, DICTIONARY_SEGMENT, INDEX_SUFFIX } = require('./publish-core.js');
@@ -65,6 +65,25 @@ async function readPublishedIndexEntries(indexFragment, odinEndpoint) {
 }
 
 /**
+ * Reads the author index `direct` references to list the entries that should be in its published version.
+ * @param {{ id: string }} indexFragment author fragment of the index
+ * @param {{ odinEndpoint: string, authToken: string }} target AEM author endpoint and bearer token
+ * @returns {Promise<string[]|null>} UUIDs of live author entries, or null when the references cannot be read
+ */
+async function readLiveAuthorIndexEntries(indexFragment, { odinEndpoint, authToken }) {
+    const response = await fetchOdin(
+        odinEndpoint,
+        `/adobe/sites/cf/fragments/${indexFragment.id}?references=direct`,
+        authToken,
+    );
+    const { references } = await response.json();
+    if (!Array.isArray(references)) return null;
+    return references
+        .filter(({ fieldName, status }) => fieldName === INDEX_ENTRIES_FIELD && LIVE_AEM_STATUSES.has(status))
+        .map(({ id }) => id);
+}
+
+/**
  * Slim copy of a fragment with just what Studio needs to build its author path label.
  * @param {object|undefined} fragment AEM fragment
  * @returns {object|null}
@@ -106,16 +125,25 @@ function statusFromAem(check) {
     return { status: REPORT_STATUS.FAILED, reason: 'unknown-status' };
 }
 
-function judgeIndex(check, placeholderIds, liveEntries) {
+function judgeIndex(check, placeholderIds, liveEntries, authorEntries) {
     const verdict = statusFromAem(check);
     if (verdict.status !== REPORT_STATUS.LIVE) {
         return check.state === CHECK.NOT_FOUND ? { ...verdict, reason: 'index-missing' } : verdict;
     }
     if (!liveEntries) return { status: REPORT_STATUS.FAILED, reason: 'published-index-unreadable' };
+    if (!authorEntries) return { status: REPORT_STATUS.FAILED, reason: 'author-index-unreadable' };
     const live = new Set(liveEntries);
-    const missing = placeholderIds.filter((id) => id && !live.has(id));
+    const missing = [...placeholderIds, ...authorEntries].filter((id) => id && !live.has(id));
     if (missing.length) return { status: REPORT_STATUS.FAILED, reason: 'index-lacks-placeholders' };
     return verdict;
+}
+
+function withinTime(promise, ms) {
+    let timer;
+    const expired = new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(DEADLINE_MESSAGE)), ms);
+    });
+    return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
 }
 
 function isLaterThan(date, reference) {
@@ -145,18 +173,34 @@ function parseReportedResult(project) {
 async function generateReport({ projectId, project, odinEndpoint, authToken, deps = {} }) {
     const now = deps.now || Date.now;
     const startedAt = now();
-    const isPastDeadline = () => now() - startedAt > REPORT_DEADLINE_MS;
+    const remainingMs = () => REPORT_DEADLINE_MS - (now() - startedAt);
+    const deadlineCheck = { state: CHECK.ERROR, message: DEADLINE_MESSAGE };
     const rawCheck = deps.checkFragment || ((path) => checkFragment(path, { odinEndpoint, authToken }));
     const check = async (path) => {
-        if (isPastDeadline()) return { state: CHECK.ERROR, message: DEADLINE_MESSAGE };
+        const remaining = remainingMs();
+        if (remaining <= 0) return deadlineCheck;
         try {
-            return await rawCheck(path);
+            return await withinTime(rawCheck(path), remaining);
         } catch (error) {
             return { state: CHECK.ERROR, message: error.message };
         }
     };
     const readEntries = deps.readPublishedIndexEntries || ((fragment) => readPublishedIndexEntries(fragment, odinEndpoint));
+    const readAuthorEntries =
+        deps.readLiveAuthorIndexEntries || ((fragment) => readLiveAuthorIndexEntries(fragment, { odinEndpoint, authToken }));
     const runBatches = deps.processBatchWithConcurrency || processBatchWithConcurrency;
+    const runBeforeDeadline = async (items, processor, expired) => {
+        const results = [];
+        for (let i = 0; i < items.length; i += REPORT_CONCURRENCY) {
+            const batch = items.slice(i, i + REPORT_CONCURRENCY);
+            const batchResults =
+                remainingMs() > 0
+                    ? await runBatches(batch, REPORT_CONCURRENCY, processor, REPORT_RPS_LIMIT)
+                    : batch.map(() => expired);
+            results.push(...batchResults);
+        }
+        return results;
+    };
 
     const projectPublishedAt = getValue(project, 'publishedAt')?.value || '';
     const reported = parseReportedResult(project);
@@ -174,19 +218,22 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
         );
     }
 
-    const checks = await runBatches(paths, REPORT_CONCURRENCY, check, REPORT_RPS_LIMIT);
+    const checks = await runBeforeDeadline(paths, check, deadlineCheck);
     const checkByPath = new Map(paths.map((path, i) => [path, checks[i]]));
     const indexPaths = paths.filter(
         (path) =>
             rowType(path) === ROW_TYPE.DICTIONARY_INDEX && statusFromAem(checkByPath.get(path)).status === REPORT_STATUS.LIVE,
     );
-    const entries = await runBatches(
-        indexPaths,
-        REPORT_CONCURRENCY,
-        async (path) => (isPastDeadline() ? null : readEntries(checkByPath.get(path).fragment)),
-        REPORT_RPS_LIMIT,
-    );
-    const entriesByIndex = new Map(indexPaths.map((path, i) => [path, entries[i]]));
+    const selectedPaths = new Set(itemPaths);
+    const readIndex = (path) => {
+        const { fragment } = checkByPath.get(path);
+        const remaining = remainingMs();
+        const inTime = (read) => withinTime(read(fragment), remaining).catch(() => null);
+        return Promise.all([inTime(readEntries), selectedPaths.has(path) ? inTime(readAuthorEntries) : []]);
+    };
+    const indexReads = await runBeforeDeadline(indexPaths, readIndex, [null, null]);
+    const entriesByIndex = new Map(indexPaths.map((path, i) => [path, indexReads[i][0]]));
+    const authorEntriesByIndex = new Map(indexPaths.map((path, i) => [path, indexReads[i][1]]));
 
     const missingIndexes = [];
     const errors = [];
@@ -199,7 +246,7 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
             const placeholderIds = (placeholdersByIndex.get(path) || []).map(
                 (placeholder) => checkByPath.get(placeholder)?.fragment?.id,
             );
-            verdict = judgeIndex(result, placeholderIds, entriesByIndex.get(path));
+            verdict = judgeIndex(result, placeholderIds, entriesByIndex.get(path), authorEntriesByIndex.get(path));
             if (verdict.reason === 'index-missing') missingIndexes.push(path);
         } else if (type === ROW_TYPE.PLACEHOLDER && checkByPath.get(indexPathOf(path))?.state === CHECK.NOT_FOUND) {
             verdict = { status: REPORT_STATUS.FAILED, reason: 'placeholder-index-missing' };
@@ -233,7 +280,7 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
             modifiedAt,
             publishedAt,
             projectPublishedAt,
-            modifiedAfterPublish: isLaterThan(modifiedAt, publishedAt || projectPublishedAt),
+            modifiedAfterPublish: isLaterThan(modifiedAt, publishedAt) || isLaterThan(modifiedAt, projectPublishedAt),
         });
     }
 

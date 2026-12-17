@@ -233,6 +233,11 @@ class MasBulkPublishEditor extends LitElement {
         return document.querySelector('mas-repository');
     }
 
+    get aemOdinEndpoint() {
+        const aemBaseUrl = this.repository?.aem?.baseUrl;
+        return aemBaseUrl?.startsWith('http://localhost') ? undefined : aemBaseUrl;
+    }
+
     get token() {
         return sessionStorage.getItem('masAccessToken') ?? window.adobeIMS?.getAccessToken()?.token;
     }
@@ -900,6 +905,7 @@ class MasBulkPublishEditor extends LitElement {
                     ioBaseUrl: this.ioBaseUrl,
                     projectId: this.project.id,
                     token: this.token,
+                    aemOdinEndpoint: this.aemOdinEndpoint,
                 });
                 const url = URL.createObjectURL(new Blob([toReportCsv(report)], { type: 'text/csv' }));
                 const link = document.createElement('a');
@@ -951,12 +957,11 @@ class MasBulkPublishEditor extends LitElement {
         try {
             const outcome = await this.#withPendingAction(QUICK_ACTION.PUBLISH, async () => {
                 const { startPublishing } = await import('./bulk-publish-store.js');
-                const aemBaseUrl = this.repository?.aem?.baseUrl;
                 return startPublishing({
                     project: this.project,
                     token: this.token,
                     ioBaseUrl: this.ioBaseUrl,
-                    aemOdinEndpoint: aemBaseUrl?.startsWith('http://localhost') ? undefined : aemBaseUrl,
+                    aemOdinEndpoint: this.aemOdinEndpoint,
                     repository: this.repository,
                     includeVariations,
                     includeCards,

@@ -7,11 +7,12 @@ const { getValue } = require('../common.js');
 const logger = Core.Logger('bulk-report', { level: 'info' });
 
 const COMPLETE_STATUSES = [PROJECT_STATUS.PUBLISHED, PROJECT_STATUS.PARTIALLY_PUBLISHED, PROJECT_STATUS.FAILED];
+const ODIN_AUTHOR_ORIGIN = /^https:\/\/author-p22655-e\d+\.adobeaemcloud\.com$/;
 
 async function main(params) {
     if (!params.projectId) params = parseOwBody(params);
     try {
-        const { odinEndpoint } = params;
+        const odinEndpoint = ODIN_AUTHOR_ORIGIN.test(params.aemOdinEndpoint) ? params.aemOdinEndpoint : params.odinEndpoint;
         if (!odinEndpoint) {
             return errorResponse(400, 'missing parameter(s) [odinEndpoint]', logger);
         }

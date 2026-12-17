@@ -352,6 +352,48 @@ describe('mas-bulk-publish-editor (report)', () => {
             meta.remove();
         }
     });
+
+    async function requestReportWithAemBaseUrl(baseUrl) {
+        sessionStorage.setItem('masAccessToken', 'tok');
+        const meta = document.createElement('meta');
+        meta.name = 'io-base-url';
+        meta.content = 'https://io.example';
+        document.head.append(meta);
+        const report = {
+            generatedAt: '2026-01-01T00:00:00.000Z',
+            projectPublishedAt: '',
+            summary: { total: 0, live: 0, failed: 0, notLive: 0 },
+            missingIndexes: [],
+            rows: [],
+        };
+        const fetchStub = sinon
+            .stub(window, 'fetch')
+            .resolves(new Response(JSON.stringify(report), { status: 200, headers: { 'content-type': 'application/json' } }));
+        sinon.stub(URL, 'createObjectURL').returns('blob:report');
+        sinon.stub(URL, 'revokeObjectURL');
+        sinon.stub(HTMLAnchorElement.prototype, 'click');
+        sinon.stub(customElements.get('mas-bulk-publish-editor').prototype, 'repository').get(() => ({ aem: { baseUrl } }));
+        try {
+            const el = await makeEditor();
+            Store.bulkPublishProjects.inEdit.set(makeFragmentStore({ status: BULK_PUBLISH_STATUS.PUBLISHED }));
+            await el.updateComplete;
+            await el.handleDownloadReport();
+            return JSON.parse(fetchStub.firstCall.args[1].body);
+        } finally {
+            sessionStorage.removeItem('masAccessToken');
+            meta.remove();
+        }
+    }
+
+    it('handleDownloadReport sends the AEM endpoint Studio is connected to', async () => {
+        const body = await requestReportWithAemBaseUrl('https://author-p22655-e59433.adobeaemcloud.com');
+        expect(body.aemOdinEndpoint).to.equal('https://author-p22655-e59433.adobeaemcloud.com');
+    });
+
+    it('handleDownloadReport does not send a localhost AEM endpoint', async () => {
+        const body = await requestReportWithAemBaseUrl('http://localhost:8080');
+        expect(body).to.not.have.property('aemOdinEndpoint');
+    });
 });
 
 describe('mas-bulk-publish-editor (field handlers)', () => {

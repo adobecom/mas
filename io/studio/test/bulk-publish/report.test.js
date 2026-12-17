@@ -20,11 +20,16 @@ const projectFragment = (paths, extra = {}) => ({
 
 const found = (path, status, extra = {}) => ({ state: 'ok', fragment: { id: `id-${path}`, path, status, ...extra } });
 
-const run = (paths, { fragments = {}, entries = null, project = projectFragment(paths).fragment } = {}) => {
+const run = (
+    paths,
+    { fragments = {}, entries = null, authorEntries = [], project = projectFragment(paths).fragment, overrides = {} } = {},
+) => {
     const deps = {
         checkFragment: async (path) => fragments[path] || { state: 'not-found' },
         readPublishedIndexEntries: async () => entries,
+        readLiveAuthorIndexEntries: async () => authorEntries,
         processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)),
+        ...overrides,
     };
     return generateReport({ projectId: 'p1', project, odinEndpoint: 'https://odin', authToken: 'tok', deps });
 };
@@ -109,6 +114,38 @@ describe('bulk-publish/report.js', () => {
         expect(report.summary.live).to.not.equal(report.summary.reportedPublished);
     });
 
+    describe('explicitly selected dictionary index', () => {
+        const indexOnly = { [INDEX]: found(INDEX, 'PUBLISHED') };
+
+        it('fails when its published version lacks a live author entry', async () => {
+            const report = await run([INDEX], { fragments: indexOnly, entries: [], authorEntries: ['id-new'] });
+            expect(report.rows[0].status).to.equal(REPORT_STATUS.FAILED);
+            expect(report.rows[0].reason).to.equal('index-lacks-placeholders');
+        });
+
+        it('stays live when its published version lists every live author entry', async () => {
+            const report = await run([INDEX], { fragments: indexOnly, entries: ['id-new'], authorEntries: ['id-new'] });
+            expect(report.rows[0].status).to.equal(REPORT_STATUS.LIVE);
+        });
+
+        it('fails when its author entries cannot be read', async () => {
+            const report = await run([INDEX], { fragments: indexOnly, entries: [], authorEntries: null });
+            expect(report.rows[0].status).to.equal(REPORT_STATUS.FAILED);
+            expect(report.rows[0].reason).to.equal('author-index-unreadable');
+        });
+
+        it('does not read author entries for an index added only for a selected placeholder', async () => {
+            const placeholder = `${ROOT}/dictionary/new-key`;
+            const readLiveAuthorIndexEntries = sinon.stub().resolves([]);
+            await run([placeholder], {
+                fragments: { ...indexOnly, [placeholder]: found(placeholder, 'PUBLISHED') },
+                entries: [`id-${placeholder}`],
+                overrides: { readLiveAuthorIndexEntries },
+            });
+            expect(readLiveAuthorIndexEntries.called).to.equal(false);
+        });
+    });
+
     it('lists a placeholder whose placeholder index was never created', async () => {
         const placeholder = `${ROOT}/dictionary/new-key`;
         const report = await run([placeholder], { fragments: { [placeholder]: found(placeholder, 'PUBLISHED') } });
@@ -134,6 +171,15 @@ describe('bulk-publish/report.js', () => {
         expect(by[b].modifiedAfterPublish).to.equal(false);
         expect(by[c].modifiedAfterPublish).to.equal(true);
         expect(by[c].projectPublishedAt).to.equal(PROJECT_PUBLISHED_AT);
+    });
+
+    it('flags an item modified after the project publish even when it was republished on its own later', async () => {
+        const path = `${ROOT}/card-a`;
+        const fragments = {
+            [path]: found(path, 'PUBLISHED', { modified: { at: '2026-01-11' }, published: { at: '2026-01-12' } }),
+        };
+        const report = await run([path], { fragments });
+        expect(report.rows[0].modifiedAfterPublish).to.equal(true);
     });
 
     describe('row labels', () => {
@@ -257,6 +303,48 @@ describe('bulk-publish/report.js', () => {
             const report = await generate();
             expect(report.rows.find((row) => row.path === INDEX).reason).to.equal('published-index-unreadable');
             expect(report.rows.find((row) => row.path === card).status).to.equal(REPORT_STATUS.LIVE);
+        });
+    });
+
+    describe('author index reads', () => {
+        const author = 'https://author-p22655-e59471.adobeaemcloud.com';
+        const references = [
+            { fieldName: 'parent', id: 'parent-id', status: 'MODIFIED' },
+            { fieldName: 'entries', id: 'live-id', status: 'PUBLISHED' },
+            { fieldName: 'entries', id: 'draft-id', status: 'DRAFT' },
+        ];
+        const generate = () =>
+            generateReport({
+                projectId: 'p1',
+                project: projectFragment([INDEX]).fragment,
+                odinEndpoint: author,
+                authToken: 'test',
+                deps: {
+                    checkFragment: async (path) => found(path, 'PUBLISHED'),
+                    readPublishedIndexEntries: async () => ['live-id'],
+                    processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)),
+                },
+            });
+
+        afterEach(() => sinon.restore());
+
+        it('reads the author index references from the target author endpoint', async () => {
+            const fetch = sinon.stub(global, 'fetch').resolves({ ok: true, status: 200, json: async () => ({ references }) });
+            await generate();
+            expect(fetch.firstCall.args[0]).to.equal(`${author}/adobe/sites/cf/fragments/id-${INDEX}?references=direct`);
+            expect(fetch.firstCall.args[1].headers.Authorization).to.equal('Bearer test');
+        });
+
+        it('expects only the live entries of the author index in the published index', async () => {
+            sinon.stub(global, 'fetch').resolves({ ok: true, status: 200, json: async () => ({ references }) });
+            const report = await generate();
+            expect(report.rows[0].status).to.equal(REPORT_STATUS.LIVE);
+        });
+
+        it('reports the author index as unreadable when the response has no references array', async () => {
+            sinon.stub(global, 'fetch').resolves({ ok: true, status: 200, json: async () => ({}) });
+            const report = await generate();
+            expect(report.rows[0].reason).to.equal('author-index-unreadable');
         });
     });
 
@@ -406,30 +494,63 @@ describe('bulk-publish/report.js', () => {
         expect(report.errors).to.deep.include({ path: bad, message: 'Unexpected token' });
     });
 
-    it('marks items check-failed once the report deadline has passed', async () => {
-        const first = `${ROOT}/card-a`;
-        const second = `${ROOT}/card-b`;
-        const check = sinon.stub().callsFake(async (path) => found(path, 'PUBLISHED'));
-        const times = [0, 0, 100000, 100000, 100000, 100000];
-        const report = await generateReport({
-            projectId: 'p1',
-            project: projectFragment([first, second]).fragment,
-            odinEndpoint: 'https://odin',
-            authToken: 'tok',
-            deps: {
-                checkFragment: check,
-                now: () => times.shift() ?? 100000,
-                processBatchWithConcurrency: async (items, size, processor) => {
-                    const results = [];
-                    for (const item of items) results.push(await processor(item));
-                    return results;
-                },
-            },
+    describe('report deadline', () => {
+        const DEADLINE_MS = 45000;
+        let clock;
+        beforeEach(() => {
+            clock = sinon.useFakeTimers();
         });
-        expect(report.rows.find((r) => r.path === first).status).to.equal(REPORT_STATUS.LIVE);
-        const late = report.rows.find((r) => r.path === second);
-        expect(late.status).to.equal(REPORT_STATUS.FAILED);
-        expect(late.reason).to.equal('check-failed');
-        expect(report.errors.map((e) => e.message)).to.include('report deadline exceeded');
+        afterEach(() => clock.restore());
+
+        const cards = (count) => Array.from({ length: count }, (value, i) => `${ROOT}/card-${String(i).padStart(2, '0')}`);
+        const generateWith = (paths, deps) =>
+            generateReport({
+                projectId: 'p1',
+                project: projectFragment(paths).fragment,
+                odinEndpoint: 'https://odin',
+                authToken: 'tok',
+                deps,
+            });
+        const resolvesAfter = (ms) => (path) =>
+            new Promise((resolve) => setTimeout(() => resolve(found(path, 'PUBLISHED')), ms));
+
+        it('marks the paths still unchecked at the deadline as check-failed without calling AEM', async () => {
+            const check = sinon.stub().callsFake(resolvesAfter(30000));
+            const pending = generateWith(cards(15), { checkFragment: check });
+            await clock.tickAsync(DEADLINE_MS);
+            const report = await pending;
+            expect(check.callCount).to.equal(10);
+            expect(report.rows.slice(10).map((row) => row.reason)).to.deep.equal(Array(5).fill('check-failed'));
+        });
+
+        it('stops throttling batches once the deadline has passed', async () => {
+            const now = sinon.stub().returns(DEADLINE_MS + 1);
+            now.onFirstCall().returns(0);
+            let settled = false;
+            generateWith(cards(50), { checkFragment: sinon.stub(), now }).then(() => {
+                settled = true;
+            });
+            await clock.tickAsync(0);
+            expect(settled).to.equal(true);
+        });
+
+        it('limits a running AEM check to the time left before the deadline', async () => {
+            const path = `${ROOT}/card`;
+            const pending = generateWith([path], { checkFragment: resolvesAfter(65000) });
+            await clock.tickAsync(DEADLINE_MS);
+            const report = await pending;
+            expect(report.errors).to.deep.equal([{ path, message: 'report deadline exceeded' }]);
+        });
+
+        it('limits a published index read to the time left before the deadline', async () => {
+            const placeholder = `${ROOT}/dictionary/key`;
+            const pending = generateWith([placeholder], {
+                checkFragment: async (path) => found(path, 'PUBLISHED'),
+                readPublishedIndexEntries: () => new Promise(() => {}),
+            });
+            await clock.tickAsync(DEADLINE_MS);
+            const report = await pending;
+            expect(report.rows.find((row) => row.path === INDEX).reason).to.equal('published-index-unreadable');
+        });
     });
 });

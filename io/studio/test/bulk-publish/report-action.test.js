@@ -52,10 +52,30 @@ describe('bulk-publish/report-action.js', function () {
         expect(generateReportStub.firstCall.args[0]).to.include({ projectId: 'p1', odinEndpoint: 'https://odin' });
     });
 
-    it('ignores a request supplied aemOdinEndpoint and uses the server-owned odinEndpoint', async () => {
-        await action.main({ ...valid, aemOdinEndpoint: 'https://evil.example' });
-        expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal('https://odin');
-        expect(readProjectStub.firstCall.args[0]).to.equal('https://odin');
+    it('reads the project and the report from an allowlisted aemOdinEndpoint', async () => {
+        const allowed = 'https://author-p22655-e59433.adobeaemcloud.com';
+        await action.main({ ...valid, aemOdinEndpoint: allowed });
+        expect(readProjectStub.firstCall.args[0]).to.equal(allowed);
+        expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal(allowed);
+    });
+
+    [
+        'https://evil.example',
+        'https://author-p22655-e1.adobeaemcloud.com.evil.com',
+        'http://author-p22655-e1.adobeaemcloud.com',
+        'https://author-p22655-e1.adobeaemcloud.com/',
+        'https://author-p22655-e1.adobeaemcloud.com/content',
+        'https://author-p22655-e1.adobeaemcloud.com:8443',
+        'https://author-p22655-e1.adobeaemcloud.com\n',
+        'https://user@author-p22655-e1.adobeaemcloud.com',
+        'https://author-p12345-e1.adobeaemcloud.com',
+        'https://author-p22655-e.adobeaemcloud.com',
+    ].forEach((aemOdinEndpoint) => {
+        it(`ignores ${JSON.stringify(aemOdinEndpoint)} and keeps the token on the package odinEndpoint`, async () => {
+            await action.main({ ...valid, aemOdinEndpoint });
+            expect(readProjectStub.firstCall.args[0]).to.equal('https://odin');
+            expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal('https://odin');
+        });
     });
 
     it('returns 400 when the endpoint is missing', async () => {

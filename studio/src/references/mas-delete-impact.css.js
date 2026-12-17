@@ -34,7 +34,8 @@ export const styles = [
 
         .impact-box {
             max-height: 50vh;
-            overflow-y: auto;
+            overflow: hidden auto;
+            padding-bottom: var(--spectrum-spacing-50);
         }
 
         .impact-box:focus-visible {
@@ -47,6 +48,16 @@ export const styles = [
             align-items: center;
             gap: var(--spectrum-spacing-200);
             padding: var(--spectrum-spacing-200) 0;
+        }
+
+        sp-tab-panel[value='livePages'][selected] {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .impact-tab-message {
+            margin: var(--spectrum-spacing-200) 0 0;
+            line-height: 1.5;
         }
 
         .impact-table-frame {
@@ -112,6 +123,24 @@ export const styles = [
             color: var(--spectrum-gray-700);
         }
 
+        .impact-row-via,
+        .impact-row-path,
+        .impact-row-model,
+        .impact-row-availability {
+            font-size: var(--spectrum-font-size-75, 12px);
+        }
+
+        .impact-row-path,
+        .impact-row-model {
+            overflow-wrap: anywhere;
+        }
+
+        .impact-footnote {
+            margin-top: var(--spectrum-spacing-100);
+            font-size: var(--spectrum-font-size-75);
+            color: var(--spectrum-gray-700);
+        }
+
         .impact-warning {
             margin-bottom: var(--spectrum-spacing-300);
             color: var(--spectrum-notice-color-900);
@@ -119,6 +148,12 @@ export const styles = [
 
         .impact-warning p {
             margin: 0;
+        }
+
+        .impact-warning-retry {
+            display: flex;
+            align-items: center;
+            gap: var(--spectrum-spacing-200);
         }
 
         .irreversible {

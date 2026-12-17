@@ -1,6 +1,7 @@
 import {
     fetch,
     getCountry,
+    getMarket,
     getFragmentId,
     getRegionalLocale,
     getRequestInfos,
@@ -317,6 +318,12 @@ function updateOffers(context, offerMap = {}) {
         const { scope, substituteMap } = scopeOf(fragment);
         const { fields } = fragment;
         const elements = scanMasElements(fields, substituteMap, context, scope?.promoMap);
+        if (elements.length) {
+            fragment.settings = {
+                ...fragment.settings,
+                market: getMarket(context),
+            };
+        }
         if (scope && fields) {
             resolvePromoCode(fields, elements.length > 0, scope, context);
         }
@@ -332,7 +339,9 @@ function updateOffers(context, offerMap = {}) {
     // They are optional: their lookups are bounded and best-effort (see computeCache).
     if (context.body?.settings) {
         const { scope, substituteMap } = scopeOf(context.body);
-        for (const { osi, promotionCode } of scanMasElements(context.body.settings, substituteMap, context, scope?.promoMap)) {
+        const elements = scanMasElements(context.body.settings, substituteMap, context, scope?.promoMap);
+        if (elements.length) context.body.settings.market = getMarket(context);
+        for (const { osi, promotionCode } of elements) {
             masElements.push({ osi, promotionCode, optional: true });
         }
     }
@@ -418,7 +427,7 @@ async function computeCache(tokens, wcsContext) {
  * pass a context carrying the same values to share entries.
  */
 function createWcsContext(context) {
-    const country = context.wcsCountry ?? getCountry(context);
+    const country = getMarket(context);
     return {
         locale: getRegionalLocale(context),
         country,

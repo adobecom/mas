@@ -1,4 +1,4 @@
-import { getJsonFromState, mark, measureTiming } from './common.js';
+import { getJsonFromState, mark, measureTiming, DAY, HOUR, MINUTE } from './common.js';
 import { getOfferSelection, getOfferSelectionSuffix } from './offer-selection.js';
 import { geoCacheKey } from '../locales.js';
 import { log, logError } from './log.js';
@@ -43,14 +43,17 @@ const getRequestMetadataKey = ({
 };
 
 // Memory copies of the stored values, re-read from State and Files at most every minute or so per container.
-const MEMORY_TTL = 60 * 1000;
+const MEMORY_TTL = MINUTE;
 // A stored response refreshed less than this ago is served as is (`hit`).
-const RESPONSE_MAX_AGE = 5 * 60 * 1000;
+const RESPONSE_MAX_AGE = 5 * MINUTE;
 // An older one is still served, up to this age, while it is refreshed in the background (`stale`); beyond it, it is
 // rebuilt while the request waits (`miss`).
-const STALE_MAX_AGE = 60 * 60 * 1000;
+const STALE_MAX_AGE = HOUR;
 // Larger responses are neither stored nor kept in memory (most are under 20 KB).
 const MAX_STORED_RESPONSE_LENGTH = 900 * 1024;
+// A background refresh rewrites a stored response not written for this long, even when unchanged: its Files
+// `lastModified` then tells the scheduled cleanup (`fragment-cache-cleanup`, 3 days) that it is still in use.
+const TOUCH_AGE = DAY;
 // A Files read or write taking longer is given up: a miss rather than a slow response.
 const FILES_TIMEOUT = 500;
 const TIMED_OUT = Symbol('timed out');
@@ -176,15 +179,29 @@ async function putInState(context, key, value, label) {
 }
 
 /**
- * Stores the request metadata with a new `refreshedAt`, and the encoded `body` when its hash changed or its memory copy
- * is `unsaved` (Files was not ready or the write failed). Keeping the body under its own key spares rewriting it on
- * every refresh.
+ * Stores the request metadata with a new `refreshedAt`, and the encoded `body` when its hash changed, its memory copy
+ * is `unsaved` (Files was not ready or the write failed), or, on a background refresh, it was stored (`storedAt`) more
+ * than TOUCH_AGE ago. Keeping the body under its own key spares rewriting it on every refresh. The body is written
+ * first, so that `storedAt` only advances once it is saved.
  */
 async function storeRequestMetadata(context, requestKey, cachedMetadata, hash, { body, cachedResponse } = {}) {
     const updated = cachedMetadata?.hash !== hash;
     const lastModified = !updated && cachedMetadata.lastModified ? new Date(cachedMetadata.lastModified) : new Date();
     if (context.instant) return { lastModified, hash };
     const shared = usesStoredResponse(context);
+    const touch = context.refresh && Date.now() - (cachedMetadata?.storedAt ?? 0) > TOUCH_AGE;
+    const storesBody =
+        shared &&
+        (cachedResponse?.hash !== hash || cachedResponse.unsaved || touch) &&
+        body?.length <= MAX_STORED_RESPONSE_LENGTH;
+    let stored = false;
+    if (storesBody) {
+        const responseKey = getResponseKey(requestKey);
+        const response = { hash, body };
+        responseCache.set(context, responseKey, { ...response, unsaved: true });
+        stored = await putInFiles(context, responseKey, response, 'res-files-put');
+        if (stored) responseCache.set(context, responseKey, response);
+    }
     const metadata = {
         fragmentsIds: context.fragmentsIds,
         fragmentPath: context.fragmentPath,
@@ -193,21 +210,13 @@ async function storeRequestMetadata(context, requestKey, cachedMetadata, hash, {
         parsedLocale: context.parsedLocale,
         surface: context.surface,
         refreshedAt: Date.now(),
+        // only advanced once the body is written: a failed write (e.g. Files not ready on a cold start) must not
+        // postpone the next touch, or the cleanup could delete a response still in use
+        storedAt: stored ? Date.now() : cachedMetadata?.storedAt,
     };
     if (updated) log(`updating cache for ${requestKey} -> ${JSON.stringify(metadata)}`, context);
     if (shared) metadataCache.set(context, requestKey, metadata);
-    const writes = [putInState(context, requestKey, metadata, 'req-state-put')];
-    if (shared && (cachedResponse?.hash !== hash || cachedResponse.unsaved) && body?.length <= MAX_STORED_RESPONSE_LENGTH) {
-        const responseKey = getResponseKey(requestKey);
-        const response = { hash, body };
-        responseCache.set(context, responseKey, { ...response, unsaved: true });
-        writes.push(
-            putInFiles(context, responseKey, response, 'res-files-put').then(
-                (saved) => saved && responseCache.set(context, responseKey, response),
-            ),
-        );
-    }
-    await Promise.all(writes);
+    await putInState(context, requestKey, metadata, 'req-state-put');
     return { lastModified, hash };
 }
 

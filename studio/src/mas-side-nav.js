@@ -922,6 +922,11 @@ class MasSideNav extends LitElement {
         });
     }
 
+    prefetchDeleteImpact() {
+        if (Store.fragmentEditor.loading.get()) return;
+        this.fragmentEditor?.prefetchDeleteImpact();
+    }
+
     async deleteFragment() {
         if (!this.fragmentEditor) return;
         await this.fragmentEditor.deleteFragment();
@@ -1059,6 +1064,8 @@ class MasSideNav extends LitElement {
                 label="Delete"
                 ?disabled=${loading || this.fragmentEditor?.canDeleteFragment === false}
                 @nav-click="${this.deleteFragment}"
+                @pointerenter="${this.prefetchDeleteImpact}"
+                @focusin="${this.prefetchDeleteImpact}"
             >
                 <sp-icon-delete slot="icon"></sp-icon-delete>
             </mas-side-nav-item>

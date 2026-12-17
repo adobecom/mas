@@ -1,6 +1,7 @@
+import { MINUTE } from './common.js';
 import { log, logDebug, logError } from './log.js';
 
-const DEFAULT_TTL = 5 * 60 * 1000;
+const DEFAULT_TTL = 5 * MINUTE;
 // Randomize each entry's TTL by ±20% so entries don't expire in lockstep across container
 // instances — spreads refetches instead of bursting them onto Odin all at once.
 const DEFAULT_JITTER = 0.2;
@@ -103,7 +104,7 @@ const MB = 1024 * 1024;
 const formatSize = (bytes) => (bytes < MB ? `${Math.round(bytes / 1024)}KB` : `${(bytes / MB).toFixed(1)}MB`);
 
 // Memory usage is logged on its own line, on the first call of a container, then at most once a minute.
-const MEMORY_LOG_INTERVAL = 60 * 1000;
+const MEMORY_LOG_INTERVAL = MINUTE;
 // Tells containers apart in the memory logs: an id per container, random as the runtime exposes none.
 const CONTAINER_ID = globalThis.crypto.randomUUID().slice(0, 8);
 let memoryLoggedAt = -Infinity;

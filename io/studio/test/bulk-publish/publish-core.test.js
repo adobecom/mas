@@ -231,7 +231,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             patchToOdin: sinon.stub().resolves({ success: true }),
             fetchOdin: sinon.stub().callsFake(async () => ({
                 headers: { get: () => 'tag-etag' },
-                json: async () => ({ tags: liveTags }),
+                json: async () => ({ items: liveTags }),
             })),
         };
         publishChunkStub = sinon.stub().callsFake(async ({ chunk }) => chunk.map((path) => ({ path, status: 'published' })));
@@ -243,7 +243,6 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
                     const index = fragment.fields.findIndex((f) => f.name === name);
                     return index === -1 ? null : { values: fragment.fields[index].values, path: `/fields/${index}` };
                 },
-                processBatchWithConcurrency: (items, batchSize, processor) => Promise.all(items.map(processor)),
             },
         });
     });
@@ -254,6 +253,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         id: 'id-1',
         etag: 'e1',
         status: 'PUBLISHED',
+        modified: { at: '2026-06-03T00:00:00.000Z' },
         fields: [
             { name: 'x', values: [] },
             { name: 'tags', values: tags },
@@ -263,6 +263,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         id: 'col-1',
         model: { path: '/conf/mas/settings/dam/cfm/models/collection' },
         status: 'PUBLISHED',
+        modified: { at: '2026-06-03T00:00:00.000Z' },
         tags,
         fields: [],
     });
@@ -462,21 +463,141 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         expect(publishChunkStub).to.not.have.been.called;
     });
 
-    it('reports a conflict and leaves a fragment edited after publishing untouched', async () => {
-        stubs.fetchFragmentByPath.resolves({ fragment: { ...card([STAGED]), status: 'MODIFIED' }, status: 200 });
+    const STARTED_AT = '2026-06-04T00:00:00.000Z';
+    const run = () =>
+        core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
-        const failures = await core.clearStagedTagsAfterPublish(
-            [{ path: CARD, status: 'published' }],
-            'https://odin',
-            't',
-            logger,
-        );
+    ['MODIFIED', 'DRAFT'].forEach((status) => {
+        it(`clears and republishes a published fragment still ${status} that was not edited after startedAt`, async () => {
+            stubs.fetchFragmentByPath.resolves({
+                fragment: { ...card([STAGED]), status, modified: { at: '2026-06-03T23:59:00.000Z' } },
+                status: 200,
+            });
+
+            const failures = await run();
+
+            expect(failures).to.deep.equal([]);
+            expect(stubs.patchToOdin).to.have.been.calledOnce;
+            expect(publishChunkStub).to.have.been.calledOnce;
+            expect(publishChunkStub.firstCall.args[0].chunk).to.deep.equal([CARD]);
+            expect(publishChunkStub.firstCall.args[0].filterReferencesByStatus).to.deep.equal([]);
+        });
+    });
+
+    it('reports staged-clear-conflict, leaves tags untouched and does not republish a fragment modified after startedAt', async () => {
+        stubs.fetchFragmentByPath.resolves({
+            fragment: { ...card([STAGED]), tags: [{ id: STAGED }], modified: { at: '2026-06-04T00:01:00.000Z' } },
+            status: 200,
+        });
+
+        const failures = await run();
 
         expect(failures).to.deep.equal([
-            { path: CARD, reason: 'staged-clear-conflict', error: 'edited after publishing (status MODIFIED)' },
+            {
+                path: CARD,
+                reason: 'staged-clear-conflict',
+                error: 'edited after publishing started (modified 2026-06-04T00:01:00.000Z)',
+            },
         ]);
         expect(stubs.patchToOdin).to.not.have.been.called;
         expect(stubs.fetchOdin).to.not.have.been.called;
         expect(publishChunkStub).to.not.have.been.called;
+    });
+
+    it('does not use status === PUBLISHED to decide conflicts', async () => {
+        stubs.fetchFragmentByPath.resolves({
+            fragment: { ...card([STAGED]), status: 'PUBLISHED', modified: { at: '2026-06-04T00:01:00.000Z' } },
+            status: 200,
+        });
+        expect(await run()).to.have.lengthOf(1);
+
+        stubs.fetchFragmentByPath.resolves({
+            fragment: { ...card([STAGED]), status: 'MODIFIED', modified: { at: '2026-06-03T00:00:00.000Z' } },
+            status: 200,
+        });
+        expect(await run()).to.deep.equal([]);
+    });
+
+    it('does not report a conflict when the modified timestamp equals startedAt', async () => {
+        stubs.fetchFragmentByPath.resolves({ fragment: { ...card([STAGED]), modified: { at: STARTED_AT } }, status: 200 });
+
+        expect(await run()).to.deep.equal([]);
+    });
+
+    [
+        ['missing', undefined],
+        ['unparseable', { at: 'not-a-date' }],
+    ].forEach(([label, modified]) => {
+        it(`reports staged-clear-conflict without clearing or republishing when the modified timestamp is ${label}`, async () => {
+            stubs.fetchFragmentByPath.resolves({ fragment: { ...card([STAGED]), modified }, status: 200 });
+
+            const failures = await run();
+
+            expect(failures).to.deep.equal([{ path: CARD, reason: 'staged-clear-conflict', error: 'no modified timestamp' }]);
+            expect(stubs.patchToOdin).to.not.have.been.called;
+            expect(stubs.fetchOdin).to.not.have.been.called;
+            expect(publishChunkStub).to.not.have.been.called;
+        });
+    });
+
+    describe('republishing in groups of 50', () => {
+        const cardPaths = (count) => Array.from({ length: count }, (v, i) => `/content/dam/mas/acom/en_US/card-${i}`);
+        const clearAll = (paths) =>
+            core.clearStagedTagsAfterPublish(
+                paths.map((path) => ({ path, status: 'published' })),
+                'https://odin',
+                't',
+                logger,
+                STARTED_AT,
+            );
+        const republishedChunks = () => publishChunkStub.getCalls().map((c) => c.args[0].chunk);
+
+        beforeEach(() => {
+            stubs.fetchFragmentByPath.callsFake(async () => ({ fragment: card([STAGED]), status: 200 }));
+        });
+
+        it('republishes 120 cleared fragments as 50, 50, then the remaining 20', async () => {
+            const paths = cardPaths(120);
+
+            await clearAll(paths);
+
+            expect(republishedChunks()).to.deep.equal([paths.slice(0, 50), paths.slice(50, 100), paths.slice(100)]);
+        });
+
+        it('republishes the first 50 cleared fragments before clearing the rest', async () => {
+            await clearAll(cardPaths(55));
+
+            expect(publishChunkStub.firstCall.calledBefore(stubs.fetchFragmentByPath.getCall(50))).to.be.true;
+        });
+
+        it('republishes fewer than 50 cleared fragments in one final call', async () => {
+            const paths = cardPaths(12);
+
+            await clearAll(paths);
+
+            expect(republishedChunks()).to.deep.equal([paths]);
+        });
+
+        it('does not republish when no fragment was cleared', async () => {
+            stubs.fetchFragmentByPath.callsFake(async () => ({ fragment: card(['mas:a']), status: 200 }));
+
+            await clearAll(cardPaths(12));
+
+            expect(publishChunkStub).to.not.have.been.called;
+        });
+
+        it('never republishes a fragment reported as a conflict', async () => {
+            const paths = cardPaths(60);
+            const edited = paths[7];
+            stubs.fetchFragmentByPath.callsFake(async (endpoint, path) => ({
+                fragment:
+                    path === edited ? { ...card([STAGED]), modified: { at: '2026-06-04T00:01:00.000Z' } } : card([STAGED]),
+                status: 200,
+            }));
+
+            await clearAll(paths);
+
+            expect(republishedChunks().flat()).to.deep.equal(paths.filter((path) => path !== edited));
+        });
     });
 });

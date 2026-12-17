@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { getStudioFeatures, isFeaturePageEnabled } from '../../studio/src/mas-chat/features.js';
 import { PAGE_NAMES } from '../../studio/src/constants.js';
@@ -102,12 +102,9 @@ test('all template-preview callers provide their own cache', async () => {
     }
 });
 
-test('chat routing lazy-loads assistant components from the mas-chat folder', async () => {
+test('every chat-router lazy import resolves to a Studio module', async () => {
     const router = await source('studio/src/mas-chat/chat-router.js');
-    for (const path of ['./mas-chat/mas-chat.js', './mas-chat/mas-chat-fab.js', './mas-chat/mas-chat-drawer.js']) {
-        assert.equal(router.includes(`'${path}'`), true, path);
-    }
-    assert.equal(/'\.\/mas-chat(-fab|-drawer)?\.js'/.test(router), false);
-    assert.equal(router.includes("'./mas-product-catalog.js'"), true);
-    assert.equal(router.includes("'./mas-product-detail.js'"), true);
+    const paths = [...router.matchAll(/\bload\('[\w-]+', '([^']+)'\)/g)].map(([, path]) => path);
+    assert.equal(paths.length, router.match(/\bload\(/g).length);
+    await Promise.all(paths.map((path) => access(new URL(`../../studio/src/${path}`, import.meta.url))));
 });

@@ -51,10 +51,22 @@ describe('MasPromotions', () => {
         Store.users.set([{ userPrincipalName: 'editor@adobe.com', groups: ['GRP-ODIN-MAS-PROMO-EDITORS'] }]);
     });
 
+    before(async () => {
+        // sp-overlay lazily imports focus-trap after sp-opened; caching it makes the trap activate promptly.
+        await import('focus-trap');
+    });
+
     afterEach(async () => {
         for (const el of [...document.querySelectorAll('mas-promotions')]) {
+            const overlay = el.promotionPublishDialog?.shadowRoot?.querySelector('sp-overlay');
+            // an open overlay always creates its trap; removing it first would leak the trap and swallow later clicks.
+            if (overlay?.open) {
+                await waitUntil(() => overlay._focusTrap, 'publish overlay focus trap never activated', { timeout: 2000 });
+            }
             el.remove();
         }
+        // lets Lit process open = false, which deactivates the focus trap before the next test.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
         sandbox.restore();
         Store.promotions.list.data.set([]);
         Store.promotions.list.data.removeMeta('listFetched');

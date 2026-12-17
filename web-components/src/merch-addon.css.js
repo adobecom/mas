@@ -43,6 +43,11 @@ export const styles = `
         border-color: var(--merch-addon-checkbox-checked-color);
     }
 
+    :host #custom-checkbox:focus-visible {
+        outline: var(--merch-addon-checkbox-focus-outline, revert);
+        outline-offset: var(--merch-addon-checkbox-focus-outline-offset, revert);
+    }
+
     ::slotted(p:not([data-plan-type])) {
         color: var(--merch-addon-label-color);
         font-size: var(--merch-addon-label-size);

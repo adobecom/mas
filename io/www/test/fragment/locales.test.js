@@ -669,10 +669,27 @@ describe('locales', function () {
         it('does not throw on undefined locale', () => {
             expect(restrictCountryToLocaleMarket('acom', undefined, 'US')).to.equal('US');
         });
+        it('accepts the Express supported markets per base locale (MWPW-217702)', () => {
+            const markets = {
+                en_US: ['AU', 'BO', 'CY', 'DO', 'DZ', 'HR', 'LK', 'MO', 'MT', 'PA', 'PY', 'SV', 'TM', 'TT', 'UY', 'VE'],
+                en_IN: ['US'],
+                de_DE: ['US'],
+                ja_JP: ['US'],
+                es_ES: ['US'],
+                pt_BR: ['US'],
+                sv_SE: ['FI'],
+            };
+            for (const [locale, countries] of Object.entries(markets)) {
+                for (const country of countries) {
+                    expect(restrictCountryToLocaleMarket('express', locale, country), `${locale} ${country}`).to.equal(country);
+                }
+            }
+        });
+
         it('keeps PT for express pt_BR and still restricts other countries (MWPW-214992)', () => {
             expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'PT')).to.equal('PT');
             expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'BR')).to.equal('BR');
-            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'US')).to.equal('BR');
+            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'FR')).to.equal('BR');
         });
     });
 

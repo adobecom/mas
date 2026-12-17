@@ -11,7 +11,6 @@ import { delay } from './utils.js';
 import { mockIms } from './mocks/ims.js';
 import { withWcs } from './mocks/wcs.js';
 import Media from '../src/media.js';
-import { hydrate } from '../src/hydrate.js';
 import { FF_DEFAULTS } from '../src/constants.js';
 import priceLiterals from '../price-literals.json' with { type: 'json' };
 
@@ -34,6 +33,7 @@ runTests(async () => {
     mockLana();
     await mockFetch(withWcs);
     await import('../src/mas.js');
+    const { hydrate } = await import('../src/hydrate.js');
 
     describe('merch-card web component with mini-compare-chart-mweb variant', () => {
         it('preserves plan-type defaults for missing and empty disclaimers', async () => {

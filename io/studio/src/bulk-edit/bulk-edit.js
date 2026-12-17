@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { Core } = require('@adobe/aio-sdk');
 const { init: filesInit } = require('@adobe/aio-lib-files');
-const { errorResponse, getBearerToken, isAllowed, parseOwBody } = require('../../utils.js');
+const { errorResponse, getBearerToken, isAllowed, parseOwBody, rejectSuspiciousParams } = require('../../utils.js');
 const { invokeAsyncAction, buildSiblingActionName } = require('../common.js');
 const {
     readJob,
@@ -258,7 +258,7 @@ function isForceRefresh(value) {
 
 async function handlePost(params) {
     const authToken = getBearerToken(params);
-    if (!(await isAllowed(authToken, params.allowedClientId))) {
+    if (!(await isAllowed(authToken))) {
         return errorResponse(401, 'Authorization failed', logger);
     }
 
@@ -315,14 +315,14 @@ async function handlePost(params) {
         requestedAt: new Date().toISOString(),
     });
 
-    const workerAction = buildSiblingActionName(params, WORKER_ACTIONS[params.type]);
-    await invokeAsyncAction(workerAction, { jobId, authToken, runId }, params);
+    const workerAction = buildSiblingActionName(WORKER_ACTIONS[params.type]);
+    await invokeAsyncAction(workerAction, { jobId, authToken, runId });
 
     return { statusCode: 202, body: { jobId, reused: false } };
 }
 
 async function handleReplacePost(params, authToken) {
-    if (!(await isAllowed(authToken, params.allowedClientId))) {
+    if (!(await isAllowed(authToken))) {
         return errorResponse(401, 'Authorization failed', logger);
     }
     if (!params.odinEndpoint) return errorResponse(400, 'missing parameter(s) odinEndpoint', logger);
@@ -384,8 +384,8 @@ async function handleReplacePost(params, authToken) {
         requestedAt: now,
     });
 
-    const workerAction = buildSiblingActionName(params, WORKER_ACTIONS.replace);
-    await invokeAsyncAction(workerAction, { jobId, authToken, runId }, params);
+    const workerAction = buildSiblingActionName(WORKER_ACTIONS.replace);
+    await invokeAsyncAction(workerAction, { jobId, authToken, runId });
 
     return { statusCode: 202, body: { jobId, reused: false, dryRun } };
 }
@@ -510,7 +510,7 @@ async function refreshReplaceExports(jobId, job) {
 
 async function handleCsvUpload(params) {
     const authToken = getBearerToken(params);
-    if (!(await isAllowed(authToken, params.allowedClientId))) {
+    if (!(await isAllowed(authToken))) {
         return errorResponse(401, 'Authorization failed', logger);
     }
 
@@ -563,7 +563,7 @@ async function handleCsvUpload(params) {
 
 async function handleCsvDelete(params) {
     const authToken = getBearerToken(params);
-    if (!(await isAllowed(authToken, params.allowedClientId))) {
+    if (!(await isAllowed(authToken))) {
         return errorResponse(401, 'Authorization failed', logger);
     }
 
@@ -603,7 +603,7 @@ async function handleReplaceGet(job, jobId) {
 
 async function handleGet(params) {
     const authToken = getBearerToken(params);
-    if (!(await isAllowed(authToken, params.allowedClientId))) {
+    if (!(await isAllowed(authToken))) {
         return errorResponse(401, 'Authorization failed', logger);
     }
 
@@ -681,18 +681,18 @@ function resolveBulkEditMode(params) {
 function createModeMain(mode) {
     return async function modeMain(params) {
         try {
+            const rejected = rejectSuspiciousParams(params);
+            if (rejected) return rejected;
             const method = (params.__ow_method || '').toLowerCase();
             if (method === 'post') {
                 if (isCsvUpload(params)) {
                     if (mode === 'replace') {
                         return errorResponse(405, 'CSV upload is not supported on bulk-edit-replace', logger);
                     }
-                    return handleCsvUpload({ ...params, allowedClientId: params.allowedClientId });
+                    return handleCsvUpload(params);
                 }
                 const body = parseOwBody(params);
-                body.allowedClientId = params.allowedClientId;
                 body.odinEndpoint = params.odinEndpoint;
-                body.__ow_headers = params.__ow_headers;
                 if (mode === 'find') {
                     body.type = 'find';
                     return await handlePost(body);
@@ -702,7 +702,7 @@ function createModeMain(mode) {
             }
             if (method === 'get') {
                 const authToken = getBearerToken(params);
-                if (!(await isAllowed(authToken, params.allowedClientId))) {
+                if (!(await isAllowed(authToken))) {
                     return errorResponse(401, 'Authorization failed', logger);
                 }
                 return await handleGetForMode(params, mode);
@@ -712,10 +712,10 @@ function createModeMain(mode) {
                     return errorResponse(405, 'CSV delete is not supported on bulk-edit-replace', logger);
                 }
                 const authToken = getBearerToken(params);
-                if (!(await isAllowed(authToken, params.allowedClientId))) {
+                if (!(await isAllowed(authToken))) {
                     return errorResponse(401, 'Authorization failed', logger);
                 }
-                return await handleCsvDelete({ ...params, allowedClientId: params.allowedClientId });
+                return await handleCsvDelete(params);
             }
             return errorResponse(405, `method '${method}' not allowed`, logger);
         } catch (error) {

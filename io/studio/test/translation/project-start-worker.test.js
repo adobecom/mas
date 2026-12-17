@@ -141,7 +141,7 @@ describe('Translation project-start worker', function () {
             jobId: 'job-1',
             __ow_activation_id: 'activation-1',
             allowedClientId: 'mas-studio',
-            odinEndpoint: 'https://odin.example.com',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
             workerConcurrency: 2,
         });
 
@@ -161,7 +161,7 @@ describe('Translation project-start worker', function () {
             'RUNNING',
             'token-1',
             sinon.match({
-                odinEndpoint: 'https://odin.example.com',
+                odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
                 projectId: 'project-1',
                 authToken: 'token-1',
             }),
@@ -172,7 +172,7 @@ describe('Translation project-start worker', function () {
             'ASYNC_PROCESSING',
             'token-1',
             sinon.match({
-                odinEndpoint: 'https://odin.example.com',
+                odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
                 projectId: 'project-1',
                 authToken: 'token-1',
             }),
@@ -183,10 +183,9 @@ describe('Translation project-start worker', function () {
             projectId: 'project-1',
             activationId: 'activation-1',
         });
-        expect(invokeAsyncAction).to.have.been.calledOnceWith(
+        expect(invokeAsyncAction).to.have.been.calledOnceWithExactly(
             '/ns/MerchAtScaleStudio/translation-project-dispatcher',
             {},
-            sinon.match.any,
         );
         expect(deleteJobPayload).to.have.been.calledOnceWith('job-1');
         expect(result).to.deep.equal({
@@ -219,7 +218,7 @@ describe('Translation project-start worker', function () {
         await worker.main({
             jobId: 'job-1',
             __ow_activation_id: 'activation-1',
-            odinEndpoint: 'https://odin.example.com',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         });
 
         expect(putTaskIndex).to.have.been.calledOnceWith(
@@ -328,7 +327,7 @@ describe('Translation project-start worker', function () {
         await worker.main({
             jobId: 'job-1',
             __ow_activation_id: 'activation-1',
-            odinEndpoint: 'https://odin.example.com',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         });
 
         expect(putTaskIndex).to.not.have.been.called;
@@ -354,7 +353,7 @@ describe('Translation project-start worker', function () {
         acquireWorkerSlot.resolves({ acquired: true });
         runSyncAndLocStage.resolves({ message: 'ok' });
 
-        await worker.main({ jobId: 'job-1', odinEndpoint: 'https://odin.example.com' });
+        await worker.main({ jobId: 'job-1', odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com' });
 
         const asyncProcessingCallIndex = patchProjectSummary
             .getCalls()
@@ -456,7 +455,7 @@ describe('Translation project-start worker', function () {
 
         const result = await worker.main({
             jobId: 'job-1',
-            odinEndpoint: 'https://odin.example.com',
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
         });
 
         expect(releaseWorkerSlot).to.have.been.calledOnce;
@@ -513,9 +512,7 @@ describe('Translation project-start worker', function () {
     it('should warn and return null when triggering the dispatcher fails', async () => {
         invokeAsyncAction.rejects(new Error('dispatch invoke failed'));
 
-        const result = await worker.triggerDispatcher({
-            __ow_action_name: '/ns/MerchAtScaleStudio/translation-project-start-worker',
-        });
+        const result = await worker.triggerDispatcher();
 
         expect(result).to.equal(null);
         expect(mockLogger.warn).to.have.been.calledOnce;

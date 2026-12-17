@@ -17,7 +17,7 @@ the saved project, not unsaved browser selections.
 | `projectId`     | Query string | ID of the saved AEM translation-project content fragment.                 |
 | `surface`       | Query string | M@S surface used to select the configured localization flow.              |
 
-Studio sends no request body. `allowedClientId`, `odinEndpoint` and `translationMapping` are deployment inputs, not
+Studio sends no request body. `odinEndpoint` and `translationMapping` are deployment inputs, not
 author-supplied options. The project stores its type, selected items and target locales. Project-content validation is
 performed by the worker, so acceptance does not prove those selections are valid.
 

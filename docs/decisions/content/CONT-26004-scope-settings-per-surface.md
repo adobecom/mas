@@ -1,12 +1,14 @@
 ---
-id: CONT-0004
+type: Decision
+id: 'CONT-26004'
 title: Scope settings and offer mappings per surface with targeted overrides
-status: active
+description: Surface-wide settings and offer mappings live in locale-free index and entry fragments, with targeted overrides scored over a default.
+status: stable
 scope: project
-related: ['CONT-0001', 'CONT-0003']
+related: ['CONT-26001', 'CONT-26003']
 ---
 
-# CONT-0004. Scope settings and offer mappings per surface with targeted overrides
+# CONT-26004. Scope settings and offer mappings per surface with targeted overrides
 
 ## Context
 
@@ -27,12 +29,12 @@ We will store surface-wide rules in locale-free folders, each as an index plus e
 2. **Offer mapping**, at `/content/dam/mas/{surface}/offer-mapping`.
     - An `offer-mapping-index` references `offer-mapping-entry` fragments with `sourceoffer`, `targetoffer` and `geos`.
     - An entry substitutes the source OSI (optionally with a promo code) by the target OSI in the matching geos. An entry without geos never applies.
-    - Promotion substitutions win over offer mappings (CONT-0003).
+    - Promotion substitutions win over offer mappings (CONT-26003).
 
 ## Rationale
 
 - **Locale-free folders**: rules are business decisions, not copy. Locale targeting is an override criterion, so one rule covers all locales.
-- **Entries plus index**: like placeholders (CONT-0002), entries are edited and published independently, and one read returns them all.
+- **Entries plus index**: like placeholders (CONT-26002), entries are edited and published independently, and one read returns them all.
 - **Fixed setting names**: the pipeline and web components know each setting's semantics. Free-form settings would not be interpreted.
 - **Scored overrides**: the same rule can be refined for a template, a country or a tag without duplicating the default.
 

@@ -10,13 +10,13 @@ This action sits behind `mas/io/fragment` in the CDN and serves M@S fragments wi
 
 Contracts:
 
-- API (request parameters, api keys, surface resolution, response types): [DLV-0002](../../../../docs/decisions/delivery/DLV-0002-define-the-fragment-api-contract.md)
-- caches, from the CDN to the stored responses: [DLV-0001](../../../../docs/decisions/delivery/DLV-0001-layer-caches-from-edge-to-origins.md)
-- content layout: [CONT-0001](../../../../docs/decisions/content/CONT-0001-organize-content-by-surface-and-locale.md), variations: [CONT-0006](../../../../docs/decisions/content/CONT-0006-select-one-fragment-variation.md), promotions: [CONT-0003](../../../../docs/decisions/content/CONT-0003-model-promotions-as-projects-and-variations.md), baselines: [CONT-0005](../../../../docs/decisions/content/CONT-0005-layer-merch-content-through-baselines.md)
+- API (request parameters, api keys, surface resolution, response types): [SPEC-DLV-fragment-api](../../../../docs/specs/delivery/SPEC-DLV-fragment-api.md)
+- caches, from the CDN to the stored responses: [DLV-26001](../../../../docs/decisions/delivery/DLV-26001-layer-caches-from-edge-to-origins.md)
+- content layout: [SPEC-CONT-content-layout](../../../../docs/specs/content/SPEC-CONT-content-layout.md), variations: [CONT-26006](../../../../docs/decisions/content/CONT-26006-select-one-fragment-variation.md), promotions: [CONT-26003](../../../../docs/decisions/content/CONT-26003-model-promotions-as-projects-and-variations.md), baselines: [CONT-26005](../../../../docs/decisions/content/CONT-26005-layer-merch-content-through-baselines.md)
 
 ## offer baselines
 
-Implementation details on top of [CONT-0005](../../../../docs/decisions/content/CONT-0005-layer-merch-content-through-baselines.md):
+Implementation details on top of [CONT-26005](../../../../docs/decisions/content/CONT-26005-layer-merch-content-through-baselines.md):
 
 - with `id`, baselines are opt-in: only when the requested card or collection has `enableBaselines` on (toggled in Studio's General info), which then applies to every card it references. Failures are logged and ignored.
 - without `id`, the response is the most specific baseline of `offer` and `template` (`404` if none). In both cases the root `fields.osi` is forced to the `offer` parameter when it is an OSI (an AOS offer id only selects baselines).
@@ -165,11 +165,11 @@ below are the members of that object, they are read from state only: request par
 | Configuration Key | Description | Type | Default |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- |
 | `wcsConfiguration` | WCS (Web Content Service) endpoints, one per environment, e.g. `[{"wcsURL":"https://www.stage.adobe.com/web_commerce_artifact","env":"stage"}]`. The `prod` row is hardcoded in `utils/configuration.js`; you only need to list extra envs here. A state entry with `env: "prod"` overrides the hardcoded URL (handy for dev/test workspaces). | Array | ``    |
-| `apiKeys` | Extra accepted client api keys, literal or `/regex/`, e.g. `["my-test-key", "/^my_v\\d+$/"]`, see [DLV-0002](../../../../docs/decisions/delivery/DLV-0002-define-the-fragment-api-contract.md#api-keys). | Array |`` |
-| `apiKeyDefaults` | Request parameter defaults per api key, e.g. `{"my-key": {"surface": "express", "type": "json"}}`, merged over the hardcoded `API_KEY_DEFAULTS` and legacy `apiKeySurfaces`, see [DLV-0002](../../../../docs/decisions/delivery/DLV-0002-define-the-fragment-api-contract.md#api-keys). | Object |`` |
+| `apiKeys` | Extra accepted client api keys, literal or `/regex/`, e.g. `["my-test-key", "/^my_v\\d+$/"]`, see [SPEC-DLV-fragment-api](../../../../docs/specs/delivery/SPEC-DLV-fragment-api.md#api-keys). | Array |`` |
+| `apiKeyDefaults` | Request parameter defaults per api key, e.g. `{"my-key": {"surface": "express", "type": "json"}}`, merged over the hardcoded `API_KEY_DEFAULTS` and legacy `apiKeySurfaces`, see [SPEC-DLV-fragment-api](../../../../docs/specs/delivery/SPEC-DLV-fragment-api.md#api-keys). | Object |`` |
 | `apiKeySurfaces` | Legacy, superseded by `apiKeyDefaults`: surface served by an api key, e.g. `{"my-key": "express"}`. | Object |`` |
 | `debugLogs` | turns debug log on | Boolean | `false` |
-| `networkConfig` | Sets of threshold for timing out main process (`mainTimeout`) & subsequent fetches (`fetchTimeout`), e.g. `{"fetchTimeout":2000,"mainTimeout":15000,"retries":3,"retryDelay":500`, as well as the CDN `cacheMaxAge` (300s), `cacheStaleWhileRevalidate` (86400s) and `staleCacheMaxAge` (30s, for `stale` responses, see [DLV-0001](../../../../docs/decisions/delivery/DLV-0001-layer-caches-from-edge-to-origins.md)) | Array |`` |
+| `networkConfig` | Sets of threshold for timing out main process (`mainTimeout`) & subsequent fetches (`fetchTimeout`), e.g. `{"fetchTimeout":2000,"mainTimeout":15000,"retries":3,"retryDelay":500`, as well as the CDN `cacheMaxAge` (300s), `cacheStaleWhileRevalidate` (86400s) and `staleCacheMaxAge` (30s, for `stale` responses, see [DLV-26001](../../../../docs/decisions/delivery/DLV-26001-layer-caches-from-edge-to-origins.md)) | Array |`` |
 
 Each configuration can be managed using the following commands:
 https://wiki.corp.adobe.com/pages/viewpage.action?pageId=3587728545

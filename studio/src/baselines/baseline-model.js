@@ -199,7 +199,7 @@ const toAuthorFragment = ({ fields, ...offerBaseline }) => ({
 });
 
 /**
- * Baselines a card would inherit from (ADR CONT-0005), looked up like the `offer` transformer does: in the default locale
+ * Baselines a card would inherit from (ADR CONT-26005), looked up like the `offer` transformer does: in the default locale
  * of the card locale, for the PA code & market segment of its offer and its template. `null` without offer, template or
  * PA code; each missing baseline is `null`. Also returns the PA code & market segment they were looked up with.
  */

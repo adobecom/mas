@@ -1,12 +1,14 @@
 ---
-id: DLV-0001
+type: Decision
+id: 'DLV-26001'
 title: Layer fragment caches from the CDN edge down to Odin and WCS
-status: active
+description: The fragment API is cached at every layer, from the browser and CDN down to io/www memory and App Builder State and Files, with stale-while-revalidate.
+status: stable
 scope: project
-related: ['CONT-0005', 'adr:Adobe-acom/core/KNOW-0000']
+related: ['CONT-26005', 'adr:Adobe-acom/core/KNOW-26001']
 ---
 
-# DLV-0001. Layer fragment caches from the CDN edge down to Odin and WCS
+# DLV-26001. Layer fragment caches from the CDN edge down to Odin and WCS
 
 ## Context
 

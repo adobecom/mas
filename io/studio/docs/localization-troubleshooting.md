@@ -412,7 +412,7 @@ tracking/display limitation when content succeeded but the Studio label did not.
 All implementation links below are pinned to the inspected baseline, so this page can be copied into the wiki without
 repository-relative links.
 
-- [Architecture Decision Record](https://github.com/adobecom/mas/blob/main/docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md)
+- [Architecture Decision Record](https://github.com/adobecom/mas/blob/main/docs/decisions/localization/LOC-26001-decouple-localization-through-runtime-actions.md)
   (available after this documentation is merged).
 - [Runtime manifest and surface flows](https://github.com/honstar/mas/blob/2531edbb023d4c17557406cef86e4ffe3558094f/io/studio/app.config.yaml)
 - [Starter: authentication, acceptance and metadata](https://github.com/honstar/mas/blob/2531edbb023d4c17557406cef86e4ffe3558094f/io/studio/src/translation/project-start.js)

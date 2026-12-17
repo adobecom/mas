@@ -1,7 +1,7 @@
 # Localization API reference
 
 This reference describes the implemented Studio submission contract and internal Runtime action interfaces.
-It complements the [localization ADR](../../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md);
+It complements the [localization ADR](../../../docs/decisions/localization/LOC-26001-decouple-localization-through-runtime-actions.md);
 it does not introduce new APIs. Check the deployed version before using these contracts for an environment.
 
 ## Studio submission

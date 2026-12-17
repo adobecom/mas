@@ -185,7 +185,7 @@ export async function getOfferBaseline(context, productArrangementCode) {
 }
 
 /**
- * Request infos when no fragment `id` is requested (ADR CONT-0005): `offer`, `template` & `surface` select the main body,
+ * Request infos when no fragment `id` is requested (ADR CONT-26005): `offer`, `template` & `surface` select the main body,
  * the most specific baseline: the fragment baseline for that template & the offer market segment, the fragment baseline
  * for that template, or the offer baseline. An AOS offer id (`offerId`) is resolved through AOS: the main body's own osi
  * then drives prices.
@@ -284,7 +284,7 @@ function collectTargets(context) {
 }
 
 /**
- * Looks up offer & fragment baselines of the requested fragment and of each card it references (ADR CONT-0005), so a
+ * Looks up offer & fragment baselines of the requested fragment and of each card it references (ADR CONT-26005), so a
  * single baseline can hold the content common to all fragments of a product arrangement & template.
  * Each distinct offer, offer baseline & fragment baseline is requested once. Failures are not fatal.
  * Opt-in with a fragment `id`: only when the requested (card or collection) fragment has `enableBaselines` on, which

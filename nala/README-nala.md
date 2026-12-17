@@ -2,7 +2,7 @@
 
 Nala runs Playwright coverage for M@S Studio and Docs. Commands and code paths below are relative to the repository root.
 For run-owned fragment deletion and recovery commands, see the [cleanup guide](utils/README-cleanup.md).
-For new and updated tests, see the [test-authoring guide](README-test-authoring.md).
+For new and updated tests, follow [guideline GUIDE-TEST-nala-authoring](../docs/guidelines/test/GUIDE-TEST-nala-authoring.md).
 
 ## Running tests
 

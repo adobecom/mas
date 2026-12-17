@@ -251,7 +251,7 @@ describe('serialize transformer', () => {
         expect(body.references.card.value.fields.description).to.deep.equal({ value: 'card', mimeType: 'text/plain' });
     });
 
-    // ADR DLV-0002: the collection model has no rich text field, card's are listed in RICH_TEXT_FIELDS
+    // ADR DLV-26002: the collection model has no rich text field, card's are listed in RICH_TEXT_FIELDS
     for (const [name, fixture] of Object.entries({ FRAGMENT, FRAGMENT_EN, FRAGMENT_FR, FRAGMENT_CORRUPTED })) {
         it(`serializes the published ${name} fixture without any report`, async () => {
             for (const type of ['html', 'json', 'text']) {

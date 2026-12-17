@@ -48,14 +48,14 @@ We will define the fragment API by the request parameters below, each with wheth
 
 An api key is accepted if it is listed, as a literal or a `/regex/`, in `API_KEY_DEFAULTS` (`io/www/src/fragment/utils/configuration.js`) or in the `apiKeys` State configuration. Each key of `API_KEY_DEFAULTS` holds the request defaults of its client, `{ surface?, type? }`:
 
-| Api key                                       | Defaults                   |
-| --------------------------------------------- | -------------------------- |
+| Api key                                        | Defaults                   |
+| ---------------------------------------------- | -------------------------- |
 | `/^wcms-commerce-ims-ro-user-milo(-[a-z]+)?$/` | none                       |
-| `/^CreativeCloud_v\d+_\d+$/`                  | `{ "surface": "ccd" }`     |
-| `AdobeExpressWeb`                             | `{ "surface": "express" }` |
-| `unified_checkout_client_v3`                  | none                       |
-| `concierge-conversation-service`              | none                       |
-| `acom-bc-service`                             | none                       |
+| `/^CreativeCloud_v\d+_\d+$/`                   | `{ "surface": "ccd" }`     |
+| `AdobeExpressWeb`                              | `{ "surface": "express" }` |
+| `unified_checkout_client_v3`                   | none                       |
+| `concierge-conversation-service`               | none                       |
+| `acom-bc-service`                              | none                       |
 
 The legacy `apiKeySurfaces` State configuration (`{ "<apiKey or /regex/>": "<surface>" }`) overrides their surface, and the `apiKeyDefaults` one (`{ "<apiKey or /regex/>": { "surface": "…", "type": "…" } }`) overrides both, so a workspace can add or change defaults without a deployment. Like every `configuration` member, api key settings (`apiKeys`, `apiKeySurfaces`, `apiKeyDefaults`) are read from the State configuration only, never from request parameters.
 

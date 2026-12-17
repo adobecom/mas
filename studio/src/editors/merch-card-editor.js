@@ -1109,7 +1109,7 @@ class MerchCardEditor extends LitElement {
                 >
                 <sp-button
                     class="section-save"
-                    variant="secondary"
+                    variant="primary"
                     treatment="fill"
                     size="m"
                     @click=${() => this.#saveSection(title)}

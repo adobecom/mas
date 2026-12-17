@@ -135,7 +135,9 @@ describe('merch-card-editor section edit', () => {
         expect(classes[0]).to.contain('section-cancel');
         expect(classes[1]).to.contain('section-save');
         expect(actions.querySelector('.section-cancel').getAttribute('treatment')).to.equal('outline');
+        expect(actions.querySelector('.section-cancel').getAttribute('variant')).to.equal('secondary');
         expect(actions.querySelector('.section-save').getAttribute('treatment')).to.equal('fill');
+        expect(actions.querySelector('.section-save').getAttribute('variant')).to.equal('primary');
         expect(section(editor, 'Card header').querySelector('rte-field')).to.not.exist;
     });
 

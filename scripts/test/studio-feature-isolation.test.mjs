@@ -96,13 +96,8 @@ test('Studio does not pin an older ProseMirror engine than the shared workspace'
 });
 
 test('all template-preview callers provide their own cache', async () => {
-    const components = {
-        'mas-product-catalog': 'studio/src/mas-product-catalog.js',
-        'mas-product-detail': 'studio/src/mas-product-detail.js',
-        'mas-chat-confirmation-summary': 'studio/src/mas-chat/mas-chat-confirmation-summary.js',
-    };
-    for (const [component, path] of Object.entries(components)) {
-        const componentSource = await source(path);
+    for (const component of ['mas-product-catalog', 'mas-product-detail', 'mas-chat/mas-chat-confirmation-summary']) {
+        const componentSource = await source(`studio/src/${component}.js`);
         assert.equal(/precacheTemplatePreviews\([^,]+, this\.previewCache\)/.test(componentSource), true, component);
     }
 });

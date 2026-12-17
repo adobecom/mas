@@ -38,6 +38,7 @@ import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
 import { delay } from './utils.js';
 import { PLANS_AEM_FRAGMENT_MAPPING } from '../src/variants/plans.js';
+import { CATALOG_AEM_FRAGMENT_MAPPING } from '../src/variants/catalog.js';
 import { PRO_AEM_FRAGMENT_MAPPING } from '../src/variants/pro.js';
 import { MARQUEE_AEM_FRAGMENT_MAPPING } from '../src/variants/marquee.js';
 import { MINI_COMPARE_CHART_AEM_FRAGMENT_MAPPING } from '../src/variants/mini-compare-chart.js';
@@ -138,6 +139,50 @@ describe('processSize', async () => {
 });
 
 describe('processPrices', async () => {
+    it('keeps authored price terms until a non-empty policy has rendered', async () => {
+        const card = document.createElement('merch-card');
+        card.variant = 'catalog';
+        card.settings = { displayCancellationPolicy: true };
+        card.priceLiterals = { 'cancellationPolicy-abm': 'Resolved policy' };
+        document.body.append(card);
+        try {
+            const policy = processPrices(
+                {
+                    prices: '<strong><span is="inline-price" data-template="price" data-wcs-osi="abm"></span></strong><em>Authored price terms</em>',
+                },
+                card,
+                CATALOG_AEM_FRAGMENT_MAPPING,
+            );
+            expect(card.textContent).to.include('Authored price terms');
+            await policy.onceSettled();
+            expect(policy.textContent).to.include('Resolved policy');
+            expect(card.textContent).not.to.include('Authored price terms');
+        } finally {
+            await card.updateComplete;
+            await card.checkReady();
+            card.remove();
+        }
+    });
+
+    for (const promotionCode of ['PROMO', 'cancel-context']) {
+        it(`selects the primary price with a shared OSI and promotion ${promotionCode}`, () => {
+            const card = mockMerchCard();
+            card.settings = { displayCancellationPolicy: true };
+            const policy = processPrices(
+                {
+                    prices: `<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="price" data-wcs-osi="abm" data-promotion-code="${promotionCode}"></span>`,
+                },
+                card,
+                PLANS_AEM_FRAGMENT_MAPPING,
+            );
+            expect(policy.dataset.wcsOsi).to.equal('abm');
+            expect(policy.dataset.promotionCode).to.equal(
+                promotionCode === 'PROMO' ? 'PROMO' : undefined,
+            );
+            card.remove();
+        });
+    }
+
     it('adds a cancellation-only legal token without changing the authored price', () => {
         const merchCard = mockMerchCard();
         merchCard.settings = {
@@ -1252,9 +1297,10 @@ describe('hydrate', () => {
                             expect(card.textContent).not.to.include(
                                 'Manual short terms',
                             );
-                            expect(card.textContent).not.to.include(
-                                'Manual legal disclaimer',
-                            );
+                            if (card.variantLayout.aemFragmentMapping.callout)
+                                expect(card.textContent).to.include(
+                                    'Manual legal disclaimer',
+                                );
                             expect(
                                 card.querySelector(
                                     '[data-tooltip="Manual details"]',
@@ -1369,6 +1415,112 @@ describe('hydrate', () => {
         }
     });
 
+    for (const policyText of [undefined, '', '   ']) {
+        it(`preserves authored terms when the matching cancellation policy is ${JSON.stringify(policyText)}`, async () => {
+            const card = document.createElement('merch-card');
+            document.body.append(card);
+            try {
+                await hydrate(
+                    {
+                        settings: { displayCancellationPolicy: true },
+                        priceLiterals: { 'cancellationPolicy-abm': policyText },
+                        fields: {
+                            variant: 'catalog',
+                            prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><em>Authored price terms</em>',
+                            shortDescription: '<p>Authored menu terms</p>',
+                            callout: '<p>Callout text</p>',
+                        },
+                    },
+                    card,
+                );
+                expect(card.textContent).to.include('Authored price terms');
+                expect(card.textContent).to.include('Authored menu terms');
+                await Promise.all(
+                    card.prices.map((price) => price.onceSettled()),
+                );
+                expect(card.textContent).to.include('Authored price terms');
+                expect(card.textContent).to.include('Authored menu terms');
+                expect(card.hasAttribute('action-menu')).to.be.true;
+            } finally {
+                await card.updateComplete;
+                await card.checkReady();
+                card.remove();
+            }
+        });
+    }
+
+    it('uses the primary promotional offer when the regular price is authored first', async () => {
+        const card = document.createElement('merch-card');
+        document.body.append(card);
+        try {
+            await hydrate(
+                {
+                    settings: { displayCancellationPolicy: true },
+                    priceLiterals: {
+                        'cancellationPolicy-abm': 'Regular policy',
+                        'cancellationPolicy-puf': 'Promotional policy',
+                    },
+                    fields: {
+                        variant: 'plans',
+                        prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="price" data-wcs-osi="puf" data-promotion-code="PROMO"></span>',
+                    },
+                },
+                card,
+            );
+            const policy = card.querySelector(
+                '[data-display-cancellation-policy="true"]',
+            );
+            expect(policy.dataset.wcsOsi).to.equal('puf');
+            expect(policy.dataset.promotionCode).to.equal('PROMO');
+            await policy.onceSettled();
+            expect(policy.textContent).to.include('Promotional policy');
+            expect(policy.textContent).not.to.include('Regular policy');
+        } finally {
+            await card.variantLayout.postCardUpdateHook();
+            await card.updateComplete;
+            await card.checkReady();
+            card.remove();
+        }
+    });
+
+    for (const variant of ['plans-students', 'plans-education']) {
+        it(`preserves the generic ${variant} callout after cancellation policy resolution`, async () => {
+            const card = document.createElement('merch-card');
+            document.body.append(card);
+            try {
+                await hydrate(
+                    {
+                        settings: { displayCancellationPolicy: true },
+                        priceLiterals: {
+                            'cancellationPolicy-abm': 'Cancellation policy',
+                        },
+                        fields: {
+                            variant,
+                            prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span>',
+                            callout: '<p>Callout text</p>',
+                        },
+                    },
+                    card,
+                );
+                await Promise.all(
+                    card.prices.map((price) => price.onceSettled()),
+                );
+                expect(
+                    card.querySelector('[slot="callout-content"]').textContent,
+                ).to.equal('Callout text');
+                expect(
+                    card.querySelector('.price-cancellation-policy')
+                        .textContent,
+                ).to.equal('Cancellation policy');
+            } finally {
+                await card.variantLayout.postCardUpdateHook();
+                await card.updateComplete;
+                await card.checkReady();
+                card.remove();
+            }
+        });
+    }
+
     for (const displayPlanType of [true, false, undefined]) {
         it(`replaces Plans manual price copy independently of plan type (${displayPlanType})`, async () => {
             const card = document.createElement('merch-card');
@@ -1435,9 +1587,7 @@ describe('hydrate', () => {
                     expect(
                         card.querySelector('[slot="callout-content"]')
                             ?.textContent,
-                    ).to.equal(
-                        enabled ? undefined : 'Separate disclaimer stays',
-                    );
+                    ).to.equal('Separate disclaimer stays');
                     expect(fragment.fields.prices).to.equal(prices);
                     if (enabled) {
                         const policies = priceBlock.querySelectorAll(
@@ -1665,7 +1815,8 @@ describe('hydrate', () => {
                 expect(card.textContent).not.to.include(
                     'Authored billing terms',
                 );
-                expect(card.textContent).not.to.include('Authored disclaimer');
+                if (card.variantLayout.aemFragmentMapping.callout)
+                    expect(card.textContent).to.include('Authored disclaimer');
                 expect(getComputedStyle(policy).display).to.equal('block');
                 expect(
                     parseFloat(

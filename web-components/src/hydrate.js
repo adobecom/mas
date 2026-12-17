@@ -4,7 +4,9 @@ import {
     HEADLESS_STYLE_CTA_VARIANTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TRIAL_TO_BUY_CTA_ANALYTICS_IDS,
+    EVENT_TYPE_RESOLVED,
 } from './constants.js';
+import { primaryPrice } from './plan-type-text.js';
 import {
     UptLink,
     createTag,
@@ -478,11 +480,12 @@ export function processPrices(fields, merchCard, mapping) {
     }
     const container = appendSlot('prices', fields, merchCard, mapping);
     if (!merchCard.settings?.displayCancellationPolicy || !container) return;
-    const price = [
-        ...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE),
-    ].find((element) =>
-        [undefined, 'price', 'optical', 'annual'].includes(
-            element.dataset.template,
+    const price = primaryPrice(
+        [...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE)].filter(
+            (element) =>
+                [undefined, 'price', 'optical', 'annual'].includes(
+                    element.dataset.template,
+                ),
         ),
     );
     if (!price) return;
@@ -498,7 +501,6 @@ export function processPrices(fields, merchCard, mapping) {
             node.remove();
         }
     };
-    removeCopy(container);
     const policy = price.cloneNode(false);
     policy.removeAttribute('id');
     Object.assign(policy.dataset, {
@@ -507,6 +509,23 @@ export function processPrices(fields, merchCard, mapping) {
         displayPlanType: 'false',
         displayPerUnit: 'false',
         displayTax: 'false',
+    });
+    policy.addEventListener(EVENT_TYPE_RESOLVED, () => {
+        if (
+            container.parentNode !== merchCard ||
+            !policy
+                .querySelector('.price-cancellation-policy')
+                ?.textContent.trim()
+        )
+            return;
+        removeCopy(container);
+        const shortDescriptionSlot = mapping.shortDescription?.slot;
+        if (shortDescriptionSlot) {
+            merchCard
+                .querySelector(`[slot="${shortDescriptionSlot}"]`)
+                ?.remove();
+        }
+        merchCard.removeAttribute('action-menu');
     });
     container.append(policy);
     return policy;
@@ -1325,7 +1344,7 @@ export async function hydrate(fragment, merchCard) {
     processTitle(fields, merchCard, mapping.title);
     processBadge(fields, merchCard, mapping);
     processSubtitle(fields, merchCard, mapping);
-    const cancellationPolicy = processPrices(fields, merchCard, mapping);
+    processPrices(fields, merchCard, mapping);
     processBackgroundImage(fields, merchCard, mapping.backgroundImage);
     processImage(fields, merchCard, mapping);
     processBackgrounds(fields, merchCard, mapping);
@@ -1336,15 +1355,7 @@ export async function hydrate(fragment, merchCard) {
         mapping.backgroundColor,
     );
     processBorderColor(fields, merchCard, mapping);
-    if (cancellationPolicy) merchCard.removeAttribute('action-menu');
-    processDescription(
-        cancellationPolicy
-            ? { ...fields, shortDescription: '', callout: '' }
-            : fields,
-        merchCard,
-        mapping,
-        settings,
-    );
+    processDescription(fields, merchCard, mapping, settings);
     processCountdown(merchCard, mapping, fragment);
     processFeatures(fields, merchCard, mapping);
     processWhatsIncludedDividerColor(fields, merchCard, mapping);

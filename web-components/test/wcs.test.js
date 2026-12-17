@@ -1,5 +1,9 @@
 import { Defaults } from '../src/defaults.js';
-import { Env, WCS_STAGE_URL } from '../src/constants.js';
+import {
+    Env,
+    ERROR_MESSAGE_OFFER_NOT_FOUND,
+    WCS_STAGE_URL,
+} from '../src/constants.js';
 import { Wcs, applyPlanType } from '../src/wcs.js';
 import sinon from 'sinon';
 
@@ -259,6 +263,16 @@ describe('Orion WCS requests and prefill', () => {
         expect(
             new URL(fetch.firstCall.args[0]).searchParams.get('serveLatest'),
         ).to.equal('true');
+    });
+
+    it('rejects an empty prefilled offer list without a WCS request', async () => {
+        await mockFetch(withWcs);
+        const client = Wcs({ settings });
+        client.prefillWcsCache({ 'stage-legacy': { [key]: [] } });
+        await expect(
+            Promise.all(client.resolveOfferSelectors(options)),
+        ).to.be.rejectedWith(ERROR_MESSAGE_OFFER_NOT_FOUND);
+        expect(fetch.callCount).to.equal(0);
     });
 
     it('does not use latest prefill in normal mode', async () => {

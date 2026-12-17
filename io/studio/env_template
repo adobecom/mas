@@ -9,7 +9,11 @@ AIO_runtime_apihost=https://adobeioruntime.net
  # odin author
 ODIN_ENDPOINT=https://author-p22655-xxxx.adobeaemcloud.com
 
-# ost-products-write action
+# MerchAtScaleOperations actions (Studio chat): the Odin author host and the Studio page they link to
+AEM_BASE_URL=https://author-p22655-xxxx.adobeaemcloud.com
+STUDIO_BASE_URL=https://mas.adobe.com/studio.html
+
+# ost-products-write and the operations actions
 AOS_URL=
 AOS_API_KEY=
 OST_WRITE_API_KEY=
@@ -39,3 +43,21 @@ IMS_CLIENT_SECRET=
 IMS_SCOPES=
 # optional override; defaults to https://ims-na1.adobelogin.com/ims/token/v3
 IMS_TOKEN_URL=
+
+# Separate opt-in MASA control adapter; see MASA_API.md. Not deployed by core/assistant CI.
+MASA_API_ENABLED=false
+MASA_API_BASE_URL=
+MASA_MEDIA_BASE_URL=
+MASA_API_SERVICE_TOKEN=
+MASA_IDENTITY_PRIVATE_KEY_B64=
+MASA_API_ISSUER=
+MASA_API_AUDIENCE=
+MASA_READ_SURFACES=
+MASA_STUDIO_ORIGINS=
+MASA_IMS_ENVIRONMENT=
+MASA_IMS_CLIENT_ID=
+MASA_GATEWAY_IMS_ENVIRONMENT=
+MASA_GATEWAY_CLIENT_ID=
+MASA_GATEWAY_CLIENT_SECRET=
+MASA_GATEWAY_AUTH_CODE=
+MASA_GATEWAY_API_KEY=

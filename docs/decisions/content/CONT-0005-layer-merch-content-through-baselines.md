@@ -42,6 +42,7 @@ We will resolve merch content as a stack of layers, from the lowest to the highe
 Resolution rules:
 
 - An offer (OSI) is resolved through WCS to its PA and market segment. The PA and segment select the baselines.
+- An AOS offer id can be used instead of an OSI. It is resolved through an AOS offer lookup to its PA and market segment, which select the baselines the same way. It never overrides the card's OSI: prices and CTAs stay those of the selected baselines or of the card, and an exact offer (e.g. a promotional price point) still requires its OSI.
 - Each layer is partial and overrides only the fields it defines (field-level merge). Explicit empties are honored.
 - A baseline's own variations and references are ignored: a baseline only provides defaults.
 - Without a fragment, the most specific existing baseline is the main body, merged over the lower layers.
@@ -106,7 +107,7 @@ Cards keep about 3,800 values whatever the structure (descriptions, CTAs, prices
 - Folder names must be full PA codes and lower-cased market segments. A typo silently means "no baseline".
 - Template folders are listed recursively, so they must only hold baselines.
 - Product baseline changes reach the pipeline only after the next `offers` sync (up to 15 minutes) plus the CDN and container cache TTLs (about 5 minutes each).
-- Resolution depends on WCS: if an offer can't be resolved, no baseline applies for it.
+- Resolution depends on WCS, or on AOS for offer ids: if an offer can't be resolved, no baseline applies for it. AOS lookups are cached for a day (unknown offer ids for a minute); a card response missing baselines because AOS failed or its offer id isn't published yet isn't stored, so it's rebuilt on the next request.
 - Cards without a title or icon inherit the product baseline's: 41 and 166 en_US `acom` cards today (mostly `headless`, `mini-compare-chart`, `marquee` and `product`). They need an explicit empty or a template baseline before the product baselines are synced.
 
 ## References

@@ -18,14 +18,15 @@ import { resolveMasIOUrl } from './utils.js';
 const isAupSelectEnabled = (value) =>
     value != null && value !== 'off' && value !== 'false';
 
-export const getAupSelect = (service) =>
-    isAupSelectEnabled(
-        getParameter(
-            'aup-select',
-            { 'aup-select': service.getAttribute('aup-select') },
-            { search: true, storage: false },
-        ),
+export const getAupSelectValue = (service) =>
+    getParameter(
+        'aup-select',
+        { 'aup-select': service.getAttribute('aup-select') },
+        { search: true, storage: false },
     );
+
+export const getAupSelect = (service) =>
+    isAupSelectEnabled(getAupSelectValue(service));
 
 const PREVIEW_REGISTERED_SURFACE = {
     'wcms-commerce-ims-ro.+': 'acom',
@@ -129,19 +130,19 @@ function getSettings(config = {}, service) {
         wcsURL = WCS_STAGE_URL;
     }
 
-    const orion =
-        isStage &&
-        ['on', 'true'].includes(
-            getParameter(
-                'mas.orion',
-                {
-                    'mas.orion': document.querySelector(
-                        'meta[name="mas.orion"]',
-                    )?.content,
-                },
-                { storage: false },
-            )?.toLowerCase(),
-        );
+    const orionParameter = getParameter(
+        'mas.orion',
+        {
+            'mas.orion': document.querySelector('meta[name="mas.orion"]')
+                ?.content,
+        },
+        { storage: false },
+    )?.toLowerCase();
+    const orion = ['on', 'true'].includes(orionParameter)
+        ? true
+        : ['off', 'false'].includes(orionParameter) || isStage
+          ? false
+          : undefined;
 
     const previewParam = getParameter(PARAM_MAS_PREVIEW) ?? config.preview;
     const preview =
@@ -178,7 +179,7 @@ function getSettings(config = {}, service) {
         wcsURL,
         landscape,
         masIOUrl,
-        ...(orion && { orion }),
+        ...(orion !== undefined && { orion }),
         ...(preselectPlan && { preselectPlan }), // only add if defined
         ...(instant && { instant }),
     };

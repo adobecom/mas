@@ -1,5 +1,5 @@
-import { LitElement } from 'lit';
-import { sizeStyles, styles } from './merch-card.css.js';
+import { LitElement, unsafeCSS } from 'lit';
+import { styles } from './merch-card.css.js';
 import './merch-icon.js';
 import './merch-gradient.js';
 import './merch-addon.js';
@@ -10,7 +10,7 @@ import {
     getCollectionOptions,
 } from './variants/variants.js';
 
-import './global.css.js';
+import { CSS as GLOBAL_CSS } from './global.css.js';
 import './merch-badge.js';
 import './merch-mnemonic-list.js';
 import './merch-whats-included.js';
@@ -34,21 +34,22 @@ import {
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
+import { setForegroundTimeout, clearForegroundTimeout } from './utils.js';
 import {
     getService,
     printMeasure,
-    setForegroundTimeout,
-    clearForegroundTimeout,
-} from './utils.js';
-import { toPromotionCodes } from './utilities.js';
-import { hostOsi } from './plan-type-text.js';
-import {
+    toPromotionCodes,
+    hostOsi,
     applyContextPromotionCode,
     applyDisplayAnnualDefault,
     applyHideStPriceLabels,
     mergePriceLiterals,
     registerContextOptionsProviders,
-} from './mas-context.js';
+} from './commerce.js';
+
+const globalStyles = document.createElement('style');
+globalStyles.innerHTML = GLOBAL_CSS;
+document.head.appendChild(globalStyles);
 
 const MERCH_CARD = 'merch-card';
 
@@ -234,7 +235,7 @@ export class MerchCard extends LitElement {
         priceLiterals: { type: Object },
     };
 
-    static styles = [styles, ...sizeStyles()];
+    static styles = unsafeCSS(styles);
 
     static registerVariant = registerVariant;
 

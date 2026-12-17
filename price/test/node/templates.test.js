@@ -45,6 +45,49 @@ describe('legacy ICU golden literals', () => {
     }
 });
 
+describe('formatLiteral error logging', () => {
+    it('logs the error and parameters', () => {
+        const errors = [];
+        const literal = '{taxTerm} inkl. MwSt.';
+        const actual = formatLiteral(
+            { label: literal },
+            'de-DE',
+            'label',
+            { perUnit: 'LICENSE' },
+            {
+                error: (...args) => errors.push(args),
+            },
+        );
+        assert.equal(actual, '');
+        assert.deepEqual(errors, [
+            [
+                'Failed to format literal:',
+                literal,
+                { error: 'ReferenceError: Missing value: taxTerm', parameters: { perUnit: 'LICENSE' } },
+            ],
+        ]);
+    });
+
+    it('formats when Intl.NumberFormat.supportedLocalesOf is unavailable', () => {
+        const descriptor = Object.getOwnPropertyDescriptor(Intl.NumberFormat, 'supportedLocalesOf');
+        delete Intl.NumberFormat.supportedLocalesOf;
+        const errors = [];
+        try {
+            const actual = formatLiteral(
+                { label: '{recurrenceTerm, select, MONTH {/Monat} YEAR {/Jahr} other {}}' },
+                'de-DE',
+                'label',
+                { recurrenceTerm: 'MONTH' },
+                { error: (...args) => errors.push(args) },
+            );
+            assert.equal(actual, '/Monat');
+            assert.deepEqual(errors, []);
+        } finally {
+            Object.defineProperty(Intl.NumberFormat, 'supportedLocalesOf', descriptor);
+        }
+    });
+});
+
 describe('template rendering and factories', () => {
     const options = { country: 'US', language: 'en', instant };
     const value = { ...baseOffer, ...baseOffer.priceDetails };

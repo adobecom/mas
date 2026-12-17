@@ -145,7 +145,7 @@ async function main(params) {
             await releaseWorkerSlotOrWarn(slotOwner, params.jobId);
         }
         if (shouldTriggerDispatcher) {
-            await triggerDispatcher(params);
+            await triggerDispatcher();
         }
         if (shouldDeleteJobPayload && params.jobId) {
             await deleteJobPayloadOrWarn(params.jobId);
@@ -175,16 +175,10 @@ function createSlotOwner(params, payload) {
     };
 }
 
-function buildDispatcherActionName(params = {}) {
-    return buildSiblingActionName(params, DISPATCHER_ACTION_NAME, {
-        overrideParamName: 'translationProjectStartDispatcherActionName',
-    });
-}
-
-async function triggerDispatcher(params = {}) {
-    const dispatcherActionName = buildDispatcherActionName(params);
+async function triggerDispatcher() {
+    const dispatcherActionName = buildSiblingActionName(DISPATCHER_ACTION_NAME);
     try {
-        return await invokeAsyncAction(dispatcherActionName, {}, params);
+        return await invokeAsyncAction(dispatcherActionName, {});
     } catch (error) {
         logger.warn(`Failed to trigger dispatcher action ${dispatcherActionName}: ${error.message}`);
         return null;
@@ -424,7 +418,6 @@ module.exports = {
     main,
     createWorkerParams,
     createSlotOwner,
-    buildDispatcherActionName,
     triggerDispatcher,
     startWorkerSlotHeartbeat,
     markProjectFailed,

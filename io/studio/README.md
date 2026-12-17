@@ -1,5 +1,7 @@
 # SETUP
 
+The `masa-api` adapter deploys separately; see its [contract and deployment guide](MASA_API.md).
+
 ## Setup your workspace
 
 - install aio cli running `npm install -g @adobe/aio-cli`
@@ -56,6 +58,12 @@ Ask a colleague for secret values and add them to your `.env` file:
 
 With these steps, your local `.aio` and `.env` are ready for local dev. To make them available to CI/CD, store them in Vault — see **Seed your Vault secrets** below.
 
+## Bulk Publish reference publication
+
+`POST /bulk-publish` accepts an optional `publishReferences` boolean, defaulting to `true` for existing manual workflows. Promotion-driven requests set it to `false` so AEM receives an empty `filterReferencesByStatus` list. This does not change `includeCards` or `includeVariations`, which control target expansion and snapshots.
+
+Deploy both the `bulk-publish` dispatcher and `bulk-publish-worker` to the workspace configured by Studio's `io-base-url` before validating the promotion flow. An older dispatcher or worker does not honor the new flag. Index replication behavior is unchanged.
+
 ## Bulk Publish access for test identities
 
 Studio resolves Bulk Publish access for `@adobetest.com` identities through `GET /bulk-publish-access` instead of LDAP membership. Other identities and all other tools retain their existing LDAP authorization.
@@ -63,6 +71,18 @@ Studio resolves Bulk Publish access for `@adobetest.com` identities through `GET
 The action validates the caller's `mas-studio` token and queries the fixed IMS organizations v5 endpoint. The token needs `read_organizations`. Only Curator (`GRP-ODIN-MAS-ACOM-CURATORS`) or Admin (`GRP-ODIN-MAS-ADMINS`) membership in Studio organization `3B962FB55F5F922E0A495C88` grants access. The action returns only `{ allowed }`, disables response caching, and fails closed on errors.
 
 Deploy this action to the workspace configured by Studio's `io-base-url` before testing the frontend. A missing endpoint or unavailable IMS membership denies access; it does not fall back to LDAP for test identities. Verify the automation identity's organization and group in the live IMS response before E2E validation.
+
+## Operations actions (Studio chat)
+
+`src/operations/` holds the actions Studio's chat runs: card reads and writes against Odin, offer and product lookups against AOS and the OST product catalog. `app.config.yaml` declares them as a second package, `MerchAtScaleOperations`, so they are served at `.../api/v1/web/MerchAtScaleOperations/<action>` next to `MerchAtScaleStudio`. They deploy with the core Studio actions (`node scripts/deploy-actions.mjs core`) and read `AEM_BASE_URL`, `STUDIO_BASE_URL`, `AOS_URL` and `AOS_API_KEY`; `test/operations/deploy-inputs-contract.test.js` checks that the deploy provides them.
+
+To point a local Studio at actions running under `aio app dev`, add `?mcp.server=<local-runtime-url>` to the Studio URL (localhost only).
+
+## Localization documentation
+
+- [Localization framework ADR](../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
+- [Localization API reference](docs/localization-api.md) — Studio submission and internal Runtime interfaces.
+- [Localization troubleshooting guide](docs/localization-troubleshooting.md) — author-support and engineering procedures.
 
 ## CI/CD for I/O studio
 
@@ -74,6 +94,7 @@ Using Github workflows, the CI/CD of I/O studio is automated. Deployment secrets
 - auto-deploy the I/O studio actions to the personal I/O runtime workspace of the person who opened the PR (`github.event.pull_request.user.login`), reading that workspace's `env`/`aio` from their Vault path and the `odin_bucket` from the shared QA path
 - run a health-check against the deployed workspace
 - on merge, auto-deploy to stage (with health-check) then prod, reading each environment's secrets from its own Vault path
+- bind the deployed branch, commit and PR to the `info` action: `GET /api/v1/web/MerchAtScaleStudio/info` returns them with links to the commit, the PR and the deploy workflow run, and the deploy time. A PR deploy reports the PR branch and head commit, a merge deploy `main` and the merge commit. Deploying `info` outside CI leaves it without them.
 
 There is no QA fallback: if your personal Vault path is missing, the PR run fails at preflight.
 
@@ -187,6 +208,8 @@ If you need to force re-deploy:
 - `aio app deploy --force-deploy --no-publish`
   To deploy specific action
 - `aio app deploy --force-deploy -a ost-products-read`
+
+After deploying history actions, run `node scripts/history-migration.mjs --apply --namespace <configured-runtime-namespace>` from `io/studio` to retire legacy cleanup and migrate entries.
 
 ## Config
 

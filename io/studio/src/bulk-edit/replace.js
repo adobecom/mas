@@ -34,12 +34,6 @@ function resolveReplaceTargets(field) {
     if (field === 'tags' || field === 'key') return [];
     if (field === 'title' || field === 'fragmentTitle') return [{ kind: 'property', name: 'title' }];
     if (field === 'fragmentDescription') return [{ kind: 'property', name: 'description' }];
-    if (field === 'description') {
-        return [
-            { kind: 'field', name: 'description' },
-            { kind: 'property', name: 'description' },
-        ];
-    }
     const scope = SCOPE_FIELDS[field];
     if (scope) {
         if (scope.tags) return [];

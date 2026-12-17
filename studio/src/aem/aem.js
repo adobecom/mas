@@ -2,6 +2,7 @@ import { UserFriendlyError } from '../utils.js';
 import { COLLECTION_MODEL_PATH } from '../constants.js';
 import { storedValues } from './fragment.js';
 import { isExplicitEmptyField } from '../../../io/www/src/fragment/utils/explicit-empty.js';
+import Events from '../events.js';
 
 const NETWORK_ERROR_MESSAGE = 'Network error';
 const MAX_POLL_ATTEMPTS = 10;
@@ -13,6 +14,22 @@ const PUBLISH_BATCH_SIZE = 50;
 const defaultSearchOptions = {
     sort: [{ on: 'created', order: 'ASC' }],
 };
+
+export function buildFragmentSavePayload({ title, description, fields }) {
+    return {
+        title,
+        description,
+        fields: fields.map((field) => {
+            const type = field.type || 'text';
+            const isReference = type === 'content-fragment' || type === 'content-reference';
+            const values =
+                field.multiple && isReference
+                    ? (field.values || []).filter((value) => value != null && value !== '')
+                    : storedValues(field.values || [], field.multiple === true, isExplicitEmptyField(field.name));
+            return { ...field, type, values };
+        }),
+    };
+}
 
 const filterByTags = (tags) => (item) => {
     if (!tags.length) return true;
@@ -53,6 +70,7 @@ class AEM {
     constructor(bucket, baseUrlOverride) {
         this.#author = Boolean(bucket);
         const baseUrl = baseUrlOverride || `https://${bucket}.adobeaemcloud.com`;
+        this.bucket = bucket;
         this.baseUrl = baseUrl;
         const sitesUrl = `${baseUrl}/adobe/sites`;
         this.cfFragmentsUrl = `${sitesUrl}/cf/fragments`;
@@ -265,22 +283,6 @@ class AEM {
             etag = fragment.etag;
         }
 
-        const { title, description, fields } = fragment;
-
-        const isReferenceType = (type) => type === 'content-fragment' || type === 'content-reference';
-        const fieldsWithType = fields.map((field) => {
-            const type = field.type || 'text';
-            // Multi-value reference fields use [''] as an internal "explicitly cleared" sentinel,
-            // but AEM rejects '' for references (it wants a path/UUID) — send an empty list instead.
-            // Non-reference fields keep [''] so variation clear-overrides round-trip correctly.
-            // Only allowlisted fields persist the explicit_empty sentinel: on others it is an edit-time state, saved as `''`.
-            const values =
-                field.multiple && isReferenceType(type)
-                    ? (field.values || []).filter((value) => value != null && value !== '')
-                    : storedValues(field.values || [], field.multiple === true, isExplicitEmptyField(field.name));
-            return { ...field, type, values };
-        });
-
         const response = await fetch(`${this.cfFragmentsUrl}/${fragment.id}`, {
             method: 'PUT',
             headers: {
@@ -288,11 +290,7 @@ class AEM {
                 'Content-Type': 'application/json',
                 'If-Match': etag,
             },
-            body: JSON.stringify({
-                title,
-                description,
-                fields: fieldsWithType,
-            }),
+            body: JSON.stringify(buildFragmentSavePayload(fragment)),
         }).catch((err) => {
             throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
         });
@@ -305,9 +303,12 @@ class AEM {
             throw new Error(`Failed to save fragment: ${response.status} ${response.statusText}`);
         }
 
-        await this.saveTags(fragment);
-
-        return this.pollUpdatedFragment(fragment);
+        try {
+            await this.saveTags(fragment);
+            return await this.pollUpdatedFragment(fragment);
+        } finally {
+            Events.fragmentChanged.emit();
+        }
     }
 
     async saveTags(fragment) {
@@ -320,30 +321,67 @@ class AEM {
         }).catch((err) => {
             throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
         });
+        if (!fragmentTags.ok) {
+            throw new Error(`Failed to get fragment tags: ${fragmentTags.status} ${fragmentTags.statusText}`);
+        }
 
         const etag = fragmentTags.headers.get('Etag');
+        if (!etag) throw new Error('Could not confirm the fragment tags revision.');
         const headers = {
             ...this.headers,
             'Content-Type': 'application/json',
             'If-Match': etag,
         };
 
-        if (newTags?.length === 0) {
-            await fetch(`${this.cfFragmentsUrl}/${fragment.id}/tags`, {
-                method: 'DELETE',
-                headers,
-            }).catch((err) => {
-                throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
-            });
-        } else {
-            await fetch(`${this.cfFragmentsUrl}/${fragment.id}/tags`, {
-                method: 'PUT',
-                headers,
-                body: JSON.stringify({ tags: newTags }),
-            }).catch((err) => {
-                throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
-            });
+        const response = await fetch(`${this.cfFragmentsUrl}/${fragment.id}/tags`, {
+            method: newTags.length ? 'PUT' : 'DELETE',
+            headers,
+            ...(newTags.length ? { body: JSON.stringify({ tags: newTags }) } : {}),
+        }).catch((err) => {
+            throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
+        });
+        if (!response.ok) {
+            throw new Error(`Failed to save fragment tags: ${response.status} ${response.statusText}`);
         }
+        Events.fragmentChanged.emit();
+    }
+
+    async putTags(id, tags) {
+        const url = `${this.cfFragmentsUrl}/${id}/tags`;
+        const current = await fetch(url, { method: 'GET', headers: this.headers }).catch((err) => {
+            throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
+        });
+        const response = await fetch(url, {
+            method: 'PUT',
+            headers: { ...this.headers, 'Content-Type': 'application/json', 'If-Match': current.headers.get('Etag') },
+            body: JSON.stringify({ tags }),
+        }).catch((err) => {
+            throw new Error(`${NETWORK_ERROR_MESSAGE}: ${err.message}`);
+        });
+        if (response.ok) Events.fragmentChanged.emit();
+        return response;
+    }
+
+    /**
+     * Save tags on a fragment, skipping tag ids AEM does not know: it rejects the whole request
+     * when one id is unknown, which would drop the valid ones too. Mirrors applyValidTags in
+     * io/studio/src/operations/lib/aem-client.js.
+     * @param {string} id - fragment id
+     * @param {string[]} tags - tag ids
+     * @returns {Promise<string[]>} the tag ids saved
+     */
+    async saveValidTags(id, tags) {
+        let response = await this.putTags(id, tags);
+        if (response.ok) return tags;
+        const { detail = '' } = await response.json().catch(() => ({}));
+        const listed = detail.match(/Tag id\(s\) not valid: \[([^\]]+)\]/)?.[1];
+        if (!listed) throw new Error(`Failed to save tags: ${response.status}`);
+        const invalid = listed.split(',').map((tag) => tag.trim());
+        const valid = tags.filter((tag) => !invalid.includes(tag));
+        if (!valid.length) return [];
+        response = await this.putTags(id, valid);
+        if (!response.ok) throw new Error(`Failed to save tags: ${response.status}`);
+        return valid;
     }
 
     async pollCreatedFragment(newFragment) {
@@ -417,6 +455,7 @@ class AEM {
         if (!res.ok) {
             throw new Error(`Failed to copy fragment: ${res.status} ${res.statusText}`);
         }
+        Events.fragmentChanged.emit();
         const responseText = await res.text();
         const parser = new DOMParser();
         const doc = parser.parseFromString(responseText, 'text/html');
@@ -476,8 +515,12 @@ class AEM {
             throw new Error(`Failed to create fragment: ${response.status} ${response.statusText}`);
         }
 
-        const newFragment = await this.getFragment(response);
-        return this.pollCreatedFragment(newFragment);
+        try {
+            const newFragment = await this.getFragment(response);
+            return await this.pollCreatedFragment(newFragment);
+        } finally {
+            Events.fragmentChanged.emit();
+        }
     }
 
     /**
@@ -621,6 +664,7 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to delete fragment: ${response.status} ${response.statusText}`);
         }
+        Events.fragmentChanged.emit();
         return response;
     }
 
@@ -655,6 +699,7 @@ class AEM {
             const errorText = await response.text().catch(() => '');
             throw new Error(`Force delete failed: ${response.status} ${errorText}`);
         }
+        Events.fragmentChanged.emit();
         return response;
     }
 
@@ -786,6 +831,7 @@ class AEM {
             throw new Error(`Copy failed: ${response.status} ${errorText}`);
         }
 
+        Events.fragmentChanged.emit();
         return response.json();
     }
 
@@ -913,14 +959,18 @@ class AEM {
             throw new Error(`Failed to create variation: ${response.status} ${errorText}`);
         }
 
-        const newFragment = await this.getFragment(response);
-        await this.wait(COPY_WAIT_TIME);
+        try {
+            const newFragment = await this.getFragment(response);
+            await this.wait(COPY_WAIT_TIME);
 
-        if (parentFragment.tags?.length) {
-            await this.copyFragmentTags(newFragment, parentFragment.tags);
+            if (parentFragment.tags?.length) {
+                await this.copyFragmentTags(newFragment, parentFragment.tags);
+            }
+
+            return await this.pollCreatedFragment(newFragment);
+        } finally {
+            Events.fragmentChanged.emit();
         }
-
-        return this.pollCreatedFragment(newFragment);
     }
 
     /**
@@ -980,7 +1030,11 @@ class AEM {
             throw new Error(`Failed to update parent variations: ${response.status} ${response.statusText}`);
         }
 
-        return this.pollUpdatedFragment(latestParent);
+        try {
+            return await this.pollUpdatedFragment(latestParent);
+        } finally {
+            Events.fragmentChanged.emit();
+        }
     }
 
     async removeFromParentVariations(parentFragment, variationPath) {
@@ -1360,6 +1414,7 @@ class AEM {
         if (!response.ok) {
             throw new Error(`Failed to restore fragment version: ${response.status} ${response.statusText}`);
         }
+        Events.fragmentChanged.emit();
     }
 
     /**

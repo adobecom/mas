@@ -60,6 +60,61 @@ describe('bulk-edit/replace: resolveReplaceTargets', () => {
     it('maps fragmentTitle to the title property', () => {
         expect(resolveReplaceTargets('fragmentTitle')).to.deep.equal([{ kind: 'property', name: 'title' }]);
     });
+    it('maps description to the authored field only', () => {
+        expect(resolveReplaceTargets('description')).to.deep.equal([{ kind: 'field', name: 'description' }]);
+    });
+    it('maps fragmentDescription to the description property only', () => {
+        expect(resolveReplaceTargets('fragmentDescription')).to.deep.equal([{ kind: 'property', name: 'description' }]);
+    });
+});
+
+describe('bulk-edit/replace: description targets with identical text', () => {
+    const TEXT = 'Save 50% today';
+    function fragment() {
+        return {
+            title: 'Plan',
+            description: TEXT,
+            fields: [
+                { name: 'description', values: [TEXT] },
+                { name: 'subtitle', values: ['Sub'] },
+            ],
+        };
+    }
+    const row = (field) => ({ fragment_id: 'a', field, find: TEXT, replace: 'Save 60% today' });
+
+    it('description replaces only the authored field', () => {
+        const input = fragment();
+        const result = applyCsvValuesToFragment(input, [row('description')], { matchCase: true });
+        expect(result.fields.find((f) => f.name === 'description').values[0]).to.equal('Save 60% today');
+        expect(result.description).to.equal(TEXT);
+        expect(result.patches.some((op) => op.path === '/description')).to.equal(false);
+        expect(result.patches.filter((op) => op.path.endsWith('/values'))).to.have.lengthOf(1);
+        expect(result.rowStatuses[0].status).to.equal('REPLACED');
+        expect(input.fields[0].values[0]).to.equal(TEXT);
+    });
+
+    it('fragmentDescription replaces only the metadata description', () => {
+        const result = applyCsvValuesToFragment(fragment(), [row('fragmentDescription')], { matchCase: true });
+        expect(result.description).to.equal('Save 60% today');
+        expect(result.fields.find((f) => f.name === 'description').values[0]).to.equal(TEXT);
+        expect(result.patches).to.deep.equal([{ op: 'replace', path: '/description', value: 'Save 60% today' }]);
+    });
+
+    it('description is skipped when only the metadata description matches', () => {
+        const input = fragment();
+        input.fields[0].values = ['Other'];
+        const result = applyCsvValuesToFragment(input, [row('description')], { matchCase: true });
+        expect(result.changed).to.equal(false);
+        expect(result.rowStatuses[0].status).to.equal('SKIPPED');
+    });
+
+    it('fragmentDescription is skipped when only the authored field matches', () => {
+        const input = fragment();
+        input.description = 'Other';
+        const result = applyCsvValuesToFragment(input, [row('fragmentDescription')], { matchCase: true });
+        expect(result.changed).to.equal(false);
+        expect(result.rowStatuses[0].status).to.equal('SKIPPED');
+    });
 });
 
 describe('bulk-edit/replace: applyCsvValuesToFragment', () => {

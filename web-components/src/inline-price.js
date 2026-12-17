@@ -6,7 +6,11 @@ import {
 } from './constants.js';
 import { createMasElement, MasElement } from './mas-element.js';
 import { getService } from './utilities.js';
-import { selectOffers, sumOffers } from '../../price/src/offers.js';
+import {
+    selectOffers,
+    sumOffers,
+    withoutPreformattedPrices,
+} from '../../price/src/offers.js';
 import { Defaults } from './defaults.js';
 import {
     defaultLiterals,
@@ -334,8 +338,7 @@ export async function resolvePriceOffers(
         return [
             {
                 ...discountedOffer,
-                // Price computed here → drop stale WCS priceInfo.
-                priceInfo: undefined,
+                priceInfo: withoutPreformattedPrices(discountedOffer.priceInfo),
                 priceDetails: {
                     ...discountedOffer.priceDetails,
                     priceWithoutDiscount: referenceOffer.priceDetails?.price,

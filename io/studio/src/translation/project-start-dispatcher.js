@@ -9,12 +9,10 @@ const WORKER_ACTION_NAME = 'translation-project-start-worker';
 
 async function main(params) {
     try {
-        const workerActionName = buildSiblingActionName(params, WORKER_ACTION_NAME, {
-            overrideParamName: 'translationProjectStartWorkerActionName',
-        });
+        const workerActionName = buildSiblingActionName(WORKER_ACTION_NAME);
         const result = await dispatchNextQueuedJob(params, {
             invokeWorker: async (jobId) => {
-                return invokeAsyncAction(workerActionName, { jobId }, params);
+                return invokeAsyncAction(workerActionName, { jobId });
             },
         });
 

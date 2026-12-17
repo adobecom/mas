@@ -100,6 +100,40 @@
                         ).to.equal('');
                     });
 
+                    for (const variant of [
+                        'mini-compare-chart',
+                        'mini-compare-chart-mweb',
+                        'product',
+                    ]) {
+                        it(`preserves the custom checkbox size on ${variant}`, async () => {
+                            const card = document.createElement('merch-card');
+                            card.variant = variant;
+                            card.innerHTML =
+                                '<merch-addon slot="addon" custom-checkbox style="--merch-addon-checkbox-size: 16px"><p>Add AI</p></merch-addon>';
+                            container.append(
+                                document.createElement('mas-commerce-service'),
+                                card,
+                            );
+                            await card.updateComplete;
+                            if (variant === 'mini-compare-chart-mweb') {
+                                // This layout does not currently project add-ons.
+                                const slot = document.createElement('slot');
+                                slot.name = 'addon';
+                                card.shadowRoot.append(slot);
+                            }
+                            const addon = card.querySelector('merch-addon');
+                            await addon.updateComplete;
+                            const style = getComputedStyle(
+                                addon.shadowRoot.querySelector(
+                                    '#custom-checkbox',
+                                ),
+                            );
+                            expect(style.width).to.equal('16px');
+                            expect(style.height).to.equal('16px');
+                            expect(style.margin).to.equal('0px');
+                        });
+                    }
+
                     it('should render addon checkbox and update on plan type change', async () => {
                         const [masCommerceService, ai] =
                             getTemplateContent('ai');

@@ -8,7 +8,7 @@ import { fromAttribute } from '../aem/tag-path-utils.js';
 import Store from '../store.js';
 import { closeOfferSelectorTool } from '../rte/ost.js';
 import { getService, isUUID, normalizeKey, parseStudioDeepLinksFromText } from '../utils.js';
-import { getSelectedCountries, hasPznGeos } from './promotion-countries.js';
+import { getSelectedCountries, hasPznGeos } from '../common/utils/country-utils.js';
 
 /**
  * True when title's normalizeKey slug collides with an existing one — same check AEM does on `name`, caught upfront instead of via a 409.

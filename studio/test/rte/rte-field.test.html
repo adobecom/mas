@@ -433,6 +433,7 @@
                         expect(target).to.equal('_self');
                         rte.linkEditorElement.href = 'https://www.adobe.com/max';
                         rte.linkEditorElement.text = 'ebodA';
+                        rte.linkEditorElement.analyticsId = 'learn-more';
                         rte.linkEditorElement.requestUpdate();
                         await rte.linkEditorElement.updateComplete;
                         clickSave(rte);
@@ -536,6 +537,7 @@
                         expect(rte.linkEditorElement.text).to.equal('only');
                         rte.linkEditorElement.href = 'https://www.adobe.com';
                         rte.linkEditorElement.text = 'and links';
+                        rte.linkEditorElement.analyticsId = 'learn-more';
                         rte.linkEditorElement.title = 'Adobe homepage';
                         rte.linkEditorElement.requestUpdate();
                         await rte.linkEditorElement.updateComplete;
@@ -552,6 +554,7 @@
                         await openLinkEditor(rte);
                         rte.linkEditorElement.href = 'https://www.adobe.com';
                         rte.linkEditorElement.text = 'Adobe';
+                        rte.linkEditorElement.analyticsId = 'learn-more';
                         rte.linkEditorElement.title = 'Adobe homepage';
                         rte.linkEditorElement.requestUpdate();
                         await rte.linkEditorElement.updateComplete;
@@ -596,6 +599,7 @@
                         await delay(100);
                         await openLinkEditor(rte);
                         rte.linkEditorElement.ariaLabel = 'Learn more about Adobe';
+                        rte.linkEditorElement.analyticsId = 'learn-more';
                         rte.linkEditorElement.requestUpdate();
                         await rte.linkEditorElement.updateComplete;
                         clickSave(rte);
@@ -609,6 +613,7 @@
                         await delay(100);
                         await openLinkEditor(rte);
                         rte.linkEditorElement.ariaLabel = 'Learn more about Adobe';
+                        rte.linkEditorElement.analyticsId = 'learn-more';
                         rte.linkEditorElement.requestUpdate();
                         await rte.linkEditorElement.updateComplete;
                         clickSave(rte);
@@ -632,6 +637,7 @@
                         await delay(100);
                         await openLinkEditor(rte);
                         rte.linkEditorElement.ariaLabel = 'Learn more about Adobe';
+                        rte.linkEditorElement.analyticsId = 'learn-more';
                         rte.linkEditorElement.requestUpdate();
                         await rte.linkEditorElement.updateComplete;
                         clickSave(rte);
@@ -678,6 +684,7 @@
                         expect(editor.shadowRoot.querySelector('sp-link.selected').textContent.trim()).to.equal('Link');
                         editor.href = '/details';
                         editor.text = 'Details';
+                        editor.analyticsId = 'learn-more';
                         await editor.updateComplete;
                         clickSave(rte);
                         await delay(50);

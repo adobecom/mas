@@ -54,13 +54,9 @@ export const ANALYTICS_LINK_IDS = [
     'thirty-day-trial',
     'six-month-free',
     'save-today',
+    'check-eligibility',
+    'generative-credits',
 ];
-
-export const CONSUMER_FEATURE_FLAGS = {
-    'adobe-home': {
-        'mas-ff-defaults': 'off',
-    },
-};
 
 // TODO remove these?
 export const EVENT_CHANGE = 'change';
@@ -151,6 +147,7 @@ export const PAGE_NAMES = {
     MASKS_EDITOR: 'masks-editor',
     OFFER_MAPPING: 'offer-mapping',
     BASELINES: 'baselines',
+    BASELINE_CARDS: 'baseline-cards',
 };
 
 /**
@@ -160,7 +157,7 @@ export const PAGE_NAMES = {
  * rather than editing this.
  *
  * One namespace serves the assistant: MerchAtScaleStudio (ai-chat,
- * ost-products-read) and MerchAtScaleOperations must both be deployed to it, and both
+ * ost-products-read) and MerchAtScaleOperations, both deployed by io/studio, and both
  * URLs are derived from this one base. MerchAtScaleKnowledge is not fetched
  * over HTTP at all — the corpus ships inside the ai-chat action.
  */

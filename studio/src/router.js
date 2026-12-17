@@ -61,6 +61,10 @@ export function translationHashIsSearchSync(previousHash, nextHash) {
     return editorHashIsSearchSync(previousHash, nextHash, PAGE_NAMES.TRANSLATION_EDITOR, 'translationProjectId');
 }
 
+export function baselineCardsHashIsLandscapeSync(previousHash, nextHash) {
+    return editorHashIsSearchSync(previousHash, nextHash, PAGE_NAMES.BASELINE_CARDS, 'page', new Set(['commerce.landscape']));
+}
+
 /**
  * Alphabetical hash order, but places `region` immediately after `locale`.
  * @param {[string, string][]} entries
@@ -80,6 +84,8 @@ export function orderHashParamEntries(entries) {
 }
 
 export class Router extends EventTarget {
+    #restoredHash = null;
+
     #restrictedAccessRouteWatcher = () => {
         this.#resolveRestrictedAccessRoute();
     };
@@ -199,6 +205,15 @@ export class Router extends EventTarget {
             }
             case PAGE_NAMES.BULK_PUBLISH_EDITOR: {
                 const editor = document.querySelector('mas-bulk-publish-editor');
+                const hasUnsavedChanges = editor && editor.hasChanges;
+                return {
+                    editor,
+                    hasChanges: hasUnsavedChanges,
+                    shouldCheckUnsavedChanges: hasUnsavedChanges,
+                };
+            }
+            case PAGE_NAMES.BASELINE_CARDS: {
+                const editor = document.querySelector('mas-baseline-cards');
                 const hasUnsavedChanges = editor && editor.hasChanges;
                 return {
                     editor,
@@ -599,17 +614,22 @@ export class Router extends EventTarget {
         this.previousHash = this.location.hash;
 
         window.addEventListener('hashchange', async (event) => {
-            if (!this.isNavigating) {
+            const restoringHash = this.location.hash === this.#restoredHash;
+            this.#restoredHash = null;
+            if (!this.isNavigating && !restoringHash) {
                 const { editor, shouldCheckUnsavedChanges } = this.getActiveEditor();
                 const skipDiscardForSearchHash =
                     shouldCheckUnsavedChanges &&
                     (promoHashIsSearchSync(this.previousHash, this.location.hash) ||
-                        translationHashIsSearchSync(this.previousHash, this.location.hash));
+                        translationHashIsSearchSync(this.previousHash, this.location.hash) ||
+                        baselineCardsHashIsLandscapeSync(this.previousHash, this.location.hash));
 
                 if (shouldCheckUnsavedChanges && !skipDiscardForSearchHash) {
                     const confirmed = editor ? await editor.promptDiscardChanges() : true;
                     if (!confirmed) {
                         event.preventDefault();
+                        // the hashchange of the restored hash syncs the stores back without asking again
+                        this.#restoredHash = this.previousHash;
                         this.location.hash = this.previousHash;
                         return;
                     }
@@ -759,7 +779,7 @@ export class Router extends EventTarget {
         if (!isFeaturePageEnabled(page)) return PAGE_NAMES.WELCOME;
         if (this.#isBulkPublishPage(page)) {
             if (!Store.users.getMeta('loaded')) return page;
-            return canAccessBulkPublish() ? page : PAGE_NAMES.WELCOME;
+            return canAccessBulkPublish(Store.surface()) ? page : PAGE_NAMES.WELCOME;
         }
         if (this.#isSettingsPage(page)) {
             if (!Store.users.getMeta('loaded')) return page;

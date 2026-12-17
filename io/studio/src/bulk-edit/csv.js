@@ -18,7 +18,7 @@ function escape(value) {
     // Spreadsheet apps execute cells starting with =,+,-,@ as formulas. Prefix a quote to
     // neutralize; unescape() reverses it so the find-key round-trip stays exact.
     if (FORMULA_LEAD.test(str)) str = `'${str}`;
-    if (/[",\n]/.test(str)) {
+    if (/[",\r\n]/.test(str)) {
         return `"${str.replace(/"/g, '""')}"`;
     }
     return str;
@@ -142,15 +142,27 @@ function toCsv(rows) {
     return `${[header, ...body].join('\n')}\n`;
 }
 
-function parseCsvLine(line) {
-    const values = [];
+// Record boundaries (LF / CRLF) only count outside quotes, so quoted values may span lines.
+function parseCsvRecords(text) {
+    const records = [];
+    let values = [];
     let current = '';
     let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
+    let consumed = false;
+    const endRecord = () => {
+        if (consumed) {
+            values.push(current);
+            records.push(values);
+        }
+        values = [];
+        current = '';
+        consumed = false;
+    };
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
         if (inQuotes) {
             if (ch === '"') {
-                if (line[i + 1] === '"') {
+                if (text[i + 1] === '"') {
                     current += '"';
                     i += 1;
                 } else {
@@ -159,31 +171,33 @@ function parseCsvLine(line) {
             } else {
                 current += ch;
             }
-        } else if (ch === '"') {
-            inQuotes = true;
-        } else if (ch === ',') {
-            values.push(current);
-            current = '';
+        } else if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+            if (ch === '\r') i += 1;
+            endRecord();
         } else {
-            current += ch;
+            consumed = true;
+            if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === ',') {
+                values.push(current);
+                current = '';
+            } else {
+                current += ch;
+            }
         }
     }
-    values.push(current);
-    return values;
+    if (inQuotes) throw new Error('invalid CSV: unterminated quoted value');
+    endRecord();
+    return records;
 }
 
 function fromCsv(text) {
-    const lines = String(text)
-        .replace(/^\uFEFF/, '')
-        .split(/\r?\n/)
-        .filter((line) => line.length > 0);
-    if (!lines.length) throw new Error('CSV is empty');
-    const header = parseCsvLine(lines[0]);
-    if (header.join(',') !== HEADERS.join(',')) {
+    const records = parseCsvRecords(String(text).replace(/^\uFEFF/, ''));
+    if (!records.length) throw new Error('CSV is empty');
+    if (records[0].join(',') !== HEADERS.join(',')) {
         throw new Error(`invalid CSV header: expected ${HEADERS.join(',')}`);
     }
-    return lines.slice(1).map((line) => {
-        const values = parseCsvLine(line);
+    return records.slice(1).map((values) => {
         const row = {};
         for (let i = 0; i < HEADERS.length; i++) {
             row[HEADERS[i]] = unescape(values[i] ?? '');

@@ -1,6 +1,6 @@
 const { Core } = require('@adobe/aio-sdk');
 const { Ims } = require('@adobe/aio-lib-ims');
-const { errorResponse, checkMissingRequestInputs, getBearerToken, isAllowed } = require('../../utils');
+const { errorResponse, checkMissingRequestInputs, getBearerToken, isAllowed, rejectSuspiciousParams } = require('../../utils');
 const { buildSiblingActionName, fetchOdin, getInternalValue, getValue, getValues, invokeAsyncAction } = require('../common.js');
 const { putJobPayload, putProjectSummary, patchProjectSummary } = require('./state.js');
 const { enqueueJob } = require('./queue.js');
@@ -12,6 +12,9 @@ const QUEUED_STATUS = 'QUEUED';
 
 async function main(params) {
     try {
+        const rejected = rejectSuspiciousParams(params);
+        if (rejected) return rejected;
+
         const ims = new Ims('prod');
         const requiredHeaders = ['Authorization'];
         const requiredParams = ['projectId', 'surface'];
@@ -21,7 +24,7 @@ async function main(params) {
         }
 
         const authToken = getBearerToken(params);
-        const allowed = await isAllowed(authToken, params.allowedClientId, ims);
+        const allowed = await isAllowed(authToken, ims);
         if (!allowed) {
             return errorResponse(401, 'Authorization failed', logger);
         }
@@ -82,10 +85,8 @@ async function main(params) {
         await enqueueJob(jobId);
         logger.info(`Enqueued job ${jobId}`);
 
-        const dispatcherActionName = buildSiblingActionName(params, DISPATCHER_ACTION_NAME, {
-            overrideParamName: 'translationProjectStartDispatcherActionName',
-        });
-        await invokeAsyncAction(dispatcherActionName, { jobId }, params);
+        const dispatcherActionName = buildSiblingActionName(DISPATCHER_ACTION_NAME);
+        await invokeAsyncAction(dispatcherActionName, { jobId });
         await patchProjectSummary(
             params.projectId,
             {

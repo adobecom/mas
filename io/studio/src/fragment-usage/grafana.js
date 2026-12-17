@@ -16,7 +16,7 @@
 const { FRAGMENT_ID_PATTERN, HOUR_MS, MAX_PAGES_PER_HOUR, addPage, capCountries } = require('./pages');
 const { sumRegions } = require('./regions');
 
-const DEFAULT_GRAFANA_URL = 'https://adobe-grafana.trafficpeak.live';
+const GRAFANA_URL = 'https://adobe-grafana.trafficpeak.live';
 const GRAFANA_DATASOURCE_UID = 'ffmjsr3rpsrnkc';
 const GRAFANA_ORG_ID = '2';
 const USAGE_TABLE = 'akamai.logs';
@@ -148,19 +148,16 @@ function buildPagesQuery(fromSec, toSec) {
  * @param {string} rawSql fully literal SQL
  * @param {number} fromMs window start in milliseconds
  * @param {number} toMs window end in milliseconds
- * @param {object} options { token, url }
+ * @param {object} options { token, datasourceUid, orgId }
  * @returns {Promise<Array<Array<*>>>} column-oriented values
  */
-async function runQuery(rawSql, fromMs, toMs, { token, url, datasourceUid, orgId }) {
-    // `|| DEFAULT` rather than a destructuring default: an unset $GRAFANA_SERVICE_URL (and likewise
-    // the datasource uid and org id) is interpolated by aio as an empty string, not undefined, so a
-    // parameter default would not fire and the fetch would be issued against a relative URL. A URL
-    // override that does not also move the datasource and org would still hit the default instance's
-    // identifiers, so all three travel together.
-    const base = url || DEFAULT_GRAFANA_URL;
+async function runQuery(rawSql, fromMs, toMs, { token, datasourceUid, orgId }) {
+    // `|| DEFAULT` rather than a destructuring default: an unset $GRAFANA_DATASOURCE_UID (and likewise
+    // the org id) is interpolated by aio as an empty string, not undefined, so a parameter default
+    // would not fire.
     const uid = datasourceUid || GRAFANA_DATASOURCE_UID;
     const org = orgId || GRAFANA_ORG_ID;
-    const response = await fetch(`${base}/api/ds/query`, {
+    const response = await fetch(`${GRAFANA_URL}/api/ds/query`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -242,7 +239,7 @@ function collectPages(values, byFragment) {
  *
  * @param {number} fromMs window start in milliseconds
  * @param {number} toMs window end in milliseconds
- * @param {object} options { token, url }
+ * @param {object} options { token, datasourceUid, orgId }
  * @returns {Promise<object>} fragmentId -> { epochHour: { key: { url, locale, requests, countries } } }
  */
 async function fetchHourlyPages(fromMs, toMs, options) {

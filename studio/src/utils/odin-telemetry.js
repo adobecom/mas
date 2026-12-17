@@ -3,16 +3,17 @@ import { ODIN_PREVIEW_ORIGIN } from '../constants.js';
 const MISSING_STATUS = 'none';
 
 function isSuccess(status) {
-    return typeof status === 'number' && status >= 200 && status < 300;
+    return status >= 200 && status < 300;
 }
 
 /**
- * Counts Odin preview requests that did not succeed (non-2xx, blocked or unknown status)
- * and logs one summary per flush. Successful requests are not logged.
+ * Counts Odin preview requests and the ones that did not succeed (non-2xx, blocked or unknown status).
+ * Logs one summary per flush, only when at least one request failed.
  */
 export function createOdinTelemetry({ log }) {
     const sessionId = crypto.randomUUID();
     const counts = new Map();
+    let requests = 0;
 
     function countOf(status) {
         return counts.get(status) ?? 0;
@@ -24,26 +25,28 @@ export function createOdinTelemetry({ log }) {
 
     function observe(entries) {
         for (const entry of entries) {
-            if (!entry.name.startsWith(ODIN_PREVIEW_ORIGIN) || isSuccess(entry.responseStatus)) continue;
-            record(entry.responseStatus ?? MISSING_STATUS);
+            if (!entry.name.startsWith(ODIN_PREVIEW_ORIGIN)) continue;
+            requests += 1;
+            if (!isSuccess(entry.responseStatus)) record(entry.responseStatus ?? MISSING_STATUS);
         }
     }
 
     function flush() {
         if (counts.size === 0) return;
-        const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+        const errors = [...counts.values()].reduce((sum, count) => sum + count, 0);
         const throttled = countOf(429);
         const unknown = countOf(0) + countOf(MISSING_STATUS);
         const statuses = [...counts.entries()].map(([status, count]) => `${status}:${count}`).join(',');
         log(
-            `Odin preview requests¶session=${sessionId}¶total=${total}¶429=${throttled}¶unknown=${unknown}¶statuses=${statuses}`,
+            `Odin preview requests¶session=${sessionId}¶requests=${requests}¶errors=${errors}¶429=${throttled}¶unknown=${unknown}¶statuses=${statuses}`,
             {
-                severity: throttled > 0 ? 'warning' : 'info',
+                severity: 'warning',
                 sampleRate: 100,
                 tags: 'studio,odin-preview',
             },
         );
         counts.clear();
+        requests = 0;
     }
 
     return { observe, flush };

@@ -23,10 +23,12 @@ function withoutSession({ message }) {
 describe('createOdinTelemetry', () => {
     it('summarizes odinpreview statuses in one log on flush', () => {
         const { telemetry, calls } = setup();
-        telemetry.observe([odinEntry(500), odinEntry(500), odinEntry(429)]);
+        telemetry.observe([odinEntry(200), odinEntry(500), odinEntry(500), odinEntry(429)]);
         telemetry.flush();
         expect(calls).to.have.length(1);
-        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶total=3¶429=1¶unknown=0¶statuses=500:2,429:1');
+        expect(withoutSession(calls[0])).to.equal(
+            'Odin preview requests¶requests=4¶errors=3¶429=1¶unknown=0¶statuses=500:2,429:1',
+        );
     });
 
     it('does not log when every request succeeded', () => {
@@ -36,13 +38,23 @@ describe('createOdinTelemetry', () => {
         expect(calls).to.be.empty;
     });
 
-    it('logs only the error statuses of a mixed session', () => {
+    it('counts every request but lists only the error statuses of a mixed session', () => {
         const { telemetry, calls } = setup();
         telemetry.observe([...Array(40).fill(odinEntry(200)), odinEntry(429), odinEntry(429), odinEntry(503)]);
         telemetry.flush();
         expect(calls).to.have.length(1);
-        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶total=3¶429=2¶unknown=0¶statuses=429:2,503:1');
-        expect(calls[0].options.severity).to.equal('warning');
+        expect(withoutSession(calls[0])).to.equal(
+            'Odin preview requests¶requests=43¶errors=3¶429=2¶unknown=0¶statuses=429:2,503:1',
+        );
+    });
+
+    it('restarts the request count after each logged summary', () => {
+        const { telemetry, calls } = setup();
+        telemetry.observe([odinEntry(200), odinEntry(500)]);
+        telemetry.flush();
+        telemetry.observe([odinEntry(429)]);
+        telemetry.flush();
+        expect(withoutSession(calls[1])).to.equal('Odin preview requests¶requests=1¶errors=1¶429=1¶unknown=0¶statuses=429:1');
     });
 
     it('records every kind of error status', () => {
@@ -58,7 +70,7 @@ describe('createOdinTelemetry', () => {
         telemetry.flush();
         expect(calls).to.have.length(1);
         expect(withoutSession(calls[0])).to.equal(
-            'Odin preview requests¶total=6¶429=1¶unknown=2¶statuses=429:1,500:1,503:1,404:1,0:1,none:1',
+            'Odin preview requests¶requests=6¶errors=6¶429=1¶unknown=2¶statuses=429:1,500:1,503:1,404:1,0:1,none:1',
         );
     });
 
@@ -89,11 +101,11 @@ describe('createOdinTelemetry', () => {
         expect(calls[0].options.severity).to.equal('warning');
     });
 
-    it('logs at info severity when nothing was throttled', () => {
+    it('logs at warning severity when only server errors occurred', () => {
         const { telemetry, calls } = setup();
         telemetry.observe([odinEntry(500)]);
         telemetry.flush();
-        expect(calls[0].options.severity).to.equal('info');
+        expect(calls[0].options.severity).to.equal('warning');
     });
 
     it('ignores resources from other origins', () => {
@@ -103,18 +115,25 @@ describe('createOdinTelemetry', () => {
         expect(calls).to.be.empty;
     });
 
+    it('does not count resources from other origins as requests', () => {
+        const { telemetry, calls } = setup();
+        telemetry.observe([{ name: 'https://www.adobe.com/libs/utils/lana.js', responseStatus: 200 }, odinEntry(500)]);
+        telemetry.flush();
+        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶requests=1¶errors=1¶429=0¶unknown=0¶statuses=500:1');
+    });
+
     it('counts a blocked response (status 0) as unknown, not as confirmed unthrottled', () => {
         const { telemetry, calls } = setup();
         telemetry.observe([odinEntry(0)]);
         telemetry.flush();
-        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶total=1¶429=0¶unknown=1¶statuses=0:1');
+        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶requests=1¶errors=1¶429=0¶unknown=1¶statuses=0:1');
     });
 
     it('counts a missing responseStatus as unknown, separately from blocked responses', () => {
         const { telemetry, calls } = setup();
         telemetry.observe([{ name: `${ODIN_PREVIEW_ORIGIN}/adobe/contentFragments/abc` }]);
         telemetry.flush();
-        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶total=1¶429=0¶unknown=1¶statuses=none:1');
+        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶requests=1¶errors=1¶429=0¶unknown=1¶statuses=none:1');
     });
 
     it('does not log twice when flushed twice', () => {

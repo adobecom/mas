@@ -498,6 +498,11 @@ describe('merch-card-editor whats-included popup', () => {
         expect(editor.whatsIncluded.bullets[1]).to.deep.equal(STANDARD_BULLETS[1]);
     });
 
+    const clickEdit = async (editor) => {
+        editor.querySelectorAll('.section-edit').forEach((button) => button.click());
+        await editor.updateComplete;
+    };
+
     const chooseMenu = (row, value) => {
         const menu = row.querySelector('sp-action-menu');
         menu.value = value;
@@ -567,6 +572,7 @@ describe('merch-card-editor whats-included popup', () => {
                 tags: [],
             });
             await finishRendering(editor);
+            await clickEdit(editor);
             const before = editor.whatsIncludedItems.bullets;
             expect(before).to.have.lengthOf(STANDARD_BULLETS.length);
             const inherited = before[0].fieldState;
@@ -769,6 +775,11 @@ describe('merch-card-editor whats-included template change', () => {
 
     const toasts = [];
     const onToast = (toast) => toasts.push(toast.content);
+
+    const clickEdit = async (editor) => {
+        editor.querySelectorAll('.section-edit').forEach((button) => button.click());
+        await editor.updateComplete;
+    };
 
     const switchTemplate = async (editor, variant) => {
         editor.updateFragment = ({ target }) => editor.fragmentStore.updateField(target.dataset.field, [target.value]);
@@ -1027,6 +1038,7 @@ describe('merch-card-editor whats-included template change', () => {
             tags: [],
         });
         await finishRendering(editor);
+        await clickEdit(editor);
         await switchTemplate(editor, VARIANT_NAMES.PRO);
         expect(editor.fragmentStore.get().getFieldValue('whatsIncluded') ?? '').to.equal('');
         expect(editor.whatsIncluded.bullets).to.have.lengthOf(STANDARD_BULLETS.length);

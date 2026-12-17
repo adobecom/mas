@@ -132,7 +132,7 @@ async function clearFragmentStagedTag(fragment, odinEndpoint, authToken) {
     const uri = `/adobe/sites/cf/fragments/${fragment.id}/tags`;
     const current = await fetchOdin(odinEndpoint, uri, authToken);
     const etag = current.headers?.get('etag');
-    const liveTags = toTagIds((await current.json()).tags);
+    const liveTags = toTagIds((await current.json()).items);
     if (!liveTags.includes(STAGED_TAG)) return false;
     const remaining = liveTags.filter((tag) => tag !== STAGED_TAG);
     if (remaining.length) {

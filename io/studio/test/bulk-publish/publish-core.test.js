@@ -231,7 +231,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             patchToOdin: sinon.stub().resolves({ success: true }),
             fetchOdin: sinon.stub().callsFake(async () => ({
                 headers: { get: () => 'tag-etag' },
-                json: async () => ({ tags: liveTags }),
+                json: async () => ({ items: liveTags }),
             })),
         };
         publishChunkStub = sinon.stub().callsFake(async ({ chunk }) => chunk.map((path) => ({ path, status: 'published' })));

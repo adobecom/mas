@@ -292,6 +292,11 @@ class MasQuickActions extends LitElement {
         }
     }
 
+    #dispatchIntent(action) {
+        if (this.disabled.has(action)) return;
+        this.dispatchEvent(new CustomEvent('quick-action-intent', { detail: { action } }));
+    }
+
     renderAction(action) {
         if (!ACTION_CONFIG[action]) return nothing;
         const config = { ...ACTION_CONFIG[action], ...this.iconOverrides?.[action] };
@@ -305,6 +310,8 @@ class MasQuickActions extends LitElement {
                 title="${config.title}"
                 ?disabled=${this.disabled.has(action)}
                 @click="${() => this.dispatchEvent(new CustomEvent(action, { bubbles: true, composed: true }))}"
+                @pointerenter="${() => this.#dispatchIntent(action)}"
+                @focusin="${() => this.#dispatchIntent(action)}"
             >
                 ${iconNode}
             </sp-action-button>

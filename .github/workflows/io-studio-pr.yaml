@@ -13,6 +13,7 @@ jobs:
 
     preflight:
         needs: identity
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'io-workspace') }}
         runs-on: self-hosted
         steps:
             # Fail fast: confirm Vault is reachable and the PR author's path is seeded.
@@ -91,3 +92,24 @@ jobs:
         uses: ./.github/workflows/io-studio-tests.yaml
         with:
             namespace: ${{ needs.deploy.outputs.namespace }}
+
+    # The `io-workspace` label deploys to this branch's own workspace instead of the author's.
+    deploy-workspace:
+        name: Deploy io/studio to workspace
+        needs: tests
+        if: contains(github.event.pull_request.labels.*.name, 'io-workspace')
+        permissions:
+            contents: read
+            pull-requests: write
+        uses: ./.github/workflows/io-studio-deploy.yaml
+        with:
+            run_tests: false
+            workspace: true
+            odin-bucket-path: merch-at-scale/aio-studio/qa
+        secrets: inherit
+
+    test-workspace:
+        needs: deploy-workspace
+        uses: ./.github/workflows/io-studio-tests.yaml
+        with:
+            namespace: ${{ needs.deploy-workspace.outputs.namespace }}

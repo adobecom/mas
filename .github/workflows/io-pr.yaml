@@ -46,7 +46,7 @@ jobs:
 
     deploy:
         needs: [tests, identity]
-        if: success() && github.event_name == 'pull_request'
+        if: success() && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'io-workspace')
         uses: ./.github/workflows/io-deploy.yaml
         secrets:
             ENV_CONTENT: ${{ secrets[format('AIO_WWW_ENV_{0}', needs.identity.outputs.secret_suffix)] }}
@@ -58,3 +58,26 @@ jobs:
         uses: ./.github/workflows/io-tests.yaml
         secrets:
             workspace: ${{ secrets[format('AIO_NS_{0}', needs.identity.outputs.secret_suffix)] }}
+
+    # The `io-workspace` label deploys to this branch's own workspace instead of the author's.
+    deploy-workspace:
+        name: Deploy io/www to workspace
+        needs: tests
+        if: success() && contains(github.event.pull_request.labels.*.name, 'io-workspace')
+        permissions:
+            contents: read
+            pull-requests: write
+        uses: ./.github/workflows/io-deploy.yaml
+        with:
+            workspace: true
+        secrets:
+            # Only its io/www settings are kept.
+            ENV_CONTENT: ${{ secrets.AIO_WWW_ENV_QA }}
+            AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
+            AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
+
+    test-workspace:
+        needs: deploy-workspace
+        uses: ./.github/workflows/io-tests.yaml
+        secrets:
+            workspace: ${{ needs.deploy-workspace.outputs.namespace }}

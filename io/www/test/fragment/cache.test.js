@@ -7,6 +7,7 @@ import {
     rereadRequestMetadata,
     storeRequestMetadata,
 } from '../../src/fragment/utils/cache.js';
+import { DAY, MINUTE } from '../../src/fragment/utils/common.js';
 import { MockFiles } from './mocks/MockFiles.js';
 import { MockState } from './mocks/MockState.js';
 
@@ -150,7 +151,7 @@ describe('stored response', () => {
         expect(getStoredResponse(metadata(), null)).to.be.null;
         expect(getStoredResponse(null, { hash: 'h1', body: 'b1' })).to.be.null;
         expect(getStoredResponse(metadata({ hash: 'h2' }), { hash: 'h1', body: 'b1' })).to.be.null;
-        expect(getStoredResponse(metadata({ refreshedAt: Date.now() - 5 * 60 * 1000 - 1 }), { hash: 'h1', body: 'b1' })).to.be
+        expect(getStoredResponse(metadata({ refreshedAt: Date.now() - 5 * MINUTE - 1 }), { hash: 'h1', body: 'b1' })).to.be
             .null;
         expect(getStoredResponse(metadata({ refreshedAt: undefined }), { hash: 'h1', body: 'b1' })).to.be.null;
     });
@@ -211,6 +212,34 @@ describe('stored response', () => {
         expect(lastModified.toUTCString()).to.equal(previous.lastModified);
         expect(JSON.parse(state.store[KEY]).refreshedAt).to.equal(Date.now());
         expect(state.store).to.not.have.property('res-some-id-en_US');
+    });
+
+    it('rewrites an unchanged body on a background refresh once a day, for the cleanup to keep it', async () => {
+        const unchanged = { body: 'b1', cachedResponse: { hash: 'h1', body: 'b1' } };
+        await store({}, metadata({ storedAt: Date.now() - DAY - 1 }), 'h1', unchanged);
+        await store({ refresh: 'r1' }, metadata({ storedAt: Date.now() - DAY }), 'h1', unchanged);
+        expect(files.store).to.deep.equal({});
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(Date.now() - DAY);
+        await store({ refresh: 'r1' }, metadata({ storedAt: Date.now() - DAY - 1 }), 'h1', unchanged);
+        expect(JSON.parse(files.store[RESPONSE_PATH])).to.deep.equal({ hash: 'h1', body: 'b1' });
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(Date.now());
+        files.store = {};
+        await store({ refresh: 'r1' }, metadata(), 'h1', unchanged);
+        expect(files.store).to.have.property(RESPONSE_PATH);
+    });
+
+    it('keeps the previous storedAt when the body could not be written, to touch it again on the next refresh', async () => {
+        const unchanged = { body: 'b1', cachedResponse: { hash: 'h1', body: 'b1' } };
+        const storedAt = Date.now() - DAY - 1;
+        await store({ refresh: 'r1', files: undefined }, metadata({ storedAt }), 'h1', unchanged);
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(storedAt);
+        files.write = sinon.stub().rejects(new Error('503'));
+        await store({ refresh: 'r1' }, metadata({ storedAt }), 'h1', unchanged);
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(storedAt);
+        files.write = sinon.stub().resolves();
+        await store({ refresh: 'r1' }, JSON.parse(state.store[KEY]), 'h1', unchanged);
+        expect(files.write.calledOnce).to.be.true;
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(Date.now());
     });
 
     it('sets a new last modified date when the previous metadata lacks one', async () => {

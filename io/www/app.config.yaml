@@ -67,12 +67,26 @@ application:
                         annotations:
                             require-adobe-auth: false
                             final: true
+                    fragment-cache-cleanup:
+                        function: src/fragment-cache-cleanup/index.js
+                        web: 'no'
+                        runtime: nodejs:22
+                        limits:
+                            timeout: 600000
+                            memory: 256
                 triggers:
                     offersSyncInterval:
                         feed: /whisk.system/alarms/interval
                         inputs:
                             minutes: 15
+                    fragmentCacheCleanupInterval:
+                        feed: /whisk.system/alarms/interval
+                        inputs:
+                            minutes: 60
                 rules:
                     offersSync:
                         trigger: offersSyncInterval
                         action: offers
+                    fragmentCacheCleanup:
+                        trigger: fragmentCacheCleanupInterval
+                        action: fragment-cache-cleanup

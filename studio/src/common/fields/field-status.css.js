@@ -107,4 +107,58 @@ export const fieldStatusStyles = css`
         color: var(--spectrum-blue-700);
         line-height: 0;
     }
+
+    .section-readonly-value {
+        font-size: 14px;
+        line-height: 18px;
+        color: var(--spectrum-gray-800, #292929);
+        overflow-wrap: anywhere;
+    }
+
+    .section-readonly-subheading {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--spectrum-gray-800, #292929);
+    }
+
+    sp-field-group:has(> .section-readonly-value, > .section-readonly-list) > sp-field-label {
+        color: var(--spectrum-gray-700, #505050);
+    }
+
+    .section-readonly-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .section-readonly-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .section-readonly-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 32px;
+        height: 32px;
+    }
+
+    .section-readonly-icon img {
+        max-width: 100%;
+        max-height: 100%;
+    }
+
+    .section-readonly-row-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .section-readonly-description {
+        font-size: 12px;
+        color: var(--spectrum-gray-700, #505050);
+    }
 `;

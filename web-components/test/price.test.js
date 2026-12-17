@@ -321,6 +321,13 @@ describe('class "InlinePrice"', () => {
         expect(inlinePrice.innerHTML).to.be.html(
             '<span class="price-unavailable">No price available</span>',
         );
+        expect(
+            fetch
+                .getCalls()
+                .some(({ args: [url] }) =>
+                    `${url}`.includes('no-offer-prefilled'),
+                ),
+        ).to.be.false;
     });
 
     it('does not override missing offer with strikethrough', async () => {

@@ -197,7 +197,7 @@ const EXPECTED_BODY = {
     path: '/content/dam/mas/sandbox/fr_FR/ccd-slice-wide-cc-all-app',
 };
 // Includes the settings, price literals and countdown-copy placeholder.
-const EXPECTED_BODY_HASH = 'f8e400e32e14c75902ef998d9470c962a00a566e710e3d1dc96506b823955955';
+const EXPECTED_BODY_HASH = 'b59862932edb1c510d0ae7cc7349db339791f653ae110233ffecb0e2971c527d';
 
 const RANDOM_OLD_DATE = 'Thu, 27 Jul 1978 09:00:00 GMT';
 

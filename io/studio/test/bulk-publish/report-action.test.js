@@ -1,6 +1,7 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 const proxyquire = require('proxyquire');
+const { resolveOdinEndpoint, rejectSuspiciousParams } = require('../../utils.js');
 
 const TOKEN = 'xyz'.repeat(4);
 
@@ -22,6 +23,8 @@ describe('bulk-publish/report-action.js', function () {
             },
             '../../utils.js': {
                 errorResponse: (status, message) => ({ statusCode: status, body: { error: message } }),
+                resolveOdinEndpoint,
+                rejectSuspiciousParams,
                 checkMissingRequestInputs: checkMissingStub,
                 getBearerToken: () => TOKEN,
                 isAllowed: isAllowedStub,
@@ -43,17 +46,23 @@ describe('bulk-publish/report-action.js', function () {
     });
     afterEach(() => sinon.restore());
 
-    const valid = { odinEndpoint: 'https://odin', Authorization: `Bearer ${TOKEN}`, projectId: 'p1' };
+    const PACKAGE_ENDPOINT = 'https://author-p22655-e59433.adobeaemcloud.com';
+    const valid = { odinEndpoint: PACKAGE_ENDPOINT, Authorization: `Bearer ${TOKEN}`, projectId: 'p1' };
 
     it('returns 200 with the report for a Published project', async () => {
         const res = await action.main(valid);
         expect(res.statusCode).to.equal(200);
         expect(res.body.summary.live).to.equal(1);
-        expect(generateReportStub.firstCall.args[0]).to.include({ projectId: 'p1', odinEndpoint: 'https://odin' });
+        expect(generateReportStub.firstCall.args[0]).to.include({ projectId: 'p1', odinEndpoint: PACKAGE_ENDPOINT });
+    });
+
+    it('checks the token with the shared IMS allowlist only', async () => {
+        await action.main(valid);
+        expect(isAllowedStub.firstCall.args).to.deep.equal([TOKEN]);
     });
 
     it('reads the project and the report from an allowlisted aemOdinEndpoint', async () => {
-        const allowed = 'https://author-p22655-e59433.adobeaemcloud.com';
+        const allowed = 'https://author-p22655-e59471.adobeaemcloud.com';
         await action.main({ ...valid, aemOdinEndpoint: allowed });
         expect(readProjectStub.firstCall.args[0]).to.equal(allowed);
         expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal(allowed);
@@ -69,13 +78,25 @@ describe('bulk-publish/report-action.js', function () {
         'https://author-p22655-e1.adobeaemcloud.com\n',
         'https://user@author-p22655-e1.adobeaemcloud.com',
         'https://author-p12345-e1.adobeaemcloud.com',
-        'https://author-p22655-e.adobeaemcloud.com',
     ].forEach((aemOdinEndpoint) => {
-        it(`ignores ${JSON.stringify(aemOdinEndpoint)} and keeps the token on the package odinEndpoint`, async () => {
-            await action.main({ ...valid, aemOdinEndpoint });
-            expect(readProjectStub.firstCall.args[0]).to.equal('https://odin');
-            expect(generateReportStub.firstCall.args[0].odinEndpoint).to.equal('https://odin');
+        it(`returns 400 for ${JSON.stringify(aemOdinEndpoint)} without sending the token anywhere`, async () => {
+            const res = await action.main({ ...valid, aemOdinEndpoint });
+            expect(res.statusCode).to.equal(400);
+            expect(readProjectStub.called).to.equal(false);
+            expect(generateReportStub.called).to.equal(false);
         });
+    });
+
+    it('returns 400 when the package odinEndpoint is not a MAS author host', async () => {
+        const res = await action.main({ ...valid, odinEndpoint: 'https://odin' });
+        expect(res.statusCode).to.equal(400);
+        expect(readProjectStub.called).to.equal(false);
+    });
+
+    it('returns 401 without reading the project when the request carries runtime overrides', async () => {
+        const res = await action.main({ ...valid, __ow_api_host: 'https://evil.example' });
+        expect(res.error.statusCode).to.equal(401);
+        expect(readProjectStub.called).to.equal(false);
     });
 
     it('returns 400 when the endpoint is missing', async () => {

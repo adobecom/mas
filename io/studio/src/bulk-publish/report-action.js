@@ -1,5 +1,13 @@
 const { Core } = require('@adobe/aio-sdk');
-const { errorResponse, checkMissingRequestInputs, getBearerToken, isAllowed, parseOwBody } = require('../../utils.js');
+const {
+    errorResponse,
+    resolveOdinEndpoint,
+    checkMissingRequestInputs,
+    getBearerToken,
+    isAllowed,
+    parseOwBody,
+    rejectSuspiciousParams,
+} = require('../../utils.js');
 const { PROJECT_STATUS, readProjectFragment } = require('./project.js');
 const { generateReport } = require('./report.js');
 const { getValue } = require('../common.js');
@@ -7,21 +15,22 @@ const { getValue } = require('../common.js');
 const logger = Core.Logger('bulk-report', { level: 'info' });
 
 const COMPLETE_STATUSES = [PROJECT_STATUS.PUBLISHED, PROJECT_STATUS.PARTIALLY_PUBLISHED, PROJECT_STATUS.FAILED];
-const ODIN_AUTHOR_ORIGIN = /^https:\/\/author-p22655-e\d+\.adobeaemcloud\.com$/;
 
 async function main(params) {
+    const rejected = rejectSuspiciousParams(params);
+    if (rejected) return rejected;
     if (!params.projectId) params = parseOwBody(params);
     try {
-        const odinEndpoint = ODIN_AUTHOR_ORIGIN.test(params.aemOdinEndpoint) ? params.aemOdinEndpoint : params.odinEndpoint;
+        const odinEndpoint = resolveOdinEndpoint(params);
         if (!odinEndpoint) {
-            return errorResponse(400, 'missing parameter(s) [odinEndpoint]', logger);
+            return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
         }
 
         const missing = checkMissingRequestInputs(params, ['projectId'], ['Authorization']);
         if (missing) return errorResponse(400, missing, logger);
 
         const authToken = getBearerToken(params);
-        if (!(await isAllowed(authToken, params.allowedClientId))) {
+        if (!(await isAllowed(authToken))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
 

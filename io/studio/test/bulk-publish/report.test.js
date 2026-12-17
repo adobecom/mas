@@ -387,11 +387,13 @@ describe('bulk-publish/report.js', () => {
             const report = await generateReport({
                 projectId: 'p1',
                 project: projectFragment([path]).fragment,
-                odinEndpoint: 'https://author-p1-e1.adobeaemcloud.com',
+                odinEndpoint: 'https://author-p22655-e59471.adobeaemcloud.com',
                 authToken: 'test',
                 deps: { processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)) },
             });
-            expect(fetch.firstCall.args[0]).to.include('https://author-p1-e1.adobeaemcloud.com/adobe/sites/cf/fragments?path=');
+            expect(fetch.firstCall.args[0]).to.include(
+                'https://author-p22655-e59471.adobeaemcloud.com/adobe/sites/cf/fragments?path=',
+            );
             expect(report.rows[0].status).to.equal(REPORT_STATUS.LIVE);
         });
 
@@ -401,7 +403,7 @@ describe('bulk-publish/report.js', () => {
             const report = await generateReport({
                 projectId: 'p1',
                 project: projectFragment([path]).fragment,
-                odinEndpoint: 'https://author-p1-e1.adobeaemcloud.com',
+                odinEndpoint: 'https://author-p22655-e59471.adobeaemcloud.com',
                 authToken: 'test',
                 deps: { processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)) },
             });
@@ -414,7 +416,7 @@ describe('bulk-publish/report.js', () => {
             const report = await generateReport({
                 projectId: 'p1',
                 project: projectFragment([path]).fragment,
-                odinEndpoint: 'https://author-p1-e1.adobeaemcloud.com',
+                odinEndpoint: 'https://author-p22655-e59471.adobeaemcloud.com',
                 authToken: 'test',
                 deps: { processBatchWithConcurrency: (items, size, processor) => Promise.all(items.map(processor)) },
             });

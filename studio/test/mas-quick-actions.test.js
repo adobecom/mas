@@ -329,6 +329,32 @@ describe('MasQuickActions', () => {
                 expect(event.composed).to.be.true;
             }
         });
+        it('should dispatch quick-action-intent with the action on hover and focus', async () => {
+            const el = await fixture(html`<mas-quick-actions .actions=${[QUICK_ACTION.DELETE]}></mas-quick-actions>`, {
+                parentNode: spTheme(),
+            });
+            const button = el.shadowRoot.querySelector('sp-action-button');
+            const actions = [];
+            el.addEventListener('quick-action-intent', ({ detail }) => actions.push(detail.action));
+            button.dispatchEvent(new PointerEvent('pointerenter'));
+            button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            expect(actions).to.deep.equal([QUICK_ACTION.DELETE, QUICK_ACTION.DELETE]);
+        });
+        it('should not dispatch quick-action-intent for a disabled action', async () => {
+            const el = await fixture(
+                html`<mas-quick-actions
+                    .actions=${[QUICK_ACTION.DELETE]}
+                    .disabled=${new Set([QUICK_ACTION.DELETE])}
+                ></mas-quick-actions>`,
+                { parentNode: spTheme() },
+            );
+            const button = el.shadowRoot.querySelector('sp-action-button');
+            const actions = [];
+            el.addEventListener('quick-action-intent', ({ detail }) => actions.push(detail.action));
+            button.dispatchEvent(new PointerEvent('pointerenter'));
+            button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            expect(actions).to.deep.equal([]);
+        });
     });
     describe('renderIcon', () => {
         it('should return nothing for unknown icon', async () => {

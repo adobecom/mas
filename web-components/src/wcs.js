@@ -253,9 +253,19 @@ export function Wcs({ settings, fetchTimeout }) {
         }
         // Fill cache with provided entries
         for (const [key, value] of Object.entries(envCache)) {
+            if (!value?.length) {
+                const rejected = Promise.reject(
+                    new MasError(ERROR_MESSAGE_OFFER_NOT_FOUND, { osi: key }),
+                );
+                rejected.catch(() => {});
+                cache.set(key, rejected);
+                continue;
+            }
             cache.set(key, Promise.resolve(value.map(applyPlanType)));
         }
-        log.debug(`Prefilled WCS cache with ${envCache.size} entries`);
+        log.debug(
+            `Prefilled WCS cache with ${Object.keys(envCache).length} entries`,
+        );
     }
 
     /**

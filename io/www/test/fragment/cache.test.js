@@ -228,6 +228,20 @@ describe('stored response', () => {
         expect(files.store).to.have.property(RESPONSE_PATH);
     });
 
+    it('keeps the previous storedAt when the body could not be written, to touch it again on the next refresh', async () => {
+        const unchanged = { body: 'b1', cachedResponse: { hash: 'h1', body: 'b1' } };
+        const storedAt = Date.now() - DAY - 1;
+        await store({ refresh: 'r1', files: undefined }, metadata({ storedAt }), 'h1', unchanged);
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(storedAt);
+        files.write = sinon.stub().rejects(new Error('503'));
+        await store({ refresh: 'r1' }, metadata({ storedAt }), 'h1', unchanged);
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(storedAt);
+        files.write = sinon.stub().resolves();
+        await store({ refresh: 'r1' }, JSON.parse(state.store[KEY]), 'h1', unchanged);
+        expect(files.write.calledOnce).to.be.true;
+        expect(JSON.parse(state.store[KEY]).storedAt).to.equal(Date.now());
+    });
+
     it('sets a new last modified date when the previous metadata lacks one', async () => {
         const { lastModified } = await store({}, metadata({ lastModified: undefined }), 'h1');
         expect(lastModified.getTime()).to.equal(Date.now());

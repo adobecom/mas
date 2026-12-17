@@ -181,7 +181,8 @@ async function putInState(context, key, value, label) {
 /**
  * Stores the request metadata with a new `refreshedAt`, and the encoded `body` when its hash changed, its memory copy
  * is `unsaved` (Files was not ready or the write failed), or, on a background refresh, it was stored (`storedAt`) more
- * than TOUCH_AGE ago. Keeping the body under its own key spares rewriting it on every refresh.
+ * than TOUCH_AGE ago. Keeping the body under its own key spares rewriting it on every refresh. The body is written
+ * first, so that `storedAt` only advances once it is saved.
  */
 async function storeRequestMetadata(context, requestKey, cachedMetadata, hash, { body, cachedResponse } = {}) {
     const updated = cachedMetadata?.hash !== hash;
@@ -193,6 +194,14 @@ async function storeRequestMetadata(context, requestKey, cachedMetadata, hash, {
         shared &&
         (cachedResponse?.hash !== hash || cachedResponse.unsaved || touch) &&
         body?.length <= MAX_STORED_RESPONSE_LENGTH;
+    let stored = false;
+    if (storesBody) {
+        const responseKey = getResponseKey(requestKey);
+        const response = { hash, body };
+        responseCache.set(context, responseKey, { ...response, unsaved: true });
+        stored = await putInFiles(context, responseKey, response, 'res-files-put');
+        if (stored) responseCache.set(context, responseKey, response);
+    }
     const metadata = {
         fragmentsIds: context.fragmentsIds,
         fragmentPath: context.fragmentPath,
@@ -201,23 +210,13 @@ async function storeRequestMetadata(context, requestKey, cachedMetadata, hash, {
         parsedLocale: context.parsedLocale,
         surface: context.surface,
         refreshedAt: Date.now(),
-        // written along with the body, whose write may still fail: the cleanup age leaves a margin for a missed touch
-        storedAt: storesBody ? Date.now() : cachedMetadata?.storedAt,
+        // only advanced once the body is written: a failed write (e.g. Files not ready on a cold start) must not
+        // postpone the next touch, or the cleanup could delete a response still in use
+        storedAt: stored ? Date.now() : cachedMetadata?.storedAt,
     };
     if (updated) log(`updating cache for ${requestKey} -> ${JSON.stringify(metadata)}`, context);
     if (shared) metadataCache.set(context, requestKey, metadata);
-    const writes = [putInState(context, requestKey, metadata, 'req-state-put')];
-    if (storesBody) {
-        const responseKey = getResponseKey(requestKey);
-        const response = { hash, body };
-        responseCache.set(context, responseKey, { ...response, unsaved: true });
-        writes.push(
-            putInFiles(context, responseKey, response, 'res-files-put').then(
-                (saved) => saved && responseCache.set(context, responseKey, response),
-            ),
-        );
-    }
-    await Promise.all(writes);
+    await putInState(context, requestKey, metadata, 'req-state-put');
     return { lastModified, hash };
 }
 

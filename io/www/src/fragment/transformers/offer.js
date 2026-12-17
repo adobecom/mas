@@ -1,4 +1,4 @@
-import { CARD_MODEL_ID, fetch, markDegraded, DAY, MINUTE } from '../utils/common.js';
+import { CARD_MODEL_ID, fetch, getMarket, markDegraded, DAY, MINUTE } from '../utils/common.js';
 import { log, logDebug, logError } from '../utils/log.js';
 import { MAS_ROOT, odinFolder, PATH_TOKENS } from '../utils/paths.js';
 import { createSwrCache } from '../utils/swr-cache.js';
@@ -74,7 +74,7 @@ export async function resolveOfferId(context, offerId) {
     const { AOS_URL, AOS_API_KEY } = context;
     if (!AOS_URL || !AOS_API_KEY) return { status: 503, message: 'AOS is not configured to resolve offer ids' };
     const url = new URL(`${AOS_URL.replace(/\/offers$/, '')}/offers/${offerId}`);
-    url.search = new URLSearchParams({ country: createWcsContext(context).country, landscape: 'PUBLISHED' });
+    url.search = new URLSearchParams({ country: getMarket(context), landscape: 'PUBLISHED' });
     const load = async () => {
         const aosContext = { ...context, DEFAULT_HEADERS: { ...context.DEFAULT_HEADERS, 'x-api-key': AOS_API_KEY } };
         const response = await fetch(url.toString(), aosContext, 'aos-offer', { redirect: 'error' });

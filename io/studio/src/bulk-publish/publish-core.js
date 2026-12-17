@@ -127,6 +127,11 @@ function isCollection(fragment) {
 
 const toTagIds = (tags) => (tags || []).map((tag) => tag.id ?? tag);
 
+function isStaged(fragment) {
+    if (toTagIds(fragment.tags).includes(STAGED_TAG)) return true;
+    return !isCollection(fragment) && Boolean(getValues(fragment, 'tags')?.values?.includes(STAGED_TAG));
+}
+
 async function clearFragmentStagedTag(fragment, odinEndpoint, authToken) {
     if (!toTagIds(fragment.tags).includes(STAGED_TAG)) return false;
     const uri = `/adobe/sites/cf/fragments/${fragment.id}/tags`;
@@ -177,6 +182,7 @@ function editConflict(fragment, startedAt) {
 async function clearStagedTag(path, odinEndpoint, authToken, startedAt) {
     const { fragment, status } = await fetchFragmentByPath(odinEndpoint, path, authToken);
     if (!fragment) throw new Error(`fetch ${status}`);
+    if (!isStaged(fragment)) return { cleared: false };
     const conflict = editConflict(fragment, startedAt);
     if (conflict) return { conflict };
     const clearedField =

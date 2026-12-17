@@ -540,6 +540,17 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         });
     });
 
+    [
+        ['edited after startedAt', { at: '2026-06-04T00:01:00.000Z' }],
+        ['without a modified timestamp', undefined],
+    ].forEach(([label, modified]) => {
+        it(`does not report a fragment without the staged tag ${label}`, async () => {
+            stubs.fetchFragmentByPath.resolves({ fragment: { ...card(['mas:a']), modified }, status: 200 });
+
+            expect(await run()).to.deep.equal([]);
+        });
+    });
+
     describe('republishing in groups of 50', () => {
         const cardPaths = (count) => Array.from({ length: count }, (v, i) => `/content/dam/mas/acom/en_US/card-${i}`);
         const clearAll = (paths) =>

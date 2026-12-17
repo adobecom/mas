@@ -7,6 +7,7 @@ import { Price } from '../../../../web-components/src/price.js';
 import { getPromoTermsUrl } from '../../../../web-components/src/upt-link.js';
 import { Wcs } from '../../../../web-components/src/wcs.js';
 import { parseLocaleCode, resolveCommerceCountries } from '../fragment/locales.js';
+import { getMarket } from '../fragment/utils/common.js';
 import { PATH_TOKENS } from '../fragment/utils/paths.js';
 
 function fieldValue(fields, name) {
@@ -172,7 +173,7 @@ function createPriceRuntime(fragment, { locale, country, onPriceError } = {}) {
         const [language, localeCountry] = parseLocaleCode(locale);
         const surface = fragment?.path?.match(PATH_TOKENS)?.groups.surface;
         const resolved = resolveCommerceCountries(surface, locale, country || localeCountry);
-        Object.assign(settings, { locale, language, country: resolved.wcsCountry.toUpperCase() });
+        Object.assign(settings, { locale, language, market: getMarket(resolved) });
         contentCountry = resolved.country.toUpperCase();
     }
     const startup = {
@@ -182,7 +183,7 @@ function createPriceRuntime(fragment, { locale, country, onPriceError } = {}) {
         providers: {
             price: new Set(),
         },
-        settings,
+        settings: { ...settings, country: settings.market || settings.country },
     };
     const price = Price(startup);
     const wcs = Wcs({ ...startup, fetchTimeout: 5000 });
@@ -193,7 +194,7 @@ function createPriceRuntime(fragment, { locale, country, onPriceError } = {}) {
         onPriceError,
         price,
         promotionCode: fieldValue(fragment?.fields, 'promoCode') ?? undefined,
-        settings,
+        settings: startup.settings,
         useGlobalPromotionCode:
             fieldValue(fragment?.fields, 'compatVersion') >= COMPAT_VERSION_GLOBAL_PROMO_CODE ||
             Boolean(fragment?.promoProject),

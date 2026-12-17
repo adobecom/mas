@@ -1,4 +1,4 @@
-import { CARD_MODEL_ID, fetch, markDegraded } from '../utils/common.js';
+import { CARD_MODEL_ID, fetch, getMarket, markDegraded, DAY, MINUTE } from '../utils/common.js';
 import { log, logDebug, logError } from '../utils/log.js';
 import { MAS_ROOT, odinFolder, PATH_TOKENS } from '../utils/paths.js';
 import { createSwrCache } from '../utils/swr-cache.js';
@@ -22,10 +22,10 @@ const OFFERS_API_KEY = 'wcms-commerce-ims-ro-user-milo';
 const baselineCache = createSwrCache({ name: 'baselines', previewMemory: true });
 const offersCache = createSwrCache({ name: 'offers', maxEntries: 50 });
 // an AOS offer never changes its product arrangement & market segment, but an unknown one may be published any time
-const AOS_NOT_FOUND_TTL = 60 * 1000;
+const AOS_NOT_FOUND_TTL = MINUTE;
 const aosOffersCache = createSwrCache({
     name: 'aos-offers',
-    ttl: 24 * 60 * 60 * 1000,
+    ttl: DAY,
     maxEntries: 500,
     shouldCache: ({ status }) => status == 200 || { ttl: AOS_NOT_FOUND_TTL },
 });
@@ -74,7 +74,7 @@ export async function resolveOfferId(context, offerId) {
     const { AOS_URL, AOS_API_KEY } = context;
     if (!AOS_URL || !AOS_API_KEY) return { status: 503, message: 'AOS is not configured to resolve offer ids' };
     const url = new URL(`${AOS_URL.replace(/\/offers$/, '')}/offers/${offerId}`);
-    url.search = new URLSearchParams({ country: createWcsContext(context).country, landscape: 'PUBLISHED' });
+    url.search = new URLSearchParams({ country: getMarket(context), landscape: 'PUBLISHED' });
     const load = async () => {
         const aosContext = { ...context, DEFAULT_HEADERS: { ...context.DEFAULT_HEADERS, 'x-api-key': AOS_API_KEY } };
         const response = await fetch(url.toString(), aosContext, 'aos-offer', { redirect: 'error' });

@@ -168,6 +168,21 @@ describe('flattenOffer', () => {
     });
 
     describe('pricing geography', () => {
+        it('uses settings.market for prefilled prices without a request locale', async () => {
+            const fetchStub = blockWcs();
+            const offer = await flattenOffer(
+                {
+                    settings: { market: 'BR', country: 'US' },
+                    fields: { prices: inlinePrice('regional') },
+                    wcs: { prod: { 'regional-br-mult': [wcsOffer('regional', 4)] } },
+                },
+                { onPriceError: () => {} },
+            );
+
+            expect(offer.regularPrice).to.equal('$4.00');
+            expect(fetchStub.called).to.be.false;
+        });
+
         it('uses the returned Egypt cache without fragment settings or additional WCS requests', async () => {
             const fetchStub = blockWcs();
             expect(photoshopEg).to.not.have.property('settings');
@@ -205,7 +220,7 @@ describe('flattenOffer', () => {
             const fetchStub = blockWcs();
             const fragment = (prices) => ({
                 path: '/content/dam/mas/acom/en_US/regional-card',
-                settings: { country: 'US', language: 'de', locale: 'de_DE' },
+                settings: { market: 'US', country: 'US', language: 'de', locale: 'de_DE' },
                 fields: { prices },
                 wcs: {
                     prod: {

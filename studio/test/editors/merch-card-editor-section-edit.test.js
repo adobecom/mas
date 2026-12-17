@@ -189,6 +189,40 @@ describe('merch-card-editor section edit', () => {
         expect(editor.fragment.getFieldValue('cardTitle', 0)).to.equal('Own title');
     });
 
+    it('Cancel keeps a change made to an overridden Card header field during Edit', async () => {
+        const editor = await mount([{ name: 'cardTitle', values: ['Own title'] }]);
+        Store.editor.resetChanges();
+        editor.fragment.hasChanges = false;
+        await click(editor, 'Product description', '.section-edit');
+        editor.fragmentStore.updateField('cardTitle', ['Edited header title']);
+        await click(editor, 'Product description', '.section-cancel');
+        expect(editor.fragment.getFieldValue('cardTitle', 0)).to.equal('Edited header title');
+        expect(Store.editor.hasChanges).to.be.true;
+    });
+
+    it('Cancel keeps hasChanges true while another section in edit mode has changes', async () => {
+        const editor = await mount();
+        Store.editor.resetChanges();
+        await click(editor, 'Product description', '.section-edit');
+        await click(editor, 'Card header', '.section-edit');
+        editor.fragmentStore.updateField('cardTitle', ['Changed title']);
+        editor.fragmentStore.updateField('subtitle', ['Changed']);
+        await click(editor, 'Product description', '.section-cancel');
+        expect(Store.editor.hasChanges).to.be.true;
+        await click(editor, 'Card header', '.section-cancel');
+        expect(Store.editor.hasChanges).to.be.false;
+    });
+
+    it('Cancel leaves the referenced fragments flag alone', async () => {
+        const editor = await mount();
+        Store.editor.resetChanges();
+        await click(editor, 'Product description', '.section-edit');
+        Store.editor.referencedFragmentStoresHaveChanges.set(true);
+        await click(editor, 'Product description', '.section-cancel');
+        expect(Store.editor.referencedFragmentStoresHaveChanges.get()).to.be.true;
+        Store.editor.referencedFragmentStoresHaveChanges.set(false);
+    });
+
     it('keeps Price and Promo and Meta data editable with no badge and no Edit', async () => {
         const editor = await mount();
         for (const title of ['Price and Promo', 'Meta data']) {

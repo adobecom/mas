@@ -1140,7 +1140,7 @@ class MerchCardEditor extends LitElement {
         const snapshot = {
             fields,
             hasChanges: fragment.hasChanges,
-            referencedChanges: Store.editor.referencedFragmentStoresHaveChanges.get(),
+            card: { fields: structuredClone(fragment.fields), title: fragment.title },
         };
         if (title === 'Card framework') snapshot.title = fragment.title;
         if (isBadge) snapshot.addonBackground = this.#getAddonBackground(this.getEffectiveSettingValue(ADDON));
@@ -1178,10 +1178,21 @@ class MerchCardEditor extends LitElement {
         }
         // Only the background goes back: the addon text belongs to the Quantity selector/Addon section.
         if ('addonBackground' in snapshot) this.#setAddonBackground(snapshot.addonBackground);
-        fragment.hasChanges = snapshot.hasChanges;
-        Store.editor.referencedFragmentStoresHaveChanges.set(snapshot.referencedChanges);
+        // Edits made outside this section while it was open must keep the card marked as changed.
+        fragment.hasChanges = this.#matchesCardSnapshot(fragment, snapshot.card) ? snapshot.hasChanges : true;
         this.fragmentStore.set(fragment);
         this.#closeSectionEdit(title);
+    }
+
+    #matchesCardSnapshot(fragment, card) {
+        if ((fragment.title ?? '') !== (card.title ?? '')) return false;
+        const current = new Map(fragment.fields.map((field) => [field.name, field]));
+        const saved = new Map(card.fields.map((field) => [field.name, field]));
+        for (const name of new Set([...current.keys(), ...saved.keys()])) {
+            if (!current.has(name) || !saved.has(name)) return false;
+            if (!deepEquals(current.get(name), saved.get(name))) return false;
+        }
+        return true;
     }
 
     #sectionStatusTemplate(title) {

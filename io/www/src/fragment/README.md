@@ -38,9 +38,9 @@ Every customized fragment (the root and each card or collection in `references`)
 ]
 ```
 
-- `source` is `product`, `template` or `segment` (baselines), `fragment`, `variation` or `mask`. A variation has a `type`: `promo` (with its promotion `project`), `regional` or `grouped`; a default and a regional promo variation merged together are two entries.
-- a field is listed under the highest layer providing it, or under every layer for arrays concatenated across layers (compare-chart-column `features`). Fields empty in the response, identity and system fields (`osi`, `tags`, `pznTags`, `variations`…) are never listed; layers providing nothing are left out.
-- M@S elements a baseline prices with the fragment's offer (`osi`) belong to the fragment: `prices` and `ctas` are listed under `fragment` alone, other fields embedding them (e.g. a description with a price) under both the baseline and `fragment`.
+- `source` is `product`, `template` or `segment` (baselines), `fragment`, `variation` or `mask`. A variation has a `type`: `promo` (with its promotion `project`), `regional` or `grouped`; a default and a regional promo variation merged together are two entries. Without `id`, the baseline served as main body keeps its own `source` (`segment`, `template` or `product`): there is no `fragment` entry.
+- a field is listed under the highest layer providing it, or under every layer for arrays concatenated across layers (compare-chart-column `features`). Baselines, variations and mask are merged one after the other, each under its own resulting `variant`: a layer is only listed for the arrays its own merge concatenates. Fields empty in the response, identity and system fields (`osi`, `tags`, `pznTags`, `variations`…) are never listed; layers providing nothing are left out.
+- M@S elements a baseline prices with the fragment's offer (`osi`) belong to the fragment: `prices` and `ctas` are listed under `fragment` alone, other fields embedding them (e.g. a description with a price) under both the baseline and `fragment`. Without a `fragment` entry, baselines keep them.
 - fields added after `customize` (settings, placeholders) are not covered.
 
 ## Inactive price-render transformer

@@ -1808,6 +1808,54 @@ describe('customize sources', function () {
         ]);
     });
 
+    it('only lists features under the layers each merge concatenates', async function () {
+        const { body } = await processCard(
+            { features: { value: ['own'] } },
+            {
+                locale: 'en_BE',
+                country: 'BE',
+                baselines: {
+                    fragmentBaseline: baseline('template', {
+                        variant: 'plans',
+                        cardTitle: 'Template',
+                        features: { value: ['base'] },
+                    }),
+                },
+                variation: {
+                    id: 'be',
+                    path: '/content/dam/mas/sandbox/en_BE/card',
+                    fields: { variant: 'compare-chart-column', features: { value: ['be'] } },
+                },
+            },
+        );
+        expect(body.fields.features.value).to.deep.equal(['own', 'be']);
+        expect(body.sources).to.deep.equal([
+            { source: 'template', id: 'template', fields: ['cardTitle'] },
+            { source: 'fragment', id: 'card', fields: ['features'] },
+            { source: 'variation', type: 'regional', id: 'be', fields: ['variant', 'features'] },
+        ]);
+    });
+
+    it('keeps the role of a baseline served as main body, its baselines keeping their priced elements', async function () {
+        const price = { value: '<span is="inline-price" data-wcs-osi="osi-b"></span>' };
+        const { body } = await processCard(
+            { cardTitle: 'Segment' },
+            {
+                offer: 'osi-b',
+                baselines: {
+                    offerBaseline: baseline('offer', { mnemonicIcon: ['icon.svg'] }),
+                    fragmentBaseline: baseline('template', { variant: 'plans', prices: price, cardTitle: 'Template' }),
+                    fragmentSegmentBaseline: baseline('card', { cardTitle: 'Segment' }),
+                },
+            },
+        );
+        expect(body.sources).to.deep.equal([
+            { source: 'product', id: 'offer', fields: ['mnemonicIcon'] },
+            { source: 'template', id: 'template', fields: ['variant', 'prices'] },
+            { source: 'segment', id: 'card', fields: ['cardTitle'] },
+        ]);
+    });
+
     it('reports a regional variation over the fragment, but not the fields it clears', async function () {
         const { body } = await processCard(
             { cardTitle: 'Card', badge: 'Card', promoText: 'Card' },

@@ -604,16 +604,19 @@ function withoutInheritedEmptyFields(fragment, baselines) {
 /**
  * ADR CONT-0005: layers `offerBaseline` < `fragmentBaseline` < `fragmentSegmentBaseline` < fragment, as resolved by the
  * `offer` transformer for that fragment. Applied before variations, so they override baselines too. Resolves to the
- * merged fragment and the baseline layers applied, lowest first.
+ * merged fragment, the baseline layers applied, lowest first, and the fragment's own role: the baseline it is when
+ * served as main body (no `id` requested), `fragment` otherwise.
  */
 function applyBaselines(fragment, { baselines }) {
     const { offerBaseline, fragmentBaseline, fragmentSegmentBaseline } = baselines?.[fragment.id] ?? {};
-    const layers = [
+    const roles = [
         ['product', offerBaseline],
         ['template', fragmentBaseline],
         ['segment', fragmentSegmentBaseline],
-    ].filter(([, baseline]) => baseline && baseline.id !== fragment.id);
-    if (!layers.length) return { fragment, layers: [] };
+    ].filter(([, baseline]) => baseline);
+    const role = roles.find(([, baseline]) => baseline.id === fragment.id)?.[0] ?? 'fragment';
+    const layers = roles.filter(([, baseline]) => baseline.id !== fragment.id);
+    if (!layers.length) return { fragment, layers: [], role };
     const preparedLayers = withoutLowerIcons(
         layers.map(([, baseline]) => baseline),
         fragment,
@@ -630,6 +633,7 @@ function applyBaselines(fragment, { baselines }) {
             fields,
             baseline: true,
         })),
+        role,
     };
 }
 
@@ -638,19 +642,21 @@ const OFFER_FIELDS = ['prices', 'ctas'];
 
 /**
  * `sources`: the layers a customized fragment is built from, in merge order, each listing the content fields it provides
- * (identity & system fields excepted). The highest layer setting a field provides it, every layer for arrays concatenated
- * across layers. M@S elements a baseline prices with one of the fragment's offers belong to the fragment: alone for prices & ctas,
- * alongside the baseline elsewhere (e.g. a description embedding a price).
+ * (identity & system fields excepted). The highest layer setting a field provides it, every layer for arrays its merge
+ * concatenates: each layer carries the `variant` of the merge it takes part in, as baselines, variations and mask are merged
+ * one after the other. M@S elements a baseline prices with one of the fragment's offers belong to the fragment: alone for
+ * prices & ctas, alongside the baseline elsewhere (e.g. a description embedding a price). A baseline served as main body has
+ * no fragment: its baselines keep their elements.
  */
 function sourcesOf({ fields = {} }, layers, osis) {
-    const concatenated = MERGE_CONFIG[fields.variant]?.arraysToMerge ?? [];
-    const fragment = layers.find(({ source }) => source.source === 'fragment').source;
+    const fragment = layers.find(({ source }) => source.source === 'fragment')?.source;
     const providers = {};
-    for (const { source, fields: layerFields = {}, baseline } of layers) {
+    for (const { source, fields: layerFields = {}, baseline, variant } of layers) {
+        const concatenated = MERGE_CONFIG[variant]?.arraysToMerge ?? [];
         for (const [name, value] of Object.entries(layerFields)) {
             if (NON_INHERITED_FIELDS.has(name) || isEmptyFieldValue(value)) continue;
             let provided = [source];
-            if (baseline && osis.some((osi) => JSON.stringify(value).includes(osi))) {
+            if (fragment && baseline && osis.some((osi) => JSON.stringify(value).includes(osi))) {
                 provided = OFFER_FIELDS.includes(name) ? [fragment] : [source, fragment];
             }
             providers[name] = concatenated.includes(name) ? [...(providers[name] ?? []), ...provided] : provided;
@@ -691,7 +697,7 @@ export function resolveActiveFragment(
  * @returns
  */
 function customizeTree(fragment, referencesTree = [], customizeContext) {
-    const { fragment: root, layers: baselineLayers } = applyBaselines(fragment, customizeContext);
+    const { fragment: root, layers: baselineLayers, role } = applyBaselines(fragment, customizeContext);
     const selectedPromoProject = selectPromoProjectForFragment(root, customizeContext);
     const {
         fragment: mergedRoot,
@@ -699,15 +705,19 @@ function customizeTree(fragment, referencesTree = [], customizeContext) {
         variations,
     } = resolveActiveFragment(root, customizeContext, selectedPromoProject);
     let customizedRoot = mergedRoot;
+    const withVariant =
+        ({ fields }) =>
+        (layer) => ({ ...layer, variant: fields?.variant });
     const layers = [
-        ...baselineLayers,
-        { source: { source: 'fragment', id: fragment.id }, fields: fragment.fields },
-        ...variations,
+        ...[...baselineLayers, { source: { source: role, id: fragment.id }, fields: fragment.fields }].map(withVariant(root)),
+        ...variations.map(withVariant(mergedRoot)),
     ];
     const { maskFragment } = customizeContext;
     if (maskFragment && customizedRoot.model?.id === CARD_MODEL_ID) {
         customizedRoot = applyMask(customizedRoot, maskFragment);
-        layers.push({ source: { source: 'mask', id: maskFragment.id }, fields: maskFragment.fields });
+        layers.push(
+            withVariant(customizedRoot)({ source: { source: 'mask', id: maskFragment.id }, fields: maskFragment.fields }),
+        );
     }
     // effective offers, as the `offer` transformer looked baselines up with: an AOS offer id never overrides the osi
     const { rootId, offer, offerId } = customizeContext;

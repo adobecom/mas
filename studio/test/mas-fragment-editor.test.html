@@ -1237,6 +1237,7 @@
                         let aem;
                         beforeEach(() => {
                             el = document.createElement('mas-fragment-editor');
+                            sandbox.stub(el, 'isConnected').get(() => true);
                             const fragment = new Fragment({ id: 'test-id', path: '/path' });
                             el.inEdit.value = { get: () => fragment };
                             sandbox.stub(el.editorContextStore, 'getLocaleDefaultFragmentAsync').resolves(null);
@@ -1256,7 +1257,7 @@
 
                         afterEach(async () => {
                             el.cancelDelete();
-                            await nextFrame();
+                            await el.deleteImpactPromise;
                         });
 
                         it('shows and cancels delete dialog', async () => {

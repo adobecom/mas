@@ -54,9 +54,10 @@ export function ownerConflict(branch, state) {
     return other ? `workspace ${slug(branch)} is deployed from branch ${other}, not ${branch}` : null;
 }
 
-export function createPlan(branch, state) {
+// Only the deployed project gets a workspace: an empty one has no info, so cleanup could never prove it is ours.
+export function createPlan(branch, state, project) {
     const refuse = ownerConflict(branch, state);
-    return refuse ? { refuse } : { create: Object.keys(PROJECTS).filter((project) => !state[project]) };
+    return refuse ? { refuse } : { create: state[project] ? [] : [project] };
 }
 
 // One entry per project with a workspace: { project, remove: reason } or { project, keep: reason }. `ended(branch)`
@@ -122,17 +123,16 @@ async function removeEnded(effects, name, state, ended) {
     return lines;
 }
 
-// shortcut: io/www and Studio deploys of one PR can race on the first create. The losing run fails, a re-run reuses it.
-export async function ensureWorkspace(effects, branch) {
+export async function ensureWorkspace(effects, branch, project) {
     const name = slug(branch);
     assertChangeWorkspace(name);
-    const plan = createPlan(branch, await inspect(effects, name));
+    const plan = createPlan(branch, await inspect(effects, name), project);
     if (plan.refuse) throw new Error(`Refusing to deploy: ${plan.refuse}`);
-    for (const project of plan.create) await effects.create(project, name);
+    for (const create of plan.create) await effects.create(create, name);
     const state = await inspect(effects, name);
-    const withoutNamespace = Object.keys(PROJECTS).filter((project) => !state[project].namespace);
-    for (const project of withoutNamespace) await effects.createNamespace(project, state[project].id);
-    return { name, state, created: plan.create.length + withoutNamespace.length > 0 };
+    const needsNamespace = !state[project].namespace;
+    if (needsNamespace) await effects.createNamespace(project, state[project].id);
+    return { name, state, created: plan.create.length > 0 || needsNamespace };
 }
 
 export async function deleteWorkspace(effects, branch) {
@@ -233,7 +233,7 @@ async function main([command, ...args]) {
         const [branch, project, file] = args;
         if (!PROJECTS[project] || !file) throw new Error('usage: use <branch> <www|studio> <file>');
         const effects = await consoleEffects();
-        const { name, state, created } = await ensureWorkspace(effects, branch);
+        const { name, state, created } = await ensureWorkspace(effects, branch, project);
         console.log(`${name}: ${created ? 'created' : 'reused'}`);
         if (created) await sleep(READY_MS);
         writeFileSync(file, JSON.stringify(await effects.config(project, state[project].id)));

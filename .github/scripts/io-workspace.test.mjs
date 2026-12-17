@@ -60,14 +60,15 @@ test('only change workspace names pass the guard', () => {
     assert.ok(!isChangeWorkspace(`mwpw1${'a'.repeat(36)}`), 'longer than 40');
 });
 
-test('create makes the missing workspaces, reuses its own and refuses another branch', () => {
-    assert.deepEqual(createPlan(BRANCH, { www: null, studio: null }), { create: ['www', 'studio'] });
-    assert.deepEqual(createPlan(BRANCH, { www: deployed(BRANCH), studio: null }), { create: ['studio'] });
+test('create makes only the deployed project, reuses its own and refuses another branch', () => {
+    assert.deepEqual(createPlan(BRANCH, { www: null, studio: null }, 'www'), { create: ['www'] });
+    assert.deepEqual(createPlan(BRANCH, { www: deployed(BRANCH), studio: null }, 'studio'), { create: ['studio'] });
+    assert.deepEqual(createPlan(BRANCH, { www: deployed(BRANCH), studio: null }, 'www'), { create: [] });
     const fresh = { id: 'ws', namespace: 'ns', info: null };
-    assert.deepEqual(createPlan(BRANCH, { www: fresh, studio: deployed(BRANCH) }), { create: [] });
     // Deployed outside CI: the info action has no branch.
-    assert.deepEqual(createPlan(BRANCH, { www: { ...fresh, info: { message: 'x' } }, studio: fresh }), { create: [] });
-    assert.match(createPlan(BRANCH, { www: null, studio: deployed('MWPW-1234-5') }).refuse, /MWPW-1234-5/);
+    assert.deepEqual(createPlan(BRANCH, { www: { ...fresh, info: { message: 'x' } }, studio: null }, 'www'), { create: [] });
+    // The other project still counts for the owner check.
+    assert.match(createPlan(BRANCH, { www: null, studio: deployed('MWPW-1234-5') }, 'www').refuse, /MWPW-1234-5/);
 });
 
 test('delete removes only what CI deployed from this branch', () => {
@@ -94,24 +95,22 @@ test('delete removes only what CI deployed from this branch', () => {
     assert.deepEqual(deletePlan('mwpw12345', { www: null, studio: null }, done), []);
 });
 
-test('ensureWorkspace creates both workspaces and their namespaces', async () => {
+test('ensureWorkspace creates only the deployed project and its namespace', async () => {
     const effects = fakeEffects();
-    const result = await ensureWorkspace(effects, BRANCH);
+    const result = await ensureWorkspace(effects, BRANCH, 'www');
     assert.equal(result.name, 'mwpw12345');
     assert.ok(result.created);
     assert.deepEqual(effects.calls, [
         ['create', 'www', 'mwpw12345'],
-        ['create', 'studio', 'mwpw12345'],
         ['createNamespace', 'www', 'id0'],
-        ['createNamespace', 'studio', 'id1'],
     ]);
-    assert.equal((await ensureWorkspace(effects, BRANCH)).created, false);
+    assert.equal((await ensureWorkspace(effects, BRANCH, 'www')).created, false);
 });
 
 test('ensureWorkspace refuses a name outside the pattern and a workspace of another branch', async () => {
-    await assert.rejects(ensureWorkspace(fakeEffects(), 'main'), /not a change workspace/);
+    await assert.rejects(ensureWorkspace(fakeEffects(), 'main', 'www'), /not a change workspace/);
     const effects = fakeEffects({ www: { mwpw12345: deployed('mwpw-1234-5') }, studio: {} });
-    await assert.rejects(ensureWorkspace(effects, BRANCH), /deployed from branch mwpw-1234-5/);
+    await assert.rejects(ensureWorkspace(effects, BRANCH, 'studio'), /deployed from branch mwpw-1234-5/);
     assert.deepEqual(effects.calls, []);
 });
 

@@ -25,9 +25,6 @@ jobs:
         runs-on: ubuntu-latest
         concurrency:
             group: io-workspace-cleanup-${{ github.event.pull_request.head.ref || github.event.ref || 'idle' }}
-        env:
-            AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
-            AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v4
@@ -48,11 +45,15 @@ jobs:
             - name: Delete the branch workspace
               if: github.event_name == 'pull_request' || github.event_name == 'delete'
               env:
+                  AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
+                  AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
                   BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
               run: node .github/scripts/io-workspace.mjs delete "$BRANCH"
 
             - name: Delete idle workspaces
               if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
               env:
+                  AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
+                  AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
                   GITHUB_TOKEN: ${{ github.token }}
               run: node .github/scripts/io-workspace.mjs cleanup

@@ -746,6 +746,40 @@
                         expect(hostEditor.showCreateVariation.calledOnce).to.be.true;
                     });
 
+                    describe('Delete impact prefetch', () => {
+                        const intent = (editor, action) =>
+                            quickActionsOf(editor).dispatchEvent(
+                                new CustomEvent('quick-action-intent', { detail: { action } }),
+                            );
+
+                        beforeEach(() => {
+                            hostEditor.prefetchDeleteImpact = spy();
+                        });
+
+                        it('prefetches the delete impact on Delete intent', async () => {
+                            const editor = await mountEditor();
+                            intent(editor, QUICK_ACTION.DELETE);
+                            expect(hostEditor.prefetchDeleteImpact.calledOnce).to.be.true;
+                        });
+
+                        it('ignores intent on other actions', async () => {
+                            const editor = await mountEditor();
+                            intent(editor, QUICK_ACTION.PUBLISH);
+                            expect(hostEditor.prefetchDeleteImpact.called).to.be.false;
+                        });
+
+                        it('does not prefetch while the fragment editor is loading', async () => {
+                            const editor = await mountEditor();
+                            Store.fragmentEditor.loading.set(true);
+                            try {
+                                intent(editor, QUICK_ACTION.DELETE);
+                                expect(hostEditor.prefetchDeleteImpact.called).to.be.false;
+                            } finally {
+                                Store.fragmentEditor.loading.set(false);
+                            }
+                        });
+                    });
+
                     it('opens the fragment preview in a new tab', async () => {
                         const openStub = stub(window, 'open');
                         try {

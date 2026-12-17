@@ -1650,6 +1650,136 @@ describe('MasSideNav - Promotions nav item', () => {
     });
 });
 
+describe('MasSideNav – default navigation', () => {
+    let originalProfile;
+    let originalUsers;
+    let originalViewMode;
+    let originalPage;
+    let originalSearch;
+    let el;
+
+    const items = () => [...el.shadowRoot.querySelectorAll('mas-side-nav-item')];
+    const labels = (nodes) => nodes.map((n) => n.label);
+    const setUser = (groups) => {
+        Store.profile.set({ email: 'user@adobe.com' });
+        Store.users.set([{ userPrincipalName: 'user@adobe.com', groups }]);
+    };
+    const mount = async () => {
+        el = document.createElement('mas-side-nav');
+        document.body.appendChild(el);
+        await el.updateComplete;
+    };
+
+    beforeEach(() => {
+        originalProfile = structuredClone(Store.profile.get());
+        originalUsers = structuredClone(Store.users.get());
+        originalViewMode = Store.viewMode.value;
+        originalPage = Store.page.value;
+        originalSearch = structuredClone(Store.search.get());
+        Store.viewMode.set('default');
+        Store.page.set(PAGE_NAMES.CONTENT);
+        Store.search.set((prev) => ({ ...prev, path: 'acom' }));
+    });
+
+    afterEach(() => {
+        el.remove();
+        document.head.querySelector('meta[name="mas-offers-enabled"]')?.remove();
+        Store.profile.set(originalProfile);
+        Store.users.set(originalUsers);
+        Store.viewMode.set(originalViewMode);
+        Store.page.set(originalPage);
+        Store.search.set(originalSearch);
+    });
+
+    it('lists surface items, a divider, then Promotions and Products', async () => {
+        setUser(['GRP-ODIN-MAS-ADMINS']);
+        await mount();
+        const nodes = [...el.shadowRoot.querySelector('.nav-items').children].filter((n) => n.tagName !== 'BUTTON');
+        const dividerIndex = nodes.findIndex((n) => n.classList.contains('nav-divider'));
+        expect(labels(nodes.slice(0, dividerIndex))).to.deep.equal([
+            'Home',
+            'Fragments',
+            'Collections',
+            'Translations',
+            'Placeholders',
+            'Masks',
+            'Surface baselines',
+        ]);
+        expect(labels(nodes.slice(dividerIndex + 1, dividerIndex + 3))).to.deep.equal(['Promotions', 'Products']);
+    });
+
+    it('renders Products instead of Offers in the default navigation', async () => {
+        await mount();
+        expect(items().some((n) => n.label === 'Offers')).to.be.false;
+        expect(
+            items()
+                .find((n) => n.label === 'Products')
+                .hasAttribute('disabled'),
+        ).to.be.true;
+        el.remove();
+
+        const meta = document.createElement('meta');
+        meta.name = 'mas-offers-enabled';
+        meta.content = 'true';
+        document.head.appendChild(meta);
+        await mount();
+        expect(items().some((n) => n.label === 'Offers')).to.be.false;
+        expect(
+            items()
+                .find((n) => n.label === 'Products')
+                .hasAttribute('disabled'),
+        ).to.be.false;
+    });
+
+    it('is collapsed by default (icons only) and toggles expanded/collapsed on toggle click', async () => {
+        await mount();
+        const navItems = () => items().filter((n) => n.hasAttribute('rail'));
+        expect(el.hasAttribute('expanded')).to.be.false;
+        for (const item of navItems()) {
+            await item.updateComplete;
+            expect(item.hasAttribute('expanded')).to.be.false;
+            expect(getComputedStyle(item.shadowRoot.querySelector('.label')).display).to.equal('none');
+            expect(item.shadowRoot.querySelector('.chevron')).to.not.exist;
+        }
+
+        el.shadowRoot.querySelector('.nav-toggle').click();
+        await el.updateComplete;
+        expect(el.hasAttribute('expanded')).to.be.true;
+        for (const item of navItems()) {
+            await item.updateComplete;
+            expect(item.hasAttribute('expanded')).to.be.true;
+            expect(getComputedStyle(item.shadowRoot.querySelector('.label')).display).to.not.equal('none');
+        }
+
+        el.shadowRoot.querySelector('.nav-toggle').click();
+        await el.updateComplete;
+        expect(el.hasAttribute('expanded')).to.be.false;
+    });
+
+    it('keeps Advanced Tools at the bottom with existing permission rules', async () => {
+        for (const groups of [[], ['GRP-ODIN-MAS-ADMINS']]) {
+            setUser(groups);
+            await mount();
+            const last = items().at(-1);
+            expect(last.label).to.equal('Advanced tools');
+            expect(last.classList.contains('bottom')).to.be.true;
+            expect(last.hasAttribute('disabled')).to.be.false;
+            el.remove();
+        }
+    });
+
+    it('renders Masks only for users who can access it', async () => {
+        setUser(['GRP-ODIN-MAS-ADMINS']);
+        await mount();
+        expect(items().some((n) => n.label === 'Masks')).to.be.true;
+        el.remove();
+
+        setUser([]);
+        await mount();
+        expect(items().some((n) => n.label === 'Masks')).to.be.false;
+    });
+});
+
 describe('MasSideNav – editNavigation', () => {
     let sandbox;
     let el;

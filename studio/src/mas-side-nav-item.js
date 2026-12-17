@@ -1,10 +1,12 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 
 class MasSideNavItem extends LitElement {
     static properties = {
         label: { type: String },
         selected: { type: Boolean },
         disabled: { type: Boolean },
+        rail: { type: Boolean, reflect: true },
+        expanded: { type: Boolean, reflect: true },
     };
 
     static styles = css`
@@ -14,10 +16,10 @@ class MasSideNavItem extends LitElement {
             align-items: center;
             justify-content: center;
             padding: 12px 8px;
-            margin: 4px;
+            margin: 4px 0;
             border-radius: 8px;
             font-size: 12px;
-            color: var(--spectrum-gray-800, #292929);
+            color: var(--spectrum-gray-700, #505050);
             text-align: center;
             min-height: 52px;
             width: 68px;
@@ -27,6 +29,10 @@ class MasSideNavItem extends LitElement {
                 background-color 0.2s ease,
                 color 0.2s ease;
             user-select: none;
+        }
+
+        :host([selected]) {
+            color: var(--spectrum-gray-800, #292929);
         }
 
         :host(:hover:not([disabled])) {
@@ -55,11 +61,6 @@ class MasSideNavItem extends LitElement {
         ::slotted(*) {
             width: 20px;
             height: 20px;
-            color: var(--spectrum-gray-800, #292929);
-        }
-
-        :host([selected]) ::slotted(*) {
-            color: var(--spectrum-white, #ffffff);
         }
 
         .label {
@@ -75,6 +76,60 @@ class MasSideNavItem extends LitElement {
             bottom: 0;
             left: 0;
             right: 0;
+        }
+
+        :host([rail]) {
+            position: relative;
+            flex-direction: row;
+            gap: 8px;
+            width: auto;
+            min-height: 36px;
+            margin: 2px 0;
+            padding: 8px;
+        }
+
+        :host([rail]) .icon-container {
+            margin-bottom: 0;
+            flex-shrink: 0;
+        }
+
+        :host([rail]) .label {
+            flex: 1;
+            text-align: start;
+        }
+
+        :host([rail]:not([expanded])) .label,
+        :host([rail]:not([expanded])) .chevron {
+            display: none;
+        }
+
+        :host([rail][selected]) .icon-container {
+            background-color: transparent;
+        }
+
+        :host([rail][selected])::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 6px;
+            bottom: 6px;
+            width: 2px;
+            border-radius: 1px;
+            background-color: var(--spectrum-gray-900, #000000);
+        }
+
+        :host([rail][selected]) .label {
+            font-weight: 700;
+        }
+
+        :host([rail].bottom) {
+            position: absolute;
+        }
+
+        .chevron {
+            flex-shrink: 0;
+            width: 12px;
+            height: 12px;
         }
     `;
 
@@ -107,12 +162,25 @@ class MasSideNavItem extends LitElement {
         );
     }
 
+    willUpdate() {
+        if (!this.rail) return;
+        this.setAttribute('aria-label', this.label);
+        if (this.expanded) this.removeAttribute('title');
+        else this.setAttribute('title', this.label);
+    }
+
+    get chevronTemplate() {
+        if (!this.rail || !this.expanded || this.classList.contains('bottom')) return nothing;
+        return html`<sp-icon-chevron-right class="chevron"></sp-icon-chevron-right>`;
+    }
+
     render() {
         return html`
             <div class="icon-container">
                 <slot name="icon"></slot>
             </div>
             <div class="label">${this.label}</div>
+            ${this.chevronTemplate}
         `;
     }
 }

@@ -47,7 +47,7 @@ mas-studio {
 
 .studio-content {
     display: grid;
-    grid-template-columns: 75px 1fr;
+    grid-template-columns: auto 1fr;
     grid-template-rows: 1fr;
     grid-row: 2 / 3;
     width: 100%;
@@ -103,7 +103,7 @@ sp-sidenav-item sp-icon {
     height: auto;
     margin-block-start: 16px;
     margin-block-end: 0;
-    margin-inline: 12px;
+    /* margin-inline: 12px; */
     border-radius: 16px 16px 0 0;
     background: var(--spectrum-white);
     border: 1px solid var(--spectrum-gray-75, #f3f3f3);

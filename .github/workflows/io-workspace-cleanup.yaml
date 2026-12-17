@@ -1,30 +1,25 @@
 name: IO Workspace Cleanup
 
 # Deletes the change workspaces that io-pr.yaml and io-studio-pr.yaml deploy `io-workspace` PRs to
-# (.github/scripts/io-workspace.mjs): a branch's own when its PR closes or the branch is deleted, and daily any
-# whose branch has no open PR or whose PR has been idle for 14 days. Only mwpw<digits...> names are ever deleted.
+# (.github/scripts/io-workspace.mjs), when the PR closes or the branch is deleted. Only mwpw<digits...> names are ever
+# deleted. A workspace whose delete failed stays until someone deletes it in the Console.
 on:
     pull_request:
         types: [closed]
     delete:
-    schedule:
-        - cron: '0 5 * * *'
-    workflow_dispatch:
 
 permissions:
     contents: read
-    pull-requests: read
 
 jobs:
     cleanup:
         # startsWith ignores case, so this matches MWPW- branches.
         if: |
             (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'io-workspace')) ||
-            (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'mwpw')) ||
-            github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+            (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'mwpw'))
         runs-on: ubuntu-latest
         concurrency:
-            group: io-workspace-cleanup-${{ github.event.pull_request.head.ref || github.event.ref || 'idle' }}
+            group: io-workspace-cleanup-${{ github.event.pull_request.head.ref || github.event.ref }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v4
@@ -43,17 +38,8 @@ jobs:
               run: npm ci --workspace io/studio
 
             - name: Delete the branch workspace
-              if: github.event_name == 'pull_request' || github.event_name == 'delete'
               env:
                   AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
                   AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
                   BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
               run: node .github/scripts/io-workspace.mjs delete "$BRANCH"
-
-            - name: Delete idle workspaces
-              if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-              env:
-                  AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
-                  AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
-                  GITHUB_TOKEN: ${{ github.token }}
-              run: node .github/scripts/io-workspace.mjs cleanup

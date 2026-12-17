@@ -9,7 +9,6 @@
 // Usage (AIO_CONSOLE_IMS_CLIENT_ID and AIO_CONSOLE_IMS_CLIENT_SECRET set):
 //   node .github/scripts/io-workspace.mjs use <branch> <www|studio> <file>   create or reuse, write the project's config
 //   node .github/scripts/io-workspace.mjs delete <branch>
-//   node .github/scripts/io-workspace.mjs cleanup                             delete idle workspaces (GITHUB_TOKEN)
 //   node .github/scripts/io-workspace.mjs comment <branch> <pr>               post the test URLs (GITHUB_TOKEN only)
 
 import { writeFileSync } from 'node:fs';
@@ -24,8 +23,6 @@ export const PROJECTS = {
     studio: { id: '4566206088345345736', package: 'MerchAtScaleStudio' },
 };
 export const MARKER = '<!-- io-workspace -->';
-export const IDLE_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
 // shortcut: a fixed wait, Console has no ready signal we know of. Upgrade if deploys to a new workspace still fail.
 const READY_MS = 90_000;
 const IMS_URL = 'https://ims-na1.adobelogin.com/ims/token/v3';
@@ -71,16 +68,6 @@ export function deletePlan(name, state, ended) {
     });
 }
 
-// `prs` are open PRs from the GitHub API. Returns why the branch's change is done, or null.
-export function idleReason({ branch, prs, now }) {
-    const latest = prs
-        .filter((pr) => pr.head.ref === branch)
-        .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-    if (!latest) return `no open PR for ${branch}`;
-    const days = Math.floor((now - Date.parse(latest.updated_at)) / DAY_MS);
-    return days >= IDLE_DAYS ? `PR #${latest.number} idle for ${days} days` : null;
-}
-
 export function commentBody(name) {
     return [
         MARKER,
@@ -89,7 +76,7 @@ export function commentBody(name) {
         `- io/www: add \`?mas-io-url=${name}\` to a page with merch cards.`,
         `- Studio: add \`?io.studio.env=${name}\` to the Studio URL.`,
         '',
-        `Only the projects this PR changes are deployed there. The workspace is deleted when the PR closes or after ${IDLE_DAYS} days without activity.`,
+        `Only the projects this PR changes are deployed there. The workspace is deleted when the PR closes.`,
     ].join('\n');
 }
 
@@ -141,25 +128,6 @@ export async function deleteWorkspace(effects, branch) {
     const state = await inspect(effects, name);
     const lines = await removeEnded(effects, name, state, (deployed) => deployed === branch && `${branch} is done`);
     return lines.length ? lines : [`no workspace: ${name}`];
-}
-
-export async function cleanupIdle(effects, { prs, now }) {
-    const names = new Set();
-    for (const project of Object.keys(PROJECTS)) {
-        for (const ws of await effects.list(project)) if (isChangeWorkspace(ws.name)) names.add(ws.name);
-    }
-    const lines = [];
-    let failed = false;
-    for (const name of [...names].sort()) {
-        try {
-            const state = await inspect(effects, name);
-            lines.push(...(await removeEnded(effects, name, state, (branch) => idleReason({ branch, prs, now }))));
-        } catch (error) {
-            lines.push(`error: ${name}: ${error.message}`);
-            failed = true;
-        }
-    }
-    return { lines, failed };
 }
 
 async function imsToken() {
@@ -242,16 +210,11 @@ async function main([command, ...args]) {
         const [branch] = args;
         const effects = isChangeWorkspace(slug(branch)) ? await consoleEffects() : null;
         console.log((await deleteWorkspace(effects, branch)).join('\n'));
-    } else if (command === 'cleanup') {
-        const prs = await githubAll('pulls?state=open');
-        const { lines, failed } = await cleanupIdle(await consoleEffects(), { prs, now: Date.now() });
-        console.log(lines.join('\n'));
-        if (failed) process.exitCode = 1;
     } else if (command === 'comment') {
         const [branch, pr] = args;
         await syncComment(pr, commentBody(slug(branch)));
     } else {
-        throw new Error(`unknown command "${command}": use, delete, cleanup or comment`);
+        throw new Error(`unknown command "${command}": use, delete or comment`);
     }
 }
 

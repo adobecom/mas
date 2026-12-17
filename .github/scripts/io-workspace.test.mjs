@@ -3,26 +3,17 @@ import test from 'node:test';
 
 import {
     MARKER,
-    cleanupIdle,
     commentBody,
     createPlan,
     deletePlan,
     deleteWorkspace,
     ensureWorkspace,
-    idleReason,
     isChangeWorkspace,
     slug,
 } from './io-workspace.mjs';
 
 const BRANCH = 'MWPW-12345';
 const deployed = (branch, id = 'ws') => ({ id, namespace: `ns-${id}`, info: { branch } });
-const DAY = 24 * 60 * 60 * 1000;
-const now = Date.parse('2026-02-01T00:00:00Z');
-const pr = (ref, daysIdle, number = 1) => ({
-    number,
-    head: { ref },
-    updated_at: new Date(now - daysIdle * DAY).toISOString(),
-});
 
 // In-memory Console and runtime: `workspaces` maps project -> name -> { id, namespace, info }.
 function fakeEffects(workspaces = { www: {}, studio: {} }) {
@@ -129,49 +120,6 @@ test('deleteWorkspace deletes its own, keeps unknown and other owners, ignores o
     assert.deepEqual(await deleteWorkspace(own, BRANCH), [`deleted, ${BRANCH} is done: mwpw12345 www`]);
     assert.deepEqual(own.calls, [['remove', 'www', 'ws']]);
     assert.deepEqual(await deleteWorkspace(fakeEffects(), BRANCH), ['no workspace: mwpw12345']);
-});
-
-test('idleReason keeps a branch with a recent open PR and ends one without or idle', () => {
-    assert.equal(idleReason({ branch: BRANCH, prs: [pr(BRANCH, 3)], now }), null);
-    assert.equal(idleReason({ branch: BRANCH, prs: [pr(BRANCH, 20), pr(BRANCH, 1, 2)], now }), null);
-    assert.equal(idleReason({ branch: BRANCH, prs: [pr(BRANCH, 14)], now }), 'PR #1 idle for 14 days');
-    assert.equal(idleReason({ branch: BRANCH, prs: [pr('mwpw-1234-5', 0)], now }), `no open PR for ${BRANCH}`);
-});
-
-test('cleanupIdle only deletes change workspaces CI deployed from an ended branch', async () => {
-    const effects = fakeEffects({
-        www: {
-            Production: deployed('main', 'p'),
-            mwpw1: deployed('MWPW-1', 'w1'),
-            mwpw2: deployed('MWPW-2', 'w2'),
-            mwpw3: { id: 'w3', namespace: 'ns-w3' },
-        },
-        studio: { Stage: deployed('main', 's'), mwpw1: deployed('MWPW-1', 's1'), mwpw4: { id: 's4' } },
-    });
-    const { lines, failed } = await cleanupIdle(effects, { prs: [pr('MWPW-2', 1)], now });
-    assert.equal(failed, false);
-    assert.deepEqual(lines, [
-        'deleted, no open PR for MWPW-1: mwpw1 www',
-        'deleted, no open PR for MWPW-1: mwpw1 studio',
-        'kept, deployed from MWPW-2: mwpw2 www',
-        'kept, owner unknown: mwpw3 www',
-        'kept, owner unknown: mwpw4 studio',
-    ]);
-    assert.deepEqual(effects.calls, [
-        ['remove', 'www', 'w1'],
-        ['remove', 'studio', 's1'],
-    ]);
-});
-
-test('cleanupIdle reports an info error and deletes nothing for that workspace', async () => {
-    const effects = fakeEffects({ www: { mwpw1: deployed('MWPW-1', 'w1') }, studio: {} });
-    effects.info = async () => {
-        throw new Error('HTTP 502');
-    };
-    const { lines, failed } = await cleanupIdle(effects, { prs: [], now });
-    assert.ok(failed);
-    assert.deepEqual(lines, ['error: mwpw1: HTTP 502']);
-    assert.deepEqual(effects.calls, []);
 });
 
 test('the comment carries the marker and both test parameters', () => {

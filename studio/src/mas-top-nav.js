@@ -46,11 +46,18 @@ class MasTopNav extends LitElement {
         this.bulkEditProjects.projectId,
         this.masks.fragmentId,
         this.masks.creating,
+        Store.baselines.creating,
     ]);
 
     createRenderRoot() {
         return this;
     }
+    async signOut() {
+        const { endAllInvestigations } = await import('./mas-chat/investigation-session.js');
+        await endAllInvestigations();
+        window.adobeIMS.signOut();
+    }
+
     async profileBuilder() {
         try {
             const accessToken = window.adobeIMS.getAccessToken();
@@ -99,7 +106,7 @@ class MasTopNav extends LitElement {
             signOutLink.addEventListener('click', (e) => {
                 e.preventDefault();
                 clearPersistedPromotionsLists();
-                window.adobeIMS.signOut();
+                void this.signOut();
             });
             studioContentEl?.addEventListener('click', () => {
                 profileBody.classList.remove('show');
@@ -511,7 +518,8 @@ class MasTopNav extends LitElement {
                               this.isBulkPublishEditorPage ||
                               this.isBulkEditEditorPage ||
                               this.isPromotionsPage ||
-                              this.isPromotionsEditorPage}
+                              this.isPromotionsEditorPage ||
+                              Store.baselines.creating.get()}
                           ></mas-nav-folder-picker>`
                         : nothing}
                     ${!this.pickersToHide.includes(PICKERS.LOCALE)

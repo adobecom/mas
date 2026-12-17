@@ -34,6 +34,7 @@
             import '../../src/rte/rte-link-editor.js';
 
             import { createFromTemplate } from '../utils.js';
+            import { ANALYTICS_LINK_IDS } from '../../src/constants.js';
 
             runTests(async () => {
                 describe('RTE regular link editor', () => {
@@ -55,6 +56,8 @@
                         expect(linkEditor.linkStyleElement).to.not.exist;
                         expect(linkEditor.checkoutParametersElement).to.not.exist;
                         expect(linkEditor.linkAnalyticsIdElement).to.exist;
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.true;
+                        expect(linkEditor.shadowRoot.getElementById('saveButton').hasAttribute('disabled')).to.be.true;
                     });
 
                     it('should render given values', async function () {
@@ -76,6 +79,8 @@
                         expect(linkEditor.linkTitleElement.value).to.equal('test title');
                         expect(linkEditor.linkTargetElement.value).to.equal('_blank');
                         expect(linkEditor.linkAnalyticsIdElement.value).to.equal('see-terms');
+                        expect(linkEditor.linkAnalyticsIdElement.getAttribute('invalid')).to.not.exist;
+                        expect(linkEditor.shadowRoot.getElementById('saveButton').getAttribute('disabled')).to.not.exist;
                     });
 
                     it('should emit save event with form data', async function () {
@@ -109,6 +114,15 @@
                         const linkEditor = await createFromTemplate('checkout', this.test.title);
                         expect(linkEditor.checkoutParametersElement.value).to.equal('');
                         expect(linkEditor.linkAnalyticsIdElement.value).to.equal('');
+                    });
+
+                    it('should render disabled save button', async function () {
+                        const linkEditor = await createFromTemplate('checkoutFilledNoAnalyticsId', this.test.title);
+                        linkEditor.linkAttrs = { ['data-template']: 'checkoutUrl', ['data-wcs-osi']: 'ABM' };
+                        await linkEditor.updateComplete;
+
+                        expect(linkEditor.linkAnalyticsIdElement.getAttribute('invalid')).to.exist;
+                        expect(linkEditor.shadowRoot.getElementById('saveButton').getAttribute('disabled')).to.exist;
                     });
 
                     it('should support checkout and variant parameters', async function () {
@@ -214,6 +228,143 @@
                     });
                 });
 
+                describe('RTE analytics ID required and prefill', () => {
+                    const pickAnalyticsId = async (linkEditor, value) => {
+                        const picker = linkEditor.linkAnalyticsIdElement;
+                        picker.value = value;
+                        picker.dispatchEvent(new Event('change', { bubbles: true }));
+                        await linkEditor.updateComplete;
+                    };
+                    const saveButton = (linkEditor) => linkEditor.shadowRoot.getElementById('saveButton');
+
+                    it('requires an analytics ID for a non-OST link, then accepts one', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.true;
+                        expect(saveButton(linkEditor).hasAttribute('disabled')).to.be.true;
+
+                        await pickAnalyticsId(linkEditor, 'learn-more');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                        expect(saveButton(linkEditor).hasAttribute('disabled')).to.be.false;
+
+                        setTimeout(() => saveButton(linkEditor).click());
+                        const { detail } = await oneEvent(linkEditor, 'save');
+                        expect(detail.analyticsId).to.equal('learn-more');
+                    });
+
+                    it('lists the check-eligibility option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        const option = linkEditor.linkAnalyticsIdElement.querySelector(
+                            'sp-menu-item[value="check-eligibility"]',
+                        );
+                        expect(option).to.exist;
+                        expect(option.textContent.trim()).to.equal('check-eligibility');
+                    });
+
+                    it('saves the check-eligibility option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        await pickAnalyticsId(linkEditor, 'check-eligibility');
+                        setTimeout(() => saveButton(linkEditor).click());
+                        const { detail } = await oneEvent(linkEditor, 'save');
+                        expect(detail.analyticsId).to.equal('check-eligibility');
+                    });
+
+                    it('shows check-eligibility selected for an existing link', async function () {
+                        const linkEditor = await createFromTemplate('checkEligibilityId', this.test.title);
+                        expect(linkEditor.linkAnalyticsIdElement.value).to.equal('check-eligibility');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                    });
+
+                    it('lists every analytics ID option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        for (const id of ANALYTICS_LINK_IDS) {
+                            const option = linkEditor.linkAnalyticsIdElement.querySelector(`sp-menu-item[value="${id}"]`);
+                            expect(option, id).to.exist;
+                            expect(option.textContent.trim()).to.equal(id);
+                        }
+                    });
+
+                    it('lists the generative-credits option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        const option = linkEditor.linkAnalyticsIdElement.querySelector(
+                            'sp-menu-item[value="generative-credits"]',
+                        );
+                        expect(option).to.exist;
+                        expect(option.textContent.trim()).to.equal('generative-credits');
+                    });
+
+                    it('saves the generative-credits option', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        await pickAnalyticsId(linkEditor, 'generative-credits');
+                        setTimeout(() => saveButton(linkEditor).click());
+                        const { detail } = await oneEvent(linkEditor, 'save');
+                        expect(detail.analyticsId).to.equal('generative-credits');
+                    });
+
+                    it('shows generative-credits selected for an existing link', async function () {
+                        const linkEditor = await createFromTemplate('generativeCreditsId', this.test.title);
+                        expect(linkEditor.linkAnalyticsIdElement.value).to.equal('generative-credits');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                    });
+
+                    it('prefills generative-credits from the link text', async function () {
+                        const linkEditor = await createFromTemplate('generativeCreditsText', this.test.title);
+                        expect(linkEditor.analyticsId).to.equal('generative-credits');
+                    });
+
+                    it('prefills the analytics ID from the link text', async function () {
+                        const linkEditor = await createFromTemplate('freeTrialText', this.test.title);
+                        expect(linkEditor.analyticsId).to.equal('free-trial');
+                        expect(linkEditor.linkAnalyticsIdElement.value).to.equal('free-trial');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                        expect(saveButton(linkEditor).hasAttribute('disabled')).to.be.false;
+                    });
+
+                    it('leaves the analytics ID empty and required for unmatched text', async function () {
+                        const linkEditor = await createFromTemplate('nonEnglishText', this.test.title);
+                        expect(linkEditor.analyticsId).to.equal('');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.true;
+                        expect(saveButton(linkEditor).hasAttribute('disabled')).to.be.true;
+                    });
+
+                    it('keeps an existing analytics ID', async function () {
+                        const linkEditor = await createFromTemplate('freeTrialTextWithId', this.test.title);
+                        expect(linkEditor.analyticsId).to.equal('see-terms');
+                        linkEditor.text = 'Learn more';
+                        await linkEditor.updateComplete;
+                        expect(linkEditor.analyticsId).to.equal('see-terms');
+                    });
+
+                    it('does not overwrite a value the author picked', async function () {
+                        const linkEditor = await createFromTemplate('default', this.test.title);
+                        await pickAnalyticsId(linkEditor, 'see-more');
+                        linkEditor.text = 'Buy now';
+                        await linkEditor.updateComplete;
+                        expect(linkEditor.analyticsId).to.equal('see-more');
+                    });
+
+                    it('does not refill a value the author cleared', async function () {
+                        const linkEditor = await createFromTemplate('freeTrialText', this.test.title);
+                        expect(linkEditor.analyticsId).to.equal('free-trial');
+                        await pickAnalyticsId(linkEditor, '');
+                        linkEditor.text = 'Free trial now';
+                        await linkEditor.updateComplete;
+                        expect(linkEditor.analyticsId).to.equal('');
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.true;
+                    });
+
+                    it('keeps the existing rule for OST checkout links and never prefills them', async function () {
+                        const linkEditor = await createFromTemplate('checkoutFilled', this.test.title);
+                        linkEditor.linkAttrs = { 'data-template': 'checkoutUrl', 'data-wcs-osi': 'ABM' };
+                        await linkEditor.updateComplete;
+                        expect(linkEditor.linkAnalyticsIdElement.hasAttribute('invalid')).to.be.false;
+                        expect(saveButton(linkEditor).hasAttribute('disabled')).to.be.false;
+
+                        const noOsi = await createFromTemplate('checkoutFreeTrialText', this.test.title);
+                        expect(noOsi.analyticsId).to.equal('');
+                        expect(saveButton(noOsi).hasAttribute('disabled')).to.be.false;
+                    });
+                });
+
                 describe('RTE headless CTA variant picker', () => {
                     it('renders the 3 headless variants with the current one selected', async function () {
                         const linkEditor = await createFromTemplate('headless', this.test.title);
@@ -297,11 +448,47 @@
         </template>
 
         <template id="ctaRefBaseline">
-            <rte-link-editor show-cta-reference cta-ref="buynow"></rte-link-editor>
+            <rte-link-editor show-cta-reference cta-ref="buynow" data-analytics-id="buy-now"></rte-link-editor>
         </template>
 
         <template id="ctaRefVariation">
-            <rte-link-editor show-cta-reference is-variation cta-ref="buynow"></rte-link-editor>
+            <rte-link-editor show-cta-reference is-variation cta-ref="buynow" data-analytics-id="buy-now"></rte-link-editor>
+        </template>
+
+        <template id="freeTrialText">
+            <rte-link-editor text="Free trial"></rte-link-editor>
+        </template>
+
+        <template id="freeTrialTextWithId">
+            <rte-link-editor text="Free trial" data-analytics-id="see-terms"></rte-link-editor>
+        </template>
+
+        <template id="checkEligibilityId">
+            <rte-link-editor
+                href="https://www.adobe.com"
+                text="link text"
+                data-analytics-id="check-eligibility"
+            ></rte-link-editor>
+        </template>
+
+        <template id="generativeCreditsId">
+            <rte-link-editor
+                href="https://www.adobe.com"
+                text="link text"
+                data-analytics-id="generative-credits"
+            ></rte-link-editor>
+        </template>
+
+        <template id="generativeCreditsText">
+            <rte-link-editor text="Generative credits"></rte-link-editor>
+        </template>
+
+        <template id="nonEnglishText">
+            <rte-link-editor text="Prueba gratuita"></rte-link-editor>
+        </template>
+
+        <template id="checkoutFreeTrialText">
+            <rte-link-editor text="Free trial" checkout-parameters=""></rte-link-editor>
         </template>
 
         <template id="headless">
@@ -317,6 +504,16 @@
                 variant="outline"
                 checkout-parameters="promoid=test&mv=other"
                 data-analytics-id="buy-now"
+            ></rte-link-editor>
+        </template>
+        <template id="checkoutFilledNoAnalyticsId">
+            <rte-link-editor
+                href="https://www.adobe.com"
+                text="link text"
+                title="test title"
+                target="_blank"
+                variant="outline"
+                checkout-parameters="promoid=test&mv=other"
             ></rte-link-editor>
         </template>
     </body>

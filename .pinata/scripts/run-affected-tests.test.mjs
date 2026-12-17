@@ -29,6 +29,12 @@ test('changed studio tests run alongside the ones mentioning changed src', () =>
         'npx wtr --config ./web-test-runner.config.mjs --files test/fields/icon-picker-field.test.js test/other.test.js',
     ]));
 
+test('the script of a studio test page runs that page, not the whole suite', () =>
+    assert.deepEqual(argvs(['studio/test/placeholders/mas-placeholders.test.html.js']), [
+        'npm run test:node -w studio',
+        'npx wtr --config ./web-test-runner.config.mjs --files test/placeholders/mas-placeholders.test.html',
+    ]));
+
 test('studio src no test mentions runs only the node tests', () =>
     assert.deepEqual(argvs(['studio/src/unmentioned.js']), ['npm run test:node -w studio']));
 

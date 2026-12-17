@@ -330,7 +330,25 @@ async function completeRecords(records) {
                 try {
                     result = await retryRecord(entry.payload, entry.owner);
                 } catch (error) {
-                    if (error.status !== 409 || entry.payload.action === 'delete' || entry.payload.metadataOnly) throw error;
+                    const missingPreparation = error.status === 400 && error.message === 'Prepared version request required';
+                    if (missingPreparation && entry.payload.action === 'delete') {
+                        console.error(
+                            `Promotion history deletion could not be recovered for project ${entry.payload.projectId}:`,
+                            error,
+                        );
+                        persistRecord(entry, true);
+                        showToast(
+                            'A deletion could not be recorded in promotion history because its preparation is no longer available.',
+                            'warning',
+                        );
+                        continue;
+                    }
+                    if (
+                        (error.status !== 409 && !(missingPreparation && entry.payload.action === 'save')) ||
+                        entry.payload.action === 'delete' ||
+                        entry.payload.metadataOnly
+                    )
+                        throw error;
                     entry.payload.metadataOnly = true;
                     persistRecord(entry);
                     result = await retryRecord(entry.payload, entry.owner);

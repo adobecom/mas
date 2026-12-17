@@ -5,6 +5,12 @@ import Store from '../store.js';
 import { toPascalCase } from '../utils.js';
 import { tableStyles } from './mas-settings-table.css.js';
 import { DELETE_BLOCKED_STATUSES } from './settings-store.js';
+import { isPznCountryTagId, tagRefToTagId } from '../common/utils/personalization-utils.js';
+
+const geoLabel = (geo) => {
+    const label = geo.split('/').pop();
+    return isPznCountryTagId(tagRefToTagId(geo)) ? label.toUpperCase() : label;
+};
 
 /**
  * Settings table component for expanded fragment settings view.
@@ -220,7 +226,7 @@ export class MasSettingsTable extends LitElement {
     }
 
     #localeCellTemplate(locales = [], geos = []) {
-        const values = geos.length ? geos.map((geo) => geo.split('/').pop()) : locales;
+        const values = geos.length ? geos.map(geoLabel) : locales;
         const { primary, extraCount } = this.#localeSummary(values);
 
         return html`

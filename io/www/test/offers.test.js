@@ -306,6 +306,10 @@ describe('offers action', () => {
             expect(missing.statusCode).to.equal(400);
             expect(decode(missing).message).to.equal('missing api_key');
             expect((await get({ locale: 'en_US', pa: 'phsp_direct_individual', api_key: 'unknown' })).statusCode).to.equal(401);
+            expect(
+                (await get({ locale: 'en_US', pa: 'phsp_direct_individual', api_key: 'unknown', apiKeys: ['unknown'] }))
+                    .statusCode,
+            ).to.equal(401);
             resetCache();
             state.store.configuration = JSON.stringify({ apiKeys: ['/^custom_v\\d+$/'] });
             expect((await get({ locale: 'en_US', pa: 'phsp_direct_individual', api_key: 'custom_v2' })).statusCode).to.equal(

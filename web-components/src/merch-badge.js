@@ -1,5 +1,7 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, nothing, unsafeCSS } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { styles } from './merch-badge.css.js';
+import { redirectDexterToMiloDam } from './utils.js';
 
 const renderIcon = (iconName) => {
     if (!iconName) return nothing;
@@ -7,7 +9,10 @@ const renderIcon = (iconName) => {
         return html`${unsafeHTML(
             `<${iconName} class="badge-icon"></${iconName}>`,
         )}`;
-    return html`<img src="${iconName}" class="badge-icon" />`;
+    return html`<img
+        src="${redirectDexterToMiloDam(iconName)}"
+        class="badge-icon"
+    />`;
 };
 export default class MerchBadge extends LitElement {
     static properties = {
@@ -82,28 +87,7 @@ export default class MerchBadge extends LitElement {
         </div>`;
     }
 
-    static styles = css`
-        :host {
-            display: block;
-            background: var(--merch-badge-background-color);
-            color: var(--merch-badge-color, #000);
-            padding: var(--merch-badge-padding);
-            border-radius: var(--merch-badge-border-radius);
-            font-size: var(--merch-badge-font-size);
-            line-height: 21px;
-            border: var(--merch-badge-border);
-            position: relative;
-            inset-inline-start: 1px;
-        }
-
-        :host .badge-icon {
-            margin-right: 5px;
-            position: relative;
-            top: 3px;
-            height: 18px;
-            width: 18px;
-        }
-    `;
+    static styles = unsafeCSS(styles);
 }
 
 customElements.define('merch-badge', MerchBadge);

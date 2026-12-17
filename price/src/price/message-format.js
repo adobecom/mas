@@ -543,7 +543,8 @@ function formatElements(elements, locale, values, pluralValue) {
  */
 export function formatMessage(message, locale, values) {
     const locales = locale ?? new Intl.NumberFormat().resolvedOptions().locale;
-    const [supported] = Intl.NumberFormat.supportedLocalesOf(locales);
+    // Some clients replace Intl.NumberFormat without its static methods (MWPW-214625).
+    const [supported] = Intl.NumberFormat.supportedLocalesOf?.(locales) ?? [];
     const ast = parse(message, new Intl.Locale(supported ?? locales));
     return formatElements(ast, locales, values);
 }

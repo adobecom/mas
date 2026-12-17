@@ -120,6 +120,30 @@
                         expect(el.shadowRoot.querySelector('.override-rows')).to.equal(null);
                     });
 
+                    it('shows override country geos in upper case', async () => {
+                        Store.settings.destroy();
+                        state.references = [
+                            createSettingReference({ id: 'setting-show-addon', name: 'addon', label: 'Show Addon' }),
+                            createSettingReference({
+                                id: 'setting-show-addon-fr',
+                                name: 'addon',
+                                label: 'Show Addon',
+                                fields: [{ name: 'geos', values: ['mas:pzn/country/fr', 'mas:locale/US/en_US'] }],
+                                path: '/content/dam/mas/acom/settings/setting-show-addon-fr',
+                            }),
+                        ];
+                        Store.settings.setAem(aem);
+                        await Store.settings.loadSurface('acom');
+
+                        const el = await fixtureInTheme(html`<mas-settings-table></mas-settings-table>`);
+                        await el.updateComplete;
+                        el.shadowRoot.querySelector('.mas-setting-row .expand-button').click();
+                        await el.updateComplete;
+
+                        const localeCell = el.shadowRoot.querySelector('.override-row .locale-column .summary-text');
+                        expect(localeCell.textContent.trim()).to.equal('FR');
+                    });
+
                     it('dispatches setting-edit for override rows with override and parent ids', async () => {
                         Store.settings.destroy();
                         state.references = [

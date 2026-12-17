@@ -158,6 +158,7 @@ function getRequest(offers, options, hasUpgradeAction) {
         'token',
         'mat',
         'pcid',
+        'via',
     ]) {
         if (options[key] != null) params[key] = options[key];
     }

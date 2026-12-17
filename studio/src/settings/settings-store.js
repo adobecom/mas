@@ -18,7 +18,7 @@ const SETTINGS_ENTRY_MODEL_ID = 'L2NvbmYvbWFzL3NldHRpbmdzL2RhbS9jZm0vbW9kZWxzL3N
 const FRAGMENT_SUFFIX_LENGTH = 4;
 const FRAGMENT_NAME_COLLISION_LIMIT = 20;
 const TOP_LEVEL_CONFLICT_MESSAGE = 'A top-level setting already exists for this setting name.';
-export const OVERRIDE_SCOPE_REQUIRED_MESSAGE = 'Select at least one template, locale, geo, or tag.';
+export const OVERRIDE_SCOPE_REQUIRED_MESSAGE = 'Select at least one template, country, or tag.';
 export const DELETE_BLOCKED_STATUSES = ['PUBLISHED', 'MODIFIED'];
 
 export const hasOverrideSelection = ({ templateIds = [], locales = [], geos = [], tags = [] } = {}) =>

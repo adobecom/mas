@@ -7,6 +7,7 @@ const {
     getValidatedMasLibsUrl,
     resolveMasIOUrl,
     toRelativeAssetUrl,
+    redirectDexterToMiloDam,
     setForegroundTimeout,
     clearForegroundTimeout,
 } = await import('../src/utils.js');
@@ -241,6 +242,24 @@ describe('function "resolveMasIOUrl"', () => {
         for (const value of rejected) {
             expect(resolveMasIOUrl(value), value).to.be.undefined;
         }
+    });
+});
+
+describe('function "redirectDexterToMiloDam"', () => {
+    it('redirects Dexter DAM product icons to Milo assets', () => {
+        expect(
+            redirectDexterToMiloDam(
+                'https://www.adobe.com/content/dam/shared/images/product-icons/svg/acrobat.svg',
+            ),
+        ).to.equal(
+            'https://www.adobe.com/cc-shared/assets/img/product-icons/svg/acrobat.svg',
+        );
+    });
+
+    it('leaves other urls and missing values unchanged', () => {
+        const url = 'https://www.adobe.com/content/dam/other/icon.svg';
+        expect(redirectDexterToMiloDam(url)).to.equal(url);
+        expect(redirectDexterToMiloDam(undefined)).to.be.undefined;
     });
 });
 

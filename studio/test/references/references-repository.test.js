@@ -20,11 +20,16 @@ import {
     chooseRepresentative,
     classifyReference,
     fetchAllReferencingItems,
+    findPromotionProjectForVariation,
+    findPromotionProjectsByTags,
+    getFragmentTokens,
     getReferencingFragments,
+    getReferencingItems,
     groupFlatReferences,
     groupReferencesByCollection,
     isCrossSurfaceReference,
     isExcludedReference,
+    isSelfLocaleVariationPath,
     isSelfLocaleVariationReference,
     parsePathTokens,
 } from '../../src/references/references-repository.js';
@@ -192,6 +197,37 @@ describe('references-repository', () => {
         });
     });
 
+    describe('isSelfLocaleVariationPath', () => {
+        const openFragmentTokens = { surface: 'acom', parsedLocale: 'en_US', fragmentPath: 'my-card' };
+
+        it('is true for a locale copy of the open fragment', () => {
+            expect(isSelfLocaleVariationPath('/content/dam/mas/acom/fr_FR/my-card', openFragmentTokens)).to.be.true;
+        });
+
+        it('is false for a different fragment on the same surface', () => {
+            expect(isSelfLocaleVariationPath('/content/dam/mas/acom/fr_FR/other-card', openFragmentTokens)).to.be.false;
+        });
+
+        it('is false for a path PATH_TOKENS cannot parse', () => {
+            expect(isSelfLocaleVariationPath('/content/dam/mas/promotions/my-card', openFragmentTokens)).to.be.false;
+        });
+    });
+
+    describe('getFragmentTokens', () => {
+        it('returns the parsed path tokens of a well-formed fragment path', () => {
+            expect(getFragmentTokens({ path: '/content/dam/mas/acom/en_US/my-card' })).to.deep.equal({
+                surface: 'acom',
+                parsedLocale: 'en_US',
+                fragmentPath: 'my-card',
+            });
+        });
+
+        it('falls back to the raw path without surface or locale when PATH_TOKENS cannot parse it', () => {
+            const path = '/content/dam/mas/promotions/campaign-card';
+            expect(getFragmentTokens({ path })).to.deep.equal({ surface: null, parsedLocale: null, fragmentPath: path });
+        });
+    });
+
     describe('chooseRepresentative', () => {
         const items = [
             { locale: 'fr_FR', id: 'fr-id' },
@@ -244,8 +280,47 @@ describe('references-repository', () => {
                     title: 'Plans',
                     path: '/content/dam/mas/acom/en_US/plans-two-wide-reflow-all',
                     link: groups[0].link,
+                    locales: ['en_US', 'fr_FR', 'ja_JP'],
+                    via: [],
                 },
             ]);
+        });
+
+        it('lists the variations a row was reached through once, across its locale copies', () => {
+            const enCa = '/content/dam/mas/acom/en_CA/my-card';
+            const enIe = '/content/dam/mas/acom/en_IE/my-card';
+            const items = [
+                { path: '/content/dam/mas/acom/en_CA/collection-a', id: 'ca-id', via: [enCa] },
+                { path: '/content/dam/mas/acom/en_IE/collection-a', id: 'ie-id', via: [enIe, enCa] },
+            ];
+
+            const [row] = groupReferencesByCollection(items, openFragmentTokens, 'en_US');
+
+            expect(row.via).to.deep.equal([enCa, enIe]);
+        });
+
+        it('treats a row as direct when any locale copy references the card directly', () => {
+            const items = [
+                { path: '/content/dam/mas/acom/en_US/collection-a', id: 'us-id', via: [] },
+                { path: '/content/dam/mas/acom/en_CA/collection-a', id: 'ca-id', via: ['/content/dam/mas/acom/en_CA/my-card'] },
+            ];
+
+            const [row] = groupReferencesByCollection(items, openFragmentTokens, 'en_US');
+
+            expect(row.via).to.deep.equal([]);
+        });
+
+        it('links a row through a resolved locale copy when the representative has no id', () => {
+            const model = { path: COLLECTION_MODEL_PATH };
+            const items = [
+                { path: '/content/dam/mas/acom/en_US/collection-a', model },
+                { path: '/content/dam/mas/acom/en_CA/collection-a', id: 'ca-id', model },
+            ];
+
+            const [row] = groupReferencesByCollection(items, openFragmentTokens, 'en_US');
+
+            expect(row.path).to.equal('/content/dam/mas/acom/en_US/collection-a');
+            expect(hashParams(row.link)).to.include({ query: 'ca-id' });
         });
 
         it('keeps distinct collections in separate rows', () => {
@@ -285,7 +360,7 @@ describe('references-repository', () => {
 
             const projects = groupFlatReferences(items);
 
-            expect(projects).to.deep.equal([{ title: 'Holiday Push', path: items[0].path, link: null }]);
+            expect(projects).to.deep.equal([{ title: 'Holiday Push', path: items[0].path, link: null, via: [] }]);
         });
 
         it('deduplicates repeated project parents by path', () => {
@@ -298,6 +373,23 @@ describe('references-repository', () => {
             const projects = groupFlatReferences([item, { ...item }]);
 
             expect(projects).to.have.lengthOf(1);
+        });
+
+        it('merges the via paths of repeated project parents', () => {
+            const item = {
+                path: `/content/dam/mas/acom/${BULK_PUBLISH_PROJECTS_FOLDER}/holiday-push`,
+                id: 'project-1',
+                model: { path: BULK_PUBLISH_PROJECT_MODEL_PATH },
+            };
+            const enCa = '/content/dam/mas/acom/en_CA/my-card';
+            const frFr = '/content/dam/mas/acom/fr_FR/my-card';
+
+            const projects = groupFlatReferences([
+                { ...item, via: [enCa] },
+                { ...item, via: [frFr, enCa] },
+            ]);
+
+            expect(projects.map((project) => project.via)).to.deep.equal([[enCa, frFr]]);
         });
     });
 
@@ -367,6 +459,136 @@ describe('references-repository', () => {
             expect(result.message).to.include('Reference lookup incomplete');
 
             expect(getReferencedByFragmentId.callCount).to.equal(2);
+        });
+    });
+
+    describe('getReferencingItems', () => {
+        const collection = (path) => ({ path, model: { path: COLLECTION_MODEL_PATH } });
+        const aemResolving = (items) => ({
+            sites: { cf: { fragments: { getReferencedByFragmentId: sandbox.stub().resolves({ items }) } } },
+        });
+
+        it('drops self-locale variations and cross-surface clones, keeping the rest', async () => {
+            const kept = collection('/content/dam/mas/acom/en_US/my-collection');
+            const aem = aemResolving([
+                kept,
+                { path: '/content/dam/mas/acom/fr_FR/my-card', model: { path: CARD_MODEL_PATH } },
+                collection('/content/dam/mas/nala/en_US/my-collection'),
+            ]);
+
+            const items = await getReferencingItems(aem, { id: 'card-id', path: '/content/dam/mas/acom/en_US/my-card' });
+
+            expect(items).to.deep.equal([kept]);
+        });
+
+        it('fetches by fragment id and passes the abort controller through', async () => {
+            const aem = aemResolving([]);
+            const abortController = { signal: {} };
+
+            await getReferencingItems(aem, { id: 'card-id', path: '/content/dam/mas/acom/en_US/my-card' }, { abortController });
+
+            const [fragmentId, options] = aem.sites.cf.fragments.getReferencedByFragmentId.firstCall.args;
+            expect(fragmentId).to.equal('card-id');
+            expect(options.abortController).to.equal(abortController);
+        });
+
+        it('skips the surface-based exclusions when the open fragment path is unparseable', async () => {
+            const items = [
+                collection('/content/dam/mas/nala/en_US/my-collection'),
+                collection('/content/dam/mas/acom/en_US/campaign-card'),
+            ];
+
+            const result = await getReferencingItems(aemResolving(items), {
+                id: 'card-id',
+                path: '/content/dam/mas/promotions/campaign-card',
+            });
+
+            expect(result).to.deep.equal(items);
+        });
+    });
+
+    describe('findPromotionProjectsByTags', () => {
+        const spring = { id: 'spring-id', tags: [{ id: 'mas:promotion/springsale' }] };
+        const summer = { id: 'summer-id', tags: [{ id: 'mas:promotion/summersale' }] };
+        const springTag = { tagId: 'mas:promotion/springsale', via: ['/content/dam/mas/acom/en_US/spring-card'] };
+        const summerTag = { tagId: 'mas:promotion/summersale', via: ['/content/dam/mas/acom/en_US/summer-card'] };
+
+        it('matches a single promotion tag and preserves its metadata', async () => {
+            const loadPromotionProjects = sandbox.stub().resolves([summer, spring]);
+
+            const result = await findPromotionProjectsByTags([springTag], loadPromotionProjects);
+
+            expect(result).to.deep.equal({ matches: [{ ...springTag, project: spring }], failed: false });
+        });
+
+        it('matches multiple promotion tags in tag order while loading projects once', async () => {
+            const loadPromotionProjects = sandbox.stub().resolves([summer, spring]);
+
+            const result = await findPromotionProjectsByTags([springTag, summerTag], loadPromotionProjects);
+
+            expect(result).to.deep.equal({
+                matches: [
+                    { ...springTag, project: spring },
+                    { ...summerTag, project: summer },
+                ],
+                failed: false,
+            });
+            expect(loadPromotionProjects.calledOnce).to.be.true;
+        });
+
+        it('keeps matching projects when only some promotion tags match', async () => {
+            const loadPromotionProjects = sandbox.stub().resolves([summer, spring]);
+
+            const result = await findPromotionProjectsByTags(
+                [{ tagId: 'mas:promotion/missing' }, summerTag, { tagId: 'mas:promotion/spring' }],
+                loadPromotionProjects,
+            );
+
+            expect(result).to.deep.equal({ matches: [{ ...summerTag, project: summer }], failed: false });
+        });
+    });
+
+    describe('findPromotionProjectForVariation', () => {
+        const promoVariation = { tags: [{ id: 'mas:promotion/augdemo' }] };
+        const project = (id, promoName) => ({ id, tags: [{ id: `mas:promotion/${promoName}` }] });
+
+        it('resolves the project whose promotion tag matches the variation', async () => {
+            const augdemo = project('aug-id', 'augdemo');
+            const loadPromotionProjects = sandbox.stub().resolves([project('spring-id', 'springsale'), augdemo]);
+
+            const result = await findPromotionProjectForVariation(promoVariation, loadPromotionProjects);
+
+            expect(result).to.deep.equal({ project: augdemo, failed: false });
+        });
+
+        it('resolves no project when none carries the variation tag', async () => {
+            const loadPromotionProjects = sandbox.stub().resolves([project('spring-id', 'springsale')]);
+
+            const result = await findPromotionProjectForVariation(promoVariation, loadPromotionProjects);
+
+            expect(result).to.deep.equal({ project: null, failed: false });
+        });
+
+        it('does not load projects for a fragment without a promotion tag', async () => {
+            const loadPromotionProjects = sandbox.stub().resolves([]);
+
+            const result = await findPromotionProjectForVariation({ tags: [] }, loadPromotionProjects);
+
+            expect(result).to.deep.equal({ project: null, failed: false });
+            expect(loadPromotionProjects.called).to.be.false;
+        });
+
+        it('resolves no project when no loader is provided', async () => {
+            expect(await findPromotionProjectForVariation(promoVariation)).to.deep.equal({ project: null, failed: false });
+        });
+
+        it('reports a failed lookup instead of throwing', async () => {
+            sandbox.stub(console, 'error');
+            const loadPromotionProjects = sandbox.stub().rejects(new Error('promotions 500'));
+
+            const result = await findPromotionProjectForVariation(promoVariation, loadPromotionProjects);
+
+            expect(result).to.deep.equal({ project: null, failed: true });
         });
     });
 

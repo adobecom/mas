@@ -1,11 +1,11 @@
 import { VariantLayout } from './variant-layout';
-import { html, css } from 'lit';
+import { html } from 'lit';
 import {
     EVENT_TYPE_RESOLVED,
     SELECTOR_MAS_INLINE_PRICE,
     TEMPLATE_PRICE_LEGAL,
 } from '../constants.js';
-import { CSS } from './product-pricing.css.js';
+import { CSS, SHADOW_CSS } from './product-pricing.css.js';
 import { TABLET_UP } from '../media.js';
 
 const SYNC_MIN_WIDTH = TABLET_UP;
@@ -26,6 +26,10 @@ const SYNCED_ROWS = [
     {
         name: 'fine',
         getElement: (card) => card.shadowRoot?.querySelector('.fine'),
+    },
+    {
+        name: 'addon',
+        getElement: (card) => card.querySelector('[slot="addon"]'),
     },
     {
         name: 'footer',
@@ -68,6 +72,7 @@ export const PRODUCT_PRICING_AEM_FRAGMENT_MAPPING = {
     shortDescription: { tag: 'div', slot: 'short-description' },
     ctas: { slot: 'footer', size: 'm' },
     planType: true,
+    addon: true,
     style: 'consonant',
 };
 
@@ -128,8 +133,23 @@ export class ProductPricing extends VariantLayout {
         return host;
     }
 
+    async adjustAddon() {
+        await this.card.updateComplete;
+        const addon = this.card.addon;
+        if (!addon) return;
+        addon.setAttribute('custom-checkbox', '');
+        const price = this.card.querySelector(
+            `[slot="heading-xs"] ${SELECTOR_MAS_INLINE_PRICE}[data-template="price"]`,
+        );
+        if (!price) return;
+        await price.onceSettled?.();
+        const planType = price.value?.[0]?.planType;
+        if (planType) addon.planType = planType;
+    }
+
     async postCardUpdateHook() {
         if (!this.card.isConnected) return;
+        await this.adjustAddon();
         if (!this.legalAdjusted) await this.adjustLegal();
         await super.postCardUpdateHook();
         this.flagPriceRow();
@@ -216,6 +236,7 @@ export class ProductPricing extends VariantLayout {
                             <slot name="legal"></slot>
                             <slot name="short-description"></slot>
                         </div>
+                        <slot name="addon"></slot>
                     </div>
                     <footer><slot name="footer"></slot></footer>
                 </div>
@@ -223,127 +244,5 @@ export class ProductPricing extends VariantLayout {
             <slot></slot>`;
     }
 
-    static variantStyle = css`
-        :host([variant='product-pricing']) {
-            font-weight: 400;
-            display: flex;
-            flex-direction: column;
-            background: var(--product-frame-bg, #fff);
-            border: 1px solid var(--product-frame-border, #dadada);
-            border-radius: 16px;
-            overflow: hidden;
-            /* 4px frame = 1px border + 3px padding; host bg shows through. */
-            padding: 3px;
-            /* Fill the grid row so .spacer has slack to absorb. */
-            height: 100%;
-            box-sizing: border-box;
-        }
-
-        /* Mnemonic + badge share one centered row on the header strip. Strip
-           background is white by default, black when framed (badge authored, see
-           product-pricing.css.js). */
-        :host([variant='product-pricing']) .header {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            padding: 24px 24px 32px;
-        }
-
-        :host([variant='product-pricing']) .header slot[name='icons'] {
-            display: inline-flex;
-            align-items: center;
-        }
-
-        /* White content panel; the host's 4px padding exposes the frame around
-           it (and the header strip) in the framed state. */
-        :host([variant='product-pricing']) .panel {
-            flex: 1 0 auto;
-            display: flex;
-            flex-direction: column;
-            background: #fff;
-            border-radius: 12px;
-            padding: 24px;
-            box-sizing: border-box;
-        }
-
-        :host([variant='product-pricing']) .copy {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        :host([variant='product-pricing']) slot[name='heading-s'] {
-            display: block;
-            min-height: var(
-                --consonant-merch-card-product-pricing-heading-s-height
-            );
-        }
-        :host([variant='product-pricing']) slot[name='body-xs'] {
-            display: block;
-            min-height: var(
-                --consonant-merch-card-product-pricing-body-xs-height
-            );
-        }
-        :host([variant='product-pricing']) slot[name='heading-xs'] {
-            display: flex;
-            flex-direction: column;
-            /* Bottom-align so a plain price shares a baseline with a stacked
-               strikethrough price. */
-            justify-content: flex-end;
-            min-height: var(
-                --consonant-merch-card-product-pricing-price-height
-            );
-        }
-
-        /* No price authored: hide the price slot and drop the reserved row
-           height, else it leaves a blank band above the CTAs. Chrome rejects
-           :has() inside :host(), so the flag is an attribute (see flagPriceRow). */
-        :host([variant='product-pricing'][no-price]) slot[name='heading-xs'] {
-            display: none;
-        }
-
-        :host([variant='product-pricing'][no-price]) .fine {
-            min-height: 0;
-        }
-
-        :host([variant='product-pricing'][no-price]) .price-buttons {
-            gap: 0;
-        }
-
-        /* Grows so a shorter card's slack lands here, in one block, instead of
-           spread through the copy, keeping CTAs on the row's shared baseline. */
-        :host([variant='product-pricing']) .spacer {
-            flex: 1 0 24px;
-        }
-
-        :host([variant='product-pricing']) .price-buttons {
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-        }
-
-        /* Legal + short-description share this row; a card shows one. */
-        :host([variant='product-pricing']) .fine {
-            display: flex;
-            flex-direction: column;
-            min-height: var(--consonant-merch-card-product-pricing-fine-height);
-        }
-
-        :host([variant='product-pricing']) slot[name='short-description'] {
-            display: block;
-        }
-
-        :host([variant='product-pricing']) footer {
-            display: flex;
-            padding: 0;
-            gap: 4px;
-            justify-content: stretch;
-            align-items: stretch;
-            flex-wrap: nowrap;
-            /* Row-max height keeps a wrapped CTA from shifting siblings' rows. */
-            min-height: var(
-                --consonant-merch-card-product-pricing-footer-height
-            );
-        }
-    `;
+    static variantStyle = SHADOW_CSS;
 }

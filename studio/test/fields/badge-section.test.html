@@ -1,6 +1,7 @@
 <!doctype html>
 <html>
     <head>
+        <link rel="stylesheet" href="../../style.css" />
         <script>
             window.__swc = { warn: () => {} };
         </script>
@@ -18,6 +19,32 @@
             import '../../src/swc.js';
             import { parseBadgeHtml, serializeBadgeHtml } from '../../src/fields/badge-section.js';
             import { spTheme, oneEvent } from '../utils.js';
+            import '../../../web-components/src/mas.js';
+            import { PRO_AEM_FRAGMENT_MAPPING } from '../../../web-components/src/variants/pro.js';
+
+            document.head.append(document.createElement('mas-commerce-service'));
+            const preview = document.querySelector('#pro-badge-preview');
+            for (const bgColor of PRO_AEM_FRAGMENT_MAPPING.allowedBadgeColors) {
+                const section = document.createElement('section');
+                const heading = document.createElement('h3');
+                heading.textContent = bgColor;
+                const card = document.createElement('merch-card');
+                card.variant = 'pro';
+                if (bgColor === 'color-white') card.setAttribute('background-color', 'dark');
+                card.innerHTML =
+                    '<p slot="subtitle">All-in-one toolkit</p>' +
+                    '<h3 slot="heading-xs">Creative Cloud Pro</h3>' +
+                    `<div slot="badge">${serializeBadgeHtml({ text: 'Save 50%', bgColor })}</div>`;
+                section.append(heading, card);
+                preview.append(section);
+            }
+            const eduPreview = document.createElement('merch-card');
+            eduPreview.variant = 'pro';
+            eduPreview.size = 'edu';
+            eduPreview.innerHTML =
+                '<h3 slot="heading-xs">Creative Cloud Pro for students</h3>' +
+                `<div slot="badge">${serializeBadgeHtml({ text: 'Save 50%', bgColor: 'color-black' })}</div>`;
+            document.querySelector('#pro-edu-badge-preview').append(eduPreview);
 
             const BADGE_COLORS = ['spectrum-yellow-300-plans', 'spectrum-gray-300-plans'];
             const BORDER_COLORS = ['spectrum-yellow-300-plans', 'gradient-purple-blue'];
@@ -114,6 +141,17 @@
                         );
                     });
 
+                    it('round-trips Black with white text', () => {
+                        const value = serializeBadgeHtml({ text: 'Save 50%', bgColor: 'color-black', variant: 'pro' });
+                        expect(value).to.contain('color="#fff"');
+                        expect(parseBadgeHtml(value)).to.deep.equal({
+                            text: 'Save 50%',
+                            bgColor: 'color-black',
+                            borderColor: '',
+                            icon: '',
+                        });
+                    });
+
                     it('includes the variant attribute when provided', () => {
                         const result = serializeBadgeHtml({
                             text: 'New',
@@ -203,6 +241,24 @@
                         );
                         await el.updateComplete;
                         expect(el.querySelectorAll('sp-picker').length).to.equal(2);
+                    });
+
+                    it('shows only Badge Color for Pro without changing the saved border color', async () => {
+                        const value =
+                            '<merch-badge background-color="color-black" border-color="spectrum-gray-300-plans">Save 50%</merch-badge>';
+                        const el = await mount(
+                            html`<badge-section
+                                variant="pro"
+                                show-colors
+                                .value=${value}
+                                .colors=${PRO_AEM_FRAGMENT_MAPPING.allowedBadgeColors}
+                                .borderColors=${BORDER_COLORS}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        expect(el.querySelector('sp-picker[data-field="badgeColor"]')).to.exist;
+                        expect(el.querySelector('sp-field-group#badgeBorderColor')).to.not.exist;
+                        expect(el.value).to.equal(value);
                     });
 
                     it('renders the icon field only with show-icon and text', async () => {
@@ -376,24 +432,122 @@
                         expect(picker.querySelectorAll('.color-swatch').length).to.equal(BADGE_COLORS.length);
                     });
 
-                    it('does not show an override indicator when not a variation', async () => {
+                    it('resolves swatches for variant-only colours before any card CSS loads', async () => {
+                        const colors = [
+                            'fuchsia',
+                            'spectrum-yellow-300-special-offers',
+                            'spectrum-green-900-special-offers',
+                            'spectrum-gray-300-special-offers',
+                        ];
+                        const el = await mount(
+                            html`<badge-section show-colors .value=${'Badge'} .colors=${colors}></badge-section>`,
+                        );
+                        await el.updateComplete;
+
+                        const swatches = [...el.querySelectorAll('.color-swatch')];
+                        expect(swatches.length).to.equal(colors.length);
+                        for (const swatch of swatches) {
+                            expect(getComputedStyle(swatch).getPropertyValue('--swatch-bg').trim()).to.match(/^#[0-9a-f]{6}$/);
+                        }
+                    });
+
+                    it('does not show a status indicator when nothing is inherited', async () => {
                         const el = await mount(
                             html`<badge-section
                                 show-colors
                                 .value=${'Badge'}
                                 .colors=${BADGE_COLORS}
-                                .fieldStates=${{ text: 'overridden' }}
+                                .fieldStates=${{ text: 'no-parent' }}
                             ></badge-section>`,
                         );
                         await el.updateComplete;
                         expect(el.querySelector('.field-status-indicator')).to.be.null;
                     });
 
+                    it('shows From baseline under the badge text inherited from the baseline', async () => {
+                        const el = await mount(
+                            html`<badge-section
+                                .fromBaseline=${{ text: true }}
+                                .value=${'Badge'}
+                                .fieldStates=${{ text: 'inherited' }}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        const indicator = el.querySelector('sp-field-group#badge .field-status-indicator--baseline');
+                        expect(indicator.textContent.trim()).to.equal('From baseline');
+                    });
+
+                    it('shows the restore link instead of From baseline once the badge text is overridden', async () => {
+                        const el = await mount(
+                            html`<badge-section
+                                .fromBaseline=${{ text: true }}
+                                .value=${''}
+                                .fieldStates=${{ text: 'overridden' }}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        expect(el.querySelector('.field-status-indicator--baseline')).to.be.null;
+                        expect(el.querySelector('sp-field-group#badge .field-status-restore-link').textContent).to.include(
+                            'Click to restore',
+                        );
+                    });
+
+                    it('shows From baseline under badge colors inherited from the baseline', async () => {
+                        const el = await mount(
+                            html`<badge-section
+                                show-colors
+                                .value=${'<merch-badge background-color="spectrum-yellow-300-plans" border-color="spectrum-gray-700-plans">Badge</merch-badge>'}
+                                .colors=${BADGE_COLORS}
+                                .borderColors=${BADGE_COLORS}
+                                .fromBaseline=${{ bgColor: true, borderColor: true }}
+                                .fieldStates=${{ text: 'inherited', bgColor: 'inherited', borderColor: 'inherited' }}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        expect(el.querySelector('sp-field-group#badge .field-status-indicator')).to.be.null;
+                        for (const id of ['badgeColor', 'badgeBorderColor']) {
+                            const indicator = el.querySelector(`sp-field-group#${id} .field-status-indicator--baseline`);
+                            expect(indicator.textContent.trim()).to.equal('From baseline');
+                        }
+                    });
+
+                    it('shows the restore link instead of From baseline once a badge color is overridden', async () => {
+                        const el = await mount(
+                            html`<badge-section
+                                show-colors
+                                .value=${'<merch-badge border-color="spectrum-gray-700-plans">Badge</merch-badge>'}
+                                .colors=${BADGE_COLORS}
+                                .borderColors=${BADGE_COLORS}
+                                .fromBaseline=${{ borderColor: true }}
+                                .fieldStates=${{ bgColor: 'overridden', borderColor: 'inherited' }}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        expect(el.querySelector('sp-field-group#badgeColor .field-status-indicator--baseline')).to.be.null;
+                        expect(el.querySelector('sp-field-group#badgeColor .field-status-restore-link').textContent).to.include(
+                            'Click to restore',
+                        );
+                        expect(el.querySelector('sp-field-group#badgeBorderColor .field-status-indicator--baseline')).to.exist;
+                    });
+
+                    it('shows From baseline under the badge icon inherited from the baseline', async () => {
+                        const el = await mount(
+                            html`<badge-section
+                                show-icon
+                                .value=${'Badge'}
+                                .fromBaseline=${{ icon: true }}
+                                .fieldStates=${{ icon: 'inherited' }}
+                            ></badge-section>`,
+                        );
+                        await el.updateComplete;
+                        const indicator = el.querySelector('sp-field-group#badgeIcon .field-status-indicator--baseline');
+                        expect(indicator.textContent.trim()).to.equal('From baseline');
+                    });
+
                     it('fires a restore event from the override indicator when a component is overridden', async () => {
                         const el = await mount(
                             html`<badge-section
                                 show-colors
-                                is-variation
                                 field="badge"
                                 .value=${'Badge'}
                                 .colors=${BADGE_COLORS}
@@ -413,6 +567,13 @@
                 });
             });
         </script>
-        <main><sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme></main>
+        <main>
+            <h1>Badge authoring</h1>
+            <sp-theme system="spectrum-two" color="light" scale="medium"></sp-theme>
+            <h2>Pro badge colors and rounded corners</h2>
+            <div id="pro-badge-preview"></div>
+            <h2>Pro EDU badge rounded corners</h2>
+            <div id="pro-edu-badge-preview"></div>
+        </main>
     </body>
 </html>

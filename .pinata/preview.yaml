@@ -142,8 +142,8 @@ capture_hosts:
     - host: '--da-dc--adobecom.aem.live'
       capture_on: '--da-dc--adobecom.aem.page'
 
-# IMS login for Studio surfaces, same account and flow already verified on the
-# milo tenant. Dormant until a capture_hosts entry attaches it via auth: ims.
+# IMS login for Studio surfaces (capture_hosts with auth: ims), as MAS's own
+# test account. The engine holds its user and password.
 auth_profiles:
     # No `mint:` on either of these, deliberately. The aem CLI login cannot
     # produce a site token for this account: its consent page hands back the
@@ -162,8 +162,8 @@ auth_profiles:
         header: 'authorization: token {token}'
     ims:
         account:
-            username: pinata+masautomation@adobetest.com
-            password_env: IMS_PASS
+            username_env: IMS_USER_MAS
+            password_env: IMS_PASS_MAS
         idp_hosts: [auth.services.adobe.com, ims-na1.adobelogin.com]
         # studio.html loads imslib and calls adobeIMS.signIn() from its onReady,
         # so this script IS the login: when it does not load, no SUSI form ever

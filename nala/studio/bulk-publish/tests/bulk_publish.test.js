@@ -37,12 +37,12 @@ test.describe('M@S Studio Bulk Publish Test Suite', () => {
 
         await test.step('step-3: Validate the UUID link as a placeholder', async () => {
             await bulkPublish.enterUrlAndValidate(placeholderLink);
-            const item = await bulkPublish.waitForItem({ path: data.placeholderPath, status: 'valid' });
+            const item = await bulkPublish.waitForItem({ path: data.placeholderPath, status: 'resolved' });
             const row = await bulkPublish.getItemRow({ path: data.placeholderPath });
 
             await expect(row).toBeVisible();
             await expect(row).toContainText(placeholderLink);
-            await expect(bulkPublish.getStatusCell(row)).toHaveText('Validated');
+            await expect(bulkPublish.getStatusCell(row)).toHaveText('Fragment found');
             expect(item.type).toBe('placeholder');
             await expect(bulkPublish.urlInput).toHaveJSProperty('value', '');
         });

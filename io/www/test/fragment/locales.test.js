@@ -24,6 +24,38 @@ import {
 import { computeRegionLocale } from '../../src/fragment/transformers/defaultLanguage.js';
 
 describe('locales', function () {
+    describe('CCD and Adobe Home English regional variations', function () {
+        for (const surface of ['ccd', 'adobe-home']) {
+            describe(surface, function () {
+                for (const country of ['BG', 'RO', 'SI', 'LV', 'LT', 'SK']) {
+                    const locale = `en_${country}`;
+
+                    it(`registers ${locale} in the en_US regional family`, function () {
+                        expect(getRegionLocales(surface, 'en_US').map(getLocaleCode)).to.include(locale);
+                        expect(getDefaultLocaleCode(surface, locale)).to.equal('en_US');
+                    });
+
+                    it(`selects ${locale} when English content is requested for ${country}`, function () {
+                        expect(computeRegionLocale({ surface, locale: 'en_US', defaultLocale: 'en_US', country })).to.equal(
+                            locale,
+                        );
+                    });
+
+                    it(`preserves ${country} for commerce when English content is requested`, function () {
+                        expect(resolveCommerceCountries(surface, 'en_US', country)).to.deep.equal({
+                            country,
+                            wcsCountry: country,
+                        });
+                    });
+                }
+
+                it('keeps Studio and backend locale mappings aligned', function () {
+                    expect(getDefaultLocales(surface)).to.deep.equal(STUDIO_DEFAULT_LOCALES[surface]);
+                });
+            });
+        }
+    });
+
     describe('Lingo Phase 5 ACOM markets', function () {
         const markets = [
             ['ar', 'SA', ['DZ', 'BH', 'IQ', 'JO', 'LB', 'MA', 'OM']],
@@ -637,10 +669,27 @@ describe('locales', function () {
         it('does not throw on undefined locale', () => {
             expect(restrictCountryToLocaleMarket('acom', undefined, 'US')).to.equal('US');
         });
+        it('accepts the Express supported markets per base locale (MWPW-217702)', () => {
+            const markets = {
+                en_US: ['AU', 'BO', 'CY', 'DO', 'DZ', 'HR', 'LK', 'MO', 'MT', 'PA', 'PY', 'SV', 'TM', 'TT', 'UY', 'VE'],
+                en_IN: ['US'],
+                de_DE: ['US'],
+                ja_JP: ['US'],
+                es_ES: ['US'],
+                pt_BR: ['US'],
+                sv_SE: ['FI'],
+            };
+            for (const [locale, countries] of Object.entries(markets)) {
+                for (const country of countries) {
+                    expect(restrictCountryToLocaleMarket('express', locale, country), `${locale} ${country}`).to.equal(country);
+                }
+            }
+        });
+
         it('keeps PT for express pt_BR and still restricts other countries (MWPW-214992)', () => {
             expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'PT')).to.equal('PT');
             expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'BR')).to.equal('BR');
-            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'US')).to.equal('BR');
+            expect(restrictCountryToLocaleMarket('express', 'pt_BR', 'FR')).to.equal('BR');
         });
     });
 

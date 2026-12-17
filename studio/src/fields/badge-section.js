@@ -3,7 +3,10 @@ import '../rte/rte-field.js';
 import './mnemonic-field.js';
 
 const isDarkBadgeBg = (bgColor) =>
-    bgColor.includes('-green-900-') || bgColor.includes('-gray-700-') || bgColor === 'gradient-purple-blue';
+    bgColor.includes('-green-900-') ||
+    bgColor.includes('-gray-700-') ||
+    bgColor === 'gradient-purple-blue' ||
+    bgColor === 'color-black';
 
 export function parseBadgeHtml(value) {
     if (!value) return { text: '', bgColor: '', borderColor: '', icon: '' };
@@ -57,7 +60,7 @@ class BadgeSection extends LitElement {
         osi: { type: String },
         showIcon: { type: Boolean, attribute: 'show-icon' },
         showColors: { type: Boolean, attribute: 'show-colors' },
-        isVariation: { type: Boolean, attribute: 'is-variation' },
+        fromBaseline: { type: Object },
         fieldStates: { type: Object },
     };
 
@@ -71,7 +74,7 @@ class BadgeSection extends LitElement {
         this.osi = '';
         this.showIcon = false;
         this.showColors = false;
-        this.isVariation = false;
+        this.fromBaseline = {};
         this.fieldStates = {};
     }
 
@@ -104,7 +107,6 @@ class BadgeSection extends LitElement {
     }
 
     #overrideIndicator(component) {
-        if (!this.isVariation || this.fieldStates?.[component] !== 'overridden') return nothing;
         return html`
             <div class="field-status-indicator">
                 <sp-icon-unlink class="field-status-icon"></sp-icon-unlink>
@@ -121,6 +123,14 @@ class BadgeSection extends LitElement {
                 >
             </div>
         `;
+    }
+
+    #statusIndicator(component) {
+        if (this.fieldStates?.[component] === 'overridden') return this.#overrideIndicator(component);
+        if (!this.fromBaseline?.[component]) return nothing;
+        return html`<div class="field-status-indicator field-status-indicator--baseline">
+            <span class="field-status-label">From baseline</span>
+        </div>`;
     }
 
     #colorPickerValue(color) {
@@ -161,7 +171,7 @@ class BadgeSection extends LitElement {
                         `,
                     )}
                 </sp-picker>
-                ${this.#overrideIndicator(component)}
+                ${this.#statusIndicator(component)}
             </sp-field-group>
         `;
     }
@@ -184,7 +194,7 @@ class BadgeSection extends LitElement {
                         .value="${text}"
                         @change=${(e) => this.#emit({ text: e.target.value }, e)}
                     ></rte-field>
-                    ${this.#overrideIndicator('text')}
+                    ${this.#statusIndicator('text')}
                 </sp-field-group>
                 ${
                     this.showIcon
@@ -198,7 +208,7 @@ class BadgeSection extends LitElement {
                                       style="display: ${text ? 'block' : 'none'};"
                                       @change=${(e) => this.#emit({ icon: e.detail.icon }, e)}
                                   ></mas-mnemonic-field>
-                                  ${this.#overrideIndicator('icon')}
+                                  ${this.#statusIndicator('icon')}
                               </sp-field-group>
                           `
                         : nothing
@@ -215,13 +225,15 @@ class BadgeSection extends LitElement {
                                       bgColor,
                                       'bgColor',
                                   )}
-                                  ${this.#renderColorPicker(
-                                      isTrial ? 'Trial Badge Border Color' : 'Badge Border Color',
-                                      `${this.field}BorderColor`,
-                                      this.borderColors,
-                                      borderColor,
-                                      'borderColor',
-                                  )}
+                                  ${this.variant === 'pro'
+                                      ? nothing
+                                      : this.#renderColorPicker(
+                                            isTrial ? 'Trial Badge Border Color' : 'Badge Border Color',
+                                            `${this.field}BorderColor`,
+                                            this.borderColors,
+                                            borderColor,
+                                            'borderColor',
+                                        )}
                               </div>
                           `
                         : nothing

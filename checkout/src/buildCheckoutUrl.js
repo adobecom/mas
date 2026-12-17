@@ -58,6 +58,7 @@ const ALLOWED_KEYS = new Set([
     'rf',
     'sc',
     'scl',
+    'scid', // structured client id for checkout attribution
     'sdid',
     'sid', // x-adobe-clientsession
     'spint',

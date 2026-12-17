@@ -10,7 +10,11 @@ describe('bulk-publish reset-action', () => {
     let action, updateProjectFragment, readProjectFragment, isAllowed;
 
     const PENDING = JSON.stringify({ fragmentId: 'f1', versionId: 'v1', publishComplete: false });
-    const params = { projectId: 'proj-1', odinEndpoint: 'https://odin', __ow_headers: { authorization: 'Bearer t' } };
+    const params = {
+        projectId: 'proj-1',
+        odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
+        __ow_headers: { authorization: 'Bearer t' },
+    };
 
     beforeEach(() => {
         updateProjectFragment = sinon.stub().resolves();
@@ -75,7 +79,10 @@ describe('bulk-publish reset-action', () => {
     });
 
     it('reports a 400 when projectId is missing', async () => {
-        const res = await action.main({ odinEndpoint: 'https://odin', __ow_headers: { authorization: 'Bearer t' } });
+        const res = await action.main({
+            odinEndpoint: 'https://author-p22655-test.adobeaemcloud.com',
+            __ow_headers: { authorization: 'Bearer t' },
+        });
 
         expect(res.statusCode).to.equal(400);
         expect(updateProjectFragment).to.not.have.been.called;

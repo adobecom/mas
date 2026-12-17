@@ -72,6 +72,17 @@ describe('selectOffers', () => {
         const [offer] = selectOffers([{ ...structuredClone(baseOffer), priceInfo: {} }], { forceTaxExclusive: true });
         assert.equal(offer.priceInfo, undefined);
     });
+    it('preserves currency metadata but removes gross price amounts after net rewriting', () => {
+        const format = { currencyCode: 'USD', currencySymbol: '$' };
+        const original = {
+            ...structuredClone(baseOffer),
+            priceInfo: { format, asIs: { withDiscount: { withTax: { integer: '29', decimals: '99' } } } },
+        };
+        const [offer] = selectOffers([original], { forceTaxExclusive: true });
+        assert.deepEqual(offer.priceInfo, { format });
+        assert.equal(offer.priceDetails.price, 24.99);
+        assert.ok(original.priceInfo.asIs);
+    });
     it('does not mutate the original gross offer', () => {
         const original = structuredClone(baseOffer);
         selectOffers([original], { forceTaxExclusive: true });
@@ -132,6 +143,17 @@ describe('sumOffers', () => {
     });
     it('drops stale priceInfo on soft bundles', () => {
         assert.equal(sumOffers([{ ...baseOffer, priceInfo: {} }, baseOffer]).priceInfo, undefined);
+    });
+    it('preserves currency metadata but removes component price amounts on soft bundles', () => {
+        const format = { currencyCode: 'USD', currencySymbol: '$' };
+        const offer = {
+            ...baseOffer,
+            priceInfo: { format, asIs: { withDiscount: { withTax: { integer: '29', decimals: '99' } } } },
+        };
+        const result = sumOffers([offer, baseOffer]);
+        assert.deepEqual(result.priceInfo, { format });
+        assert.equal(result.priceDetails.price, 59.98);
+        assert.ok(offer.priceInfo.asIs);
     });
     it('leaves input offers unchanged', () => {
         const offers = [structuredClone(baseOffer), structuredClone(baseOffer)];

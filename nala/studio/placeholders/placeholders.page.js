@@ -19,7 +19,8 @@ export default class PlaceholdersPage {
             value: page.locator('sp-table-head-cell:has-text("Value")'),
             status: page.locator('sp-table-head-cell:has-text("Status")'),
             locale: page.locator('sp-table-head-cell:has-text("Locale")'),
-            updatedBy: page.locator('sp-table-head-cell:has-text("Updated by")'),
+            publishedBy: page.locator('sp-table-head-cell:has-text("Published by")'),
+            updatedBy: page.locator('sp-table-head-cell:has-text("Modified by")'),
             updatedAt: page.locator('sp-table-head-cell:has-text("Date & Time")'),
             action: page.locator('sp-table-head-cell:has-text("Action")'),
         };
@@ -164,6 +165,7 @@ export default class PlaceholdersPage {
             value: await readCell('value'),
             status: await row.locator('mas-fragment-status').getAttribute('variant'),
             locale: await readCell('locale'),
+            publishedBy: await readCell('publishedBy'),
             updatedBy: await readCell('updatedBy'),
             updatedAt: await readCell('updatedAt'),
         };

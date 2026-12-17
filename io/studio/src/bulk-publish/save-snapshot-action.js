@@ -1,5 +1,5 @@
 const { Core } = require('@adobe/aio-sdk');
-const { errorResponse, getBearerToken, isAllowed, parseOwBody } = require('../../utils.js');
+const { errorResponse, resolveOdinEndpoint, getBearerToken, isAllowed, parseOwBody } = require('../../utils.js');
 const { recordSnapshot } = require('./snapshot.js');
 const { readProjectFragment, updateProjectFragment, getProjectPaths } = require('./project.js');
 const { exposeRequestId } = require('../response-headers.js');
@@ -9,11 +9,11 @@ const logger = Core.Logger('bulk-save-snapshot', { level: 'info' });
 async function main(params) {
     if (!params.projectId) params = parseOwBody(params);
     try {
-        const odinEndpoint = params.aemOdinEndpoint || params.odinEndpoint;
-        if (!odinEndpoint) return errorResponse(400, 'missing odinEndpoint', logger);
+        const odinEndpoint = resolveOdinEndpoint(params);
+        if (!odinEndpoint) return errorResponse(400, 'missing parameter(s) [aemOdinEndpoint|odinEndpoint]', logger);
 
         const authToken = getBearerToken(params);
-        if (!(await isAllowed(authToken, params.allowedClientId))) {
+        if (!(await isAllowed(authToken))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
 

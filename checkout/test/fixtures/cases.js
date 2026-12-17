@@ -98,6 +98,12 @@ export const urlCases = [
         expected:
             'https://commerce.adobe.com/store/commitment?items%5B0%5D%5Bid%5D=offer&items%5B0%5D%5Bq%5D=2&items%5B0%5D%5Blang%5D=zh-Hant&cli=testClient&co=US&lang=zh-Hant',
     },
+    {
+        id: 'scid',
+        data: { ...checkoutData, scid: 'testClient|catalog|ctl' },
+        expected:
+            'https://commerce.adobe.com/store/commitment?items%5B0%5D%5Bid%5D=offer&items%5B0%5D%5Bq%5D=2&items%5B0%5D%5Blang%5D=en&cli=testClient&co=US&lang=en&scid=testClient%7Ccatalog%7Cctl',
+    },
 ];
 
 const offer = {

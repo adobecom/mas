@@ -13,6 +13,14 @@ export function debounce(func, delay) {
     };
 }
 
+export function swapAriaLabel(label, from, to) {
+    const text = from?.trim();
+    if (!label || !text) return null;
+    const index = label.toLowerCase().indexOf(text.toLowerCase());
+    if (index === -1) return null;
+    return label.slice(0, index) + to + label.slice(index + text.length);
+}
+
 export const getSlotText = (element, name) =>
     element?.querySelector(`[slot="${name}"]`)?.textContent?.trim();
 
@@ -337,6 +345,18 @@ export function toRelativeAssetUrl(
     } catch {
         return url;
     }
+}
+
+/**
+ * Redirects old Dexter DAM icon URLs to Milo assets URL.
+ * @param {string} url
+ * @returns {string} redirected URL
+ */
+export function redirectDexterToMiloDam(url) {
+    return url?.replace(
+        'adobe.com/content/dam/shared/images/product-icons/svg/',
+        'adobe.com/cc-shared/assets/img/product-icons/svg/',
+    );
 }
 
 const MAS_IO_RUNTIME_NAMESPACE = /^14257-merchatscale(-[a-z0-9-]+)?$/;

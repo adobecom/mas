@@ -38,6 +38,7 @@ import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
 import { delay } from './utils.js';
 import { PLANS_AEM_FRAGMENT_MAPPING } from '../src/variants/plans.js';
+import { PRO_AEM_FRAGMENT_MAPPING } from '../src/variants/pro.js';
 import { MARQUEE_AEM_FRAGMENT_MAPPING } from '../src/variants/marquee.js';
 import { MINI_COMPARE_CHART_AEM_FRAGMENT_MAPPING } from '../src/variants/mini-compare-chart.js';
 import { COMPARE_CHART_COLUMN_AEM_FRAGMENT_MAPPING } from '../src/variants/compare-chart-column.js';
@@ -440,6 +441,21 @@ describe('processCTAs', async () => {
         expect(button.getAttribute('data-modal')).to.equal('crm');
         expect(button.getAttribute('aria-label')).to.equal(null);
         expect([...button.classList].includes('blue')).to.be.true;
+        expect(button.textContent).to.equal('Buy now');
+    });
+
+    it('should swap the aria-label text to buy-now when replacing a free-trial CTA', async () => {
+        const fields = {
+            ctas: `<p><a href="#" data-wcs-osi="abm" daa-ll="free-trial-cta-1" aria-label="Free trial - Acrobat Pro" data-modal="twp" data-replaced-osi="original-abm" data-analytics-id="free-trial" class="primary-outline">Free trial</a></p>`,
+            description: `Another CTA <a data-wcs-osi="abm" class="primary-link">Link Style</a><a data-wcs-osi="abm" class="secondary-link">Link Style</a>`,
+        };
+        await processCTAs(fields, merchCard, aemFragmentMapping, undefined, {
+            hideTrialCTAs: true,
+        });
+        const button = getFooterElement(merchCard).querySelector('button');
+        expect(button.getAttribute('aria-label')).to.equal(
+            'Buy now - Acrobat Pro',
+        );
         expect(button.textContent).to.equal('Buy now');
     });
 
@@ -2367,10 +2383,7 @@ describe('processBadge', () => {
         sinon.restore();
     });
 
-    // pro defines no `badge` entry in its fragment mapping, so it takes the legacy branch
-    const PRO_AEM_FRAGMENT_MAPPING = {};
-
-    it('sets border-color to black on a pro card with borderColor black and a leftover badge', () => {
+    it('preserves the black Pro frame while projecting a badge into the eyebrow row', () => {
         const fields = {
             variant: 'pro',
             badge: 'Leftover',
@@ -2378,23 +2391,26 @@ describe('processBadge', () => {
         };
         processBadge(fields, merchCard, PRO_AEM_FRAGMENT_MAPPING);
         expect(merchCard.getAttribute('border-color')).to.equal('black');
-        expect(merchCard.getAttribute('badge-text')).to.equal('Leftover');
-        expect(merchCard.getAttribute('badge-color')).to.equal('#000000');
-        expect(merchCard.getAttribute('badge-background-color')).to.equal(
-            '#F8D904',
-        );
+        expect(merchCard.getAttribute('badge-text')).to.be.null;
+        expect(
+            merchCard.querySelector('[slot="badge"] merch-badge').textContent,
+        ).to.equal('Leftover');
     });
 
-    it('keeps badge-driven border-color on a pro card with a badge and no borderColor', () => {
+    it('keeps the Pro frame independent of the selected badge color', () => {
         const fields = {
             variant: 'pro',
             badge: 'Leftover',
             badgeBackgroundColor: 'spectrum-red-700-plans',
         };
         processBadge(fields, merchCard, PRO_AEM_FRAGMENT_MAPPING);
-        expect(merchCard.getAttribute('border-color')).to.equal(
-            'spectrum-red-700-plans',
-        );
+        const defaultBorder = merchCard.getAttribute('border-color');
+        expect(defaultBorder).to.not.equal('spectrum-red-700-plans');
+        expect(
+            merchCard
+                .querySelector('[slot="badge"] merch-badge')
+                .getAttribute('background-color'),
+        ).to.equal('spectrum-red-700-plans');
 
         const defaultCard = mockMerchCard();
         processBadge(
@@ -2402,8 +2418,10 @@ describe('processBadge', () => {
             defaultCard,
             PRO_AEM_FRAGMENT_MAPPING,
         );
-        expect(defaultCard.getAttribute('border-color')).to.equal('#F8D904');
-        expect(defaultCard.getAttribute('badge-text')).to.equal('Leftover');
+        expect(defaultCard.getAttribute('border-color')).to.equal(
+            defaultBorder,
+        );
+        expect(defaultCard.getAttribute('badge-text')).to.be.null;
     });
 
     it('keeps badge-driven border-color on a badge-displaying legacy variant with no borderColor', () => {

@@ -247,6 +247,82 @@ describe('bulk-edit/csv: round-trip', () => {
     });
 });
 
+describe('bulk-edit/csv: quote-aware parsing', () => {
+    const baseRow = { fragment_id: 'f1', path: '/p/a', locale: 'en_US', field: 'subtitle', etag: 'e1', status: 'PUBLISHED' };
+    const rowWith = (find) => ({ ...baseRow, find });
+
+    it('keeps embedded LF, CRLF, commas and escaped quotes inside one record', () => {
+        const find = '<p class="a">x,\ny</p>\r\n<b>z</b>';
+        const text = `${HEADERS.join(',')}\nf1,/p/a,en_US,subtitle,"<p class=""a"">x,\ny</p>\r\n<b>z</b>",e1,PUBLISHED\n`;
+        expect(fromCsv(text)).to.deep.equal([rowWith(find)]);
+    });
+
+    it('quotes values containing CR, LF, comma or quote and round-trips them', () => {
+        const finds = ['a\rb', 'a\nb', 'a\r\nb', 'a,b', 'say "hi"'];
+        const rows = finds.map(rowWith);
+        const text = toCsv(rows);
+        for (const find of finds) {
+            expect(text).to.include(`"${find.replace(/"/g, '""')}"`);
+        }
+        expect(fromCsv(text)).to.deep.equal(rows);
+    });
+
+    it('handles a leading BOM and keeps formula escaping, including multiline values', () => {
+        const rows = [rowWith('=SUM(A1)\r\nnext line'), rowWith('+1')];
+        const text = toCsv(rows);
+        expect(text).to.include("'=SUM(A1)");
+        expect(text).to.include("'+1");
+        expect(fromCsv(String.fromCharCode(0xfeff) + text)).to.deep.equal(rows);
+    });
+
+    it('throws on an unterminated quoted value', () => {
+        expect(() => fromCsv(`${HEADERS.join(',')}\na,/p/a,en_US,subtitle,"open,e1,PUBLISHED\n`)).to.throw(/unterminated/i);
+    });
+
+    it('ignores blank lines and accepts mixed LF/CRLF separators outside quotes', () => {
+        const text = `${HEADERS.join(',')}\r\n\r\na,/p/a,en_US,subtitle,x,e1,PUBLISHED\n\nb,/p/b,en_US,subtitle,y,e2,PUBLISHED\r\n\n`;
+        const rows = fromCsv(text);
+        expect(rows.map((r) => r.fragment_id)).to.deep.equal(['a', 'b']);
+        expect(fromCsv(text.trim())).to.deep.equal(rows);
+    });
+
+    it('round-trips multiline HTML', () => {
+        const rows = [rowWith('<div>\n  <p>one</p>\r\n  <p>two</p>\n</div>')];
+        expect(fromCsv(toCsv(rows))).to.deep.equal(rows);
+    });
+
+    it('round-trips escaped quotes', () => {
+        const rows = [rowWith('"quoted" and ""double""')];
+        expect(fromCsv(toCsv(rows))).to.deep.equal(rows);
+    });
+
+    it('round-trips formula-like values', () => {
+        const rows = ['=1+2', '+SUM(A1)', '-5', '@cmd', "'already"].map(rowWith);
+        expect(fromCsv(toCsv(rows))).to.deep.equal(rows);
+    });
+
+    it('does not widen the selection when only a subset is uploaded', () => {
+        const multiline = '<p>\nmatch "two"\n</p>';
+        const results = ['one', multiline, 'three', 'four', 'five'].map((value, i) => ({
+            id: `f${i}`,
+            path: `/p/${i}`,
+            locale: 'en_US',
+            etag: `e${i}`,
+            status: 'PUBLISHED',
+            matches: [{ field: 'subtitle', value }],
+        }));
+        const exported = toCsv(flattenResultsToRows(results));
+        // Keep the header plus the first two records (the second one is multiline).
+        const uploaded = fromCsv(exported.slice(0, exported.indexOf('\nf2,') + 1));
+        expect(uploaded).to.have.lengthOf(2);
+        const keys = buildResultRowKeys(results);
+        for (const row of uploaded) expect(keys.has(rowKey(row))).to.equal(true);
+        const filtered = filterResultsByUserCsv(results, uploaded);
+        expect(filtered.map((item) => item.id)).to.deep.equal(['f0', 'f1']);
+        expect(filtered[1].matches).to.deep.equal([{ field: 'subtitle', value: multiline }]);
+    });
+});
+
 describe('bulk-edit/csv: buildCsvRowsFromFindResults', () => {
     const items = [
         {

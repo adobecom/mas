@@ -16,7 +16,11 @@ import {
 } from './commerce.js';
 import { COUNTDOWN_COLOR_CLASSES } from './merch-countdown.js';
 import { isCountdownLinkText } from './countdown.js';
-import { getFragmentMapping } from './variants/variants.js';
+import {
+    getFragmentMapping,
+    getTemplate,
+    whenTemplate,
+} from './template-registry.js';
 import {
     setForegroundTimeout,
     clearForegroundTimeout,
@@ -1250,6 +1254,9 @@ export async function hydrate(fragment, merchCard) {
     const { variant } = fields;
     if (!variant)
         throw new Error(`hydrate: no template found in payload ${id}`);
+    if (!getTemplate(variant)) {
+        await whenTemplate(variant);
+    }
     cleanup(merchCard);
     merchCard.compatVersion = fields.compatVersion;
     merchCard.contextPromotionCode = fields.promoCode;

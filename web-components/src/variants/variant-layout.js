@@ -1,12 +1,10 @@
 import { html, nothing } from 'lit';
-import { getFragmentMapping } from './variants';
 import { MERCH_CARD_LOAD_TIMEOUT } from '../constants.js';
 
 const BORDER_BOX = { box: 'border-box' };
+const VARIANT_STYLES_SYMBOL = Symbol.for('mas.variantStyles');
 
 export class VariantLayout {
-    static styleMap = {};
-
     card;
 
     #container;
@@ -26,13 +24,14 @@ export class VariantLayout {
     }
 
     insertVariantStyle() {
-        const styleKey = this.constructor.name;
-        if (!VariantLayout.styleMap[styleKey]) {
-            VariantLayout.styleMap[styleKey] = true;
-            const styles = document.createElement('style');
-            styles.innerHTML = this.getGlobalCSS();
-            document.head.appendChild(styles);
-        }
+        const css = this.getGlobalCSS();
+        if (!css) return;
+        const inserted = (document[VARIANT_STYLES_SYMBOL] ??= new Set());
+        if (inserted.has(css)) return;
+        inserted.add(css);
+        const styles = document.createElement('style');
+        styles.textContent = css;
+        document.head.appendChild(styles);
     }
 
     updateCardElementMinHeight(el, name) {
@@ -281,6 +280,11 @@ export class VariantLayout {
     }
 
     get aemFragmentMapping() {
-        return getFragmentMapping(this.card.variant);
+        return (
+            this.card?.constructor?.getFragmentMapping?.(this.card.variant) ??
+            customElements
+                .get('merch-card')
+                ?.getFragmentMapping(this.card?.variant)
+        );
     }
 }

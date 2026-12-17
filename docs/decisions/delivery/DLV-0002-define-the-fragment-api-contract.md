@@ -50,7 +50,7 @@ An api key is accepted if it is listed, as a literal or a `/regex/`, in `API_KEY
 
 | Api key                                       | Defaults                   |
 | --------------------------------------------- | -------------------------- |
-| `/wcms-commerce-ims-ro-user-milo(-[a-z]+)?$/` | none                       |
+| `/^wcms-commerce-ims-ro-user-milo(-[a-z]+)?$/` | none                       |
 | `/^CreativeCloud_v\d+_\d+$/`                  | `{ "surface": "ccd" }`     |
 | `AdobeExpressWeb`                             | `{ "surface": "express" }` |
 | `unified_checkout_client_v3`                  | none                       |

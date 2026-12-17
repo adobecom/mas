@@ -400,3 +400,17 @@ export function resolveMasIOUrl(value) {
         return runtimeUrl(`14257-merchatscale-${value}`);
     return resolveMasIOHost(value);
 }
+
+/**
+ * Generates the string of random characters
+ * @param {number} length
+ * @returns {string}
+ */
+export function getRandomIdentifier(length = 10) {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let id = '';
+    for (let index = 0; index < length; index += 1) {
+        id += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    return id;
+}

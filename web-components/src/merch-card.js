@@ -34,7 +34,11 @@ import {
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
-import { setForegroundTimeout, clearForegroundTimeout } from './utils.js';
+import {
+    setForegroundTimeout,
+    clearForegroundTimeout,
+    getRandomIdentifier,
+} from './utils.js';
 import {
     getService,
     printMeasure,
@@ -670,14 +674,17 @@ export class MerchCard extends LitElement {
     }
 
     makeElementModalTrigger(tag, slot) {
+        const cta = this.querySelector(
+            'a.button.placeholder-resolved[data-modal]',
+        );
+        if (!cta) return;
+
+        const ctaId = cta.id || getRandomIdentifier();
+        if (!cta.id) cta.setAttribute('id', ctaId);
         const isIcon = tag === 'merch-icon';
         this.querySelectorAll(
             `${tag}[slot="${slot}"]:not(.modal-trigger)`,
         ).forEach((trigger, i) => {
-            const cta = this.querySelector(
-                'a.button.placeholder-resolved[data-modal]',
-            );
-            if (!cta) return;
             trigger.setAttribute('tabindex', '0');
             trigger.addEventListener('click', (e) => {
                 cta.checkoutActionHandler?.(e);
@@ -690,6 +697,7 @@ export class MerchCard extends LitElement {
             const daaLL = `${titleDaaLL}${isIcon ? '-icon' : ''}-${i + 1}--${this.analyticsId}--card`;
             trigger.setAttribute('daa-ll', daaLL);
             trigger.setAttribute('role', 'link');
+            trigger.setAttribute('aria-labelledby', ctaId);
             if (isIcon) {
                 trigger.setAttribute('alt', this.title);
             }

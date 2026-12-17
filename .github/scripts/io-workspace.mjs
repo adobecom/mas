@@ -3,8 +3,8 @@
 // `io-workspace`, deploys there and deletes it when the change is done (MWPW-219528).
 //
 // A workspace belongs to the branch its info actions report. One reporting another branch is never reused or deleted:
-// two branches can share a name (mwpw-218561-1 and mwpw-21856-11). One with no deploy info has nothing deployed from
-// any branch, so deleting it loses nothing.
+// two branches can share a name (mwpw-218561-1 and mwpw-21856-11). Deleting needs that proof that CI made it, per
+// project: a workspace without a namespace, an info action or a branch in it may have been made by hand, so it is kept.
 //
 // Usage (AIO_CONSOLE_IMS_CLIENT_ID and AIO_CONSOLE_IMS_CLIENT_SECRET set):
 //   node .github/scripts/io-workspace.mjs use <branch> <www|studio> <file>   create or reuse, write the project's config
@@ -59,18 +59,23 @@ export function createPlan(branch, state) {
     return refuse ? { refuse } : { create: Object.keys(PROJECTS).filter((project) => !state[project]) };
 }
 
-export function deletePlan(branch, state) {
-    const refuse = ownerConflict(branch, state);
-    return refuse ? { refuse } : { remove: present(state) };
+// One entry per project with a workspace: { project, remove: reason } or { project, keep: reason }. `ended(branch)`
+// returns why that branch's change is done, or null.
+export function deletePlan(name, state, ended) {
+    return present(state).map((project) => {
+        const branch = state[project].info?.branch;
+        if (!branch) return { project, keep: 'owner unknown' };
+        const reason = slug(branch) === name && ended(branch);
+        return reason ? { project, remove: reason } : { project, keep: `deployed from ${branch}` };
+    });
 }
 
-// `prs` are open PRs from the GitHub API. Returns why the workspace should go, or null to keep it.
-export function idleReason({ name, state, prs, now }) {
-    const branches = deployedBranches(state);
-    if (branches.length > 1) return null;
-    const owns = branches.length ? (pr) => pr.head.ref === branches[0] : (pr) => slug(pr.head.ref) === name;
-    const latest = prs.filter(owns).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-    if (!latest) return branches.length ? `no open PR for ${branches[0]}` : 'no open PR';
+// `prs` are open PRs from the GitHub API. Returns why the branch's change is done, or null.
+export function idleReason({ branch, prs, now }) {
+    const latest = prs
+        .filter((pr) => pr.head.ref === branch)
+        .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
+    if (!latest) return `no open PR for ${branch}`;
     const days = Math.floor((now - Date.parse(latest.updated_at)) / DAY_MS);
     return days >= IDLE_DAYS ? `PR #${latest.number} idle for ${days} days` : null;
 }
@@ -103,9 +108,18 @@ export async function inspect(effects, name) {
     return state;
 }
 
-async function remove(effects, name, state, projects) {
-    assertChangeWorkspace(name);
-    for (const project of projects) await effects.remove(project, state[project].id);
+async function removeEnded(effects, name, state, ended) {
+    const lines = [];
+    for (const { project, remove, keep } of deletePlan(name, state, ended)) {
+        if (keep) {
+            lines.push(`kept, ${keep}: ${name} ${project}`);
+            continue;
+        }
+        assertChangeWorkspace(name);
+        await effects.remove(project, state[project].id);
+        lines.push(`deleted, ${remove}: ${name} ${project}`);
+    }
+    return lines;
 }
 
 // shortcut: io/www and Studio deploys of one PR can race on the first create. The losing run fails, a re-run reuses it.
@@ -123,13 +137,10 @@ export async function ensureWorkspace(effects, branch) {
 
 export async function deleteWorkspace(effects, branch) {
     const name = slug(branch);
-    if (!isChangeWorkspace(name)) return `${branch}: not a change branch, nothing to delete`;
+    if (!isChangeWorkspace(name)) return [`${branch}: not a change branch, nothing to delete`];
     const state = await inspect(effects, name);
-    const plan = deletePlan(branch, state);
-    if (plan.refuse) return `${name}: kept, ${plan.refuse}`;
-    if (!plan.remove.length) return `${name}: no workspace`;
-    await remove(effects, name, state, plan.remove);
-    return `${name}: deleted from ${plan.remove.join(', ')}`;
+    const lines = await removeEnded(effects, name, state, (deployed) => deployed === branch && `${branch} is done`);
+    return lines.length ? lines : [`no workspace: ${name}`];
 }
 
 export async function cleanupIdle(effects, { prs, now }) {
@@ -137,22 +148,18 @@ export async function cleanupIdle(effects, { prs, now }) {
     for (const project of Object.keys(PROJECTS)) {
         for (const ws of await effects.list(project)) if (isChangeWorkspace(ws.name)) names.add(ws.name);
     }
-    const rows = [];
+    const lines = [];
+    let failed = false;
     for (const name of [...names].sort()) {
         try {
             const state = await inspect(effects, name);
-            const reason = idleReason({ name, state, prs, now });
-            if (!reason) {
-                rows.push({ name, outcome: 'kept' });
-                continue;
-            }
-            await remove(effects, name, state, present(state));
-            rows.push({ name, outcome: `deleted, ${reason}` });
+            lines.push(...(await removeEnded(effects, name, state, (branch) => idleReason({ branch, prs, now }))));
         } catch (error) {
-            rows.push({ name, outcome: `error: ${error.message}`, failed: true });
+            lines.push(`error: ${name}: ${error.message}`);
+            failed = true;
         }
     }
-    return rows;
+    return { lines, failed };
 }
 
 async function imsToken() {
@@ -234,12 +241,12 @@ async function main([command, ...args]) {
         // Deleting any other branch needs no Console credentials.
         const [branch] = args;
         const effects = isChangeWorkspace(slug(branch)) ? await consoleEffects() : null;
-        console.log(await deleteWorkspace(effects, branch));
+        console.log((await deleteWorkspace(effects, branch)).join('\n'));
     } else if (command === 'cleanup') {
         const prs = await githubAll('pulls?state=open');
-        const rows = await cleanupIdle(await consoleEffects(), { prs, now: Date.now() });
-        for (const { name, outcome } of rows) console.log(`${name}: ${outcome}`);
-        if (rows.some((row) => row.failed)) process.exitCode = 1;
+        const { lines, failed } = await cleanupIdle(await consoleEffects(), { prs, now: Date.now() });
+        console.log(lines.join('\n'));
+        if (failed) process.exitCode = 1;
     } else if (command === 'comment') {
         const [branch, pr] = args;
         await syncComment(pr, commentBody(slug(branch)));

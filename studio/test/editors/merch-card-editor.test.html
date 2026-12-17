@@ -242,6 +242,16 @@
 
                     let layoutContainer, sideNav, fragmentEditor, editor, saveNavItem, fragmentStore;
 
+                    const editAllSections = async (target = editor) => {
+                        target.querySelectorAll('.section-edit').forEach((button) => button.click());
+                        await target.updateComplete;
+                    };
+
+                    const saveAllSections = async () => {
+                        editor.querySelectorAll('.section-save').forEach((button) => button.click());
+                        await editor.updateComplete;
+                    };
+
                     async function setupTestEnvironment(overrides = {}, testId = 'default') {
                         const isVariation = overrides.isVariation !== undefined ? overrides.isVariation : true;
                         const variationPath = overrides.path || `/content/dam/mas/nala/en_AU/test-variation-${testId}`;
@@ -440,6 +450,7 @@
 
                     it('removes inherited mnemonic and restores it via override indicator', async () => {
                         await setupTestEnvironment();
+                        await editAllSections();
                         expect(editor.getFieldState('mnemonicIcon')).to.equal('inherited');
                         expect(editor.mnemonics).to.have.length(1);
 
@@ -451,6 +462,7 @@
                         expect(editor.getFieldState('mnemonicIcon')).to.equal('overridden');
                         expect(editor.mnemonics).to.have.length(0);
 
+                        await saveAllSections();
                         expect(editor.querySelector('#mnemonics .field-status-reset')).to.be.null;
                         const resetAll = editor.querySelector('.editor-section[data-section="Card header"] .section-reset-all');
                         expect(resetAll).to.exist;
@@ -477,6 +489,7 @@
                         editor.localeDefaultFragment = headlessParent;
                         editor.requestUpdate();
                         await editor.updateComplete;
+                        await editAllSections();
 
                         expect(editor.getEffectiveFieldValue('variant')).to.equal('marquee');
                         const ctas = editor.querySelector('rte-field#ctas');
@@ -587,6 +600,7 @@
 
                     it('removes inherited badge values and restores it via override indicator', async () => {
                         await setupTestEnvironment();
+                        await editAllSections();
                         expect(editor.getFieldState('badge')).to.equal('inherited');
                         expect(editor.getFieldState('badgeColor')).to.equal('inherited');
                         expect(editor.getFieldState('badgeBorderColor')).to.equal('inherited');
@@ -652,6 +666,7 @@
                         // Result: inherited visual incorrectly remains marked as overridden
 
                         await setupTestEnvironment();
+                        await editAllSections();
                         expect(editor.getFieldState('mnemonicIcon')).to.equal('inherited');
                         expect(editor.mnemonics).to.have.length(1);
 
@@ -734,6 +749,7 @@
 
                     it('keeps the same description rte-field connected and focused when typing makes it overridden', async () => {
                         await setupTestEnvironment({}, 'focus-description');
+                        await editAllSections();
                         expect(editor.getFieldState('description')).to.equal('inherited');
                         const rte = editor.querySelector('rte-field#description');
                         await rte.updateComplete;
@@ -870,6 +886,7 @@
 
                     it('shows an override with its own reset when a variation changes Org or State', async () => {
                         await setupTestEnvironment({ title: parentWithAllFields.title }, 'title-override');
+                        await editAllSections();
                         const group = editor.querySelector('#fragment-title-group');
                         const org = editor.querySelector('#fragment-org');
                         const state = editor.querySelector('#fragment-state');
@@ -1259,6 +1276,7 @@
                                 testId: 'variation-qty-no-global-row',
                                 settingsRows: createDefaultSettingsRows().filter((row) => row.value.name !== 'quantitySelect'),
                             });
+                            await editAllSections();
 
                             const toggle = editor.querySelector('#quantity-select-settings-field-toggle');
                             expect(toggle).to.exist;
@@ -1386,6 +1404,7 @@
                                 },
                                 testId: 'variation-inherits-parent-visual-overrides',
                             });
+                            await editAllSections();
 
                             expect(editor.isSettingOverridden('showPlanType')).to.be.false;
                             expect(editor.isSettingOverridden('showSecureLabel')).to.be.false;
@@ -1477,6 +1496,8 @@
                                 },
                                 `quantity-labels-${variant}`,
                             );
+                            await editAllSections();
+                            await editAllSections();
                             const root = editor.querySelector('quantity-select-field').shadowRoot;
                             expect(root.querySelector(`#${expected}`), variant).to.exist;
                         }
@@ -1484,6 +1505,7 @@
 
                     it('update quantity selection value and then rollback to the settings value', async () => {
                         await setupTestEnvironment();
+                        await editAllSections();
 
                         const field = editor.querySelector('#quantity-select-settings-field');
                         const toggle = editor.querySelector('#quantity-select-settings-field-toggle');
@@ -1682,6 +1704,7 @@
 
                     it('editing one breakpoint on an inheriting variation preserves the other inherited breakpoints', async () => {
                         await setupTestEnvironment({ isVariation: true, variant: ['marquee'] }, 'backgrounds-inherit-preserve');
+                        await editAllSections();
 
                         const PARENT_DESKTOP = 'https://main--mas-test--adobecom.aem.page/media_desktop-parent.png';
                         const PARENT_TABLET = 'https://main--mas-test--adobecom.aem.page/media_tablet-parent.png';
@@ -1791,6 +1814,7 @@
 
                     it('update variation addon value and then rollback to the settings value', async () => {
                         await setupTestEnvironment();
+                        await editAllSections();
 
                         const addonSelect = editor.querySelector('sp-field-group#addon sp-combobox#addon-field');
                         expect(addonSelect).to.exist;
@@ -1813,6 +1837,7 @@
 
                     it('update variation addon value and background and then rollback to the settings value', async () => {
                         await setupTestEnvironment();
+                        await editAllSections();
 
                         const addonBGEl = editor.querySelector('sp-picker#addonBackground');
                         addonBGEl.value = 'Grey';
@@ -2094,6 +2119,7 @@
 
                         it('serializes label input changes and preserves the stored bullets', async () => {
                             const store = await setupPro('pro-wi-label');
+                            await editAllSections();
 
                             const labelField = editor.querySelector('#whatsIncludedLabel');
                             labelField.value = 'New label';
@@ -2178,6 +2204,7 @@
                                 { subtitle: [EXPLICIT_EMPTY_SENTINEL] },
                                 'explicit-empty',
                             );
+                            await editAllSections();
                             expect(editor.querySelector('#card-subtitle').value).to.equal('');
                         });
 
@@ -2186,6 +2213,7 @@
                                 { cardTitle: [EXPLICIT_EMPTY_SENTINEL] },
                                 'explicit-empty-required',
                             );
+                            await editAllSections();
                             expect(editor.querySelector('#card-title').value).to.equal('Parent Title');
                         });
                     });
@@ -4576,6 +4604,7 @@
                                     });
                                     document.body.append(editor);
                                     await editor.updateComplete;
+                                    await editAllSections(editor);
                                     editor
                                         .querySelector('mas-addon-field#addon-field')
                                         .dispatchEvent(
@@ -4642,6 +4671,7 @@
                                         return editor;
                                     };
                                     const switchQuantitySelect = async (editor, checked) => {
+                                        await editAllSections(editor);
                                         const field = editor.querySelector('quantity-select-settings-field');
                                         await field.updateComplete;
                                         const toggle = field.querySelector('#quantity-select-settings-field-toggle');
@@ -4837,6 +4867,7 @@
                                             values: [LOGO],
                                             bullets: [BULLET],
                                         });
+                                        await editAllSections(editor);
                                         expect(rowNotes(editor)).to.deep.equal(['', '']);
                                         unmount(editor);
                                     });
@@ -5285,6 +5316,7 @@
                                     editor.baselinesController.hostUpdate = () => {};
                                     document.body.append(editor);
                                     await editor.updateComplete;
+                                    await editAllSections(editor);
                                     const multifield = editor.querySelector('mas-multifield#mnemonics');
                                     multifield.value = [];
                                     multifield.dispatchEvent(new Event('change', { bubbles: true }));
@@ -5320,6 +5352,7 @@
                     describe('validationStatus banner', () => {
                         it('renders a banner listing each validationStatus property and message', async () => {
                             const { editor, fragmentStore } = await setupTestEnvironment({}, 'validation-banner');
+                            await editAllSections();
                             fragmentStore.get().validationStatus = [
                                 { property: 'fields.ctas.values[0].<list element>', message: 'is not valid HTML' },
                             ];

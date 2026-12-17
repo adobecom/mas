@@ -212,6 +212,8 @@ describe('merch-card-editor section badge', () => {
         expect(text(badge(editor))).to.equal('Inherited from template baseline');
         expect(editor.sectionState('Card header').count.overridden).to.equal(0);
         expect(resetAll(editor)).to.not.exist;
+        section(editor, 'Card header').querySelector('.section-edit').click();
+        await editor.updateComplete;
         expect(editor.querySelector('rte-field#card-title').getAttribute('data-field-state')).to.not.equal('overridden');
     });
 

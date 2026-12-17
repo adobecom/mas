@@ -5,10 +5,22 @@ import './merch-gradient.js';
 import './merch-addon.js';
 import {
     getVariantLayout,
+    getTemplate,
     registerVariant,
+    whenTemplate,
     getFragmentMapping,
     getCollectionOptions,
-} from './variants/variants.js';
+} from './template-registry.js';
+import {
+    Headless,
+    HEADLESS_AEM_FRAGMENT_MAPPING,
+} from './variants/headless.js';
+import { Marquee, MARQUEE_AEM_FRAGMENT_MAPPING } from './variants/marquee.js';
+import { Faq, FAQ_AEM_FRAGMENT_MAPPING } from './variants/faq.js';
+import {
+    BannerBlade,
+    BANNER_BLADE_AEM_FRAGMENT_MAPPING,
+} from './variants/banner-blade.js';
 
 import { CSS as GLOBAL_CSS } from './global.css.js';
 import './merch-badge.js';
@@ -50,6 +62,27 @@ import {
 const globalStyles = document.createElement('style');
 globalStyles.innerHTML = GLOBAL_CSS;
 document.head.appendChild(globalStyles);
+
+// Headless-family templates stay in standalone merch-card.js because global nav uses them across adobe.com.
+registerVariant(
+    'headless',
+    Headless,
+    HEADLESS_AEM_FRAGMENT_MAPPING,
+    Headless.variantStyle,
+);
+registerVariant(
+    'marquee',
+    Marquee,
+    MARQUEE_AEM_FRAGMENT_MAPPING,
+    Marquee.variantStyle,
+);
+registerVariant('faq', Faq, FAQ_AEM_FRAGMENT_MAPPING, Faq.variantStyle);
+registerVariant(
+    'banner-blade',
+    BannerBlade,
+    BANNER_BLADE_AEM_FRAGMENT_MAPPING,
+    BannerBlade.variantStyle,
+);
 
 const MERCH_CARD = 'merch-card';
 
@@ -239,6 +272,10 @@ export class MerchCard extends LitElement {
 
     static registerVariant = registerVariant;
 
+    static getTemplate = getTemplate;
+
+    static whenTemplate = whenTemplate;
+
     static getCollectionOptions = getCollectionOptions;
 
     #contextPromotionCode;
@@ -318,11 +355,34 @@ export class MerchCard extends LitElement {
         this.variantLayout?.connectedCallbackHook();
     }
 
+    #awaitedTemplate;
+
+    #waitForTemplate() {
+        const { variant } = this;
+        if (!variant || this.#awaitedTemplate === variant) return;
+        this.#awaitedTemplate = variant;
+        whenTemplate(variant).then(
+            () => {
+                if (!this.isConnected || this.variant !== variant) return;
+                this.#awaitedTemplate = undefined;
+                this.requestUpdate('variant');
+            },
+            (error) => {
+                if (!this.isConnected || this.variant !== variant) return;
+                this.#awaitedTemplate = undefined;
+                this.#fail(error.message);
+            },
+        );
+    }
+
     willUpdate(changedProperties) {
         if (changedProperties.has('variant') || !this.variantLayout) {
             this.variantLayout?.disconnectedCallbackHook();
             this.variantLayout = getVariantLayout(this);
             this.variantLayout?.connectedCallbackHook();
+            if (this.variant && !this.variantLayout) {
+                this.#waitForTemplate();
+            }
         }
     }
 
@@ -698,6 +758,7 @@ export class MerchCard extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.#awaitedTemplate = undefined;
         this.variantLayout?.disconnectedCallbackHook();
 
         this.removeEventListener(
@@ -780,6 +841,17 @@ export class MerchCard extends LitElement {
                 intersectionObserver.observe(this);
             }
             this.#hydrationPromise = undefined;
+            if (!this.isConnected || this.failed) return;
+        }
+        if (this.variant && !this.variantLayout) {
+            try {
+                await whenTemplate(this.variant);
+            } catch {
+                return;
+            }
+            await Promise.resolve();
+            await this.updateComplete;
+            if (!this.isConnected || this.failed) return;
         }
         if (this.variantLayoutPromise) {
             await this.variantLayoutPromise;

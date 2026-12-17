@@ -54,7 +54,7 @@ describe('built commerce/card shared boundary', () => {
             value: Promise.resolve('US'),
         });
         card = document.createElement('merch-card');
-        card.setAttribute('variant', 'mini');
+        card.setAttribute('variant', 'headless');
         document.body.append(card);
         await card.updateComplete;
     });
@@ -73,7 +73,7 @@ describe('built commerce/card shared boundary', () => {
             detail: {
                 id: 'shared-commerce-card',
                 fields: {
-                    variant: 'mini',
+                    variant: 'headless',
                     osi: 'test-osi',
                     cardTitle: 'Shared helpers',
                     description: '<a class="upt-link" href="#">See terms</a>',

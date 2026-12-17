@@ -173,10 +173,6 @@ export function isGeoTag(tag) {
     return isLocaleTagId(tag) || isPznCountryTagId(tag);
 }
 
-export function getGeoTags(tags = []) {
-    return tags.filter(isGeoTag);
-}
-
 export function getPromoVariationGeoTagsValue(variationFragment) {
     const values =
         variationFragment?.getFieldValues?.('pznTags') ||

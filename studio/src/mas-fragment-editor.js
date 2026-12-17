@@ -23,7 +23,7 @@ import './references/mas-delete-impact.js';
 import { loadDeleteImpact, withDeadline, DELETE_IMPACT_TIMEOUT_MS } from './references/delete-impact.js';
 import { canFetchFragmentUsage } from './references/usage-repository.js';
 import { migrateLegacyVariant, normalizeVariantName, VARIANTS } from './editors/variant-picker.js';
-import { isGeoTag, getGeoTags, getPromoVariationPersonalizationTagLabels } from './editors/variation-utils.js';
+import { isGeoTag, getPromoVariationPersonalizationTagLabels } from './editors/variation-utils.js';
 import {
     extractLocaleFromPath,
     extractSurfaceFromPath,
@@ -50,6 +50,7 @@ import { splitPromotionTagsFieldValues } from './promotions/promotion-editor-uti
 import { applySearchSurfaceFromPath } from './common/utils/render-utils.js';
 import { buildEditorHref } from './common/utils/editor-link.js';
 import * as promotionsRepository from './promotions/promotions-repository.js';
+import { getUsedGeoTags } from './promotions/promotion-variations.js';
 import { normalizeTagId } from './aem/tag-id-utils.js';
 import { countdownNotice, hasCountdownSentinel, nextCountdownBoundary } from './promotions/countdown-preview.js';
 import { pushItemsSelectionStore, popItemsSelectionStore } from './common/items-selection-store.js';
@@ -814,31 +815,26 @@ export default class MasFragmentEditor extends LitElement {
             load: async () => {
                 const promoTagId = getPromotionTagFromFragment(this.fragment) || this.getActivePromotionTagId();
                 if (!promoTagId) return [];
-                let siblingsPath = this.localeDefaultFragment.path;
+                let source = this.localeDefaultFragment;
                 if (Fragment.isGroupedVariationPath(this.fragment.path)) {
                     const projects = await promotionsRepository.getPromotionProjectsForProbe(() =>
-                        this.repository?.loadPromotions?.(),
+                        this.repository.loadPromotions(),
                     );
-                    const source = await promotionsRepository.resolvePromoVariationSource(
+                    source = await promotionsRepository.resolvePromoVariationSource(
                         this.repository.aem,
                         this.fragment,
                         promoTagId,
                         projects,
                     );
                     if (!source) return [];
-                    siblingsPath = source.path;
                 }
-                const siblings = await promotionsRepository.probePromoVariationsForFragment(
+                const siblings = await promotionsRepository.probePromoVariationSiblings(
                     this.repository.aem,
-                    siblingsPath,
+                    this.fragment,
+                    source,
                     promoTagId,
                 );
-                return siblings
-                    .filter((variation) => variation.id !== this.fragment.id)
-                    .flatMap((variation) => {
-                        const geos = getGeoTags(variation.pznTags);
-                        return geos.length ? geos : this.promotionGeoOptions;
-                    });
+                return getUsedGeoTags(siblings);
             },
             apply: (geos) => {
                 this.disabledPromoGeoOptions = geos;

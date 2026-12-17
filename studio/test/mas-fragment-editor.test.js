@@ -3078,56 +3078,66 @@ describe('MasFragmentEditor', () => {
             expect(previewContainer.textContent).to.include('edu');
         });
 
-        it('treats a sibling with no pznTags as covering every promotion project geo (legacy variation)', async () => {
-            const promoPath = '/content/dam/mas/sandbox/en_US/promotions/back-to-school/my-card';
-            const siblingPath = '/content/dam/mas/sandbox/en_US/promotions/back-to-school/my-card-2';
-            const parentPath = '/content/dam/mas/sandbox/en_US/my-card';
-            const fragment = new Fragment({
-                id: 'promo-var-id',
-                path: promoPath,
-                model: { path: CARD_MODEL_PATH },
-                tags: [{ id: 'mas:promotion/back-to-school' }],
-                fields: [{ name: 'tags', values: ['mas:promotion/back-to-school'] }],
-            });
-            el.inEdit.value = { get: () => fragment };
-            el.editorContextStore.localeDefaultFragment = { id: 'parent-id', path: parentPath };
-            Store.promotions.promotionId.set('promo-project-id');
-            const originalFragmentId = Store.fragmentEditor.fragmentId.value;
-            Store.fragmentEditor.fragmentId.value = fragment.id;
-
+        describe('disabled geos on a promo variation of a default card', () => {
             const promoFolder = '/content/dam/mas/sandbox/en_US/promotions/back-to-school';
-            const search = makeSearchStub(sandbox, {
-                [promoFolder]: [
-                    { id: 'promo-var-id', path: promoPath, fields: [] },
-                    { id: 'sibling-id', path: siblingPath, fields: [] },
-                ],
-            });
-            const mockRepo = {
-                loadPromotions: sandbox.stub().resolves(),
-                aem: {
-                    sites: {
-                        cf: {
-                            fragments: {
-                                getById: sandbox.stub().resolves({
-                                    id: 'promo-project-id',
-                                    fields: [{ name: 'geos', values: ['mas:locale/de_AT', 'mas:locale/en_NG'] }],
-                                }),
-                                search,
-                                getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
-                            },
-                        },
-                    },
-                },
+            const promoPath = `${promoFolder}/my-card`;
+            let originalFragmentId;
+
+            const openPromoVariation = (projectGeos, siblingPznTags) => {
+                const fragment = new Fragment({
+                    id: 'promo-var-id',
+                    path: promoPath,
+                    model: { path: CARD_MODEL_PATH },
+                    tags: [{ id: 'mas:promotion/back-to-school' }],
+                    fields: [{ name: 'tags', values: ['mas:promotion/back-to-school'] }],
+                });
+                el.inEdit.value = { get: () => fragment };
+                el.editorContextStore.localeDefaultFragment = {
+                    id: 'parent-id',
+                    path: '/content/dam/mas/sandbox/en_US/my-card',
+                };
+                Store.promotions.promotionId.set('promo-project-id');
+                Store.fragmentEditor.fragmentId.value = fragment.id;
+                const fragments = {
+                    getById: sandbox
+                        .stub()
+                        .resolves({ id: 'promo-project-id', fields: [{ name: 'geos', values: projectGeos }] }),
+                    search: makeSearchStub(sandbox, {
+                        [promoFolder]: [
+                            { id: fragment.id, path: promoPath, fields: [] },
+                            { id: 'sibling-id', path: `${promoPath}-2`, fields: [{ name: 'pznTags', values: siblingPznTags }] },
+                        ],
+                    }),
+                    getReferencedByFragmentId: sandbox.stub().resolves({ items: [] }),
+                };
+                const mockRepo = { loadPromotions: sandbox.stub().resolves(), aem: { sites: { cf: { fragments } } } };
+                sandbox.stub(el, 'repository').get(() => mockRepo);
+                el.disabledPromoGeoOptions = ['not-loaded'];
+                el.willUpdate(new Map());
             };
-            sandbox.stub(el, 'repository').get(() => mockRepo);
 
-            el.willUpdate(new Map());
-            await new Promise((resolve) => setTimeout(resolve, 20));
+            beforeEach(() => {
+                originalFragmentId = Store.fragmentEditor.fragmentId.value;
+            });
 
-            expect(el.disabledPromoGeoOptions).to.deep.equal(['mas:locale/de_AT', 'mas:locale/en_NG']);
+            afterEach(() => {
+                Store.promotions.promotionId.set(null);
+                Store.fragmentEditor.fragmentId.value = originalFragmentId;
+            });
 
-            Store.promotions.promotionId.set(null);
-            Store.fragmentEditor.fragmentId.value = originalFragmentId;
+            it('keeps every geo selectable when a sibling has no pznTags', async () => {
+                openPromoVariation(['mas:locale/de_AT', 'mas:locale/en_NG'], []);
+                await waitUntil(() => !el.disabledPromoGeoOptions.includes('not-loaded'), 'disabled geos should load');
+
+                expect(el.disabledPromoGeoOptions).to.deep.equal([]);
+            });
+
+            it('disables only the audience a sibling targets', async () => {
+                openPromoVariation(['mas:pzn/pzn-edu', 'mas:pzn/pzn-smb'], ['mas:pzn/pzn-smb']);
+                await waitUntil(() => !el.disabledPromoGeoOptions.includes('not-loaded'), 'disabled geos should load');
+
+                expect(el.disabledPromoGeoOptions).to.deep.equal(['mas:pzn/pzn-smb']);
+            });
         });
 
         describe('disabled geos on a promo variation of a grouped variation', () => {
@@ -3160,7 +3170,14 @@ describe('MasFragmentEditor', () => {
                         id: 'promo-project-id',
                         fields: [{ name: 'geos', values: projectGeos }],
                     }),
-                    getByPath: sandbox.stub().withArgs(groupedPath).resolves({ id: 'grouped-id', path: groupedPath }),
+                    getByPath: sandbox
+                        .stub()
+                        .withArgs(groupedPath)
+                        .resolves({
+                            id: 'grouped-id',
+                            path: groupedPath,
+                            fields: [{ name: 'pznTags', values: ['mas:pzn/edu'] }],
+                        }),
                     search: makeSearchStub(sandbox, {
                         [promoFolder]: [{ id: fragment.id, path: promoPath, fields: [] }, ...otherPromoVariations],
                     }),
@@ -3209,17 +3226,18 @@ describe('MasFragmentEditor', () => {
                 expect(el.disabledPromoGeoOptions).to.deep.equal(['mas:pzn/country/fr']);
             });
 
-            it('disables every project geo when a sibling of the same grouped variation has no geo', async () => {
+            it('keeps every geo selectable when a sibling of the same grouped variation has no geo', async () => {
                 const geoLessGroupedSibling = {
                     id: 'grouped-sibling-id',
                     path: `${promoPath}-2`,
                     fields: [{ name: 'pznTags', values: ['mas:pzn/edu'] }],
                 };
+                el.disabledPromoGeoOptions = ['not-loaded'];
 
                 openPromoVariation([geoLessGroupedSibling]);
-                await waitUntil(() => el.disabledPromoGeoOptions.length, 'disabled geos should load');
+                await waitUntil(() => !el.disabledPromoGeoOptions.includes('not-loaded'), 'disabled geos should load');
 
-                expect(el.disabledPromoGeoOptions).to.deep.equal(projectGeos);
+                expect(el.disabledPromoGeoOptions).to.deep.equal([]);
             });
         });
 

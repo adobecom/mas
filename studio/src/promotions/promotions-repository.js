@@ -3,7 +3,6 @@ import { canProbePromoVariationsForFragment, getPromotionTagFromFragment, isProm
 import { normalizeTagId } from '../aem/tag-id-utils.js';
 import { mergePromoVariationReferences } from './promotion-variations.js';
 import * as promotionVariations from './promotion-variations.js';
-import { getGeoTags } from '../editors/variation-utils.js';
 import { Fragment } from '../aem/fragment.js';
 import { Promotion } from '../aem/promotion.js';
 import { FragmentStore } from '../reactivity/fragment-store.js';
@@ -441,6 +440,32 @@ export async function resolvePromoVariationSource(aem, fragment, promoTagId, pro
 }
 
 /**
+ * @param {string[]} tags - a promo variation's pznTags
+ * @param {Object} source - the fragment the promo variation was created from
+ * @returns {string[]} the tags without those a promo copy inherits from its grouped variation source
+ */
+function getTargetedPznTags(tags = [], source) {
+    if (!Fragment.isGroupedVariationPath(source?.path)) return tags;
+    const inherited = source.fields?.find((field) => field.name === 'pznTags')?.values ?? [];
+    return tags.filter((tag) => !inherited.includes(tag));
+}
+
+/**
+ * @param {import('../aem/aem.js').AEM} aem
+ * @param {Object} fragment - the promo variation fragment
+ * @param {Object} source - the fragment the promo variation was created from
+ * @param {string} promoTagId
+ * @returns {Promise<Array<{ id: string, pznTags: string[] }>>} the other promo variations of the
+ * source, each with only the tags it targets
+ */
+export async function probePromoVariationSiblings(aem, fragment, source, promoTagId) {
+    const siblings = await promotionVariations.probePromoVariationsForFragment(aem, source.path, promoTagId);
+    return siblings
+        .filter((variation) => variation.id !== fragment.id)
+        .map((variation) => ({ ...variation, pznTags: getTargetedPznTags(variation.pznTags, source) }));
+}
+
+/**
  * Resolves the geos configured on the promotion project carrying the given tag. Reads the
  * promotions list store so the geo picker and the save-time validation share one source.
  * @param {string} promoTagId
@@ -471,11 +496,12 @@ export async function assertPromoVariationGeoTagsValid(aem, fragment, geoTags, l
     const source = await resolvePromoVariationSource(aem, fragment, promoTagId, projects);
     if (!source) return;
 
-    const siblings = await promotionVariations.probePromoVariationsForFragment(aem, source.path, promoTagId);
-    const existingVariations = siblings
-        .filter((variation) => variation.id !== fragment.id)
-        .map((variation) => ({ ...variation, pznTags: getGeoTags(variation.pznTags) }));
-    promotionVariations.assertPromoVariationGeoTagsValid(existingVariations, getGeoTags(geoTags), getProjectGeos(project));
+    const existingVariations = await probePromoVariationSiblings(aem, fragment, source, promoTagId);
+    promotionVariations.assertPromoVariationGeoTagsValid(
+        existingVariations,
+        getTargetedPznTags(geoTags, source),
+        getProjectGeos(project),
+    );
 }
 
 /**

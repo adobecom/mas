@@ -22,6 +22,7 @@ import {
     PROMOTIONS_LIST_MAX_AGE,
     removePromotionFromList,
     resolveDefaultFragmentForPromoVariation,
+    probePromoVariationSiblings,
     resolvePromoVariationSource,
     upsertPromotionInList,
 } from '../../src/promotions/promotions-repository.js';
@@ -60,6 +61,57 @@ describe('promotions-repository', () => {
             const source = await resolvePromoVariationSource(aem, fragment, 'mas:promotion/black-friday', []);
 
             expect(source.path).to.equal(defaultPath);
+        });
+
+        it('resolves the grouped variation for a promo copy under /pzn/', async () => {
+            const groupedPath = '/content/dam/mas/sandbox/en_US/my-card/pzn/edu';
+            const aem = {
+                sites: {
+                    cf: {
+                        fragments: {
+                            getByPath: sandbox.stub().withArgs(groupedPath).resolves({ id: 'grouped-1', path: groupedPath }),
+                        },
+                    },
+                },
+            };
+            const fragment = { id: 'var-g', path: '/content/dam/mas/sandbox/en_US/promotions/black-friday/my-card/pzn/edu' };
+
+            const source = await resolvePromoVariationSource(aem, fragment, 'mas:promotion/black-friday', []);
+
+            expect(source.path).to.equal(groupedPath);
+        });
+    });
+
+    describe('probePromoVariationSiblings', () => {
+        it('drops the tags a promo copy inherits from its grouped variation', async () => {
+            const promoFolder = '/content/dam/mas/sandbox/en_US/promotions/black-friday';
+            const groupedPath = '/content/dam/mas/sandbox/en_US/my-card/pzn/edu';
+            const promoPath = `${promoFolder}/my-card/pzn/edu`;
+            const aem = {
+                sites: {
+                    cf: {
+                        fragments: {
+                            search: makeSearchStub({
+                                [promoFolder]: [
+                                    { id: 'var-g', path: promoPath, fields: [] },
+                                    {
+                                        id: 'sibling-g',
+                                        path: `${promoPath}-2`,
+                                        fields: [{ name: 'pznTags', values: ['mas:pzn/pzn-edu', 'mas:pzn/country/fr'] }],
+                                    },
+                                ],
+                            }),
+                        },
+                    },
+                },
+            };
+            const source = { id: 'grouped-1', path: groupedPath, fields: [{ name: 'pznTags', values: ['mas:pzn/pzn-edu'] }] };
+
+            const siblings = await probePromoVariationSiblings(aem, { id: 'var-g' }, source, 'mas:promotion/black-friday');
+
+            expect(siblings.map(({ id, pznTags }) => ({ id, pznTags }))).to.deep.equal([
+                { id: 'sibling-g', pznTags: ['mas:pzn/country/fr'] },
+            ]);
         });
     });
 
@@ -592,13 +644,13 @@ describe('promotions-repository', () => {
             }
         });
 
-        it("does not mutate the caller's geo tags", async () => {
+        it('allows promo variations of a default card that target different audiences', async () => {
             Store.promotions.list.data.set([
                 {
                     get: () => ({
                         getFieldValues: (name) => {
                             if (name === 'tags') return [promoTag];
-                            if (name === 'geos') return ['mas:pzn/country/fr'];
+                            if (name === 'geos') return ['mas:pzn/pzn-edu', 'mas:pzn/pzn-smb'];
                             return [];
                         },
                     }),
@@ -608,18 +660,59 @@ describe('promotions-repository', () => {
                 sites: {
                     cf: {
                         fragments: {
-                            getById: sandbox.stub().resolves(variationFragment),
+                            getByPath: sandbox.stub().withArgs(defaultPath).resolves({ id: 'parent-1', path: defaultPath }),
+                            search: makeSearchStub({
+                                [promoFolder]: [
+                                    {
+                                        id: 'sibling-1',
+                                        path: `${promoFolder}/my-card-2`,
+                                        fields: [{ name: 'pznTags', values: ['mas:pzn/pzn-smb'] }],
+                                    },
+                                ],
+                            }),
+                        },
+                    },
+                },
+            };
+
+            await assertPromoVariationGeoTagsValid(aem, variationFragment, ['mas:pzn/pzn-edu'], () => Promise.resolve());
+        });
+
+        it('throws when a full-path geo tag is not part of the promotion project', async () => {
+            Store.promotions.list.data.set([
+                {
+                    get: () => ({
+                        getFieldValues: (name) => {
+                            if (name === 'tags') return [promoTag];
+                            if (name === 'geos') return ['/content/cq:tags/mas/pzn/country/fr'];
+                            return [];
+                        },
+                    }),
+                },
+            ]);
+            const aem = {
+                sites: {
+                    cf: {
+                        fragments: {
                             getByPath: sandbox.stub().withArgs(defaultPath).resolves({ id: 'parent-1', path: defaultPath }),
                             search: makeSearchStub({ [promoFolder]: [] }),
                         },
                     },
                 },
             };
-            const geoTags = ['mas:pzn/pzn-edu', 'mas:pzn/country/fr'];
 
-            await assertPromoVariationGeoTagsValid(aem, variationFragment, geoTags, () => Promise.resolve());
+            let failure;
+            try {
+                await assertPromoVariationGeoTagsValid(aem, variationFragment, ['/content/cq:tags/mas/pzn/country/de'], () =>
+                    Promise.resolve(),
+                );
+            } catch (error) {
+                failure = error;
+            }
 
-            expect(geoTags).to.deep.equal(['mas:pzn/pzn-edu', 'mas:pzn/country/fr']);
+            expect(failure?.message).to.equal(
+                'These geos are not part of the promotion project: /content/cq:tags/mas/pzn/country/de',
+            );
         });
 
         it('throws when a requested geo tag is not part of the promotion project', async () => {
@@ -762,7 +855,11 @@ describe('promotions-repository', () => {
                                 getByPath: sandbox
                                     .stub()
                                     .withArgs(groupedPath)
-                                    .resolves({ id: 'grouped-1', path: groupedPath }),
+                                    .resolves({
+                                        id: 'grouped-1',
+                                        path: groupedPath,
+                                        fields: [{ name: 'pznTags', values: [pznEdu] }],
+                                    }),
                                 search: makeSearchStub({ [promoFolder]: promoVariations }),
                             },
                         },
@@ -792,6 +889,23 @@ describe('promotions-repository', () => {
                 });
 
                 expect(failure?.message).to.equal('These geos are not part of the promotion project: mas:pzn/country/de');
+            });
+
+            it('still blocks a personalization tag the promo copy adds outside the project geos', async () => {
+                const failure = await validate({
+                    projectGeos: ['mas:pzn/country/fr'],
+                    tags: [pznEdu, 'mas:pzn/pzn-smb'],
+                });
+
+                expect(failure?.message).to.equal('These geos are not part of the promotion project: mas:pzn/pzn-smb');
+            });
+
+            it("does not mutate the caller's geo tags", async () => {
+                const tags = [pznEdu, 'mas:pzn/country/fr'];
+
+                await validate({ projectGeos: ['mas:pzn/country/fr'], tags });
+
+                expect(tags).to.deep.equal([pznEdu, 'mas:pzn/country/fr']);
             });
 
             it('allows a sibling of the same grouped variation with a different geo', async () => {

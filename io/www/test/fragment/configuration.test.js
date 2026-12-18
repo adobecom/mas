@@ -1,6 +1,8 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
 import {
+    ApiKeyNotOnboardedError,
+    denyApiKey,
     getApiKeyDefaults,
     loadConfiguration,
     resetCache,
@@ -142,6 +144,16 @@ describe('validateApiKey', () => {
         expect(validateApiKey({ api_key: 'wcms-commerce-ims-ro-user-milo' })).to.deep.equal({ statusCode: 200 });
     });
 
+    it('accepts a Milo key with an alphabetic suffix', () => {
+        expect(validateApiKey({ api_key: 'wcms-commerce-ims-ro-user-milo-test' })).to.deep.equal({ statusCode: 200 });
+    });
+
+    for (const api_key of ['arbitrary-wcms-commerce-ims-ro-user-milo', 'arbitrary-wcms-commerce-ims-ro-user-milo-test']) {
+        it(`rejects a prefixed Milo key: ${api_key}`, () => {
+            expect(validateApiKey({ api_key })).to.deep.equal({ statusCode: 401, message: 'unauthorized api_key' });
+        });
+    }
+
     it('accepts a hardcoded regex pattern (CreativeCloud versions)', () => {
         expect(validateApiKey({ api_key: 'CreativeCloud_v42_99' })).to.deep.equal({ statusCode: 200 });
     });
@@ -153,6 +165,91 @@ describe('validateApiKey', () => {
     it('accepts a slash-wrapped regex added from state', () => {
         expect(validateApiKey({ api_key: 'my_v3', apiKeys: ['/^my_v\\d+$/'] })).to.deep.equal({ statusCode: 200 });
     });
+});
+
+describe('WCS API key deny-list', () => {
+    let clock;
+
+    beforeEach(() => {
+        resetCache();
+        clock = sinon.useFakeTimers({ now: 1700000000000, toFake: ['Date'] });
+    });
+
+    afterEach(() => {
+        sinon.restore();
+        resetCache();
+    });
+
+    it('logs a denial once with the key masked in both the prefix and message', () => {
+        const logger = sinon.stub(console, 'error');
+        const context = { api_key: 'AdobeExpressWeb' };
+
+        expect(denyApiKey(context)).to.be.instanceOf(ApiKeyNotOnboardedError);
+        denyApiKey(context);
+
+        expect(logger.calledOnce).to.be.true;
+        expect(logger.firstCall.args[0]).to.include('[***]');
+        expect(logger.firstCall.args[0]).to.include('api_key deny-listed on WCS for 60000ms');
+        expect(logger.firstCall.args[0]).not.to.include(context.api_key);
+    });
+
+    it('does not extend the denial when concurrent requests fail with the same key', () => {
+        const context = { api_key: 'AdobeExpressWeb' };
+        denyApiKey(context);
+        clock.tick(30000);
+        denyApiKey(context);
+        clock.tick(30000);
+
+        expect(validateApiKey(context)).to.deep.equal({ statusCode: 200 });
+    });
+
+    it('allows expired keys while denying a newly rejected key', () => {
+        const expired = { api_key: 'AdobeExpressWeb' };
+        const rejected = { api_key: 'unified_checkout_client_v3' };
+        denyApiKey(expired);
+        clock.tick(60000);
+        denyApiKey(rejected);
+
+        expect(validateApiKey(expired)).to.deep.equal({ statusCode: 200 });
+        expect(validateApiKey(rejected)).to.deep.equal({ statusCode: 403, message: 'api_key not onboarded on WCS' });
+    });
+
+    it('evicts the oldest denial when the deny-list reaches its size cap', () => {
+        sinon.stub(console, 'error');
+        for (let index = 0; index <= 1000; index++) {
+            denyApiKey({ api_key: `CreativeCloud_v1_${index}` });
+        }
+
+        expect(validateApiKey({ api_key: 'CreativeCloud_v1_0' }).statusCode).to.equal(200);
+        for (let index = 1; index <= 1000; index++) {
+            expect(validateApiKey({ api_key: `CreativeCloud_v1_${index}` }).statusCode).to.equal(403);
+        }
+    });
+
+    it('does not evict another denial when an already denied key fails at capacity', () => {
+        sinon.stub(console, 'error');
+        for (let index = 0; index < 1000; index++) {
+            denyApiKey({ api_key: `CreativeCloud_v1_${index}` });
+        }
+        denyApiKey({ api_key: 'CreativeCloud_v1_999' });
+
+        expect(validateApiKey({ api_key: 'CreativeCloud_v1_0' }).statusCode).to.equal(403);
+    });
+
+    for (const ttl of [2000, '2000', 0, '0', -1, '-1', 'invalid', NaN, Infinity, 'Infinity', null, undefined]) {
+        it(`expires the denial for TTL ${String(ttl)} (${typeof ttl})`, () => {
+            const context = { api_key: 'AdobeExpressWeb', networkConfig: { apiKeyDenyListTtl: ttl } };
+            const expectedTtl = [2000, '2000'].includes(ttl) ? 2000 : [0, '0'].includes(ttl) ? 0 : 60000;
+            denyApiKey(context);
+
+            if (expectedTtl > 0) {
+                clock.tick(expectedTtl - 1);
+                expect(validateApiKey(context).statusCode).to.equal(403);
+                clock.tick(1);
+            }
+            expect(validateApiKey(context).statusCode).to.equal(200);
+        });
+    }
 });
 
 describe('getApiKeyDefaults', () => {

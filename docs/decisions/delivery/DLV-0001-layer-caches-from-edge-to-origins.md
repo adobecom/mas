@@ -37,17 +37,20 @@ On a rebuild, `io/www` calls two other APIs, each with its own cache:
 
 The browser lifetime comes from `io/www`, which sends `Cache-Control: public, max-age=300, …`, configurable through `networkConfig.cacheMaxAge` in State. The CDN caps it to its own remaining lifetime.
 
+WCS API-key denials (`403`, [DLV-0002](./DLV-0002-define-the-fragment-api-contract.md#api-keys)) use `Cache-Control: no-store` and are not stored in the shared response cache.
+
 Layers 3 and 4 live in `io/www`. They behave as follows:
 
 - **Request key**: built by `getRequestMetadataKey` from the fragment id (or `.offer`), the locale, the country and each personalization parameter present, e.g. `req-<id>-fr_FR-LU.p-edu.m-catalog`. Values are escaped so that two parameter sets never share a key.
 - **Two entries per request key**:
-    - `req-`, in State, holds the request metadata: the response hash, `lastModified`, `refreshedAt` and the context needed to rebuild (fragment ids, path, surface).
+    - `req-`, in State, holds the request metadata: the response hash, `lastModified`, `refreshedAt`, `storedAt` (last write of `res-`) and the context needed to rebuild (fragment ids, path, surface).
     - `res-`, in Files (`fragment-cache/res-<request key>.json`), holds the response: `{ hash, body }`, the body being brotli compressed and base64 encoded. Responses over 900 KB are not stored; most are under 20 KB.
+    - Files has no TTL: a background refresh rewrites a `res-` file stored more than 1 day ago even when unchanged, and the hourly `fragment-cache-cleanup` action deletes files not written for more than 3 days (their `req-` entry expired at least 1 day earlier, so they would not be served). It pages through the Azure container behind the Files client (`files.list()` reads 1,000 entries at most), deletes 10 files at a time within an 8 minute budget and logs the pages, files listed, expired and deleted.
     - Files reads and writes are best effort: one failing or taking over 500 ms is a miss. Until a container's Files client is ready (a couple of seconds after it starts), its requests skip `res-`.
     - A response is served as is while `refreshedAt` is less than 5 minutes old.
     - Before going further, the container re-reads both entries, in case another container just refreshed them.
     - Up to 1 hour old, the previous response is served as is (`stale`, with a 30 s CDN `max-age`, `networkConfig.staleCacheMaxAge`), and a non-blocking invocation of the action with the same parameters and `refresh` set to the id of the triggering request rebuilds and stores it (`refresh`, logged with the `refresh-<that id>` request id; the trigger logs the activation id). A container triggers at most one refresh per key a minute, and none while it rebuilds that key; `refresh` is ignored on web requests. A failed refresh leaves the previous response, so the next request triggers another one.
-    - Older (or never stored) responses are rebuilt while the request waits (`miss`); concurrent requests of the same container wait for the same rebuild (`joined`).
+    - Older (or never stored) responses are rebuilt while the request waits (`miss`); concurrent requests with the same request key in the same container wait for the same rebuild (`joined`), even across API keys. If WCS rejects the rebuilding key, callers with another key retry rather than inherit its `403`.
     - A degraded rebuild (a 200 missing data after an Odin or WCS failure: settings, dictionary, promotions, baselines, offers, offer mapping, WCS 5xx) is not stored: it is served, and the next request rebuilds again.
     - Every rebuild rewrites `req-`, to update `refreshedAt`. `res-` is only rewritten when the hash changed, or when its previous write failed (the response then only lived in memory).
 - **Memory**, one shared LRU (least recently used) cache per container, bounded by 75% of the V8 heap:
@@ -83,13 +86,13 @@ The `offers` action follows the same pattern: it syncs offer baselines into Stat
     - 15 min in Akamai;
     - 5 min in the browser.
 - **Hot keys only**: every request key needs its own entry, so rarely requested ones are still built on their first miss. State is limited to 200k keys and 1 GB per workspace; entries expire after 24 h without a write.
-- **Files never expire**: stored responses of keys no longer requested stay until cleaned up. [MWPW-215962](https://jira.corp.adobe.com/browse/MWPW-215962) adds a scheduled cleanup.
+- **Files never expire on their own**: stored responses of keys no longer requested stay up to 3 days, until the hourly cleanup ([MWPW-215962](https://jira.corp.adobe.com/browse/MWPW-215962)) deletes them. The cleanup relies on internals of `@adobe/aio-lib-files` (`_initWithNewCreds`, `containerClientPrivate`) to page through the container; an upgrade of the library must keep them. A key requested between its listing and its deletion gets one `miss`.
 - **CDN fragmentation**: each site currently gets its own layer 2 copy. [WPS-36704](https://jira.corp.adobe.com/browse/WPS-36704) removes that split.
 - **Heap budget**: memory eviction relies on V8 heap samples. [MWPW-215446](https://jira.corp.adobe.com/browse/MWPW-215446) tracks a case where heap usage is underestimated.
 - **The Odin CDN is owned by Odin / AEM**: its lifetime can change without M@S being involved.
 
 ## References
 
-- Implementation: `io/www/src/fragment/pipeline.js` (`mainProcess`), `io/www/src/fragment/utils/cache.js`, `io/www/src/fragment/utils/swr-cache.js`, `io/www/src/offers/index.js`, `web-components/src/aem-fragment.js` (`FragmentCache`)
-- Jira: [MWPW-214624](https://jira.corp.adobe.com/browse/MWPW-214624) (shared response cache), [WPS-36704](https://jira.corp.adobe.com/browse/WPS-36704), [MWPW-215446](https://jira.corp.adobe.com/browse/MWPW-215446)
+- Implementation: `io/www/src/fragment/pipeline.js` (`mainProcess`), `io/www/src/fragment/utils/cache.js`, `io/www/src/fragment/utils/swr-cache.js`, `io/www/src/fragment-cache-cleanup/index.js`, `io/www/src/offers/index.js`, `web-components/src/aem-fragment.js` (`FragmentCache`)
+- Jira: [MWPW-214624](https://jira.corp.adobe.com/browse/MWPW-214624) (shared response cache), [MWPW-215962](https://jira.corp.adobe.com/browse/MWPW-215962) (cleanup of stored responses), [WPS-36704](https://jira.corp.adobe.com/browse/WPS-36704), [MWPW-215446](https://jira.corp.adobe.com/browse/MWPW-215446)
 - Pull requests: [adobecom/mas#1604](https://github.com/adobecom/mas/pull/1604), reverted by [adobecom/mas#1661](https://github.com/adobecom/mas/pull/1661)

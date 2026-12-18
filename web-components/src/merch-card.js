@@ -19,6 +19,7 @@ import {
     EVENT_MERCH_OFFER_SELECT_READY,
     EVENT_MERCH_QUANTITY_SELECTOR_CHANGE,
     EVENT_MAS_READY,
+    EVENT_TYPE_READY,
     EVENT_AEM_ERROR,
     EVENT_MAS_ERROR,
     SELECTOR_MAS_CHECKOUT_LINK,
@@ -310,6 +311,7 @@ export class MerchCard extends LitElement {
         this.loading = 'lazy';
         this.handleAemFragmentEvents = this.handleAemFragmentEvents.bind(this);
         this.handleMasReady = this.handleMasReady.bind(this);
+        this.handleCommerceReady = this.handleCommerceReady.bind(this);
         this.handleMerchOfferSelectReady =
             this.handleMerchOfferSelectReady.bind(this);
     }
@@ -620,6 +622,11 @@ export class MerchCard extends LitElement {
         this.additionalModalTriggers();
     }
 
+    handleCommerceReady({ detail }) {
+        this.#service = detail;
+        registerOptionsProviders(this.#service);
+    }
+
     /* c8 ignore next 3 */
     includes(text) {
         return this.textContent.match(new RegExp(text, 'i')) !== null;
@@ -644,6 +651,7 @@ export class MerchCard extends LitElement {
         performance.mark(this.#startMarkName);
         this.#service = getService();
         registerOptionsProviders(this.#service);
+        document.addEventListener(EVENT_TYPE_READY, this.handleCommerceReady);
         this.#log = this.#service.Log.module(MERCH_CARD);
         this.addEventListener(
             EVENT_MERCH_QUANTITY_SELECTOR_CHANGE,
@@ -706,6 +714,10 @@ export class MerchCard extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        document.removeEventListener(
+            EVENT_TYPE_READY,
+            this.handleCommerceReady,
+        );
         this.variantLayout?.disconnectedCallbackHook();
 
         this.removeEventListener(

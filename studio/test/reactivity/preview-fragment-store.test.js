@@ -15,6 +15,7 @@ describe('serializePreviewFields', () => {
         const result = serializePreviewFields([
             { name: 'showSecureLabel', values: [''] },
             { name: 'showPlanType', values: [''] },
+            { name: 'showCancellationPolicy', values: [''] },
             { name: 'addon', values: [''] },
             { name: 'description', values: [''] },
             { name: 'tags', multiple: true, values: [''] },
@@ -22,6 +23,7 @@ describe('serializePreviewFields', () => {
 
         expect(result).to.not.have.property('showSecureLabel');
         expect(result).to.not.have.property('showPlanType');
+        expect(result).to.not.have.property('showCancellationPolicy');
         expect(result).to.not.have.property('addon');
         expect(result.description).to.equal('');
         expect(result.tags).to.deep.equal(['']);
@@ -31,11 +33,13 @@ describe('serializePreviewFields', () => {
         const result = serializePreviewFields([
             { name: 'showSecureLabel', values: ['true'] },
             { name: 'showPlanType', values: ['false'] },
+            { name: 'showCancellationPolicy', values: ['false'] },
             { name: 'addon', values: ['{{addon-stock-trial}}'] },
         ]);
 
         expect(result.showSecureLabel).to.equal('true');
         expect(result.showPlanType).to.equal('false');
+        expect(result.showCancellationPolicy).to.equal('false');
         expect(result.addon).to.equal('{{addon-stock-trial}}');
     });
 });
@@ -302,6 +306,74 @@ describe('PreviewFragmentStore', () => {
         const result = await store.getResolvedFragment();
 
         expect(result.fields.find(({ name }) => name === 'cardTitle').values).to.deep.equal(['AU title']);
+        store.dispose();
+    });
+
+    it('clears the resolved cancellation policy when restoring the default setting', async () => {
+        sandbox.stub(window, 'fetch').callsFake(async () => new Response('{}', { status: 404 }));
+        Store.surface.returns('cancellation-reset-test');
+        const store = new PreviewFragmentStore(
+            createFragment({
+                fields: [
+                    { name: 'variant', values: ['pro'] },
+                    { name: 'showCancellationPolicy', values: ['true'] },
+                ],
+            }),
+            null,
+            { lazy: true },
+        );
+        sandbox.stub(store, 'resolveFragment');
+
+        store.replaceFrom(await store.getResolvedFragment());
+        expect(store.value.settings.displayCancellationPolicy).to.be.true;
+
+        store.updateField('showCancellationPolicy', ['']);
+        const result = await store.getResolvedFragment();
+
+        expect(result.settings?.displayCancellationPolicy).to.not.equal(true);
+        expect(store.value.settings.displayCancellationPolicy).to.be.true;
+        store.dispose();
+    });
+
+    it('inherits an enabled global cancellation policy when restoring the default setting', async () => {
+        Store.surface.returns('cancellation-default-enabled-test');
+        sandbox.stub(window, 'fetch').callsFake(async (url) => {
+            const body = url.includes('/byPath?')
+                ? { id: 'cancellation-settings' }
+                : {
+                      references: {
+                          policy: {
+                              value: {
+                                  fields: {
+                                      name: 'displayCancellationPolicy',
+                                      valuetype: 'boolean',
+                                      booleanValue: true,
+                                  },
+                              },
+                          },
+                      },
+                  };
+            return new Response(JSON.stringify(body), { status: 200 });
+        });
+        const store = new PreviewFragmentStore(
+            createFragment({
+                fields: [
+                    { name: 'variant', values: ['pro'] },
+                    { name: 'showCancellationPolicy', values: ['false'] },
+                ],
+            }),
+            null,
+            { lazy: true },
+        );
+        sandbox.stub(store, 'resolveFragment');
+
+        store.replaceFrom(await store.getResolvedFragment());
+        expect(store.value.settings.displayCancellationPolicy).to.be.false;
+
+        store.updateField('showCancellationPolicy', ['']);
+        const result = await store.getResolvedFragment();
+
+        expect(result.settings.displayCancellationPolicy).to.be.true;
         store.dispose();
     });
 

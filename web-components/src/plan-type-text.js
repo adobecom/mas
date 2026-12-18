@@ -38,15 +38,19 @@ export function hostOsi(host) {
     const prices = [
         ...host.querySelectorAll('[is="inline-price"][data-template="price"]'),
     ].filter((price) => !price.closest('merch-addon'));
+    return (
+        primaryPrice(prices)?.dataset.wcsOsi ??
+        host.aemFragment?.data?.fields?.osi
+    );
+}
+
+export function primaryPrice(prices) {
     const promo = prices.find(
         (price) =>
             price.dataset.promotionCode &&
             price.dataset.promotionCode !== 'cancel-context',
     );
-    return (
-        (promo ?? prices[0])?.dataset.wcsOsi ??
-        host.aemFragment?.data?.fields?.osi
-    );
+    return promo ?? prices[0];
 }
 
 /**

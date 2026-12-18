@@ -89,6 +89,10 @@ export default [
             color: var(--spectrum-negative-color-900);
         }
 
+        .link-warning {
+            color: var(--spectrum-notice-color-900);
+        }
+
         .link-hint {
             color: var(--spectrum-gray-700);
         }

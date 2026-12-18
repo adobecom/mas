@@ -906,6 +906,27 @@
                             return { store, editor };
                         }
 
+                        it('toggles cancellation policy without changing plan type or authored text', async () => {
+                            await setupSettingsTest({
+                                isVariation: false,
+                                testId: 'cancellation-toggle',
+                                variationOverrides: { showPlanType: ['false'] },
+                            });
+                            const field = editor.querySelector('#cancellationPolicy mas-plan-type-field');
+                            expect(field).to.exist;
+                            expect(field.closest('sp-field-group.toggle').style.display).to.not.equal('none');
+                            await field.updateComplete;
+                            expect(field.checked).to.be.false;
+                            const shortDescription = fragmentStore.get().getFieldValues('shortDescription');
+                            const toggle = field.querySelector('sp-switch');
+                            toggle.checked = true;
+                            toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                            await editor.updateComplete;
+                            expect(fragmentStore.get().getFieldValue('showCancellationPolicy')).to.equal('true');
+                            expect(fragmentStore.get().getFieldValue('showPlanType')).to.equal('false');
+                            expect(fragmentStore.get().getFieldValues('shortDescription')).to.deep.equal(shortDescription);
+                        });
+
                         it('shows global defaults when no card-level override exists', async () => {
                             await setupSettingsTest({ isVariation: false, testId: 'global-shown' });
 

@@ -1,6 +1,12 @@
 import { transformBody } from './odinSchemaTransform.js';
 import { log, logDebug, logError, getErrorMessage } from '../utils/log.js';
 
+// Durations, in milliseconds.
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
 /**
  * Shared shape of the pipeline context passed between transformers. Documented here
  * because locale-related properties are easy to confuse. Only the load-bearing
@@ -116,6 +122,11 @@ async function fetchAttempt(path, context, timeout, marker, { etag, redirect } =
         const measure = measureTiming(context, marker);
         const success = response.status === 200;
         const notModified = response.status === 304;
+        if (!success && !notModified) {
+            try {
+                response.errorBody = await response.json();
+            } catch (e) {}
+        }
         if (notModified) response.message = 'not modified';
         else response.message = success ? 'ok' : response.message || (await getErrorMessage(response));
         log(
@@ -379,6 +390,10 @@ function skimFragmentFromReferences(fragment) {
 }
 
 export {
+    SECOND,
+    MINUTE,
+    HOUR,
+    DAY,
     CARD_MODEL_ID,
     COLLECTION_MODEL_ID,
     VALID_PARAMETER_VALUE_REGEX,

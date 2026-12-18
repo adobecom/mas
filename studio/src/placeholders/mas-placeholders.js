@@ -389,7 +389,7 @@ class MasPlaceholders extends LitElement {
                     <div class="filters-container">
                         <sp-search
                             size="m"
-                            placeholder="Search by key or value"
+                            placeholder="Search placeholders by key or value"
                             @input=${this.updateSearch}
                             value=${this.searchTerm}
                         ></sp-search>

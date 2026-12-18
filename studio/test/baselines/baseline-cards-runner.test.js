@@ -297,6 +297,34 @@ describe('baseline-cards-runner', () => {
             expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.CREATED);
         });
 
+        it('replaces the plan type tag of another plan on a reused card, keeping its other tags', async () => {
+            const repository = createRepository();
+            const tags = [{ id: 'mas:plan_type/m2m' }, { id: 'mas:product_code/ilst' }, { id: 'mas:plan_type/abm' }];
+            const existing = new Map([[card('abm').path, { ...existingFragment(card('abm')), tags }]]);
+
+            const { results } = await run(repository, { existing });
+
+            expect(repository.aem.saveValidTags.args).to.deep.equal([
+                [`existing-${card('abm').path}`, ['mas:product_code/ilst', 'mas:plan_type/abm']],
+            ]);
+            expect(results.get(card('abm').path).fragment.tags).to.deep.equal(tags.slice(1));
+        });
+
+        it('fails a reused card whose plan type tag of another plan is kept by the save, blocking its collection', async () => {
+            const repository = createRepository();
+            repository.aem.saveValidTags.callsFake(async (id, tags) => ['mas:plan_type/m2m', ...tags]);
+            const tags = [{ id: 'mas:plan_type/m2m' }, { id: 'mas:plan_type/abm' }];
+            const existing = new Map([[card('abm').path, { ...existingFragment(card('abm')), tags }]]);
+
+            const { results } = await run(repository, { existing });
+
+            expect(results.get(card('abm').path)).to.include({
+                status: ITEM_STATUS.FAILED,
+                error: 'Tags could not be removed: mas:plan_type/m2m.',
+            });
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+        });
+
         it('fails a reused card whose missing tags cannot be saved, blocking its collection', async () => {
             const repository = createRepository([card('abm').path]);
             repository.aem.saveValidTags.rejects(new Error('Failed to save tags: 500'));
@@ -528,6 +556,23 @@ describe('baseline-cards-runner', () => {
                 error: 'Failed to create fragment: 409 Conflict',
             });
             expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+        });
+
+        it('fails a reused card whose fragment no longer exists instead of creating it, blocking its collection', async () => {
+            const repository = createRepository();
+
+            const results = await runBaselineCardsPlan(repository, [
+                baseline,
+                { ...card('abm'), reused: true },
+                collection('abm'),
+            ]);
+
+            expect(results.get(card('abm').path)).to.deep.equal({
+                status: ITEM_STATUS.FAILED,
+                error: 'Its fragment no longer exists.',
+            });
+            expect(results.get(collection('abm').path).status).to.equal(ITEM_STATUS.BLOCKED);
+            expect(repository.createFragment.calledWith(sinon.match({ name: 'abm-card' }))).to.be.false;
         });
 
         it('reports a different card at the item path as a conflict, leaving it untouched and blocking its collection', async () => {

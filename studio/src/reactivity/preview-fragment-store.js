@@ -276,6 +276,7 @@ export class PreviewFragmentStore extends FragmentStore {
     async getResolvedFragment() {
         /* Transform fields to publish */
         const body = structuredClone(this.value);
+        delete body.settings;
         body.fields = structuredClone(this.#sourceFields);
         const originalFields = body.fields;
         body.fields = serializePreviewFields(originalFields);

@@ -1,12 +1,14 @@
 ---
-id: CONT-0002
+type: Decision
+id: 'CONT-26002'
 title: Store placeholders as indexed dictionary entries layered from acom
-status: active
+description: Placeholders are one dictionary entry fragment per key, listed by a dictionary index per surface and locale, and resolved over the shared acom baseline.
+status: stable
 scope: project
-related: ['CONT-0001', 'CONT-0004']
+related: ['CONT-26001', 'CONT-26004']
 ---
 
-# CONT-0002. Store placeholders as indexed dictionary entries layered from acom
+# CONT-26002. Store placeholders as indexed dictionary entries layered from acom
 
 ## Context
 

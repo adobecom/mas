@@ -1,12 +1,14 @@
 ---
-id: CONT-0005
+type: Decision
+id: 'CONT-26005'
 title: Layer merch content through product, template and market segment baselines
-status: active
+description: Merch content is resolved as partial layers, from the product, template and market segment baselines up to the fragment and at most one variation.
+status: stable
 scope: project
-related: ['CONT-0001', 'CONT-0006', 'adr:Adobe-acom/core/KNOW-0000', 'adr:Adobe-acom/core/KNOW-0001']
+related: ['CONT-26001', 'CONT-26006', 'adr:Adobe-acom/core/KNOW-26001', 'adr:Adobe-acom/core/KNOW-26002']
 ---
 
-# CONT-0005. Layer merch content through product, template and market segment baselines
+# CONT-26005. Layer merch content through product, template and market segment baselines
 
 ## Context
 
@@ -37,7 +39,7 @@ We will resolve merch content as a stack of layers, from the lowest to the highe
     - Applies only to offers whose resolved WCS market segment (the first of `marketSegments`) is `{segment}`.
     - COM is the default: it has no segment folder.
 4. **Fragment**: the card or collection's own fields.
-5. **Variation**: at most one promotion, regional or PZN variation of the fragment (see [CONT-0006](./CONT-0006-select-one-fragment-variation.md)).
+5. **Variation**: at most one promotion, regional or PZN variation of the fragment (see [CONT-26006](./CONT-26006-select-one-fragment-variation.md)).
 
 Resolution rules:
 
@@ -47,7 +49,7 @@ Resolution rules:
 - A baseline's own variations and references are ignored: a baseline only provides defaults.
 - Without a fragment, the most specific existing baseline is the main body, merged over the lower layers.
 - Market segment overrides exist only at the template level. Other offer dimensions (consumer segment, plan type, …) are out of scope until a later ADR.
-- Baselines have no PZN level. Audience-specific content goes into the card's PZN variations ([CONT-0006](./CONT-0006-select-one-fragment-variation.md)).
+- Baselines have no PZN level. Audience-specific content goes into the card's PZN variations ([CONT-26006](./CONT-26006-select-one-fragment-variation.md)).
 - Masks (badges, runtime promo values, add-ons) are not part of this stack. They are merged separately at render time.
 
 ## Rationale
@@ -116,4 +118,4 @@ Cards keep about 3,800 values whatever the structure (descriptions, CTAs, prices
 - Pull requests: [adobecom/mas#1444](https://github.com/adobecom/mas/pull/1444) (offers action), [adobecom/mas#1445](https://github.com/adobecom/mas/pull/1445) (fragment pipeline)
 - Implementation: [`io/www/src/fragment/README.md`](../../../io/www/src/fragment/README.md#offer-baselines), `io/www/src/offers/index.js`, `io/www/src/fragment/transformers/offer.js`, `io/www/src/fragment/transformers/customize.js`
 - Diagram: [M@S Content Structure](https://miro.com/app/board/uXjVHu0zLZA=/?moveToWidget=3458764683909791546)
-- ADR practice: [KNOW-0000](https://github.com/Adobe-acom/core/blob/main/decisions/knowledge/KNOW-0000-record-decisions-as-adrs.md), [KNOW-0001](https://github.com/Adobe-acom/core/blob/main/decisions/knowledge/KNOW-0001-adr-repository-topology.md)
+- ADR practice: [KNOW-26001](https://github.com/Adobe-acom/core/blob/main/decisions/knowledge/KNOW-26001-record-decisions-as-adrs.md), [KNOW-26002](https://github.com/Adobe-acom/core/blob/main/decisions/knowledge/KNOW-26002-adr-repository-topology.md)

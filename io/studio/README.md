@@ -80,7 +80,7 @@ To point a local Studio at actions running under `aio app dev`, add `?mcp.server
 
 ## Localization documentation
 
-- [Localization framework ADR](../../docs/decisions/localization/LOC-0001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
+- [Localization framework ADR](../../docs/decisions/localization/LOC-26001-decouple-localization-through-runtime-actions.md) — implemented architecture, boundaries and operational risks.
 - [Localization API reference](docs/localization-api.md) — Studio submission and internal Runtime interfaces.
 - [Localization troubleshooting guide](docs/localization-troubleshooting.md) — author-support and engineering procedures.
 

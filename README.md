@@ -2,7 +2,7 @@
 
 This project is a library of web components providing merchandising content to various surfaces.
 
-Architecture decisions are recorded in [docs/decisions](./docs/decisions/README.md).
+Decisions (ADRs), guidelines and specs are indexed in [docs/index.md](./docs/index.md), following [Adobe-acom/core](https://github.com/Adobe-acom/core).
 
 ## Environments
 

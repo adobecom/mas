@@ -63,9 +63,13 @@ masStudio-*.json
 .superpowers/
 
 
-# Worktree documentation (per-ticket, not committed); ADRs are versioned
+# Worktree documentation (per-ticket, not committed); the knowledge bundle
+# (decisions, guidelines, specs and their index) is versioned
 /docs/*
+!/docs/index.md
 !/docs/decisions/
+!/docs/guidelines/
+!/docs/specs/
 # But the AI assistant ships its documentation knowledge as runtime source —
 # those modules must be committed so deploys outside this worktree work.
 !io/studio/src/ai-chat/docs/

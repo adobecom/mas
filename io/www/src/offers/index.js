@@ -8,7 +8,7 @@ import { MAS_ROOT, odinFolder } from '../fragment/utils/paths.js';
 import { createSwrCache } from '../fragment/utils/swr-cache.js';
 
 /**
- * ADR CONT-0005: keeps offer baselines (`/content/dam/mas/offers/<locale>/baselines/<pa>/baseline`) in the namespace state, one key
+ * ADR CONT-26005: keeps offer baselines (`/content/dam/mas/offers/<locale>/baselines/<pa>/baseline`) in the namespace state, one key
  * per locale & product arrangement plus one bundle per locale, so that they are served without listing the whole folder
  * (~1800 product arrangements per locale). The fragment pipeline fetches whole locales from this action, behind the CDN.
  * - sync: non web invocations (every 15 minutes alarm, or on demand), for one `locale` or all of them,

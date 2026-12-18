@@ -301,7 +301,7 @@ class MasStudio extends LitElement {
 
     get pickersToHide() {
         if ([PAGE_NAMES.PROMOTIONS_EDITOR, PAGE_NAMES.PROMOTIONS_HISTORY, PAGE_NAMES.PROMOTIONS].includes(this.page.value)) {
-            return [PICKERS.FOLDER, PICKERS.LOCALE];
+            return [PICKERS.LOCALE];
         }
         return [];
     }

@@ -315,6 +315,19 @@
                             const actionMenu = el.shadowRoot.querySelector('sp-action-menu');
                             expect(actionMenu.hasAttribute('disabled')).to.be.true;
                         });
+
+                        it('should show the override label while keeping the locale', async function () {
+                            const el = initElementFromTemplate('overrideLabel', this.test.title);
+                            await el.updateComplete;
+
+                            expect(el.shadowRoot.querySelector('.locale-label').textContent.trim()).to.equal('All languages');
+                            expect(el.shadowRoot.querySelector('sp-action-menu').hasAttribute('disabled')).to.be.true;
+                            expect(el.locale).to.equal('en_US');
+
+                            el.overrideLabel = '';
+                            await el.updateComplete;
+                            expect(el.shadowRoot.querySelector('.locale-label').textContent.trim()).to.equal('EN (US)');
+                        });
                     });
 
                     describe('Locale change events', () => {
@@ -686,6 +699,18 @@
                             <p><strong>Disabled:</strong> Cannot interact</p>
                             <template id="disabled">
                                 <mas-locale-picker disabled surface="sandbox" locale="en_US"></mas-locale-picker>
+                            </template>
+                        </div>
+                        <div class="test-item">
+                            <p><strong>Override label:</strong> Disabled, shows "All languages"</p>
+                            <template id="overrideLabel">
+                                <mas-locale-picker
+                                    displayMode="strong"
+                                    disabled
+                                    surface="sandbox"
+                                    locale="en_US"
+                                    override-label="All languages"
+                                ></mas-locale-picker>
                             </template>
                         </div>
                     </div>

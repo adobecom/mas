@@ -81,4 +81,22 @@ describe('MasNavFolderPicker', () => {
             expect(actionMenu.hasAttribute('disabled')).to.be.false;
         });
     });
+
+    describe('override label', () => {
+        it('should display the override label without changing the stored path', async () => {
+            const path = Store.search.get().path;
+            const el = await fixture(
+                html`<mas-nav-folder-picker disabled override-label="All surfaces"></mas-nav-folder-picker>`,
+            );
+            await el.updateComplete;
+            expect(el.shadowRoot.querySelector('.folder-label').textContent.trim()).to.equal('All surfaces');
+            expect(Store.search.get().path).to.equal(path);
+        });
+
+        it('should display the current folder when no override label is set', async () => {
+            const el = await fixture(html`<mas-nav-folder-picker></mas-nav-folder-picker>`);
+            await el.updateComplete;
+            expect(el.shadowRoot.querySelector('.folder-label').textContent.trim()).to.not.equal('All surfaces');
+        });
+    });
 });

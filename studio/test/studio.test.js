@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { LitElement, nothing } from 'lit';
+import { LitElement, nothing, render } from 'lit';
 import { PAGE_NAMES } from '../src/constants.js';
 import Store from '../src/store.js';
 import '../src/studio.js';
@@ -153,6 +153,72 @@ describe('MasStudio promotion history routing', () => {
             Store.promotions.promotionId.set(previousId);
         }
     });
+});
+
+describe('MasStudio promotion navigation pickers', () => {
+    let el;
+    let container;
+    let sandbox;
+    let originalPage;
+    let originalSearch;
+    let originalFilters;
+    let originalFolders;
+
+    beforeEach(() => {
+        originalPage = Store.page.get();
+        originalSearch = Store.search.get();
+        originalFilters = Store.filters.get();
+        originalFolders = Store.folders.data.get();
+        Store.folders.data.set(['acom', 'express']);
+        Store.search.set((prev) => ({ ...prev, path: 'acom' }));
+        Store.filters.set((prev) => ({ ...prev, locale: 'fr_FR' }));
+        el = document.createElement('mas-studio');
+        container = document.createElement('div');
+        document.body.append(container);
+        sandbox = sinon.createSandbox();
+        sandbox.stub(customElements.get('mas-top-nav').prototype, 'profileBuilder').resolves(document.createElement('div'));
+    });
+
+    afterEach(() => {
+        render(nothing, container);
+        container.remove();
+        sandbox.restore();
+        Store.page.set(originalPage);
+        Store.search.set(originalSearch);
+        Store.filters.set(originalFilters);
+        Store.folders.data.set(originalFolders);
+    });
+
+    const renderTopNav = async (studio, container, page) => {
+        Store.page.set(page);
+        studio.page.value = page;
+        render(studio.topNav, container);
+        const nav = container.querySelector('mas-top-nav');
+        await nav.updateComplete;
+        const folderPicker = nav.querySelector('mas-nav-folder-picker');
+        const localePicker = nav.querySelector('mas-locale-picker');
+        await folderPicker.updateComplete;
+        if (localePicker) await localePicker.updateComplete;
+        return { folderPicker, localePicker };
+    };
+
+    for (const page of [PAGE_NAMES.PROMOTIONS, PAGE_NAMES.PROMOTIONS_EDITOR, PAGE_NAMES.PROMOTIONS_HISTORY]) {
+        it(`shows All surfaces on ${page} and restores the selected surface and language on return`, async () => {
+            const { folderPicker, localePicker } = await renderTopNav(el, container, page);
+            expect(folderPicker.hasAttribute('disabled')).to.be.true;
+            expect(folderPicker.shadowRoot.querySelector('sp-action-menu').hasAttribute('disabled')).to.be.true;
+            expect(folderPicker.shadowRoot.querySelector('.folder-label').textContent.trim()).to.equal('All surfaces');
+            expect(localePicker).to.equal(null);
+            expect(Store.search.get().path).to.equal('acom');
+            expect(Store.filters.get().locale).to.equal('fr_FR');
+
+            const restored = await renderTopNav(el, container, PAGE_NAMES.CONTENT);
+            expect(restored.folderPicker.hasAttribute('disabled')).to.be.false;
+            expect(restored.folderPicker.shadowRoot.querySelector('.folder-label').textContent.trim()).to.equal('ACOM');
+            expect(restored.localePicker.hasAttribute('disabled')).to.be.false;
+            expect(restored.localePicker.shadowRoot.querySelector('.locale-label').textContent.trim()).to.equal('FR (FR)');
+        });
+    }
 });
 
 describe('MasStudio – Bulk Publish authorization', () => {

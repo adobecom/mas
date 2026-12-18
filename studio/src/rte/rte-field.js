@@ -245,6 +245,8 @@ class RteField extends LitElement {
         isVariation: { type: Boolean, attribute: 'is-variation' },
         parentCtas: { type: Array },
         isHeadlessCta: { type: Boolean, attribute: 'is-headless-cta' },
+        /** Opt-in browser spell-check on the editing area; off by default so other usages keep their behaviour. */
+        enableSpellcheck: { type: Boolean, attribute: 'enable-spellcheck' },
     };
 
     static get styles() {
@@ -836,6 +838,7 @@ class RteField extends LitElement {
         this.osi = '';
         this.isVariation = false;
         this.parentCtas = [];
+        this.enableSpellcheck = false;
         this.marks = ['heading-xxxs', 'heading-xxs', 'heading-xs', 'heading-s', 'heading-m', 'promo-text', 'mnemonic-text'];
         this.#boundHandlers = {
             escKey: this.#handleEscKey.bind(this),
@@ -855,6 +858,16 @@ class RteField extends LitElement {
     firstUpdated() {
         this.#initEditorSchema();
         this.#initializeEditor();
+    }
+
+    updated(changed) {
+        // The first render passes the attributes to the EditorView; the old value is undefined only then.
+        if (!this.editorView || changed.get('enableSpellcheck') === undefined) return;
+        this.editorView.setProps({ attributes: this.#spellcheckAttributes });
+    }
+
+    get #spellcheckAttributes() {
+        return this.enableSpellcheck ? { spellcheck: 'true' } : {};
     }
 
     get value() {
@@ -1319,6 +1332,7 @@ class RteField extends LitElement {
         this.editorView = new EditorView(editorContainer, {
             state: this.#createEditorState(),
             editable: () => !this.readOnly,
+            ...(this.enableSpellcheck && { attributes: this.#spellcheckAttributes }),
             dispatchTransaction: this.#handleTransaction.bind(this),
             handleDOMEvents: {
                 focusout: this.#boundHandlers.focusout,

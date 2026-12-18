@@ -2216,6 +2216,7 @@ class MasCompareChartEditor extends LitElement {
                   : (event) => this.#handleCellChange(editor.group, editor.feature, editor.cardPath, event);
         return html`
             <rte-field
+                enable-spellcheck
                 class="compchart-active-rte"
                 style=${style}
                 inline

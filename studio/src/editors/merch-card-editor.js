@@ -1618,13 +1618,20 @@ class MerchCardEditor extends LitElement {
         super.connectedCallback();
         this.registerCommerceProviders();
         document.addEventListener(EVENT_COMMERCE_READY, this.#handleCommerceReady);
+        Events.fragmentSaved.subscribe(this.#handleFragmentSaved);
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         document.removeEventListener(EVENT_COMMERCE_READY, this.#handleCommerceReady);
+        Events.fragmentSaved.unsubscribe(this.#handleFragmentSaved);
         this.lastMnemonicState = null;
     }
+
+    /** After a save AEM holds the current values, so the snapshots taken before Edit are stale. */
+    #handleFragmentSaved = (savedId) => {
+        if (savedId === this.fragmentStore?.get()?.id) this.sectionEdits = new Map();
+    };
 
     #handleCommerceReady = (event) => {
         this.registerCommerceProviders(event.detail);

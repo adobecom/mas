@@ -76,8 +76,8 @@ const UNVALIDATED_REQUIRED_FIELDS_MESSAGES = {
     [BASELINE_STATUS.ERROR]: 'Baselines could not be looked up to validate the required fields. Reload the page and try again.',
 };
 const SILENT_BASELINE_FIELDS = new Set(['cardName']);
-const CONTENT_RICH_MODAL_RTE_FIELDS = [
-    { id: 'additionalProductInformation', label: 'Additional product information' },
+const CONTENT_RICH_MODAL_RTE_FIELDS = [{ id: 'additionalProductInformation', label: 'Additional product information' }];
+const CONTENT_RICH_MODAL_INCLUDED_FIELDS = [
     { id: 'recommendedUsage', label: 'Recommended usage' },
     { id: 'marketingValues', label: 'Marketing values' },
 ];
@@ -2431,6 +2431,25 @@ class MerchCardEditor extends LitElement {
                         </sp-field-group>
                     `,
                 )}
+                ${CONTENT_RICH_MODAL_INCLUDED_FIELDS.map(
+                    ({ id, label }) => html`
+                        <sp-field-group class="toggle" id="${id}">
+                            <sp-field-label for="${id}">${label}</sp-field-label>
+                            <mas-multifield
+                                button-label="Add item"
+                                data-field-state="${this.getFieldState(id)}"
+                                .value=${this.#parseIncludedFieldValues(form[id]?.values[0])}
+                                @change="${(e) => this.#updateIncludedField(id, e)}"
+                                @input="${(e) => this.#updateIncludedField(id, e)}"
+                            >
+                                <template>
+                                    <mas-included-field></mas-included-field>
+                                </template>
+                            </mas-multifield>
+                            ${this.renderFieldStatusIndicator(id)}
+                        </sp-field-group>
+                    `,
+                )}
                 <div class="section-title">Custom fields</div>
                 <sp-field-group class="toggle" id="customFields">
                     <mas-multifield
@@ -2737,6 +2756,19 @@ class MerchCardEditor extends LitElement {
         }
         const items = event.target.value.map(({ icon, alt, link }) => ({ icon, alt, link }));
         this.#saveWhatsIncluded(isBullet ? { label, values, bullets: items } : { label, values: items, bullets });
+    }
+
+    #parseIncludedFieldValues(html) {
+        const element = new DOMParser().parseFromString(html || '', 'text/html').querySelector('merch-whats-included');
+        return [...(element?.querySelectorAll('[slot="content"] merch-mnemonic-list') ?? [])].map((listEl) =>
+            this.getWhatsIncludedProps(listEl),
+        );
+    }
+
+    #updateIncludedField(fieldName, event) {
+        if (!Array.isArray(event.target.value)) return;
+        const items = event.target.value.map(({ icon, alt, link }) => ({ icon, alt, link }));
+        this.fragmentStore.updateField(fieldName, [this.createIncludedElement('', items, [], '')?.outerHTML || '']);
     }
 
     #saveWhatsIncluded({ label, values, bullets }) {

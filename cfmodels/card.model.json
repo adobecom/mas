@@ -109,11 +109,13 @@
     },
     "recommendedUsage": {
         "fieldLabel": "Recommended Usage",
-        "type": "long-text"
+        "type": "string",
+        "maxLength": 100000
     },
     "marketingValues": {
         "fieldLabel": "Marketing Values",
-        "type": "long-text"
+        "type": "string",
+        "maxLength": 100000
     },
     "showSecureLabel": {
         "fieldLabel": "Show Secure Label",

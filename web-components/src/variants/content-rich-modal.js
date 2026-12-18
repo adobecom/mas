@@ -18,6 +18,7 @@ export const CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING = {
     },
     recommendedUsage: { tag: 'div', slot: 'recommended-usage' },
     marketingValues: { tag: 'div', slot: 'marketing-values' },
+    addon: true,
 };
 
 /** Slot name to display label. Order defines render order. */
@@ -34,6 +35,7 @@ const CONTENT_RICH_MODAL_FIELDS = [
     { slot: 'recommended-usage', label: 'Recommended usage' },
     { slot: 'marketing-values', label: 'Marketing values' },
     { slot: 'quantity-select', label: 'Quantity select' },
+    { slot: 'addon', label: 'Addon' },
 ];
 
 export class ContentRichModal extends VariantLayout {

@@ -22,7 +22,7 @@ const CONFIG_CACHE_TTL = 5 * MINUTE;
 let cachedConfiguration = null;
 let configurationTimestamp = null;
 const deniedApiKeys = new Map();
-const API_KEY_DENY_LIST_TTL = 60 * 1000;
+const API_KEY_DENY_LIST_TTL = MINUTE;
 const API_KEY_DENY_LIST_MAX_SIZE = 1000;
 const API_KEY_NOT_ONBOARDED = 'api_key not onboarded on WCS';
 

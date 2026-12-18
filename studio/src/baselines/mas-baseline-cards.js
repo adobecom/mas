@@ -86,6 +86,7 @@ const OPENABLE = new Set([
 ]);
 
 const ITEM_TYPE_LABELS = { baseline: 'Baseline', card: 'Card', collection: 'Collection' };
+
 const COPIED_RESET_MS = 2000;
 
 const SUMMARY_PARTS = [
@@ -99,6 +100,11 @@ const SUMMARY_PARTS = [
 ];
 
 const pluralize = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+const TRIAL_WARNINGS = [
+    ['wrongTrialCardIds', 'Wrong ABM trial: the card keeps its Free trial CTA, fix it on the card.'],
+    ['uncheckedTrialCardIds', 'The ABM trial could not be checked: the card keeps its Free trial CTA.'],
+];
 
 const formatValues = (values) =>
     values
@@ -149,6 +155,7 @@ export class MasBaselineCards extends LitElement {
         productNames: { state: true },
         grouping: { state: true },
         unresolvedIds: { state: true },
+        invalidCardErrors: { state: true },
         offers: { state: true },
         checks: { state: true },
         label: { state: true },
@@ -192,6 +199,7 @@ export class MasBaselineCards extends LitElement {
         this.productNames = new Map();
         this.grouping = false;
         this.unresolvedIds = new Set();
+        this.invalidCardErrors = new Map();
         this.offers = new Map();
         this.checks = new Map();
         this.label = '';
@@ -347,6 +355,7 @@ export class MasBaselineCards extends LitElement {
         this.freeCards = [];
         this.cardIds = [];
         this.unresolvedIds = new Set();
+        this.invalidCardErrors = new Map();
     }
 
     /**
@@ -428,7 +437,7 @@ export class MasBaselineCards extends LitElement {
         const groupingId = ++this.#groupingId;
         if (cards.length) this.#loadProductNames();
         this.#offerCache.retryFailed();
-        const { products, unresolvedCards } = await groupCardsByProduct(cards, { cache: this.#offerCache });
+        const { products, unresolvedCards, invalidCards } = await groupCardsByProduct(cards, { cache: this.#offerCache });
         if (groupingId !== this.#groupingId) return;
         const leadCardIds = new Map(this.products.map((product) => [getProductKey(product), product.cards[0].id]));
         this.offers = new Map(
@@ -440,6 +449,7 @@ export class MasBaselineCards extends LitElement {
             }),
         );
         this.unresolvedIds = new Set(unresolvedCards.map(({ id }) => id));
+        this.invalidCardErrors = new Map(invalidCards.map(({ card, error }) => [card.id, error]));
         this.products = products;
         this.grouping = false;
     }
@@ -461,10 +471,11 @@ export class MasBaselineCards extends LitElement {
     }
 
     /**
-     * Key of the check of a product's current offers in the current landscape.
+     * Key of the check of a product's current offers & cards in the current landscape.
      */
     #checkKeyOf(product) {
-        return JSON.stringify({ landscape: this.#landscape, offers: this.#offersOf(product) });
+        const cardIds = product.cards.map(({ id }) => id);
+        return JSON.stringify({ landscape: this.#landscape, offers: this.#offersOf(product), cardIds });
     }
 
     /**
@@ -807,7 +818,16 @@ export class MasBaselineCards extends LitElement {
 
     #linkMessage({ id, error, free }) {
         if (error) return error;
-        return !free && this.unresolvedIds.has(id) ? 'Its offer could not be resolved.' : '';
+        if (free) return '';
+        if (this.unresolvedIds.has(id)) return 'Its offer could not be resolved.';
+        return this.invalidCardErrors.get(id) ?? '';
+    }
+
+    #linkWarning({ id, free }) {
+        if (free) return nothing;
+        const abmChecks = this.products.map((product) => this.#checkedOffersOf(product)?.abm);
+        const warning = TRIAL_WARNINGS.find(([key]) => abmChecks.some((abm) => abm?.[key]?.includes(id)))?.[1];
+        return warning ? html`<span class="link-warning">${warning}</span>` : nothing;
     }
 
     /**
@@ -833,7 +853,9 @@ export class MasBaselineCards extends LitElement {
             <span class="link-title"
                 >${fragment ? html`<a href=${buildEditorHref(fragment)} target="_blank">${fragment.title}</a>` : id}</span
             >
-            <span class="link-message">${message ? html`<span class="link-error">${message}</span>` : nothing}</span>
+            <span class="link-message"
+                >${message ? html`<span class="link-error">${message}</span>` : this.#linkWarning(link)}</span
+            >
             ${free && detectedFree ? html`<span class="link-hint">No price or checkout link</span>` : nothing}
             ${fragment && !error
                 ? html`<sp-switch size="s" .checked=${free} @change=${(event) => this.#setFree(id, event.target.checked)}
@@ -847,8 +869,9 @@ export class MasBaselineCards extends LitElement {
         return html`<section class="form-field step" ?inert=${this.running}>
             <h2>1 · ABM cards</h2>
             <p class="hint">
-                A Free card gets no baseline nor plan cards: it is added as is to the collections of its template & market
-                segment.
+                ABM cards are reused unchanged as the ABM plan cards, with baselines enabled, so their ABM offers are read-only.
+                They keep their own content: later baseline edits only reach the fields they leave empty. A Free card gets no
+                baseline nor plan cards: it is added as is to the collections of its template & market segment.
             </p>
             <sp-field-label for="links">Links to the ABM cards</sp-field-label>
             <sp-textfield
@@ -872,20 +895,22 @@ export class MasBaselineCards extends LitElement {
         const { productArrangementCode } = product;
         const osi = this.#offersOf(product)[plan]?.[role] ?? '';
         const PLAN = plan.toUpperCase();
+        const readonly = plan === 'abm';
         let error = '';
         if (role === 'osi') error = checked?.error ?? '';
-        else if (checked?.removedTrialOsi)
+        else if (checked?.removedTrialOsi && !readonly)
             error = `Wrong ${PLAN} trial for ${productArrangementCode}: the Free trial CTA is removed.`;
         return html`<div class="offer" data-role=${role}>
             <mas-offer-field
                 label=${label(PLAN)}
                 placeholder=${placeholder(PLAN)}
                 optional
+                ?readonly=${readonly}
                 .osi=${osi}
                 .error=${error}
                 @change=${({ detail }) => this.#setOffer(product, plan, role, detail.osi)}
             ></mas-offer-field>
-            ${osi
+            ${osi && !readonly
                 ? html`<sp-action-button
                       quiet
                       size="s"

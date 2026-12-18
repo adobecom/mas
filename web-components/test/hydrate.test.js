@@ -26,6 +26,7 @@ import {
     processImage,
     processBackgrounds,
     processAddon,
+    processAdditionalRichTextFields,
     processTrialBadge,
     processBadge,
     processFeatures,
@@ -39,6 +40,7 @@ import { withWcs } from './mocks/wcs.js';
 import { delay } from './utils.js';
 import { PLANS_AEM_FRAGMENT_MAPPING } from '../src/variants/plans.js';
 import { PRO_AEM_FRAGMENT_MAPPING } from '../src/variants/pro.js';
+import { CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING } from '../src/variants/content-rich-modal.js';
 import { MARQUEE_AEM_FRAGMENT_MAPPING } from '../src/variants/marquee.js';
 import { MINI_COMPARE_CHART_AEM_FRAGMENT_MAPPING } from '../src/variants/mini-compare-chart.js';
 import { COMPARE_CHART_COLUMN_AEM_FRAGMENT_MAPPING } from '../src/variants/compare-chart-column.js';
@@ -1875,6 +1877,53 @@ describe('processDescription', async () => {
         expect(
             merchCard.querySelector('div[slot="callout-content"]')?.textContent,
         ).to.equal('AI Assistant add-on available.');
+    });
+});
+
+describe('processAdditionalRichTextFields', () => {
+    let merchCard;
+
+    beforeEach(() => {
+        merchCard = mockMerchCard();
+    });
+
+    afterEach(() => {
+        merchCard.remove();
+    });
+
+    it('appends additionalProductInformation when the mapping declares it', () => {
+        processAdditionalRichTextFields(
+            { additionalProductInformation: '<p>Extra info</p>' },
+            merchCard,
+            CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING,
+        );
+        const slots = merchCard.querySelectorAll(
+            'div[slot="additional-product-information"]',
+        );
+        expect(slots.length).to.equal(1);
+        expect(slots[0].innerHTML).to.contain('Extra info');
+    });
+
+    it('appends nothing when the fields are absent', () => {
+        processAdditionalRichTextFields(
+            {},
+            merchCard,
+            CONTENT_RICH_MODAL_AEM_FRAGMENT_MAPPING,
+        );
+        expect(merchCard.children.length).to.equal(0);
+    });
+
+    it('appends nothing when the mapping has none of these slots', () => {
+        processAdditionalRichTextFields(
+            {
+                additionalProductInformation: '<p>A</p>',
+                recommendedUsage: '<p>B</p>',
+                marketingValues: '<p>C</p>',
+            },
+            merchCard,
+            PLANS_AEM_FRAGMENT_MAPPING,
+        );
+        expect(merchCard.children.length).to.equal(0);
     });
 });
 

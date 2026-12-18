@@ -22,7 +22,10 @@ const SETTINGS_ACCESS_GROUP_BY_SURFACE = new Map([
     ['adobe-home', 'GRP-ODIN-MAS-AH-POWERUSERS'],
     ['brand-concierge', 'GRP-ODIN-MAS-BRAND-CONCIERGE-POWERUSERS'],
     ['ccd', 'GRP-ODIN-MAS-CCD-POWERUSERS'],
+    ['dalp', 'GRP-ODIN-MAS-DALP-POWERUSERS'],
+    ['elements', 'GRP-ODIN-MAS-ELEMENTS-POWERUSERS'],
     ['express', 'GRP-ODIN-MAS-EXPRESS-POWERUSERS'],
+    ['genuine', 'GRP-ODIN-MAS-GENUINE-POWERUSERS'],
 ]);
 
 const ADMIN_ONLY_SETTINGS_SURFACES = new Set(['commerce', 'sandbox', 'nala']);

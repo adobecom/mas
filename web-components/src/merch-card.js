@@ -1020,7 +1020,8 @@ export class MerchCard extends LitElement {
     }
 
     get #cancellationPolicy() {
-        if (this.variant !== 'mini') return undefined;
+        if (!['mini', 'ah-try-buy-widget'].includes(this.variant))
+            return undefined;
         return this.#legal?.querySelector('.price-cancellation-policy');
     }
 

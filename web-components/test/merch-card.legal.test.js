@@ -12,7 +12,7 @@ const policyHTML = `<p>${policyText} <span class="icon-button" tabindex="0" role
 const priceHTML =
     '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span>';
 
-describe('Mini legal disclosures', () => {
+describe('Mini and Try/Buy legal disclosures', () => {
     const cards = [];
     let service;
 
@@ -83,26 +83,43 @@ describe('Mini legal disclosures', () => {
         expect(card.planTypeText).to.equal('Annual, billed monthly');
     });
 
-    it('returns the visible cancellation message through cancellationPolicyShort', async () => {
-        const card = await renderCard({
-            settings: { displayCancellationPolicy: true },
-        });
-        expect(card.cancellationPolicyShort).to.equal(policyText);
-    });
+    for (const variant of ['mini', 'ah-try-buy-widget']) {
+        describe(variant, () => {
+            it('returns the visible cancellation message through cancellationPolicyShort', async () => {
+                const card = await renderCard({
+                    fields: { variant },
+                    settings: { displayCancellationPolicy: true },
+                });
+                expect(card.cancellationPolicyShort).to.equal(policyText);
+            });
 
-    it('returns the tooltip message through cancellationPolicyFull', async () => {
-        const card = await renderCard({
-            settings: { displayCancellationPolicy: true },
-        });
-        expect(card.cancellationPolicyFull).to.equal(tooltipText);
-    });
+            it('returns the tooltip message through cancellationPolicyFull', async () => {
+                const card = await renderCard({
+                    fields: { variant },
+                    settings: { displayCancellationPolicy: true },
+                });
+                expect(card.cancellationPolicyFull).to.equal(tooltipText);
+            });
 
-    it('leaves cancellationPolicyFull undefined when the policy has no tooltip', async () => {
-        const card = await renderCard({
-            settings: { displayCancellationPolicy: true },
-            priceLiterals: { 'cancellationPolicy-abm': `<p>${policyText}</p>` },
+            it('leaves cancellationPolicyFull undefined when the policy has no tooltip', async () => {
+                const card = await renderCard({
+                    fields: { variant },
+                    settings: { displayCancellationPolicy: true },
+                    priceLiterals: {
+                        'cancellationPolicy-abm': `<p>${policyText}</p>`,
+                    },
+                });
+                expect(card.cancellationPolicyShort).to.equal(policyText);
+                expect(card.cancellationPolicyFull).to.be.undefined;
+            });
         });
-        expect(card.cancellationPolicyShort).to.equal(policyText);
+    }
+
+    it('leaves the Try/Buy cancellation getters undefined when cancellation policy is disabled', async () => {
+        const card = await renderCard({
+            fields: { variant: 'ah-try-buy-widget' },
+        });
+        expect(card.cancellationPolicyShort).to.be.undefined;
         expect(card.cancellationPolicyFull).to.be.undefined;
     });
 

@@ -54,6 +54,7 @@ import {
     PRODUCT_PRICING_AEM_FRAGMENT_MAPPING,
 } from './product-pricing.js';
 import { ProductC2, PRODUCT_C2_AEM_FRAGMENT_MAPPING } from './product-c2.js';
+import { Candy, CANDY_AEM_FRAGMENT_MAPPING } from './candy.js';
 
 // Registry for dynamic variants
 const variantRegistry = new Map();
@@ -219,6 +220,7 @@ registerVariant(
     PRODUCT_C2_AEM_FRAGMENT_MAPPING,
     ProductC2.variantStyle,
 );
+registerVariant('candy', Candy, CANDY_AEM_FRAGMENT_MAPPING, Candy.variantStyle);
 
 const applyStyleSheet = (card, style, state) => {
     try {

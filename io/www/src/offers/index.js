@@ -198,7 +198,8 @@ function encode(body) {
 }
 
 function webResponse(statusCode, body) {
-    return { statusCode, headers: WEB_RESPONSE_HEADERS, body: compress(JSON.stringify(body)) };
+    const headers = statusCode === 403 ? { ...WEB_RESPONSE_HEADERS, 'Cache-Control': 'no-store' } : WEB_RESPONSE_HEADERS;
+    return { statusCode, headers, body: compress(JSON.stringify(body)) };
 }
 
 /**

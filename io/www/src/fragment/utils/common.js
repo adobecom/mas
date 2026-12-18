@@ -1,6 +1,12 @@
 import { transformBody } from './odinSchemaTransform.js';
 import { log, logDebug, logError, getErrorMessage } from '../utils/log.js';
 
+// Durations, in milliseconds.
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
 /**
  * Shared shape of the pipeline context passed between transformers. Documented here
  * because locale-related properties are easy to confuse. Only the load-bearing
@@ -379,6 +385,10 @@ function skimFragmentFromReferences(fragment) {
 }
 
 export {
+    SECOND,
+    MINUTE,
+    HOUR,
+    DAY,
     CARD_MODEL_ID,
     COLLECTION_MODEL_ID,
     VALID_PARAMETER_VALUE_REGEX,

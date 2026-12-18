@@ -7,6 +7,7 @@ import {
     measureTiming,
     skimFragmentFromReferences,
     VALID_PARAMETER_VALUE_REGEX,
+    MINUTE,
 } from '../utils/common.js';
 import { odinUrl, odinReferences } from '../utils/paths.js';
 import { logDebug, logError } from '../utils/log.js';
@@ -15,7 +16,7 @@ import { createSwrCache } from '../utils/swr-cache.js';
 const MASKS_FOLDER = 'masks';
 const maskIdCache = createSwrCache({
     name: 'mask-ids',
-    ttl: 5 * 60 * 1000,
+    ttl: 5 * MINUTE,
     jitter: 0,
     staleWhileRevalidate: false,
     shouldCache: ({ status }) => status === 404,

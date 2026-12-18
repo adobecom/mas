@@ -24,6 +24,25 @@ Implementation details on top of [CONT-0005](../../../../docs/decisions/content/
 - offer baselines are synced by the `offers` action into the namespace state, and fetched per locale (en_US fallback included) from `https://www.adobe.com/mas/io/offers?api_key=…&locale=<locale>&id` (the bare `id` is only there for the CDN to accept the request until WPS-36294).
 - nothing is requested twice: distinct offers are resolved in one WCS batch reused by the `wcs` transformer (and shipped in `body.wcs`); fragment baselines are fetched with one paginated listing per template, in parallel with WCS. Both are kept in a single-flight SWR cache (5 min TTL), absence included.
 
+## content sources
+
+Every customized fragment (the root and each card or collection in `references`) lists in `sources` the layers `customize` built it from, in merge order, each with the content fields it provides to the response, so authors and consumers know where to edit them:
+
+```json
+[
+    { "source": "product", "id": "…", "fields": ["mnemonicIcon"] },
+    { "source": "template", "id": "…", "fields": ["variant", "cardTitle", "description"] },
+    { "source": "fragment", "id": "…", "fields": ["prices", "ctas", "description"] },
+    { "source": "variation", "type": "promo", "id": "…", "project": "…", "fields": ["badge"] },
+    { "source": "mask", "id": "…", "fields": ["promoText"] }
+]
+```
+
+- `source` is `product`, `template` or `segment` (baselines), `fragment`, `variation` or `mask`. A variation has a `type`: `promo` (with its promotion `project`), `regional` or `grouped`; a default and a regional promo variation merged together are two entries. Without `id`, the baseline served as main body keeps its own `source` (`segment`, `template` or `product`): there is no `fragment` entry.
+- a field is listed under the highest layer providing it, or under every layer for arrays concatenated across layers (compare-chart-column `features`). Baselines, variations and mask are merged one after the other, each under its own resulting `variant`: a layer is only listed for the arrays its own merge concatenates. Fields empty in the response, identity and system fields (`osi`, `tags`, `pznTags`, `variations`…) are never listed; layers providing nothing are left out.
+- M@S elements a baseline prices with the fragment's offer (`osi`) belong to the fragment: `prices` and `ctas` are listed under `fragment` alone, other fields embedding them (e.g. a description with a price) under both the baseline and `fragment`. Without a `fragment` entry, baselines keep them.
+- fields added after `customize` (settings, placeholders) are not covered.
+
 ## Inactive price-render transformer
 
 `transformers/render.js` is available for direct execution only. It is **not**

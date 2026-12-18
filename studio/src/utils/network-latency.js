@@ -1,5 +1,6 @@
 import { HEADER_X_REQUEST_ID } from '../../../web-components/src/constants.js';
 import Events from '../events.js';
+import { ODIN_PREVIEW_ORIGIN } from '../constants.js';
 import { logToLana } from './lana-logger.js';
 
 export const SLOW_REQUEST_THRESHOLD_MS = 5000;
@@ -26,7 +27,8 @@ export function classifyRequest(url, method, body) {
     return REQUEST_TYPE.SAVE;
 }
 
-export function createTrackedFetch({ fetch, log, warn, now = () => performance.now() }) {
+export function createTrackedFetch({ fetch, log, warn, odinHosts = [], now = () => performance.now() }) {
+    const odinHostSet = new Set(odinHosts);
     let hasWarned = false;
     const logCounts = new Map();
 
@@ -50,7 +52,7 @@ export function createTrackedFetch({ fetch, log, warn, now = () => performance.n
                 error: error?.name,
             });
         }
-        if (hasWarned || requestType === REQUEST_TYPE.CHAT) return;
+        if (hasWarned || requestType === REQUEST_TYPE.CHAT || !odinHostSet.has(domain)) return;
         hasWarned = true;
         warn(
             `${domain} took longer than ${SLOW_REQUEST_THRESHOLD_MS / 1000} seconds to respond - expect slowness. Request Id: ${requestId}`,
@@ -77,10 +79,20 @@ export function createTrackedFetch({ fetch, log, warn, now = () => performance.n
     };
 }
 
+/** Hostnames of Odin: the AEM author from the aem-base-url meta (when set) and Odin preview. */
+function getOdinHosts() {
+    const hosts = [new URL(ODIN_PREVIEW_ORIGIN).hostname];
+    const authorUrl = document.querySelector('meta[name="aem-base-url"]')?.content;
+    if (authorUrl) hosts.push(new URL(authorUrl, window.location.href).hostname);
+    return hosts;
+}
+
+/** Wraps window.fetch to log slow requests and warn once when Odin is slow. */
 export function startNetworkLatencyMonitor() {
     window.fetch = createTrackedFetch({
         fetch: window.fetch.bind(window),
+        odinHosts: getOdinHosts(),
         log: (facts) => logToLana('Slow Studio network request', facts, LANA_SAMPLE_RATE),
-        warn: (message) => Events.toast.emit({ variant: 'warning', content: message, long: true }),
+        warn: (message) => Events.toast.emit({ warning: true, content: message, long: true }),
     });
 }

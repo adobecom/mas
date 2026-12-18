@@ -9,7 +9,14 @@ import '../../src/mas-folder-picker.js';
 import Store from '../../src/store.js';
 import Events from '../../src/events.js';
 import { Router } from '../../src/router.js';
-import { CARD_MODEL_PATH, COLLECTION_MODEL_PATH, PAGE_NAMES, WCS_LANDSCAPE_DRAFT } from '../../src/constants.js';
+import {
+    CARD_MODEL_PATH,
+    COLLECTION_MODEL_PATH,
+    PAGE_NAMES,
+    TAG_MERCH_CARD,
+    TAG_MODEL_ID_MAPPING,
+    WCS_LANDSCAPE_DRAFT,
+} from '../../src/constants.js';
 import { MasBaselineCards } from '../../src/baselines/mas-baseline-cards.js';
 import { MasOfferField } from '../../src/common/components/mas-offer-field.js';
 import { clearProductCache } from '../../src/services/product-api.js';
@@ -48,7 +55,7 @@ const createCard = ({
     id,
     title: 'CC: Mini Compare Mweb: CC Pro: Individual: default',
     path,
-    model: { path: modelPath },
+    model: { id: TAG_MODEL_ID_MAPPING[TAG_MERCH_CARD], path: modelPath },
     tags: [],
     fields: [
         field('variant', ['mini-compare-chart-mweb']),
@@ -92,8 +99,21 @@ describe('mas-baseline-cards', () => {
                         fragments: {
                             getById,
                             getByPath: sandbox.stub().callsFake(async (path) => {
-                                if (!createdFragments.has(path)) throw notFound();
-                                return createdFragments.get(path);
+                                const fragment =
+                                    createdFragments.get(path) ??
+                                    Object.values(fragments).find((pasted) => pasted.path === path);
+                                if (!fragment) throw notFound();
+                                return fragment;
+                            }),
+                            getWithEtag: sandbox.stub().callsFake(async (id) => {
+                                const fragment = [...createdFragments.values(), ...Object.values(fragments)].find(
+                                    (candidate) => candidate.id === id,
+                                );
+                                return structuredClone(fragment);
+                            }),
+                            save: sandbox.stub().callsFake(async (fragment) => {
+                                createdFragments.set(fragment.path, fragment);
+                                return fragment;
                             }),
                             ensureFolderExists: sandbox.stub().resolves(true),
                         },
@@ -148,6 +168,8 @@ describe('mas-baseline-cards', () => {
         window.dispatchEvent(event);
         return event.defaultPrevented;
     };
+
+    const allDone = (el) => statuses(el).every((status) => ['created', 'baselines-enabled'].includes(status));
 
     const waitForCreatable = (el, rows) =>
         waitUntil(
@@ -314,7 +336,9 @@ describe('mas-baseline-cards', () => {
         await selectOffer(el, 'm2m', 'ccpro-puf');
         await waitUntil(() => offerField(el, 'm2m').error, 'no offer error');
 
-        expect(offerField(el, 'm2m').error).to.equal('The offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.');
+        expect(offerField(el, 'm2m').error).to.equal(
+            'The ccsn_direct_individual offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.',
+        );
         expect(createButton(el).disabled).to.be.true;
     });
 
@@ -323,7 +347,7 @@ describe('mas-baseline-cards', () => {
         await pasteLinks(el, CARD_ID);
         await waitForCreatable(el, 3);
         let conflictPath;
-        repository.createFragment.onThirdCall().callsFake(async ({ parentPath, name }) => {
+        repository.createFragment.onSecondCall().callsFake(async ({ parentPath, name }) => {
             const path = `${parentPath}/${name}`;
             conflictPath = path;
             createdFragments.set(path, { id: path, path, model: { id: 'other-model' }, fields: [], tags: [] });
@@ -335,7 +359,7 @@ describe('mas-baseline-cards', () => {
         await waitUntil(() => toast.called, 'conflict toast not shown');
         await el.updateComplete;
 
-        expect(statuses(el)).to.deep.equal(['created', 'created', 'conflict']);
+        expect(statuses(el)).to.deep.equal(['created', 'baselines-enabled', 'conflict']);
         expect(query(el, 'sp-table-cell.status[data-status="conflict"] sp-status-light').variant).to.equal('negative');
         expect(query(el, 'sp-table-cell.status[data-status="conflict"]').textContent).to.include('Conflict');
         expect(query(el, 'sp-table-cell.status[data-status="conflict"] .item-differences').textContent).to.include('Model');
@@ -355,7 +379,7 @@ describe('mas-baseline-cards', () => {
         const el = await mount();
         await pasteLinks(el, CARD_ID);
         await waitForCreatable(el, 3);
-        repository.createFragment.onSecondCall().rejects(new Error('Failed to create card.'));
+        repository.aem.sites.cf.fragments.save.onFirstCall().rejects(new Error('Failed to save card.'));
         const toast = sandbox.spy(Events.toast, 'emit');
 
         createButton(el).click();
@@ -371,8 +395,8 @@ describe('mas-baseline-cards', () => {
         await waitUntil(() => toast.calledTwice, 'retry toast not shown');
         await el.updateComplete;
 
-        expect(statuses(el)).to.deep.equal(['exists', 'created', 'created']);
-        expect(repository.createFragment.callCount).to.equal(4);
+        expect(statuses(el)).to.deep.equal(['exists', 'baselines-enabled', 'created']);
+        expect(repository.createFragment.callCount).to.equal(2);
     });
 
     it('shows a card whose offer cannot be resolved and groups it once its offer resolves on the next edit', async () => {
@@ -450,7 +474,9 @@ describe('mas-baseline-cards', () => {
         Store.landscape.set(WCS_LANDSCAPE_DRAFT);
 
         await waitUntil(() => offerField(el, 'm2m').error, 'offer not checked again in the Draft landscape');
-        expect(offerField(el, 'm2m').error).to.equal('The offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.');
+        expect(offerField(el, 'm2m').error).to.equal(
+            'The ccsn_direct_individual offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.',
+        );
         expect(createButton(el).disabled).to.be.true;
         await waitUntil(() => offerField(el, 'm2m').details.term === 'ANNUAL', 'offer details not resolved in Draft');
         await offerField(el, 'm2m').updateComplete;
@@ -677,6 +703,41 @@ describe('mas-baseline-cards', () => {
         await waitForCreatable(el, 3);
     });
 
+    it('reports a pasted card whose own offer is not ABM and takes the ABM offer of the next card of its product', async () => {
+        const teamId = '66666666-6666-4666-8666-666666666666';
+        repository = createRepository({
+            [CARD_ID]: createCard({ osi: 'ccpro-m2m' }),
+            [teamId]: createCard({ id: teamId, path: `${FOLDER}/cc-pro-team`, osi: 'ccpro-abm-team' }),
+        });
+        const el = await mount();
+
+        await pasteLinks(el, `${CARD_ID}\n${teamId}`);
+        await waitUntil(() => query(el, '.link-error'), 'non ABM card not reported');
+
+        expect(query(el, '.link-error').textContent).to.equal(
+            'The ccsn_direct_individual offer is MONTH / MONTHLY, ABM needs YEAR / MONTHLY.',
+        );
+        await waitUntil(() => offerField(el, 'abm')?.osi === 'ccpro-abm-team', 'ABM offer of the non ABM card used');
+    });
+
+    it('clears a non ABM card error when its offer becomes ABM in Draft', async () => {
+        repository = createRepository({ [CARD_ID]: createCard({ osi: 'ccpro-m2m' }) });
+        resolveDraftOffers({ 'ccpro-m2m': wcsOffer('YEAR', 'MONTHLY') });
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitUntil(() => query(el, '.link-error'), 'non ABM card not reported');
+        expect(query(el, '.link-error').textContent).to.equal(
+            'The ccsn_direct_individual offer is MONTH / MONTHLY, ABM needs YEAR / MONTHLY.',
+        );
+
+        Store.landscape.set(WCS_LANDSCAPE_DRAFT);
+        await waitForCreatable(el, 3);
+
+        expect(query(el, '.link-error')).to.be.null;
+        expect(offerField(el, 'abm').osi).to.equal('ccpro-m2m');
+        expect(offerField(el, 'abm').readonly).to.be.true;
+    });
+
     it('takes the ABM offer of the next card of a product once its first card is removed', async () => {
         const teamId = '66666666-6666-4666-8666-666666666666';
         repository = createRepository({
@@ -690,6 +751,70 @@ describe('mas-baseline-cards', () => {
         await pasteLinks(el, teamId);
 
         await waitUntil(() => offerField(el, 'abm').osi === 'ccpro-abm-team', 'ABM offer of the removed card kept');
+    });
+
+    it('shows the ABM offer and trial of the card read-only, warning about a wrong trial on its link only, without blocking Create', async () => {
+        const offers = { ...OFFERS, 'ccpro-abm-trial': wcsOffer('MONTH', 'MONTHLY') };
+        service.resolveOfferSelectors = ({ wcsOsi }) => [Promise.resolve([offers[wcsOsi]])];
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+
+        for (const role of ['osi', 'trialOsi']) {
+            expect(offerField(el, 'abm', role).readonly).to.be.true;
+            expect(offerField(el, 'abm', role).shadowRoot.querySelector('sp-action-button')).to.be.null;
+            expect(removeButton(el, 'abm', role)).to.be.null;
+        }
+        expect(offerField(el, 'abm', 'trialOsi').osi).to.equal('ccpro-abm-trial');
+        expect(offerField(el, 'abm', 'trialOsi').error).to.equal('');
+        expect(query(el, '.link-warning').textContent).to.equal(
+            'Wrong ABM trial: the card keeps its Free trial CTA, fix it on the card.',
+        );
+        expect(offerField(el, 'm2m').readonly).to.be.false;
+    });
+
+    it('warns on the row of a card whose own trial is wrong, the first card of its product being valid, without blocking Create', async () => {
+        const secondId = '66666666-6666-4666-8666-666666666666';
+        const second = createCard({ id: secondId, path: `${FOLDER}/cc-pro-second` });
+        second.fields = second.fields.map((item) =>
+            item.name === 'ctas' ? { ...item, values: [item.values[0].replace('ccpro-abm-trial', 'ccpro-m2m')] } : item,
+        );
+        repository = createRepository({ [CARD_ID]: createCard(), [secondId]: second });
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+
+        await pasteLinks(el, `${CARD_ID}\n${secondId}`);
+        await waitForCreatable(el, 4);
+
+        const warnings = [...el.shadowRoot.querySelectorAll('.link')].map(
+            (link) => link.querySelector('.link-warning')?.textContent ?? '',
+        );
+        expect(warnings).to.deep.equal(['', 'Wrong ABM trial: the card keeps its Free trial CTA, fix it on the card.']);
+        expect(offerField(el, 'abm', 'trialOsi').error).to.equal('');
+    });
+
+    it('tells apart a card whose own trial could not be checked, without blocking Create', async () => {
+        const secondId = '66666666-6666-4666-8666-666666666666';
+        const second = createCard({ id: secondId, path: `${FOLDER}/cc-pro-second` });
+        second.fields = second.fields.map((item) =>
+            item.name === 'ctas' ? { ...item, values: [item.values[0].replace('ccpro-abm-trial', 'ccpro-timeout')] } : item,
+        );
+        service.resolveOfferSelectors = ({ wcsOsi }) => [
+            wcsOsi === 'ccpro-timeout' ? Promise.reject(new Error('Request timeout')) : Promise.resolve([OFFERS[wcsOsi]]),
+        ];
+        repository = createRepository({ [CARD_ID]: createCard(), [secondId]: second });
+        const el = await mount();
+        await pasteLinks(el, CARD_ID);
+        await waitForCreatable(el, 3);
+
+        await pasteLinks(el, `${CARD_ID}\n${secondId}`);
+        await waitForCreatable(el, 4);
+
+        const warnings = [...el.shadowRoot.querySelectorAll('.link')].map(
+            (link) => link.querySelector('.link-warning')?.textContent ?? '',
+        );
+        expect(warnings).to.deep.equal(['', 'The ABM trial could not be checked: the card keeps its Free trial CTA.']);
     });
 
     it('groups the cards only once all links are loaded', async () => {
@@ -744,7 +869,7 @@ describe('mas-baseline-cards', () => {
         expect(query(el, '.link sp-switch').textContent).to.include('CC: Mini Compare Mweb: CC Pro: Individual: default');
 
         createButton(el).click();
-        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
+        await waitUntil(() => !el.running && allDone(el), 'items not created');
         const [row] = el.shadowRoot.querySelectorAll('sp-table-row');
         expect(row.querySelector('sp-table-cell.status a').getAttribute('aria-label')).to.equal(
             `Open ${row.querySelector('.item-title').textContent}`,
@@ -780,7 +905,7 @@ describe('mas-baseline-cards', () => {
 
         expect(button.getAttribute('aria-invalid')).to.equal('true');
         expect(offerField(el, 'm2m').shadowRoot.getElementById(button.getAttribute('aria-describedby')).textContent).to.equal(
-            'The offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.',
+            'The ccsn_direct_individual offer is YEAR / ANNUAL, M2M needs MONTH / MONTHLY.',
         );
 
         await selectOffer(el, 'm2m', 'ccpro-m2m');
@@ -901,11 +1026,11 @@ describe('mas-baseline-cards', () => {
         await waitForCreatable(el, 5);
 
         createButton(el).click();
-        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
+        await waitUntil(() => !el.running && allDone(el), 'items not created');
         await selectOffer(el, 'm2m', 'ccpro-m2m-alt');
         await waitUntil(() => statuses(el).includes('conflict'), 'changed card not reported');
 
-        expect(statuses(el)).to.deep.equal(['created', 'created', 'conflict', 'created', 'created']);
+        expect(statuses(el)).to.deep.equal(['created', 'baselines-enabled', 'conflict', 'created', 'created']);
         expect(el.hasChanges).to.be.true;
     });
 
@@ -914,7 +1039,7 @@ describe('mas-baseline-cards', () => {
         await pasteLinks(el, CARD_ID);
         await waitForCreatable(el, 3);
         createButton(el).click();
-        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
+        await waitUntil(() => !el.running && allDone(el), 'items not created');
         const cardPath = query(el, 'sp-table-row[data-type="card"]').getAttribute('value');
         const createdCard = createdFragments.get(cardPath);
         createdFragments.set(cardPath, {
@@ -922,12 +1047,6 @@ describe('mas-baseline-cards', () => {
             fields: createdCard.fields.map((field) =>
                 field.name === 'enableBaselines' ? { ...field, values: [false] } : field,
             ),
-        });
-        const { fragments } = repository.aem.sites.cf;
-        fragments.getWithEtag = sandbox.stub().callsFake(async (id) => createdFragments.get(id));
-        fragments.save = sandbox.stub().callsFake(async (fragment) => {
-            createdFragments.set(fragment.path, fragment);
-            return fragment;
         });
         fixtureCleanup();
         el = await mount();
@@ -959,7 +1078,7 @@ describe('mas-baseline-cards', () => {
         await pasteLinks(el, CARD_ID);
         await waitForCreatable(el, 3);
         createButton(el).click();
-        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
+        await waitUntil(() => !el.running && allDone(el), 'items not created');
         const cardPath = query(el, 'sp-table-row[data-type="card"]').getAttribute('value');
         const collectionPath = query(el, 'sp-table-row[data-type="collection"]').getAttribute('value');
         const createdCard = createdFragments.get(cardPath);
@@ -1065,7 +1184,7 @@ describe('mas-baseline-cards', () => {
 
         createButton(el).focus();
         await sendKeys({ press: 'Enter' });
-        await waitUntil(() => !el.running && statuses(el).every((status) => status === 'created'), 'items not created');
+        await waitUntil(() => !el.running && allDone(el), 'items not created');
 
         await waitUntil(() => el.shadowRoot.activeElement === query(el, '#items-heading'), 'focus not restored');
     });
@@ -1164,7 +1283,7 @@ describe('mas-baseline-cards', () => {
         expect(Store.baselines.creating.get()).to.be.false;
         await waitUntil(() => !el.linksText && !el.items.length, 'completed input not cleared on surface switch');
 
-        expect(createFragment.callCount).to.equal(3);
+        expect(createFragment.callCount).to.equal(2);
         expect(el.hasChanges).to.be.false;
         expect(query(el, '.link-error')).to.be.null;
     });
@@ -1283,7 +1402,7 @@ describe('mas-baseline-cards', () => {
         await selectOffer(el, 'm2m', 'ccpro-m2m');
         await selectOffer(el, 'puf', 'ccpro-puf');
         await waitForCreatable(el, 7);
-        expect(createButton(el).textContent.trim()).to.equal('Create 7 items');
+        expect(createButton(el).textContent.trim()).to.equal('Create 6 items, update 1 item');
         let release;
         const gate = new Promise((resolve) => (release = resolve));
         const createFragment = repository.createFragment;
@@ -1294,12 +1413,20 @@ describe('mas-baseline-cards', () => {
 
         createButton(el).click();
         await waitUntil(() => statuses(el)[0] === 'creating', 'baseline not being created');
-        expect(statuses(el)).to.deep.equal(['creating', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
+        expect(statuses(el)).to.deep.equal([
+            'creating',
+            'enable-baselines',
+            'pending',
+            'pending',
+            'pending',
+            'pending',
+            'pending',
+        ]);
         release();
         await waitUntil(() => !el.running, 'run not finished');
         await el.updateComplete;
 
-        expect(statuses(el)).to.deep.equal(Array(7).fill('created'));
+        expect(statuses(el)).to.deep.equal(['created', 'baselines-enabled', ...Array(5).fill('created')]);
 
         fixtureCleanup();
         const createCount = createFragment.callCount;

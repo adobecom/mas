@@ -30,6 +30,8 @@ This starts the proxy and `aem up`. Use `npm run studio:qa` or `npm run studio:s
 
 ## Delete impact
 
+The delete dialog initially focuses its heading, outside the Tab order. Its scoped Spectrum overlay supplies that same target to the focus trap and automatic focus lifecycle, so animation timing cannot move initial focus to Cancel. Tab moves to Cancel, Escape cancels, and closing restores focus to the opener.
+
 The **Other** tab shows the full path and known model of references outside the supported Studio types. Resolved fragments link to their details in the configured AEM author environment. A 404 is shown as **Not found - may have been deleted.**, not proof of deletion. Failed or unattempted lookups show **Could not verify fragment availability.**
 
 When reference checks fail in the delete dialog, the **Retry** button next to the "Couldn't check…" warning checks only those failed fragments or variations again. While it runs, the current results stay visible, the button shows **Retrying…**, and Delete is disabled. Successful reference results, promo project results, and live-page data are retained; any remaining failures keep their warning.

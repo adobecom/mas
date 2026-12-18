@@ -1,0 +1,11 @@
+{
+    "ignorePaths": [
+        "web-components/dist/**",
+        "studio/libs/fragment-version.js",
+        "studio/libs/markdown.js",
+        "studio/libs/prosemirror.js",
+        "studio/libs/spectrum.js",
+        "studio/libs/swc.js",
+        "studio/ost/ost-new.js"
+    ]
+}

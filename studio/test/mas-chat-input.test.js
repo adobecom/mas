@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import { waitUntil } from '@open-wc/testing';
 import '../src/swc.js';
-import '../src/mas-chat-input.js';
+import '../src/mas-chat/mas-chat-input.js';
 import { EVENT_OST_OFFER_SELECT } from '../src/constants.js';
 
 const HREF =

@@ -69,6 +69,7 @@ class VersionPage extends LitElement {
         promoCode: { label: 'Promo code', visible: false },
         showSecureLabel: { label: 'Show secure label', visible: false },
         showPlanType: { label: 'Show plan type', visible: false },
+        showCancellationPolicy: { label: 'Show cancellation policy', visible: false },
         addon: { label: 'Addon', visible: false },
         addonConfirmation: { label: 'Addon confirmation', visible: false },
         variations: { label: 'Variations', visible: false },

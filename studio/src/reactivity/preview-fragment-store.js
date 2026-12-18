@@ -25,7 +25,13 @@ async function readCountdownProjects() {
     return projects.map(toCountdownProject);
 }
 
-export const INHERITED_SETTINGS_FIELDS = new Set(['addon', 'showPlanType', 'showSecureLabel', 'quantitySelect']);
+export const INHERITED_SETTINGS_FIELDS = new Set([
+    'addon',
+    'showPlanType',
+    'showCancellationPolicy',
+    'showSecureLabel',
+    'quantitySelect',
+]);
 
 export function serializePreviewFields(fields = []) {
     return fields.reduce((result, field) => {
@@ -270,6 +276,7 @@ export class PreviewFragmentStore extends FragmentStore {
     async getResolvedFragment() {
         /* Transform fields to publish */
         const body = structuredClone(this.value);
+        delete body.settings;
         body.fields = structuredClone(this.#sourceFields);
         const originalFields = body.fields;
         body.fields = serializePreviewFields(originalFields);

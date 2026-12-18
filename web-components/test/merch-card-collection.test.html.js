@@ -8,6 +8,7 @@ import { pushState } from '../src/deeplink.js';
 import {
     EVENT_MERCH_CARD_COLLECTION_LITERALS_CHANGED,
     EVENT_MERCH_SIDENAV_SELECT,
+    EVENT_TYPE_RESOLVED,
 } from '../src/constants.js';
 
 import {
@@ -401,6 +402,77 @@ runTests(async () => {
         afterEach(() => {
             document.getElementById('content').innerHTML = '';
             cache.clear();
+        });
+
+        it('renders each card cancellation policy with inherited and overridden literals', async () => {
+            [merchCards, render] = prepareTemplate('plansTwoCardsColl', false);
+            const fragment = merchCards.querySelector('aem-fragment');
+            const policies = [
+                'Collection cancellation policy',
+                'Card cancellation policy',
+            ];
+            const cards = policies.map((policy, index) => ({
+                id: `cancellation-card-${index}`,
+                settings: { displayCancellationPolicy: true },
+                fields: {
+                    variant: 'plans',
+                    prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><em>Authored terms</em>',
+                },
+                ...(index === 1
+                    ? { priceLiterals: { 'cancellationPolicy-abm': policy } }
+                    : {}),
+            }));
+            cache.set(`${fragment.getAttribute('fragment')}-legacy`, {
+                id: 'cancellation-collection',
+                fields: { cards: cards.map(({ id }) => id) },
+                priceLiterals: { 'cancellationPolicy-abm': policies[0] },
+                references: Object.fromEntries(
+                    cards.map((card) => [
+                        card.id,
+                        { type: 'content-fragment', value: card },
+                    ]),
+                ),
+                referencesTree: cards.map(({ id }) => ({
+                    fieldName: 'cards',
+                    identifier: id,
+                    referencesTree: [],
+                })),
+            });
+
+            const policiesReady = new Promise((resolve) => {
+                const resolved = new Set();
+                const onResolved = ({ target }) => {
+                    if (target.dataset.displayCancellationPolicy !== 'true')
+                        return;
+                    resolved.add(target);
+                    if (resolved.size !== cards.length) return;
+                    merchCards.removeEventListener(
+                        EVENT_TYPE_RESOLVED,
+                        onResolved,
+                    );
+                    resolve();
+                };
+                merchCards.addEventListener(EVENT_TYPE_RESOLVED, onResolved);
+            });
+            render();
+            await policiesReady;
+            await merchCards.hydrationReady;
+            await merchCards.checkReady();
+            const renderedCards = [
+                ...merchCards.querySelectorAll('merch-card'),
+            ];
+            expect(renderedCards).to.have.length(2);
+            for (const [index, card] of renderedCards.entries()) {
+                const policy = card.querySelector(
+                    '[data-display-cancellation-policy="true"]',
+                );
+                await policy.onceSettled();
+                expect(
+                    policy.querySelector('.price-cancellation-policy')
+                        .textContent,
+                ).to.equal(policies[index]);
+                expect(card.textContent).not.to.include('Authored terms');
+            }
         });
 
         for (const attributes of [['mask'], ['pzn'], ['mask', 'pzn']]) {

@@ -789,6 +789,20 @@ describe('pro dark theme rendering', () => {
         expect(getComputedStyle(icon).backgroundImage).to.contain('ffffffa3');
     });
 
+    it('keeps the cancellation-policy info icon readable on light and dark', async () => {
+        card = await renderCard(
+            '<div slot="heading-m"><span class="price-cancellation-policy"><span class="icon-button" data-tooltip="Details"></span></span></div>',
+        );
+        const icon = card.querySelector(
+            '.price-cancellation-policy .icon-button',
+        );
+        expect(getComputedStyle(icon).backgroundImage).to.contain('000000a3');
+
+        card.setAttribute('background-color', 'dark');
+        await card.updateComplete;
+        expect(getComputedStyle(icon).backgroundImage).to.contain('ffffffa3');
+    });
+
     it('outlines the CTA in white on dark and black on light at rest', async () => {
         // S2A's on-dark border is #fff, not the #dadada other variants use.
         card = await renderCard(

@@ -50,6 +50,7 @@ import { splitPromotionTagsFieldValues } from './promotions/promotion-editor-uti
 import { applySearchSurfaceFromPath } from './common/utils/render-utils.js';
 import { buildEditorHref } from './common/utils/editor-link.js';
 import * as promotionsRepository from './promotions/promotions-repository.js';
+import { getUsedGeoTags } from './promotions/promotion-variations.js';
 import { normalizeTagId } from './aem/tag-id-utils.js';
 import { countdownNotice, hasCountdownSentinel, nextCountdownBoundary } from './promotions/countdown-preview.js';
 import { pushItemsSelectionStore, popItemsSelectionStore } from './common/items-selection-store.js';
@@ -818,14 +819,26 @@ export default class MasFragmentEditor extends LitElement {
             load: async () => {
                 const promoTagId = getPromotionTagFromFragment(this.fragment) || this.getActivePromotionTagId();
                 if (!promoTagId) return [];
-                const siblings = await promotionsRepository.probePromoVariationsForFragment(
+                let source = this.localeDefaultFragment;
+                if (Fragment.isGroupedVariationPath(this.fragment.path)) {
+                    const projects = await promotionsRepository.getPromotionProjectsForProbe(() =>
+                        this.repository.loadPromotions(),
+                    );
+                    source = await promotionsRepository.resolvePromoVariationSource(
+                        this.repository.aem,
+                        this.fragment,
+                        promoTagId,
+                        projects,
+                    );
+                    if (!source) return [];
+                }
+                const siblings = await promotionsRepository.probePromoVariationSiblings(
                     this.repository.aem,
-                    this.localeDefaultFragment.path,
+                    this.fragment,
+                    source,
                     promoTagId,
                 );
-                return siblings
-                    .filter((variation) => variation.id !== this.fragment.id)
-                    .flatMap((variation) => (variation.pznTags?.length ? variation.pznTags : this.promotionGeoOptions));
+                return getUsedGeoTags(siblings);
             },
             apply: (geos) => {
                 this.disabledPromoGeoOptions = geos;

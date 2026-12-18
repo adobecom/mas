@@ -75,7 +75,25 @@
                 },
                 "placeholders": {
                     "countdownTimerText": "countdown-timer-text"
-                }
+                },
+                "sources": [
+                    {
+                        "source": "fragment",
+                        "id": "049231fd-0c45-4ef5-8792-7fa2dcd5005a",
+                        "fields": [
+                            "variant",
+                            "mnemonicIcon",
+                            "mnemonicAlt",
+                            "mnemonicLink",
+                            "cardTitle",
+                            "prices",
+                            "promoCode",
+                            "description",
+                            "addon",
+                            "ctas"
+                        ]
+                    }
+                ]
             }
         },
         "mas:offer_type/base": {
@@ -178,7 +196,23 @@
                 },
                 "placeholders": {
                     "countdownTimerText": "countdown-timer-text"
-                }
+                },
+                "sources": [
+                    {
+                        "source": "fragment",
+                        "id": "c6727147-7992-4ca4-b566-819c52b0a585",
+                        "fields": [
+                            "variant",
+                            "mnemonicIcon",
+                            "mnemonicAlt",
+                            "mnemonicLink",
+                            "cardTitle",
+                            "promoCode",
+                            "description",
+                            "ctas"
+                        ]
+                    }
+                ]
             }
         },
         "1c0b2890-567a-4771-933c-84b032c8e51d": {
@@ -201,7 +235,14 @@
                 "settings": {
                     "secureLabel": "Secure transaction",
                     "displayPlanType": true
-                }
+                },
+                "sources": [
+                    {
+                        "source": "fragment",
+                        "id": "1c0b2890-567a-4771-933c-84b032c8e51d",
+                        "fields": ["label", "icon", "cards"]
+                    }
+                ]
             }
         },
         "d5b3180a-41e3-4df1-adb4-73daa8f392b5": {
@@ -223,7 +264,14 @@
                 "settings": {
                     "secureLabel": "Secure transaction",
                     "displayPlanType": true
-                }
+                },
+                "sources": [
+                    {
+                        "source": "fragment",
+                        "id": "d5b3180a-41e3-4df1-adb4-73daa8f392b5",
+                        "fields": ["label", "cards"]
+                    }
+                ]
             }
         }
     },

@@ -41,7 +41,8 @@ const NEW_PLAN_CARD_FIELDS = {
 
 /**
  * @typedef {{ osi?: string, trialOsi?: string }} PlanOffer
- * @typedef {{ osi: string, trialOsi?: string, removedTrialOsi?: string, error?: string }} CheckedPlanOffer
+ * @typedef {{ osi: string, trialOsi?: string, removedTrialOsi?: string, wrongTrialCardIds?: string[],
+ * uncheckedTrialCardIds?: string[], error?: string }} CheckedPlanOffer
  * @typedef {object} Product - ABM cards sharing the PA code & market segment of their offer
  * @property {string} productArrangementCode
  * @property {string} [marketSegment]
@@ -132,13 +133,19 @@ export const getCardMarketSegment = (card) => {
  */
 export const getProductKey = ({ productArrangementCode, marketSegment }) => `${productArrangementCode}/${marketSegment}`;
 
+const getPlanTypeError = ({ productArrangementCode, commitment, term }, plan) => {
+    const terms = [commitment, term].filter(Boolean).join(' / ') || 'missing its commitment & term';
+    return `The ${productArrangementCode} offer is ${terms}, ${plan.toUpperCase()} needs ${PLAN_COMMITMENT_TERMS[plan]}.`;
+};
+
 /**
  * Groups the ABM cards by the PA code & market segment of their own `osi`, in paste order. The ABM offer & trial of a
- * product are read from its first card: its `osi` and its free trial CTA.
+ * product are read from its first card: its `osi` and its free trial CTA. They are only checked: ABM cards are reused
+ * as is, so a card whose own offer is not an ABM one is not grouped.
  * @param {object[]} cards - card fragments (AEM format)
  * @param {{ cache?: Map, timeoutMs?: number }} [options] - `cache` is the `loadOfferData` cache of the page
- * @returns {Promise<{ products: Product[], unresolvedCards: object[] }>} `unresolvedCards`: cards whose offer has no PA
- * code
+ * @returns {Promise<{ products: Product[], unresolvedCards: object[], invalidCards: Array<{ card: object, error: string }> }>}
+ * `unresolvedCards`: cards whose offer has no PA code; `invalidCards`: cards whose offer is not an ABM one
  */
 export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
     const offers = await Promise.all(
@@ -146,10 +153,15 @@ export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
     );
     const products = new Map();
     const unresolvedCards = [];
+    const invalidCards = [];
     cards.forEach((card, index) => {
-        const { productArrangementCode, marketSegment, productCode } = offers[index];
+        const { productArrangementCode, marketSegment, productCode, commitment, term } = offers[index];
         if (!productArrangementCode) {
             unresolvedCards.push(card);
+            return;
+        }
+        if (getPlanType({ commitment, term }) !== 'abm') {
+            invalidCards.push({ card, error: getPlanTypeError({ productArrangementCode, commitment, term }, 'abm') });
             return;
         }
         const key = getProductKey({ productArrangementCode, marketSegment });
@@ -166,7 +178,7 @@ export async function groupCardsByProduct(cards, { cache, timeoutMs } = {}) {
             offers: { abm: { osi: fieldValues(card, 'osi')[0], trialOsi: getTrialOsi(card) } },
         });
     });
-    return { products: [...products.values()], unresolvedCards };
+    return { products: [...products.values()], unresolvedCards, invalidCards };
 }
 
 /**
@@ -199,31 +211,47 @@ export function getPlanOfferError(offer, { productArrangementCode, marketSegment
     }
     const offerSegment = offer.marketSegments?.[0];
     if (offerSegment !== marketSegment) return `The offer is for ${offerSegment}, not ${marketSegment}.`;
-    if (getPlanType(offer) !== plan) {
-        return `The offer is ${offer.commitment} / ${offer.term}, ${plan.toUpperCase()} needs ${PLAN_COMMITMENT_TERMS[plan]}.`;
-    }
+    if (getPlanType(offer) !== plan) return getPlanTypeError(offer, plan);
     return null;
 }
 
 /**
  * Checks the offer & trial of each plan of a product that has an offer. A wrong offer gets an `error`; a wrong trial is
- * dropped (`removedTrialOsi`), its CTA is removed from the plan card.
+ * dropped (`removedTrialOsi`), its CTA is removed from a new plan card, the reused ABM card keeping it. As every ABM card
+ * is reused with its own Free trial CTA, the ABM check also lists the ids of the cards whose own trial is wrong
+ * (`wrongTrialCardIds`) or could not be loaded (`uncheckedTrialCardIds`).
  * @param {Product} product
  * @param {{ cache?: Map, timeoutMs?: number }} [options] - `cache` is the `loadOfferData` cache of the page
  * @returns {Promise<Record<string, CheckedPlanOffer>>}
  */
 export async function checkPlanOffers(product, { cache, timeoutMs } = {}) {
     const loadOffer = (wcsOsi) => (wcsOsi ? loadOfferData({}, { fallbackWcsOsi: wcsOsi, cache, timeoutMs }) : null);
+    const checkTrial = async (trialOsi, plan) => {
+        if (!trialOsi) return null;
+        const offer = await loadOffer(trialOsi);
+        if (!offer) return 'unchecked';
+        return getPlanOfferError(offer, product, plan) ? 'wrong' : null;
+    };
     const plans = PLAN_TYPES.filter((plan) => product.offers[plan]?.osi);
     const checked = await Promise.all(
         plans.map(async (plan) => {
             const { osi, trialOsi } = product.offers[plan];
-            const [offer, trial] = await Promise.all([loadOffer(osi), loadOffer(trialOsi)]);
+            const cards = plan === 'abm' ? product.cards : [];
+            const [offer, trial, cardTrials] = await Promise.all([
+                loadOffer(osi),
+                checkTrial(trialOsi, plan),
+                Promise.all(cards.map((card) => checkTrial(getTrialOsi(card), plan))),
+            ]);
             const result = { osi };
             const error = getPlanOfferError(offer, product, plan);
             if (error) result.error = error;
-            if (trialOsi && getPlanOfferError(trial, product, plan)) result.removedTrialOsi = trialOsi;
+            if (trial) result.removedTrialOsi = trialOsi;
             else if (trialOsi) result.trialOsi = trialOsi;
+            const cardIdsWith = (status) => cards.filter((card, index) => cardTrials[index] === status).map(({ id }) => id);
+            const wrongTrialCardIds = cardIdsWith('wrong');
+            if (wrongTrialCardIds.length) result.wrongTrialCardIds = wrongTrialCardIds;
+            const uncheckedTrialCardIds = cardIdsWith('unchecked');
+            if (uncheckedTrialCardIds.length) result.uncheckedTrialCardIds = uncheckedTrialCardIds;
             return [plan, result];
         }),
     );
@@ -238,6 +266,8 @@ export async function checkPlanOffers(product, { cache, timeoutMs } = {}) {
 export const buildBaselineFields = (card) =>
     card.fields.filter(({ name, values }) => !CARD_OWN_FIELDS.has(name) && !PLAN_FIELDS.has(name) && hasContent(values));
 
+export const isPlanTypeTag = (tagId) => tagId.startsWith(PLAN_TYPE_TAG_PREFIX);
+
 /**
  * Tag ids with `mas:plan_type/<plan>` as the only plan type tag.
  * @param {Array<string | { id: string }>} tags
@@ -245,7 +275,7 @@ export const buildBaselineFields = (card) =>
  * @returns {string[]}
  */
 export const withPlanTypeTag = (tags, plan) => [
-    ...tags.map(normalizeTagId).filter((tagId) => tagId && !tagId.startsWith(PLAN_TYPE_TAG_PREFIX)),
+    ...tags.map(normalizeTagId).filter((tagId) => tagId && !isPlanTypeTag(tagId)),
     `${PLAN_TYPE_TAG_PREFIX}${plan}`,
 ];
 
@@ -352,6 +382,30 @@ const createPathAllocator = (takenPaths) => {
     };
 };
 
+/**
+ * The ABM card itself as the ABM plan card: its fragment is reused as is, with baselines enabled and the ABM plan type
+ * tag, which the run saves in place of any other plan type tag. Its fields are kept, so the baseline only fills the ones the card leaves empty:
+ * later baseline edits reach the M2M & PUF cards, not the ABM card. `reused`: the run never creates it.
+ */
+const buildAbmCardItem = (card, baseline) => {
+    const enableBaselines = { name: 'enableBaselines', ...NEW_PLAN_CARD_FIELDS.enableBaselines, values: [true] };
+    const fields = card.fields.some(({ name }) => name === enableBaselines.name)
+        ? card.fields.map((field) => (field.name === enableBaselines.name ? { ...field, values: [true] } : field))
+        : [...card.fields, enableBaselines];
+    return {
+        type: 'card',
+        plan: 'abm',
+        path: card.path,
+        name: card.path.slice(card.path.lastIndexOf('/') + 1),
+        parentPath: folderOf(card.path),
+        title: card.title,
+        baseline,
+        reused: true,
+        fields,
+        tags: withPlanTypeTag(card.tags ?? [], 'abm'),
+    };
+};
+
 const buildPlanCardItem = (card, plan, { osi, trialOsi }, allocatePath, baseline) => {
     const title = buildPlanTitle(card.title, plan);
     const parentPath = folderOf(card.path);
@@ -387,16 +441,17 @@ const buildCollectionItem = ({ card, marketSegment }, plan, label, cards, alloca
 
 /**
  * Baselines, plan cards & collections to create from products with checked offers, in creation order: one baseline per
- * template, PA code & market segment, copied from its ABM card; one card per template & plan the product has a valid
- * offer for, inheriting from that baseline; one collection per template, market segment & plan with the cards of that
- * plan, in paste order, with baselines enabled. A plan no product has gets no collection. Free cards are not copied: each one joins, as is, the
- * collections of its template & market segment. Everything is created in en_US; cards & collections next to the ABM
- * cards, with a `-1`, `-2`… suffix when their name is the one of a pasted card or of another planned item.
+ * template, PA code & market segment, copied from its ABM card; the ABM card itself, with baselines enabled, when the
+ * product has a valid ABM offer, keeping its own fields, and one new card per template & other plan the product has a
+ * valid offer for, inheriting from that baseline; one collection per template, market segment & plan with the cards of
+ * that plan, in paste order, with baselines enabled. A plan no product has gets no collection. Free cards are not copied: each one
+ * joins, as is, the collections of its template & market segment. Everything is created in en_US; cards & collections
+ * next to the ABM cards, with a `-1`, `-2`… suffix when their name is the one of a pasted card or of another planned item.
  * @param {{ surface: string, products: Product[], freeCards?: object[], cardIds?: string[], label: string }} plan -
  * `products` hold the result of `checkPlanOffers` as `offers`; `cardIds` are the ids of all pasted cards, in paste order
  * @returns {object[]} items, each with its `type` ('baseline' | 'card' | 'collection'), unique `path`, `title` and
- * AEM `fields`; baselines also carry what `createBaseline` needs, cards their `tags` & `baseline` path, collections
- * their `cards` paths
+ * AEM `fields`; baselines also carry what `createBaseline` needs, card items their `baseline` path & `tags`, the ABM
+ * card items `reused`, and collections their `cards` paths
  */
 export function buildBaselineCardsPlan({ surface, products, freeCards = [], cardIds = [], label }) {
     const baselines = new Map();
@@ -417,7 +472,10 @@ export function buildBaselineCardsPlan({ surface, products, freeCards = [], card
             for (const plan of PLAN_TYPES) {
                 const offer = product.offers[plan];
                 if (!offer?.osi || offer.error) continue;
-                const planCard = buildPlanCardItem(card, plan, offer, allocatePath, baseline.path);
+                const planCard =
+                    plan === 'abm'
+                        ? buildAbmCardItem(card, baseline.path)
+                        : buildPlanCardItem(card, plan, offer, allocatePath, baseline.path);
                 cards.push(planCard);
                 (groupCards[plan] ??= []).push(entry(card, planCard.path));
             }

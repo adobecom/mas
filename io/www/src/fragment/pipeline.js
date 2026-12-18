@@ -94,7 +94,7 @@ const PIPELINE = [
     serialize,
 ];
 
-// ADR DLV-26002: representations of the text-bearing fields
+// SPEC-DLV-fragment-api: representations of the text-bearing fields
 const TYPES = ['html', 'json', 'text'];
 
 const RESPONSE_HEADERS = {
@@ -300,7 +300,7 @@ async function refreshInBackground(context, requestKey, refresh) {
 }
 
 async function mainProcess(context, refresh) {
-    // ADR CONT-26001: the `surface` parameter wins over the fragment's surface, which wins over the api key's one.
+    // SPEC-DLV-fragment-api: the `surface` parameter wins over the fragment's surface, which wins over the api key's one.
     // A requested surface conflicting with the api key's (here) or the fragment's (fetchFragment) one is a 404.
     const apiKeyDefaults = getApiKeyDefaults(context);
     const apiKeySurface = apiKeyDefaults.surface;
@@ -312,7 +312,7 @@ async function mainProcess(context, refresh) {
         };
     }
     if (!context.id) context.surface ??= apiKeySurface;
-    // ADR DLV-26002: the requested `type` wins over the api key's one; without any, fields are served as authored.
+    // SPEC-DLV-fragment-api: the requested `type` wins over the api key's one; without any, fields are served as authored.
     // the effective type is validated, the api key's one included; an empty `type` stays invalid, not omitted.
     context.type ??= apiKeyDefaults.type;
     if (context.type !== undefined && !TYPES.includes(context.type)) {

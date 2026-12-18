@@ -10,7 +10,7 @@ related: ["guideline:Adobe-acom/core/GUIDE-CODE-comments"]
 
 # GUIDE-CODE-javascript. JavaScript code style
 
-Contributors and reviewers follow these rules in every M@S workspace (`web-components`, `studio`, `io/studio`, `io/www`, `scripts`). Lit components also follow [guideline GUIDE-CODE-lit-components](GUIDE-CODE-lit-components.md).
+Contributors and reviewers follow these rules in every M@S workspace (`web-components`, `studio`, `price`, `checkout`, `ost`, `io/studio`, `io/www`, `scripts`). Lit components also follow [guideline GUIDE-CODE-lit-components](GUIDE-CODE-lit-components.md).
 
 ## Rules
 
@@ -62,7 +62,7 @@ Keep code that changes together in the same module or folder. Avoid scattering l
 
 ### GUIDE-CODE-javascript-R08. Pass Prettier formatting (MUST)
 
-Write code that `npm run format` leaves unchanged: single quotes, 4-space indent, 128-character lines at the root (see `.prettierrc`), single quotes and 4-space indent in `web-components`.
+Write code that passes `npx prettier --check .`, the repository-wide check run by CI: single quotes, 4-space indent, 128-character lines at the root (see `.prettierrc`), single quotes and 4-space indent in `web-components`. `npm run format` only rewrites `web-components`, `studio`, `price` and `checkout`; format other paths with `npx prettier --write <path>`.
 
 ### GUIDE-CODE-javascript-R09. Let unexpected errors propagate (MUST)
 

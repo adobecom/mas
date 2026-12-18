@@ -11,7 +11,7 @@ M@S follows the knowledge format of [Adobe-acom/core](https://github.com/Adobe-a
 3. The ADRs and specs of the area you change, e.g. [SPEC-DLV-fragment-api](docs/specs/delivery/SPEC-DLV-fragment-api.md) for `io/www` request parameters, [SPEC-CONT-content-layout](docs/specs/content/SPEC-CONT-content-layout.md) for content paths, [SPEC-COM-price-rendering](docs/specs/commerce/SPEC-COM-price-rendering.md) for the `price` workspace.
 
 - A change to a spec's contract updates the spec and bumps its `version` in the same pull request. Merged ADRs are append-only: supersede them with a new ADR instead of changing their meaning.
-- Code comments cite decisions as `ADR <ID>:` and guideline rules as `RULE <ID>:`, not tickets.
+- Code comments cite decisions as `ADR <ID>:`, guideline rules as `RULE <ID>:` and specs by their id, e.g. `SPEC-DLV-fragment-api:`, not tickets.
 - Cite rule ids in reviews. When a project rule conflicts with core, raise it instead of diverging (GUIDE-KNOW-contributing-R13).
 
 ## Guideline rules

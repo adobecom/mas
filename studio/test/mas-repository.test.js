@@ -724,6 +724,47 @@ describe('MasRepository dictionary helpers', () => {
             expect(Store.translationProjects.list.data.get().map((project) => project.id)).to.deep.equal(['duplicate']);
         });
 
+        it('does not publish or clear loading for a superseded load', async () => {
+            const repository = createFullRepository();
+            repository.search = { value: { path: 'acom' } };
+            const resolvers = [];
+            repository.searchFragmentList = sandbox.stub().callsFake(() => new Promise((resolve) => resolvers.push(resolve)));
+
+            const first = repository.loadTranslationProjects();
+            const second = repository.loadTranslationProjects();
+            resolvers[0]([createFragment({ id: 'stale', path: `${ROOT_PATH}/acom/translations/stale` })]);
+            await first;
+
+            expect(Store.translationProjects.list.data.get()).to.deep.equal([]);
+            expect(Store.translationProjects.list.loading.get()).to.be.true;
+
+            resolvers[1]([createFragment({ id: 'fresh', path: `${ROOT_PATH}/acom/translations/fresh` })]);
+            await second;
+
+            expect(Store.translationProjects.list.data.get().map((project) => project.id)).to.deep.equal(['fresh']);
+            expect(Store.translationProjects.list.loading.get()).to.be.false;
+        });
+
+        it('does not report errors from a superseded load', async () => {
+            const repository = createFullRepository();
+            repository.search = { value: { path: 'acom' } };
+            const rejecters = [];
+            repository.searchFragmentList = sandbox
+                .stub()
+                .callsFake(() => new Promise((resolve, reject) => rejecters.push(reject)));
+            const processErrorStub = sandbox.stub(repository, 'processError');
+
+            const first = repository.loadTranslationProjects();
+            const second = repository.loadTranslationProjects();
+            rejecters[0](new Error('aborted'));
+            await first;
+
+            expect(processErrorStub.called).to.be.false;
+            rejecters[1](new Error('boom'));
+            await second;
+            expect(processErrorStub.calledOnce).to.be.true;
+        });
+
         it('returns early when translations path is null', async () => {
             const repository = createFullRepository();
             repository.search = { value: { path: '' } };

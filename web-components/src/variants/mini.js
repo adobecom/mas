@@ -1,11 +1,13 @@
 import { VariantLayout } from './variant-layout.js';
 import { html } from 'lit';
 import { SELECTOR_MAS_INLINE_PRICE } from '../constants.js';
+import { primaryPrice } from '../plan-type-text.js';
 import { CSS, SHADOW_CSS } from './mini.css.js';
 
 export const MINI_AEM_FRAGMENT_MAPPING = {
     title: { tag: 'p', slot: 'title' },
     prices: { tag: 'p', slot: 'prices' },
+    cancellationPolicy: { slot: 'legal' },
     description: {
         tag: 'p',
         slot: 'description',
@@ -45,12 +47,15 @@ export class Mini extends VariantLayout {
     }
 
     adjustLegal() {
-        if (this.legal !== undefined) return;
-        const price = this.card.querySelector(
-            `${SELECTOR_MAS_INLINE_PRICE}[data-template="price"]`,
-        );
+        if (this.legal?.isConnected) return;
+        const price = primaryPrice([
+            ...this.card.querySelectorAll(
+                `[slot="prices"] ${SELECTOR_MAS_INLINE_PRICE}[data-template="price"]`,
+            ),
+        ]);
         if (!price) return;
-        const legal = price.cloneNode(true);
+        const legal =
+            this.card.querySelector('[slot="legal"]') ?? price.cloneNode(false);
         this.legal = legal;
         price.dataset.displayTax = 'false';
         price.dataset.displayPerUnit = 'false';

@@ -1019,6 +1019,21 @@ export class MerchCard extends LitElement {
         );
     }
 
+    get #cancellationPolicy() {
+        if (!['mini', 'ah-try-buy-widget'].includes(this.variant))
+            return undefined;
+        return this.#legal?.querySelector('.price-cancellation-policy');
+    }
+
+    get cancellationPolicyShort() {
+        return this.#cancellationPolicy?.textContent.trim() || undefined;
+    }
+
+    get cancellationPolicyFull() {
+        return this.#cancellationPolicy?.querySelector('[data-tooltip]')
+            ?.dataset.tooltip;
+    }
+
     get regularPrice() {
         return this.#regularPrice?.innerText;
     }

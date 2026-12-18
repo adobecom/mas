@@ -7,7 +7,7 @@ import {
     geoMatchScore,
     matchesGeo,
     getCountry,
-    isGroupedVariationFragmentPath,
+    isPznVariationFragmentPath,
     hasGeoTag,
 } from '../../src/fragment/utils/common.js';
 import { getOfferSelection, getOfferSelectionSuffix } from '../../src/fragment/utils/offer-selection.js';
@@ -138,21 +138,21 @@ describe('common utils', () => {
         });
     });
 
-    describe('isGroupedVariationFragmentPath', () => {
+    describe('isPznVariationFragmentPath', () => {
         it('matches a fragmentPath under a /pzn/ folder', () => {
-            expect(isGroupedVariationFragmentPath('PA-123/pzn/edu')).to.be.true;
+            expect(isPznVariationFragmentPath('PA-123/pzn/edu')).to.be.true;
         });
 
         it('does not match a plain fragmentPath', () => {
-            expect(isGroupedVariationFragmentPath('pzn-test-fragment')).to.be.false;
+            expect(isPznVariationFragmentPath('pzn-test-fragment')).to.be.false;
         });
 
         it('does not match a promotion variation path', () => {
-            expect(isGroupedVariationFragmentPath('promotions/black-friday/pzn-test-fragment')).to.be.false;
+            expect(isPznVariationFragmentPath('promotions/black-friday/pzn-test-fragment')).to.be.false;
         });
 
         it('returns false for non-string input', () => {
-            expect(isGroupedVariationFragmentPath(undefined)).to.be.false;
+            expect(isPznVariationFragmentPath(undefined)).to.be.false;
         });
     });
 

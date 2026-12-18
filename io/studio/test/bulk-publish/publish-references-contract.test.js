@@ -30,6 +30,7 @@ describe('bulk-publish — reference publishing pipeline contract', () => {
                 },
             }),
             updateProjectFragment: sinon.stub().resolves(),
+            clearStagedTags: sinon.stub().resolves([]),
             recordSnapshot: sinon.stub().resolves({ entries: [], failures: [] }),
             createSnapshot: sinon.stub().callsFake(async ({ paths, includeCards, includeVariations }) => {
                 const expandedPaths = [

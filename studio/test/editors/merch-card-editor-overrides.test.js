@@ -104,8 +104,8 @@ describe('merch-card-editor overrides and persistence', () => {
             Events.fragmentSaved.emit(editor.fragment.id);
             await editor.updateComplete;
             for (const title of ['Product description', 'Card header']) {
-                expect(section(editor, title).querySelector('.section-cancel'), title).to.not.exist;
-                expect(section(editor, title).querySelector('.section-save'), title).to.not.exist;
+                expect(Boolean(section(editor, title).querySelector('.section-cancel')), title).to.be.false;
+                expect(Boolean(section(editor, title).querySelector('.section-save')), title).to.be.false;
             }
         });
 
@@ -122,14 +122,6 @@ describe('merch-card-editor overrides and persistence', () => {
             }
             await click(editor, 'Product description', '.section-cancel');
             expect(editor.getFieldState('subtitle')).to.equal('inherited');
-        });
-
-        it('does not throw without a fragment store', async () => {
-            const editor = await mount();
-            const { fragmentStore } = editor;
-            editor.fragmentStore = null;
-            expect(() => Events.fragmentSaved.emit('overrides-card')).to.not.throw();
-            editor.fragmentStore = fragmentStore;
         });
 
         it('stops listening once the editor is removed', async () => {

@@ -1,74 +1,12 @@
 import { expect } from '@open-wc/testing';
 import sinon from 'sinon';
-import '../../src/swc.js';
-import '../../src/editors/merch-card-editor.js';
 import { SECTION_FIELD_NAMES } from '../../src/editors/merch-card-editor.js';
-import { Fragment } from '../../src/aem/fragment.js';
-import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
 import Store from '../../src/store.js';
-
-const PARENT = {
-    cardTitle: 'Parent title',
-    description: '<p>Parent description</p>',
-    subtitle: 'Parent subtitle',
-    mnemonicIcon: 'icon.svg',
-};
+import { PARENT, click, section, text, useEditorFixture } from './section-edit-fixture.js';
 
 describe('merch-card-editor section edit', () => {
-    let baseMockData;
-    before(async () => {
-        baseMockData = await fetch('/test/mocks/adobe/sites/cf/fragments/cc-all-apps').then((res) => res.json());
-    });
-
-    const editors = [];
-    const stores = [];
-
-    const mount = async (own = [], parent = PARENT) => {
-        const editor = document.createElement('merch-card-editor');
-        editor.isVariation = true;
-        const store = generateFragmentStore(
-            new Fragment({
-                ...structuredClone(baseMockData),
-                id: 'section-edit-card',
-                path: '/content/dam/mas/nala/en_US/section-edit-card',
-                fields: [
-                    ...baseMockData.fields
-                        .filter(({ name }) => name !== 'variant' && !own.some((field) => field.name === name))
-                        .map((field) => ({ ...field, values: [] })),
-                    { name: 'variant', values: ['catalog'] },
-                    ...own,
-                ],
-            }),
-            null,
-            { lazy: true },
-        );
-        stores.push(store);
-        editor.fragmentStore = store;
-        editor.baselinesController.hostUpdate = () => {};
-        editor.localeDefaultFragment = new Fragment({
-            tags: [],
-            fields: Object.entries(parent).map(([name, value]) => ({ name, values: [value] })),
-        });
-        Store.fragments.inEdit.set(store);
-        document.body.appendChild(editor);
-        editors.push(editor);
-        await editor.updateComplete;
-        return editor;
-    };
-
-    afterEach(() => {
-        editors.splice(0).forEach((editor) => editor.remove());
-        stores.splice(0).forEach((store) => store.dispose?.());
-        Store.fragments.inEdit.set(null);
-        sinon.restore();
-    });
-
-    const section = (editor, title) => editor.querySelector(`.editor-section[data-section="${title}"]`);
-    const click = async (editor, title, selector) => {
-        section(editor, title).querySelector(selector).click();
-        await editor.updateComplete;
-    };
-    const text = (el) => el?.textContent.replace(/\s+/g, ' ').trim();
+    const mountEditor = useEditorFixture();
+    const mount = (own = [], parent = PARENT) => mountEditor({ own, parent });
 
     it('shows inherited fields as read-only text, with "-" for an empty value', async () => {
         const editor = await mount([], { ...PARENT, subtitle: '' });

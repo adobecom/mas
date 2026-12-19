@@ -1,76 +1,12 @@
 import { expect } from '@open-wc/testing';
-import sinon from 'sinon';
-import '../../src/swc.js';
-import '../../src/editors/merch-card-editor.js';
 import { Fragment } from '../../src/aem/fragment.js';
-import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
 import Events from '../../src/events.js';
-import Store from '../../src/store.js';
-
-const PARENT = {
-    cardTitle: 'Parent title',
-    description: '<p>Parent description</p>',
-    subtitle: 'Parent subtitle',
-    mnemonicIcon: 'icon.svg',
-};
+import { PARENT, click, parentFragment, section, text, useEditorFixture } from './section-edit-fixture.js';
 
 describe('merch-card-editor overrides and persistence', () => {
-    let baseMockData;
-    before(async () => {
-        baseMockData = await fetch('/test/mocks/adobe/sites/cf/fragments/cc-all-apps').then((res) => res.json());
-    });
+    const mountEditor = useEditorFixture();
+    const mount = (options) => mountEditor({ id: 'overrides-card', ...options });
 
-    const editors = [];
-    const stores = [];
-
-    const mount = async ({ id = 'overrides-card', own = [], parent = PARENT, variation = true, baseline } = {}) => {
-        const editor = document.createElement('merch-card-editor');
-        editor.isVariation = variation;
-        const store = generateFragmentStore(
-            new Fragment({
-                ...structuredClone(baseMockData),
-                id,
-                path: `/content/dam/mas/nala/en_US/${id}`,
-                fields: [
-                    ...baseMockData.fields
-                        .filter(({ name }) => name !== 'variant' && !own.some((field) => field.name === name))
-                        .map((field) => ({ ...field, values: [] })),
-                    { name: 'variant', values: ['catalog'] },
-                    ...own,
-                ],
-            }),
-            null,
-            { lazy: true },
-        );
-        stores.push(store);
-        editor.fragmentStore = store;
-        editor.baselinesController.hostUpdate = () => {};
-        if (baseline) editor.baselinesController.parent = baseline;
-        if (variation) {
-            editor.localeDefaultFragment = new Fragment({
-                tags: [],
-                fields: Object.entries(parent).map(([name, value]) => ({ name, values: [value] })),
-            });
-        }
-        Store.fragments.inEdit.set(store);
-        document.body.appendChild(editor);
-        editors.push(editor);
-        await editor.updateComplete;
-        return editor;
-    };
-
-    afterEach(() => {
-        editors.splice(0).forEach((editor) => editor.remove());
-        stores.splice(0).forEach((store) => store.dispose?.());
-        Store.fragments.inEdit.set(null);
-        sinon.restore();
-    });
-
-    const section = (editor, title) => editor.querySelector(`.editor-section[data-section="${title}"]`);
-    const click = async (editor, title, selector) => {
-        section(editor, title).querySelector(selector).click();
-        await editor.updateComplete;
-    };
     const savedFields = (editor) => editor.fragment.prepareVariationForSave(editor.localeDefaultFragment).fields;
     const simulateSidebarSave = async (editor) => {
         editor.fragmentStore.refreshFrom(editor.fragment.prepareVariationForSave(editor.localeDefaultFragment));
@@ -155,7 +91,7 @@ describe('merch-card-editor overrides and persistence', () => {
                     stored.every((value) => value === ''),
                     name,
                 ).to.be.true;
-                expect(reopened.getFieldState(name), name).to.not.equal('overridden');
+                expect(reopened.getFieldState(name), name).to.equal('inherited');
             }
             expect(
                 text(section(reopened, 'Product description').querySelector('#description .section-readonly-value')),
@@ -164,12 +100,14 @@ describe('merch-card-editor overrides and persistence', () => {
         });
 
         it('shows the new value of a changed default fragment', async () => {
-            const editor = await mount({ parent: { ...PARENT, cardTitle: 'New parent title' }, own });
-            expect(editor.fragment.getFieldValue('subtitle', 0)).to.equal('Own subtitle');
+            const editor = await mount({ own });
+            const title = () => text(section(editor, 'Card header').querySelector('#title .section-readonly-value'));
+            expect(title()).to.equal(PARENT.cardTitle);
+            editor.localeDefaultFragment = parentFragment({ ...PARENT, cardTitle: 'New parent title' });
+            await editor.updateComplete;
             expect(editor.getFieldState('cardTitle')).to.equal('inherited');
-            expect(text(section(editor, 'Card header').querySelector('#title .section-readonly-value'))).to.equal(
-                'New parent title',
-            );
+            expect(title()).to.equal('New parent title');
+            expect(editor.fragment.getFieldValue('subtitle', 0)).to.equal('Own subtitle');
         });
     });
 

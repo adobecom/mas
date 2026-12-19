@@ -1618,13 +1618,20 @@ class MerchCardEditor extends LitElement {
         super.connectedCallback();
         this.registerCommerceProviders();
         document.addEventListener(EVENT_COMMERCE_READY, this.#handleCommerceReady);
+        Events.fragmentSaved.subscribe(this.#handleFragmentSaved);
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         document.removeEventListener(EVENT_COMMERCE_READY, this.#handleCommerceReady);
+        Events.fragmentSaved.unsubscribe(this.#handleFragmentSaved);
         this.lastMnemonicState = null;
     }
+
+    // A sidebar Save persists the open sections, so their pre-Edit snapshots are stale and Cancel must not restore them.
+    #handleFragmentSaved = (id) => {
+        if (id === this.fragmentStore?.get()?.id) this.sectionEdits = new Map();
+    };
 
     #handleCommerceReady = (event) => {
         this.registerCommerceProviders(event.detail);

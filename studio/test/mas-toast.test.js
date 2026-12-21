@@ -7,7 +7,10 @@ import Events from '../src/events.js';
 
 describe('mas-toast', () => {
     async function setup() {
-        const el = await fixture(html`<mas-toast></mas-toast>`);
+        const theme = await fixture(
+            html`<sp-theme system="spectrum-two" color="light" scale="medium"><mas-toast></mas-toast></sp-theme>`,
+        );
+        const el = theme.querySelector('mas-toast');
         const [regular, long] = el.shadowRoot.querySelectorAll('sp-toast');
         return { regular, long };
     }
@@ -40,6 +43,18 @@ describe('mas-toast', () => {
         expect(long.firstElementChild.textContent).to.equal('Warning');
         expect(long.textContent).to.contain('slow');
         expect(getComputedStyle(long).getPropertyValue('--mod-toast-background-color-default')).to.not.equal('');
+    });
+
+    it('gives the warning dismiss icon the same dark color as its text', async () => {
+        const { long } = await setup();
+        Events.toast.emit({ warning: true, content: 'slow', long: true });
+        await long.updateComplete;
+        const close = long.shadowRoot.querySelector('sp-close-button');
+        await close.updateComplete;
+        const icon = close.shadowRoot.querySelector('.icon');
+
+        expect(getComputedStyle(icon).color).to.equal(getComputedStyle(long.shadowRoot.querySelector('.content')).color);
+        expect(getComputedStyle(icon).color).to.not.equal('rgb(255, 255, 255)');
     });
 
     it('keeps regular toasts free of the warning style', async () => {

@@ -24,6 +24,8 @@ class MasToast extends LitElement {
         .warning {
             --mod-toast-background-color-default: var(--spectrum-yellow-400, #f8d904);
             --mod-toast-text-and-icon-color: var(--spectrum-gray-900, #222);
+            --mod-closebutton-icon-color-default: var(--spectrum-gray-900, #222);
+            --mod-closebutton-focus-indicator-color: var(--spectrum-gray-900, #222);
         }
 
         .warning strong {

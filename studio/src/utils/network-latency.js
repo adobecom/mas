@@ -27,8 +27,8 @@ export function classifyRequest(url, method, body) {
     return REQUEST_TYPE.SAVE;
 }
 
-export function createTrackedFetch({ fetch, log, warn, odinHosts = [], now = () => performance.now() }) {
-    const odinHostSet = new Set(odinHosts);
+export function createTrackedFetch({ fetch, log, warn, odinOrigins = [], now = () => performance.now() }) {
+    const odinOriginSet = new Set(odinOrigins);
     let hasWarned = false;
     const logCounts = new Map();
 
@@ -36,7 +36,7 @@ export function createTrackedFetch({ fetch, log, warn, odinHosts = [], now = () 
         if (durationMs <= SLOW_REQUEST_THRESHOLD_MS || error?.name === 'AbortError') return;
         const url = input.url ?? String(input);
         const method = (options?.method ?? input.method ?? 'GET').toUpperCase();
-        const domain = new URL(url, window.location.href).hostname;
+        const { hostname: domain, origin } = new URL(url, window.location.href);
         const requestType = classifyRequest(url, method, options?.body);
         const requestId = response?.headers.get(HEADER_X_REQUEST_ID) ?? UNKNOWN_REQUEST_ID;
         const logCount = logCounts.get(domain) ?? 0;
@@ -52,7 +52,7 @@ export function createTrackedFetch({ fetch, log, warn, odinHosts = [], now = () 
                 error: error?.name,
             });
         }
-        if (hasWarned || requestType === REQUEST_TYPE.CHAT || !odinHostSet.has(domain)) return;
+        if (hasWarned || requestType === REQUEST_TYPE.CHAT || !odinOriginSet.has(origin)) return;
         hasWarned = true;
         warn(
             `${domain} took longer than ${SLOW_REQUEST_THRESHOLD_MS / 1000} seconds to respond - expect slowness. Request Id: ${requestId}`,
@@ -79,19 +79,19 @@ export function createTrackedFetch({ fetch, log, warn, odinHosts = [], now = () 
     };
 }
 
-/** Hostnames of Odin: the AEM author from the aem-base-url meta (when set) and Odin preview. */
-function getOdinHosts() {
-    const hosts = [new URL(ODIN_PREVIEW_ORIGIN).hostname];
+/** Origins of Odin: the AEM author from the aem-base-url meta (when set) and Odin preview. */
+function getOdinOrigins() {
+    const origins = [new URL(ODIN_PREVIEW_ORIGIN).origin];
     const authorUrl = document.querySelector('meta[name="aem-base-url"]')?.content;
-    if (authorUrl) hosts.push(new URL(authorUrl, window.location.href).hostname);
-    return hosts;
+    if (authorUrl) origins.push(new URL(authorUrl, window.location.href).origin);
+    return origins;
 }
 
 /** Wraps window.fetch to log slow requests and warn once when Odin is slow. */
 export function startNetworkLatencyMonitor() {
     window.fetch = createTrackedFetch({
         fetch: window.fetch.bind(window),
-        odinHosts: getOdinHosts(),
+        odinOrigins: getOdinOrigins(),
         log: (facts) => logToLana('Slow Studio network request', facts, LANA_SAMPLE_RATE),
         warn: (message) => Events.toast.emit({ warning: true, content: message, long: true }),
     });

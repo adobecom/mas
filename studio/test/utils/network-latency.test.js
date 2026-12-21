@@ -26,7 +26,7 @@ function okResponse(headers = { 'X-Request-Id': 'req-1' }) {
     return new Response('{}', { status: 200, headers });
 }
 
-function setup({ fetch = async () => okResponse(), duration = SLOW, odinHosts = ['author.example.com'] } = {}) {
+function setup({ fetch = async () => okResponse(), duration = SLOW, odinOrigins = ['https://author.example.com'] } = {}) {
     let clock = 0;
     const log = sinon.stub();
     const warn = sinon.stub();
@@ -34,7 +34,7 @@ function setup({ fetch = async () => okResponse(), duration = SLOW, odinHosts = 
         clock += duration;
         return clock;
     };
-    return { log, warn, trackedFetch: createTrackedFetch({ fetch, log, warn, odinHosts, now }) };
+    return { log, warn, trackedFetch: createTrackedFetch({ fetch, log, warn, odinOrigins, now }) };
 }
 
 describe('classifyRequest', () => {
@@ -219,14 +219,14 @@ describe('createTrackedFetch', () => {
         expect(warn.firstCall.args[0]).to.include('author.example.com');
     });
 
-    it('warns for a listed Odin preview host', async () => {
-        const { trackedFetch, warn } = setup({ odinHosts: ['odinpreview.corp.adobe.com'] });
+    it('warns for a listed Odin preview origin', async () => {
+        const { trackedFetch, warn } = setup({ odinOrigins: ['https://odinpreview.corp.adobe.com'] });
         await trackedFetch('https://odinpreview.corp.adobe.com/content/dam/mas/x.json');
         expect(warn.calledOnce).to.be.true;
     });
 
-    it('logs but never warns without Odin hosts', async () => {
-        const { trackedFetch, log, warn } = setup({ odinHosts: [] });
+    it('logs but never warns without Odin origins', async () => {
+        const { trackedFetch, log, warn } = setup({ odinOrigins: [] });
         await trackedFetch(AEM_URL);
         expect([log.callCount, warn.callCount]).to.deep.equal([1, 0]);
     });
@@ -356,6 +356,18 @@ describe('startNetworkLatencyMonitor', () => {
             startMonitor('https://author.example.com');
             await window.fetch(RUNTIME_URL);
             expect(emit.called).to.be.false;
+        });
+
+        it('preserves the warning for Odin when Runtime uses a different localhost port', async () => {
+            let elapsed = 0;
+            nowStub.callsFake(() => (elapsed += SLOW));
+            startMonitor('http://localhost:8080');
+
+            await window.fetch('http://localhost:3001/list-members');
+            expect(emit.called).to.be.false;
+            await window.fetch('http://localhost:8080/adobe/sites/cf/fragments');
+            expect(emit.calledOnce).to.be.true;
+            expect(lana.log.callCount).to.equal(2);
         });
 
         it('does not warn for the author host when the meta is empty', async () => {

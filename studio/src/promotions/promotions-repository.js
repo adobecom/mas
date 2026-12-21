@@ -1,7 +1,7 @@
 import Store from '../store.js';
 import { canProbePromoVariationsForFragment, getPromotionTagFromFragment, isPromoVariationPath } from './promotion-model.js';
 import { normalizeTagId } from '../aem/tag-id-utils.js';
-import { isLocaleTagId, isPznCountryTagId } from '../common/utils/personalization-utils.js';
+import { isGeoTag } from '../editors/variation-utils.js';
 import { mergePromoVariationReferences } from './promotion-variations.js';
 import * as promotionVariations from './promotion-variations.js';
 import { Fragment } from '../aem/fragment.js';
@@ -443,13 +443,12 @@ export async function resolvePromoVariationSource(aem, fragment, promoTagId, pro
 /**
  * @param {string[]} tags - a promo variation's pznTags
  * @param {Object} source - the fragment the promo variation was created from
- * @returns {string[]} the tags excluding inherited non-geo personalization tags
+ * @returns {string[]} only the geo tags for a promo copy of a grouped variation, whose other tags
+ * come from that grouped variation; every tag otherwise
  */
 function getTargetedPznTags(tags = [], source) {
     if (!Fragment.isGroupedVariationPath(source?.path)) return tags;
-    const sourceTags = source.fields?.find((field) => field.name === 'pznTags')?.values ?? [];
-    const inherited = new Set(sourceTags.map(normalizeTagId).filter((tag) => !isLocaleTagId(tag) && !isPznCountryTagId(tag)));
-    return tags.filter((tag) => !inherited.has(normalizeTagId(tag)));
+    return tags.filter((tag) => isGeoTag(normalizeTagId(tag)));
 }
 
 /**

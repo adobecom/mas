@@ -83,7 +83,7 @@ describe('promotions-repository', () => {
     });
 
     describe('probePromoVariationSiblings', () => {
-        it('drops the tags a promo copy inherits from its grouped variation', async () => {
+        it('keeps only the geo tags of a promo copy of a grouped variation', async () => {
             const promoFolder = '/content/dam/mas/sandbox/en_US/promotions/black-friday';
             const groupedPath = '/content/dam/mas/sandbox/en_US/my-card/pzn/edu';
             const promoPath = `${promoFolder}/my-card/pzn/edu`;
@@ -925,13 +925,34 @@ describe('promotions-repository', () => {
                 );
             });
 
-            it('still blocks a personalization tag the promo copy adds outside the project geos', async () => {
+            it('saves when the personalization tag of the grouped variation changed after the promo copy was created', async () => {
                 const failure = await validate({
                     projectGeos: ['mas:pzn/country/fr'],
-                    tags: [pznEdu, 'mas:pzn/pzn-smb'],
+                    sourceTags: ['mas:pzn/pzn-smb'],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
                 });
 
-                expect(failure?.message).to.equal('These geos are not part of the promotion project: mas:pzn/pzn-smb');
+                expect(failure).to.be.null;
+            });
+
+            it('saves when the personalization tag of the grouped variation was removed after the promo copy was created', async () => {
+                const failure = await validate({
+                    projectGeos: ['mas:pzn/country/fr'],
+                    sourceTags: [],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure).to.be.null;
+            });
+
+            it('allows a sibling with a different geo that kept the same outdated personalization tag', async () => {
+                const failure = await validate({
+                    sourceTags: ['mas:pzn/pzn-smb'],
+                    promoVariations: [siblingWith('mas:pzn/country/ar')],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure).to.be.null;
             });
 
             it("does not mutate the caller's geo tags", async () => {

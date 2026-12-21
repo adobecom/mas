@@ -1085,7 +1085,7 @@ export class MerchCard extends LitElement {
 
     get planTypeText() {
         return this.querySelector(
-            '[is="inline-price"][data-template="legal"] span.price-plan-type',
+            '[is="inline-price"][data-template="legal"] span.price-plan-type:not(.disabled)',
         )?.textContent?.trim();
     }
 

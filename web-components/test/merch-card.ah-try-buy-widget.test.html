@@ -36,6 +36,7 @@
 
             import { mockIms } from './mocks/ims.js';
             import { withWcs } from './mocks/wcs.js';
+            import { hydrate } from '../src/hydrate.js';
 
             runTests(async () => {
                 mockIms();
@@ -44,6 +45,413 @@
                 await import('../src/mas.js');
 
                 describe('merch-card ah-try-buy-widget', () => {
+                    for (const variant of [
+                        'ah-try-buy-widget',
+                        'ah-promoted-plans',
+                        'ccd-suggested',
+                    ]) {
+                        describe(`${variant} offer legal text`, () => {
+                            let card;
+
+                            const renderWidget = async (
+                                settings,
+                                prices,
+                                priceLiterals = {},
+                            ) => {
+                                await hydrate(
+                                    {
+                                        settings,
+                                        priceLiterals: {
+                                            'cancellationPolicy-abm':
+                                                'Cancellation fee applies <span class="icon-button" tabindex="0" data-tooltip="Full cancellation policy"></span>',
+                                            ...priceLiterals,
+                                        },
+                                        fields: {
+                                            variant,
+                                            prices:
+                                                prices ??
+                                                '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><em>Authored terms</em>',
+                                        },
+                                    },
+                                    card,
+                                );
+                                await card.updateComplete;
+                                await card.variantLayoutPromise;
+                                await Promise.allSettled(
+                                    card.prices.map((price) =>
+                                        price.onceSettled(),
+                                    ),
+                                );
+                                await card.checkReady();
+                            };
+
+                            beforeEach(() => {
+                                card = document.createElement('merch-card');
+                                document.querySelector('main').append(card);
+                            });
+
+                            afterEach(() => card.remove());
+
+                            for (const displayPlanType of [false, true]) {
+                                for (const displayCancellationPolicy of [
+                                    false,
+                                    true,
+                                ]) {
+                                    it(`renders plan type ${displayPlanType} independently of cancellation policy ${displayCancellationPolicy}`, async () => {
+                                        await renderWidget({
+                                            displayPlanType,
+                                            displayCancellationPolicy,
+                                        });
+                                        expect(
+                                            card.planTypeText || '',
+                                        ).to.equal(
+                                            displayPlanType
+                                                ? 'Annual, billed monthly'
+                                                : '',
+                                        );
+                                        expect(
+                                            card
+                                                .querySelector(
+                                                    '.price-cancellation-policy',
+                                                )
+                                                ?.textContent.trim() || '',
+                                        ).to.equal(
+                                            displayCancellationPolicy
+                                                ? 'Cancellation fee applies'
+                                                : '',
+                                        );
+                                        expect(
+                                            card.querySelector(
+                                                '[data-tooltip="Full cancellation policy"]',
+                                            ) !== null,
+                                        ).to.equal(displayCancellationPolicy);
+                                        expect(
+                                            card.textContent.includes(
+                                                'Authored terms',
+                                            ),
+                                        ).to.equal(!displayCancellationPolicy);
+                                        expect(
+                                            card.querySelectorAll(
+                                                '[data-template="legal"]',
+                                            ).length,
+                                        ).to.equal(
+                                            displayPlanType ||
+                                                displayCancellationPolicy
+                                                ? 1
+                                                : 0,
+                                        );
+                                    });
+                                }
+                            }
+
+                            it('places plan type above the italic cancellation policy', async () => {
+                                await renderWidget({
+                                    displayPlanType: true,
+                                    displayCancellationPolicy: true,
+                                });
+                                const planType =
+                                    card.querySelector('.price-plan-type');
+                                const policy = card.querySelector(
+                                    '.price-cancellation-policy',
+                                );
+                                expect(planType.textContent).to.equal(
+                                    'Annual, billed monthly',
+                                );
+                                expect(
+                                    getComputedStyle(planType).fontStyle,
+                                ).to.equal('normal');
+                                expect(
+                                    getComputedStyle(policy).fontStyle,
+                                ).to.equal('italic');
+                                expect(
+                                    planType.getBoundingClientRect().bottom,
+                                ).to.be.at.most(
+                                    policy.getBoundingClientRect().top,
+                                );
+                            });
+
+                            it('preserves authored legal styles when both legal settings are disabled', async () => {
+                                const prices =
+                                    '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-per-unit="true" data-display-tax="true"></span>';
+                                await renderWidget({}, prices);
+                                const original = getComputedStyle(
+                                    card.querySelector('.price-legal'),
+                                );
+                                const expected = [
+                                    original.display,
+                                    original.fontSize,
+                                    original.lineHeight,
+                                ];
+                                await renderWidget(
+                                    {
+                                        displayPlanType: false,
+                                        displayCancellationPolicy: false,
+                                    },
+                                    prices,
+                                );
+                                const actual = getComputedStyle(
+                                    card.querySelector('.price-legal'),
+                                );
+                                expect([
+                                    actual.display,
+                                    actual.fontSize,
+                                    actual.lineHeight,
+                                ]).to.deep.equal(expected);
+                            });
+
+                            if (variant !== 'ah-try-buy-widget') return;
+
+                            it('updates legal text without duplicates when settings are changed and restored', async () => {
+                                for (const displayPlanType of [
+                                    true,
+                                    false,
+                                    true,
+                                ]) {
+                                    await renderWidget({
+                                        displayPlanType,
+                                        displayCancellationPolicy: true,
+                                    });
+                                    expect(Boolean(card.planTypeText)).to.equal(
+                                        displayPlanType,
+                                    );
+                                    expect(
+                                        card.querySelectorAll(
+                                            '.price-cancellation-policy',
+                                        ).length,
+                                    ).to.equal(1);
+                                    expect(
+                                        card.querySelectorAll(
+                                            '[data-template="legal"]',
+                                        ),
+                                    ).to.have.length(1);
+                                }
+                            });
+
+                            it('keeps prices without offers intact', async () => {
+                                await renderWidget(
+                                    {
+                                        displayPlanType: true,
+                                        displayCancellationPolicy: true,
+                                    },
+                                    '<p>Contact us</p>',
+                                );
+                                expect(card.textContent).to.include(
+                                    'Contact us',
+                                );
+                                expect(
+                                    card.querySelector(
+                                        '[data-template="legal"]',
+                                    ),
+                                ).not.to.exist;
+                            });
+
+                            it('keeps authored legal markup unchanged when no card setting overrides it', async () => {
+                                await renderWidget(
+                                    {},
+                                    '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-plan-type="true" data-display-tax="true"></span>',
+                                );
+                                expect(card.planTypeText).to.equal(
+                                    'Annual, billed monthly',
+                                );
+                                expect(
+                                    card.querySelector(
+                                        '[data-template="legal"]',
+                                    ).dataset.displayTax,
+                                ).to.equal('true');
+                                expect(
+                                    getComputedStyle(
+                                        card.querySelector('.price-legal'),
+                                    ).display,
+                                ).not.to.equal('flex');
+                            });
+
+                            it('renders cancellation policy once alongside authored legal text', async () => {
+                                await renderWidget(
+                                    {
+                                        displayPlanType: true,
+                                        displayCancellationPolicy: true,
+                                    },
+                                    '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-plan-type="true" data-display-per-unit="true"></span>',
+                                );
+                                expect(
+                                    card.querySelectorAll(
+                                        '.price-cancellation-policy',
+                                    ).length,
+                                ).to.equal(1);
+                                expect(
+                                    card.querySelectorAll(
+                                        '.price-plan-type:not(.disabled)',
+                                    ).length,
+                                ).to.equal(1);
+                                expect(card.planTypeText).to.equal(
+                                    'Annual, billed monthly',
+                                );
+                                expect(
+                                    card
+                                        .querySelector(
+                                            '.price-unit-type:not(.disabled)',
+                                        )
+                                        .textContent.trim(),
+                                ).not.to.equal('');
+                            });
+
+                            it('preserves inherited per-unit text when both legal settings are disabled', async () => {
+                                const dispose = document
+                                    .querySelector('mas-commerce-service')
+                                    .providers.price((element, options) => {
+                                        if (
+                                            element.closest('merch-card') ===
+                                                card &&
+                                            element.dataset.template === 'legal'
+                                        )
+                                            options.displayPerUnit = true;
+                                    });
+                                try {
+                                    await renderWidget(
+                                        {
+                                            displayPlanType: false,
+                                            displayCancellationPolicy: false,
+                                        },
+                                        '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm"></span>',
+                                    );
+                                    expect(
+                                        card
+                                            .querySelector(
+                                                '[data-template="legal"] .price-unit-type:not(.disabled)',
+                                            )
+                                            ?.textContent.trim(),
+                                    )
+                                        .to.be.a('string')
+                                        .and.not.equal('');
+                                } finally {
+                                    dispose();
+                                }
+                            });
+
+                            it('uses the normal card error flow when its offer fails', async () => {
+                                await renderWidget({
+                                    displayPlanType: true,
+                                    displayCancellationPolicy: true,
+                                });
+                                for (const price of card.prices) {
+                                    price.dataset.wcsOsi =
+                                        'invalid-legal-offer';
+                                }
+                                await Promise.allSettled(
+                                    card.prices.map((price) =>
+                                        price.onceSettled(),
+                                    ),
+                                );
+                                const failure = new Promise((resolve) =>
+                                    card.addEventListener(
+                                        'mas:error',
+                                        resolve,
+                                        {
+                                            once: true,
+                                        },
+                                    ),
+                                );
+                                card.requestUpdate();
+                                await card.updateComplete;
+                                await card.variantLayoutPromise;
+                                await card.checkReady();
+                                expect(card.failed).to.be.true;
+                                expect(
+                                    (await failure).detail.message,
+                                ).to.include('unresolved offers');
+                            });
+
+                            it('removes generated legal text when both settings are disabled on an existing card', async () => {
+                                await renderWidget({
+                                    displayPlanType: true,
+                                    displayCancellationPolicy: true,
+                                });
+                                card.settings = {
+                                    displayPlanType: false,
+                                    displayCancellationPolicy: false,
+                                };
+                                await card.updateComplete;
+                                await card.variantLayoutPromise;
+                                expect(
+                                    card.querySelectorAll(
+                                        '[data-template="legal"]',
+                                    ).length,
+                                ).to.equal(0);
+                            });
+
+                            it('refreshes plan type on an existing card when its settings change', async () => {
+                                await renderWidget({
+                                    displayPlanType: false,
+                                    displayCancellationPolicy: true,
+                                });
+                                for (const displayPlanType of [true, false]) {
+                                    card.settings = {
+                                        ...card.settings,
+                                        displayPlanType,
+                                    };
+                                    await card.updateComplete;
+                                    await card.variantLayoutPromise;
+                                    expect(Boolean(card.planTypeText)).to.equal(
+                                        displayPlanType,
+                                    );
+                                    expect(
+                                        card.querySelectorAll(
+                                            '.price-cancellation-policy',
+                                        ),
+                                    ).to.have.length(1);
+                                }
+                            });
+
+                            it('uses localized offer literals and preserves authored terms when no cancellation copy is available', async () => {
+                                await renderWidget(
+                                    {
+                                        displayPlanType: true,
+                                        displayCancellationPolicy: true,
+                                    },
+                                    undefined,
+                                    {
+                                        planTypeLabel:
+                                            '{planType, select, ABM {Localized annual plan} other {}}',
+                                        'cancellationPolicy-abm': '',
+                                    },
+                                );
+                                expect(card.planTypeText).to.equal(
+                                    'Localized annual plan',
+                                );
+                                expect(card.textContent).to.include(
+                                    'Authored terms',
+                                );
+                                expect(
+                                    card.querySelector(
+                                        '.price-cancellation-policy',
+                                    ),
+                                ).not.to.exist;
+                            });
+
+                            it('uses the promotional offer even when authored legal text references the regular offer', async () => {
+                                await renderWidget(
+                                    { displayPlanType: true },
+                                    '<span is="inline-price" data-template="strikethrough" data-wcs-osi="abm"></span><span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="price" data-wcs-osi="puf" data-promotion-code="PROMO"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-per-unit="true"></span>',
+                                    {
+                                        planTypeLabel:
+                                            '{planType, select, PUF {Prepaid plan} other {Other plan}}',
+                                    },
+                                );
+                                expect(card.planTypeText).to.equal(
+                                    'Prepaid plan',
+                                );
+                                expect(
+                                    card
+                                        .querySelector(
+                                            '.price-plan-type:not(.disabled)',
+                                        )
+                                        .closest('[is="inline-price"]').dataset
+                                        .wcsOsi,
+                                ).to.equal('puf');
+                            });
+                        });
+                    }
+
                     it('should exist in the HTML document', async () => {
                         expect(
                             document.querySelector(

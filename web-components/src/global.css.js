@@ -599,6 +599,23 @@ merch-card span[is="inline-price"][data-display-cancellation-policy="true"] .pri
     font-weight: 400;
 }
 
+merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
+    [slot="price"] [data-mas-legal] .price.price-legal {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    font-size: var(--consonant-merch-card-body-xxs-font-size);
+    line-height: var(--consonant-merch-card-body-xxs-line-height);
+    font-weight: 400;
+    font-style: normal;
+}
+
+merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
+    [slot="price"] [data-mas-legal] .price-cancellation-policy {
+    order: 1;
+    font-style: italic;
+}
+
 merch-card span.placeholder-resolved[data-template='priceStrikethrough'],
 merch-card span.placeholder-resolved[data-template='strikethrough'],
 merch-card span.price.price-strikethrough {

@@ -38,6 +38,24 @@ describe('createOdinTelemetry', () => {
         expect(calls).to.be.empty;
     });
 
+    for (const status of [304, 404]) {
+        it(`does not warn for an expected ${status} response`, () => {
+            const { telemetry, calls } = setup();
+            telemetry.observe([odinEntry(status)]);
+            telemetry.flush();
+            expect(calls).to.be.empty;
+        });
+    }
+
+    it('starts a new request window after an error-free flush', () => {
+        const { telemetry, calls } = setup();
+        telemetry.observe([odinEntry(200), odinEntry(200)]);
+        telemetry.flush();
+        telemetry.observe([odinEntry(500)]);
+        telemetry.flush();
+        expect(withoutSession(calls[0])).to.equal('Odin preview requests¶requests=1¶errors=1¶429=0¶unknown=0¶statuses=500:1');
+    });
+
     it('counts every request but lists only the error statuses of a mixed session', () => {
         const { telemetry, calls } = setup();
         telemetry.observe([...Array(40).fill(odinEntry(200)), odinEntry(429), odinEntry(429), odinEntry(503)]);
@@ -70,7 +88,7 @@ describe('createOdinTelemetry', () => {
         telemetry.flush();
         expect(calls).to.have.length(1);
         expect(withoutSession(calls[0])).to.equal(
-            'Odin preview requests¶requests=6¶errors=6¶429=1¶unknown=2¶statuses=429:1,500:1,503:1,404:1,0:1,none:1',
+            'Odin preview requests¶requests=6¶errors=5¶429=1¶unknown=2¶statuses=429:1,500:1,503:1,0:1,none:1',
         );
     });
 

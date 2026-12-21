@@ -3,11 +3,11 @@ import { ODIN_PREVIEW_ORIGIN } from '../constants.js';
 const MISSING_STATUS = 'none';
 
 function isSuccess(status) {
-    return status >= 200 && status < 300;
+    return (status >= 200 && status < 300) || status === 304;
 }
 
 /**
- * Counts Odin preview requests and the ones that did not succeed (non-2xx, blocked or unknown status).
+ * Counts Odin preview requests and errors, excluding cache revalidations and optional-resource 404s.
  * Logs one summary per flush, only when at least one request failed.
  */
 export function createOdinTelemetry({ log }) {
@@ -27,12 +27,16 @@ export function createOdinTelemetry({ log }) {
         for (const entry of entries) {
             if (!entry.name.startsWith(ODIN_PREVIEW_ORIGIN)) continue;
             requests += 1;
-            if (!isSuccess(entry.responseStatus)) record(entry.responseStatus ?? MISSING_STATUS);
+            if (!isSuccess(entry.responseStatus) && entry.responseStatus !== 404)
+                record(entry.responseStatus ?? MISSING_STATUS);
         }
     }
 
     function flush() {
-        if (counts.size === 0) return;
+        if (counts.size === 0) {
+            requests = 0;
+            return;
+        }
         const errors = [...counts.values()].reduce((sum, count) => sum + count, 0);
         const throttled = countOf(429);
         const unknown = countOf(0) + countOf(MISSING_STATUS);

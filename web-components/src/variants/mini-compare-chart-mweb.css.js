@@ -120,7 +120,7 @@ merch-card[variant="mini-compare-chart-mweb"][annualized] [slot="heading-m-price
     font-weight: 400;
   }
 
-  merch-card[variant="mini-compare-chart-mweb"] [slot="heading-m-price"]:has(span[is='inline-price'] + span[is='inline-price']) span[is='inline-price'] {
+  merch-card[variant="mini-compare-chart-mweb"] [slot="heading-m-price"]:has(span[is='inline-price'] + span[is='inline-price']) span[is='inline-price']:not([data-display-cancellation-policy="true"]) {
     display: inline;
     text-decoration: none;
   }

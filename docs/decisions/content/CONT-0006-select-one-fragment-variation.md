@@ -51,7 +51,7 @@ A PZN segment (request `pzn` parameter, chosen by the page) is not a WCS market 
 ### Positive
 
 - Authors edit one card and its few overrides. Translation, promotions and Studio keep the parent link.
-- The merged result names its source (`variationId`, `promoVariationProject`), so it is traceable.
+- The merged result names its source (`variationId`, `promoVariationProject`) and the fields each variation provides (`sources`), so it is traceable.
 
 ### Costs and risks
 

@@ -13,6 +13,7 @@ import {
 } from '../utils/common.js';
 import { log, logDebug } from '../utils/log.js';
 import { supportsCountdown } from '../utils/countdown.js';
+import { getDictionary } from './replace.js';
 
 const SETTINGS_ID_PATH = 'settings/index';
 const CONFIG_CACHE_TTL = 5 * MINUTE;
@@ -27,6 +28,7 @@ export const SETTING_NAME_DEFINITIONS = [
     { name: 'secureLabel', valueType: 'optional-text', editor: 'text', propertyName: 'showSecureLabel' },
     { name: 'displayAnnual', valueType: 'boolean' },
     { name: 'displayPlanType', valueType: 'boolean', propertyName: 'showPlanType' },
+    { name: 'displayCancellationPolicy', valueType: 'boolean', propertyName: 'showCancellationPolicy' },
     { name: 'quantitySelect', valueType: 'optional-text', editor: 'quantity-select' },
     { name: 'hideTrialCTAs', valueType: 'boolean' },
     { name: 'hideEduDisclaimer', valueType: 'boolean' },
@@ -433,6 +435,20 @@ function applyPriceLiterals(fragment) {
     }
 }
 
+async function applyCancellationPolicy(fragment, context) {
+    const enabled = normalizeBoolean(fragment?.fields?.showCancellationPolicy ?? fragment?.settings?.displayCancellationPolicy);
+    if (enabled === undefined) return;
+    fragment.settings = { ...fragment.settings, displayCancellationPolicy: enabled };
+    if (enabled !== true) return;
+    fragment.priceLiterals ??= {};
+    const dictionary = { ...((await context.promises?.replace) ?? (await getDictionary(context))), ...context.dictionary };
+    for (const placeholder of Object.keys(dictionary)) {
+        if (!placeholder.startsWith('price-literal-cancellation-policy-')) continue;
+        const key = placeholder.replace('price-literal-cancellation-policy-', 'cancellationPolicy-');
+        fragment.priceLiterals[key] = `{{${placeholder}}}`;
+    }
+}
+
 async function settings(context) {
     applyPriceLiterals(context.body);
 
@@ -449,6 +465,13 @@ async function settings(context) {
             applyCollectionSettings(context, locale, settings, country);
         } else {
             applySettings(context, body, locale, settings, country);
+        }
+    }
+
+    await applyCancellationPolicy(body, context);
+    if (body?.model?.id === COLLECTION_MODEL_ID) {
+        for (const ref of Object.values(body.references ?? {})) {
+            if (ref?.type === 'content-fragment') await applyCancellationPolicy(ref.value, context);
         }
     }
 

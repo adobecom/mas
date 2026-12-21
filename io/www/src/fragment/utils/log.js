@@ -26,7 +26,7 @@ async function getErrorContext(response) {
 async function getErrorMessage(response) {
     let message = response?.message ?? 'nok';
     try {
-        const json = await response?.json();
+        const json = response?.errorBody ?? (await response?.json());
         message = json?.detail;
     } catch (e) {}
     return message;

@@ -12,6 +12,7 @@ import { getOfferSelection, getOfferSelectionSuffix } from '../utils/offer-selec
 import { odinReferences, odinUrl, REFERENCES } from '../utils/paths.js';
 import { createSwrCache, NOT_MODIFIED } from '../utils/swr-cache.js';
 import { log, logDebug, logError } from '../utils/log.js';
+import { ApiKeyNotOnboardedError, denyApiKey } from '../utils/configuration.js';
 
 // Locale-independent: the offer-mapping index lives at `<surface>/offer-mapping/index` with no locale
 // segment (geo scoping is expressed by each entry's `geos`, not by the path).
@@ -349,6 +350,7 @@ function updateOffers(context, offerMap = {}) {
 }
 
 async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
+    const { env } = wcsContext;
     const url = new URL(wcsContext.wcsURL);
     url.searchParams.set('country', wcsContext.country);
     url.searchParams.set('locale', wcsContext.locale);
@@ -366,8 +368,19 @@ async function fetchArtifact(osi, promotionCode, wcsContext, idx) {
     }
     const load = async () => {
         const response = await fetch(url.toString(), wcsContext.context, `wcs-req-${idx}`);
-        // an unknown offer (4xx) is an authoring issue, which a rebuild would not fix
-        if (response.status >= 500 || response.status === 429) markDegraded(wcsContext.context, `wcs ${osi}`);
+        if (
+            response.status === 403 &&
+            env === 'prod' &&
+            !wcsContext.context.preview &&
+            response.errorBody?.title === 'ErrInvalidAPIKey' &&
+            response.errorBody?.error_code === 403003
+        ) {
+            throw denyApiKey(wcsContext.context);
+        }
+        // Keep unknown offers and stage 403s cacheable; retry transient failures and unrecognized production 403s.
+        if (response.status >= 500 || response.status === 429 || (response.status === 403 && env === 'prod')) {
+            markDegraded(wcsContext.context, `wcs ${osi}`);
+        }
         return response.status === 200 ? response.body : null;
     };
     const { context } = wcsContext;
@@ -394,29 +407,26 @@ function wcsCacheKey({ osi, promotionCode }, { country, language }) {
 
 async function computeCache(tokens, wcsContext) {
     const cache = {};
-    let idx = 0;
-    const promises = tokens.map(({ osi, promotionCode, optional }) => {
-        const lookup = new Promise(async (resolve, reject) => {
-            const response = await fetchArtifact(osi, promotionCode, wcsContext, idx++);
-            if (response) {
-                const { resolvedOffers } = response;
-                resolve({
-                    cacheKey: wcsCacheKey({ osi, promotionCode }, wcsContext),
-                    resolvedOffers,
-                });
-            } else {
-                reject('failed wcs request');
-            }
-        });
-        return optional ? withDeadline(lookup, OPTIONAL_WCS_TIMEOUT) : lookup;
-    });
-    const responses = await Promise.allSettled(promises);
-    responses.forEach((response) => {
-        if (response.status === 'fulfilled') {
-            const { cacheKey, resolvedOffers } = response.value;
-            cache[cacheKey] = resolvedOffers;
+    const load = async ({ osi, promotionCode, optional }, idx) => {
+        try {
+            const lookup = fetchArtifact(osi, promotionCode, wcsContext, idx);
+            const response = await (optional ? withDeadline(lookup, OPTIONAL_WCS_TIMEOUT) : lookup);
+            if (!response) return;
+            return {
+                cacheKey: wcsCacheKey({ osi, promotionCode }, wcsContext),
+                resolvedOffers: response.resolvedOffers,
+            };
+        } catch (error) {
+            if (error instanceof ApiKeyNotOnboardedError) throw error;
+            logError(`Error computing WCS cache: ${error.message}`, wcsContext.context);
         }
-    });
+    };
+    const responses = await Promise.all(tokens.map(load));
+    for (const response of responses) {
+        if (!response) continue;
+        const { cacheKey, resolvedOffers } = response;
+        cache[cacheKey] = resolvedOffers;
+    }
     return cache;
 }
 
@@ -451,6 +461,7 @@ async function computeWcsCaches(tokens, context, prefetched = {}) {
     const wcsContext = createWcsContext(context);
     const caches = {};
     for (const config of context.wcsConfiguration) {
+        wcsContext.env = config.env;
         wcsContext.wcsURL = config.wcsURL;
         wcsContext.landscape = config.landscape || 'PUBLISHED';
         wcsContext.serveLatest = getOfferSelection(context.serveLatest, config.env);
@@ -467,8 +478,8 @@ async function computeWcsCaches(tokens, context, prefetched = {}) {
                 if (offers) cache[key] = offers;
             }
             caches[envKey] = { ...cache, ...known };
-            /* c8 ignore next 3*/
         } catch (error) {
+            if (error instanceof ApiKeyNotOnboardedError) throw error;
             logError(`Error computing WCS cache for ${config.env}: ${error.message}`, context);
         }
     }

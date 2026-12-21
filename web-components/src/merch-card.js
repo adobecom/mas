@@ -1015,7 +1015,7 @@ export class MerchCard extends LitElement {
 
     get #legal() {
         return this.querySelector(
-            `${SELECTOR_MAS_INLINE_PRICE}[data-template="legal"]`,
+            `${SELECTOR_MAS_INLINE_PRICE}[data-template="legal"]:not([data-mas-generated-legal])`,
         );
     }
 

@@ -250,6 +250,7 @@ export class VariantLayout {
             legal.removeAttribute('id');
             Object.assign(legal.dataset, {
                 template: TEMPLATE_PRICE_LEGAL,
+                masGeneratedLegal: '',
                 displayPerUnit: 'false',
                 displayTax: 'false',
             });

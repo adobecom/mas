@@ -144,6 +144,35 @@
                                 }
                             }
 
+                            for (const [property, expected] of [
+                                ['taxText', 'excl. tax'],
+                                ['unitText', 'per license'],
+                            ]) {
+                                it(`preserves ${property} from the main price when plan type is generated`, async () => {
+                                    await renderWidget(
+                                        {
+                                            displayPlanType: true,
+                                            displayCancellationPolicy: false,
+                                        },
+                                        '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span>',
+                                    );
+                                    expect(card[property]).to.equal(expected);
+                                });
+
+                                it(`respects authored legal display options for ${property}`, async () => {
+                                    await renderWidget(
+                                        {
+                                            displayPlanType: true,
+                                            displayCancellationPolicy: false,
+                                        },
+                                        '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-tax="false" data-display-per-unit="false"></span>',
+                                    );
+                                    expect(card[property]).to.equal(
+                                        property === 'taxText' ? undefined : '',
+                                    );
+                                });
+                            }
+
                             it('places plan type above the italic cancellation policy', async () => {
                                 await renderWidget({
                                     displayPlanType: true,

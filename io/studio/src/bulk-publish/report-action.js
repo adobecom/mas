@@ -9,7 +9,7 @@ const {
     rejectSuspiciousParams,
 } = require('../../utils.js');
 const { PROJECT_STATUS, readProjectFragment } = require('./project.js');
-const { generateReport } = require('./report.js');
+const { generateReport, REPORT_DEADLINE_MS, withinTime } = require('./report.js');
 const { getValue } = require('../common.js');
 
 const logger = Core.Logger('bulk-report', { level: 'info' });
@@ -17,6 +17,8 @@ const logger = Core.Logger('bulk-report', { level: 'info' });
 const COMPLETE_STATUSES = [PROJECT_STATUS.PUBLISHED, PROJECT_STATUS.PARTIALLY_PUBLISHED, PROJECT_STATUS.FAILED];
 
 async function main(params) {
+    const deadline = Date.now() + REPORT_DEADLINE_MS;
+    const withinDeadline = (promise) => withinTime(promise, Math.max(0, deadline - Date.now()));
     const rejected = rejectSuspiciousParams(params);
     if (rejected) return rejected;
     if (!params.projectId) params = parseOwBody(params);
@@ -30,17 +32,17 @@ async function main(params) {
         if (missing) return errorResponse(400, missing, logger);
 
         const authToken = getBearerToken(params);
-        if (!(await isAllowed(authToken))) {
+        if (!(await withinDeadline(isAllowed(authToken)))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
 
         const { projectId } = params;
-        const { fragment } = await readProjectFragment(odinEndpoint, projectId, authToken);
+        const { fragment } = await withinDeadline(readProjectFragment(odinEndpoint, projectId, authToken));
         if (!COMPLETE_STATUSES.includes(getValue(fragment, 'status')?.value)) {
             return errorResponse(409, 'Project is not complete', logger);
         }
 
-        const report = await generateReport({ projectId, project: fragment, odinEndpoint, authToken });
+        const report = await generateReport({ projectId, project: fragment, odinEndpoint, authToken, deadline });
         const { live, failed, notLive } = report.summary;
         logger.info(JSON.stringify({ event: 'report-complete', projectId, live, failed, notLive }));
         for (const { path, message } of report.errors) {

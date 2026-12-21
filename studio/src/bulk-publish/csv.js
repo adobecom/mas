@@ -47,8 +47,8 @@ function describeRow(row) {
     const webComponent = MODEL_WEB_COMPONENT_MAPPING[labelSource?.model?.path];
     if (!webComponent) return { label: readablePath(row.path), displayTitle: row.title };
     const surface = row.path.startsWith(DAM_ROOT) ? row.path.slice(DAM_ROOT.length).split('/')[0] : '';
-    const { fragmentParts, title } = getFragmentPartsToUse(new Fragment(labelSource), surface);
-    return { label: formatAuthorPath(webComponent, fragmentParts), displayTitle: title || row.title };
+    const { fragmentParts } = getFragmentPartsToUse(new Fragment(labelSource), surface);
+    return { label: formatAuthorPath(webComponent, fragmentParts), displayTitle: row.title };
 }
 
 /**

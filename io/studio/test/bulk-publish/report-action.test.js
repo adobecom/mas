@@ -143,6 +143,43 @@ describe('bulk-publish/report-action.js', function () {
         expect(res.body.error).to.equal('too large');
     });
 
+    describe('action deadline', () => {
+        let clock;
+        beforeEach(() => {
+            clock = sinon.useFakeTimers();
+        });
+        afterEach(() => clock.restore());
+
+        for (const step of ['authorization', 'project read']) {
+            it(`returns before Runtime expiry when ${step} stalls`, async () => {
+                const stalled = step === 'authorization' ? isAllowedStub : readProjectStub;
+                stalled.returns(new Promise(() => {}));
+                let response;
+                action.main(valid).then((result) => {
+                    response = result;
+                });
+
+                await clock.tickAsync(45000);
+
+                expect(response?.statusCode).to.equal(504);
+                expect(response.body.error).to.equal('report deadline exceeded');
+                expect(generateReportStub.called).to.be.false;
+            });
+        }
+
+        it('passes the action deadline to generation after slow prerequisite reads', async () => {
+            isAllowedStub.callsFake(() => new Promise((resolve) => setTimeout(() => resolve(true), 20000)));
+            readProjectStub.callsFake(
+                () => new Promise((resolve) => setTimeout(() => resolve(projectWithStatus('Published')), 20000)),
+            );
+            const pending = action.main(valid);
+            await clock.tickAsync(40000);
+            await pending;
+
+            expect(generateReportStub.firstCall.args[0].deadline).to.equal(45000);
+        });
+    });
+
     it('never exposes the token in the response or in logger calls', async () => {
         const res = await action.main(valid);
         const logged = ['info', 'warn', 'error', 'debug'].flatMap((level) => loggerStub[level].args.flat());

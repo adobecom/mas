@@ -138,10 +138,11 @@ function judgeIndex(check, placeholderIds, liveEntries, authorEntries) {
     return verdict;
 }
 
+/** Bounds a report step by the remaining request budget. */
 function withinTime(promise, ms) {
     let timer;
     const expired = new Promise((resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(DEADLINE_MESSAGE)), ms);
+        timer = setTimeout(() => reject(Object.assign(new Error(DEADLINE_MESSAGE), { statusCode: 504 })), ms);
     });
     return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
 }
@@ -167,13 +168,14 @@ function parseReportedResult(project) {
  * @param {object} input.project project content fragment, already read by the caller
  * @param {string} input.odinEndpoint AEM author endpoint
  * @param {string} input.authToken bearer token
+ * @param {number} [input.deadline] absolute deadline shared with authorization and project reads
  * @param {object} [input.deps] injectable collaborators (tests)
  * @returns {Promise<object>} report with summary, missingIndexes, rows and errors
  */
-async function generateReport({ projectId, project, odinEndpoint, authToken, deps = {} }) {
+async function generateReport({ projectId, project, odinEndpoint, authToken, deadline, deps = {} }) {
     const now = deps.now || Date.now;
-    const startedAt = now();
-    const remainingMs = () => REPORT_DEADLINE_MS - (now() - startedAt);
+    const expiresAt = deadline ?? now() + REPORT_DEADLINE_MS;
+    const remainingMs = () => expiresAt - now();
     const deadlineCheck = { state: CHECK.ERROR, message: DEADLINE_MESSAGE };
     const rawCheck = deps.checkFragment || ((path) => checkFragment(path, { odinEndpoint, authToken }));
     const check = async (path) => {
@@ -205,10 +207,9 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
     const projectPublishedAt = getValue(project, 'publishedAt')?.value || '';
     const reported = parseReportedResult(project);
 
-    const itemPaths = resolvePaths(
-        [...new Set([...getProjectPaths(project), ...getSnapshotPaths(project)])],
-        getProjectLocales(project),
-    );
+    const itemPaths =
+        reported.attemptedPaths ??
+        resolvePaths([...new Set([...getProjectPaths(project), ...getSnapshotPaths(project)])], getProjectLocales(project));
     const placeholdersByIndex = groupPlaceholdersByIndex(itemPaths);
     const paths = [...new Set([...itemPaths, ...placeholdersByIndex.keys()])].sort();
     if (paths.length > MAX_REPORT_PATHS) {
@@ -303,4 +304,4 @@ async function generateReport({ projectId, project, odinEndpoint, authToken, dep
     };
 }
 
-module.exports = { generateReport, REPORT_STATUS, MAX_REPORT_PATHS };
+module.exports = { generateReport, REPORT_STATUS, MAX_REPORT_PATHS, REPORT_DEADLINE_MS, withinTime };

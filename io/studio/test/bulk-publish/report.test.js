@@ -455,6 +455,23 @@ describe('bulk-publish/report.js', () => {
         expect(report.rows.find((r) => r.path === cascaded).status).to.equal(REPORT_STATUS.NOT_LIVE);
     });
 
+    it('reports attempted paths even when their snapshot failed', async () => {
+        const card = `${ROOT}/card-a`;
+        const cascaded = `${ROOT}/cascaded-card`;
+        const project = projectFragment([card]).fragment;
+        project.fields.find((field) => field.name === 'lastResult').values = [
+            JSON.stringify({ total: 2, published: 2, attemptedPaths: [card, cascaded] }),
+        ];
+        project.fields.push({ name: 'snapshots', values: [JSON.stringify({ path: card })] });
+        const report = await run([card], {
+            project,
+            fragments: { [card]: found(card, 'PUBLISHED'), [cascaded]: found(cascaded, 'DRAFT') },
+        });
+
+        expect(report.rows.map((row) => row.path)).to.deep.equal([card, cascaded]);
+        expect(report.rows[1].status).to.equal(REPORT_STATUS.NOT_LIVE);
+    });
+
     it('ignores snapshot entries without a path', async () => {
         const card = `${ROOT}/card-a`;
         const project = projectFragment([card]).fragment;
@@ -534,6 +551,26 @@ describe('bulk-publish/report.js', () => {
             });
             await clock.tickAsync(0);
             expect(settled).to.equal(true);
+        });
+
+        it('uses only the remaining action budget for AEM checks', async () => {
+            clock.tick(40000);
+            const path = `${ROOT}/card`;
+            let report;
+            generateReport({
+                projectId: 'p1',
+                project: projectFragment([path]).fragment,
+                odinEndpoint: 'https://odin',
+                authToken: 'tok',
+                deadline: 45000,
+                deps: { checkFragment: resolvesAfter(65000) },
+            }).then((result) => {
+                report = result;
+            });
+
+            await clock.tickAsync(5000);
+
+            expect(report?.errors).to.deep.equal([{ path, message: 'report deadline exceeded' }]);
         });
 
         it('limits a running AEM check to the time left before the deadline', async () => {

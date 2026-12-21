@@ -73,8 +73,8 @@ describe('toReportCsv', () => {
             expect(line).to.not.include('/content/dam/mas');
         });
 
-        it('writes the card title in its own column', () => {
-            expect(dataLine(toReportCsv(report([cardRow()])))).to.include(',Photoshop card,');
+        it('writes the fragment title in its own column', () => {
+            expect(dataLine(toReportCsv(report([cardRow()])))).to.include(',Fragment title,');
         });
 
         it('falls back to the readable path without the dam root for rows without a label source', () => {

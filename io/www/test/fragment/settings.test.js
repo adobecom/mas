@@ -106,6 +106,38 @@ describe('settings', () => {
             expect(result.displayPlanType.override).to.be.empty;
         });
 
+        for (const defaultPosition of ['first', 'last']) {
+            const variants = ['ah-try-buy-widget', 'ah-promoted-plans', 'ccd-suggested', 'plans', 'mini'];
+            const base = { name: 'displayPlanType', valuetype: 'boolean' };
+            const entries = [
+                { ...base, booleanValue: false, templates: [] },
+                { ...base, booleanValue: true, templates: variants, locales: ['en_US', 'en_AU'] },
+                { ...base, booleanValue: true, templates: ['product-pricing'] },
+            ];
+            const orderedEntries = defaultPosition === 'first' ? entries : entries.toReversed();
+            const references = Object.fromEntries(orderedEntries.map((fields, index) => [index, { value: { fields } }]));
+
+            for (const [variant, locale, expected, showPlanType] of [
+                ...variants.map((variant) => [variant, 'en_US', true]),
+                ['product-pricing', 'en_US', true],
+                ['ah-try-buy-widget', 'de_DE', false],
+                ['product-c2', 'en_US', false],
+                ['ah-try-buy-widget', 'en_US', false, false],
+                ['ah-try-buy-widget', 'de_DE', true, true],
+            ]) {
+                it(`resolves Plan Type ${expected} for ${variant}/${locale}, authored ${showPlanType ?? 'unset'}, default ${defaultPosition}`, async () => {
+                    const grouped = collectSettingEntries({ references });
+                    const result = await settings.process({
+                        locale,
+                        country: 'US',
+                        body: { fields: { variant, showPlanType } },
+                        promises: { settings: Promise.resolve(grouped) },
+                    });
+                    expect(result.body.settings?.displayPlanType).to.equal(expected);
+                });
+            }
+        }
+
         it('uses the last unscoped entry as the default', () => {
             const fragment = {
                 references: {

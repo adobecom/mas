@@ -137,21 +137,24 @@ export function hasOverrideScope(entry = {}) {
 }
 
 export function collectSettingEntries(settingFragment) {
-    const { references } = settingFragment;
+    const entries = Object.values(settingFragment.references ?? {})
+        .map(({ value }) => value.fields)
+        .filter((fields) => fields?.name);
+    const unscopedSettings = new Set(entries.filter((entry) => !hasOverrideScope(entry)).map((entry) => entry.name));
     const grouped = {};
 
-    for (const ref of Object.values(references ?? {})) {
-        const {
-            value: { fields },
-        } = ref;
-        if (!fields) continue;
+    for (const fields of entries) {
         const { name } = fields;
         const locales = fields.locales ?? [];
         const geos = fields.geos ?? [];
-        if (!name) continue;
         const normalizedFields = { ...fields, locales, geos };
         if (!grouped[name]) grouped[name] = { default: null, override: [] };
-        if (locales.length > 0 || geos.length > 0 || fields.tags?.length > 0) {
+        if (
+            locales.length > 0 ||
+            geos.length > 0 ||
+            fields.tags?.length > 0 ||
+            (fields.templates?.length > 0 && unscopedSettings.has(name))
+        ) {
             grouped[name].override.push(normalizedFields);
         } else {
             grouped[name].default = normalizedFields;

@@ -836,7 +836,7 @@ describe('promotions-repository', () => {
                 fields: [{ name: 'pznTags', values: [pznEdu, geo] }],
             });
 
-            const validate = async ({ projectGeos = [], promoVariations = [], tags }) => {
+            const validate = async ({ projectGeos = [], promoVariations = [], sourceTags = [pznEdu], tags }) => {
                 Store.promotions.list.data.set([
                     {
                         get: () => ({
@@ -858,7 +858,7 @@ describe('promotions-repository', () => {
                                     .resolves({
                                         id: 'grouped-1',
                                         path: groupedPath,
-                                        fields: [{ name: 'pznTags', values: [pznEdu] }],
+                                        fields: [{ name: 'pznTags', values: sourceTags }],
                                     }),
                                 search: makeSearchStub({ [promoFolder]: promoVariations }),
                             },
@@ -889,6 +889,40 @@ describe('promotions-repository', () => {
                 });
 
                 expect(failure?.message).to.equal('These geos are not part of the promotion project: mas:pzn/country/de');
+            });
+
+            for (const inheritedGeo of ['mas:pzn/country/de', 'mas:locale/de_DE', '/content/cq:tags/mas/pzn/country/de']) {
+                it(`validates inherited geo ${inheritedGeo} against the project`, async () => {
+                    const failure = await validate({
+                        projectGeos: ['mas:pzn/country/fr'],
+                        sourceTags: [pznEdu, inheritedGeo],
+                        tags: [pznEdu, inheritedGeo, 'mas:pzn/country/fr'],
+                    });
+
+                    expect(failure?.message).to.equal(`These geos are not part of the promotion project: ${inheritedGeo}`);
+                });
+            }
+
+            it('matches inherited personalization tags across full-path and short forms', async () => {
+                const failure = await validate({
+                    projectGeos: ['mas:pzn/country/fr'],
+                    sourceTags: ['/content/cq:tags/mas/pzn/pzn-edu'],
+                    tags: [pznEdu, 'mas:pzn/country/fr'],
+                });
+
+                expect(failure).to.be.null;
+            });
+
+            it('keeps inherited countries in sibling overlap validation', async () => {
+                const failure = await validate({
+                    sourceTags: [pznEdu, 'mas:pzn/country/fr'],
+                    promoVariations: [siblingWith('mas:pzn/country/fr')],
+                    tags: [pznEdu, 'mas:pzn/country/fr', 'mas:pzn/country/de'],
+                });
+
+                expect(failure?.message).to.equal(
+                    'These geos are already used by another variation of this fragment: mas:pzn/country/fr',
+                );
             });
 
             it('still blocks a personalization tag the promo copy adds outside the project geos', async () => {

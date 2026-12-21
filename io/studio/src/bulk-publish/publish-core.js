@@ -176,7 +176,9 @@ function editConflict(fragment, startedAt) {
     const modifiedAt = fragment.modified?.at;
     const modified = Date.parse(modifiedAt);
     if (!Number.isFinite(modified)) return 'no modified timestamp';
-    if (modified > Date.parse(startedAt)) return `edited after publishing started (modified ${modifiedAt})`;
+    const started = Date.parse(startedAt);
+    if (!Number.isFinite(started)) return 'no publish start timestamp';
+    if (modified > started) return `edited after publishing started (modified ${modifiedAt})`;
     return null;
 }
 

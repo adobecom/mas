@@ -278,6 +278,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             'https://odin',
             't',
             logger,
+            STARTED_AT,
         );
 
         expect(failures).to.deep.equal([]);
@@ -294,7 +295,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }, { id: 'mas:a' }]), status: 200 });
         liveTags = [{ id: STAGED }, { id: 'mas:a' }];
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         const put = stubs.fetchOdin.getCalls().find((c) => c.args[3]?.method === 'PUT');
         expect(put.args[1]).to.equal('/adobe/sites/cf/fragments/col-1/tags');
@@ -309,7 +310,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         });
         liveTags = [{ id: 'mas:a' }, { id: STAGED }];
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         const put = stubs.fetchOdin.getCalls().find((c) => c.args[3]?.method === 'PUT');
         expect(put.args[1]).to.equal('/adobe/sites/cf/fragments/id-1/tags');
@@ -324,7 +325,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         });
         liveTags = [{ id: 'mas:a' }, { id: STAGED }];
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         expect(stubs.patchToOdin).to.have.been.calledOnce;
         expect(stubs.fetchOdin.getCalls().some((c) => c.args[3]?.method === 'PUT')).to.be.true;
@@ -334,7 +335,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }]), status: 200 });
         liveTags = [{ id: STAGED }];
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         expect(stubs.fetchOdin.getCalls().some((c) => c.args[3]?.method === 'DELETE')).to.be.true;
     });
@@ -342,7 +343,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
     it('does not save fragments without the staged tag', async () => {
         stubs.fetchFragmentByPath.resolves({ fragment: card(['mas:a']), status: 200 });
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         expect(stubs.patchToOdin).to.not.have.been.called;
         expect(stubs.fetchOdin).to.not.have.been.called;
@@ -359,7 +360,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             { path: '/content/dam/mas/acom/en_US/dictionary/free', status: 'published' },
         ];
 
-        await core.clearStagedTagsAfterPublish(details, 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish(details, 'https://odin', 't', logger, STARTED_AT);
 
         expect(stubs.fetchFragmentByPath.getCalls().map((c) => c.args[1])).to.deep.equal([CARD, FR_CARD, variation]);
         expect(stubs.patchToOdin).to.have.been.calledThrice;
@@ -374,7 +375,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             { path: FR_CARD, status: 'published' },
         ];
 
-        const failures = await core.clearStagedTagsAfterPublish(details, 'https://odin', 't', logger);
+        const failures = await core.clearStagedTagsAfterPublish(details, 'https://odin', 't', logger, STARTED_AT);
 
         expect(failures).to.deep.equal([
             { path: CARD, reason: 'staged-clear-failed', error: 'fetch 404' },
@@ -397,6 +398,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             'https://odin',
             't',
             logger,
+            STARTED_AT,
         );
 
         expect(failures).to.deep.equal([
@@ -412,7 +414,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             { path: FR_CARD, status: 'published' },
         ];
 
-        await core.clearStagedTagsAfterPublish(details, 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish(details, 'https://odin', 't', logger, STARTED_AT);
 
         expect(publishChunkStub).to.have.been.calledOnce;
         expect(publishChunkStub.firstCall.args[0]).to.include({ odinEndpoint: 'https://odin', authToken: 't' });
@@ -424,7 +426,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         stubs.fetchFragmentByPath.resolves({ fragment: card([STAGED]), status: 200 });
         stubs.patchToOdin.resolves({ success: false, error: 'boom' });
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         expect(publishChunkStub).to.not.have.been.called;
     });
@@ -438,6 +440,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
             'https://odin',
             't',
             logger,
+            STARTED_AT,
         );
 
         expect(failures).to.deep.equal([{ path: CARD, reason: 'staged-republish-failed', error: 'error-referenced' }]);
@@ -447,7 +450,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }]), status: 200 });
         liveTags = [{ id: STAGED }, { id: 'mas:new' }];
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         const put = stubs.fetchOdin.getCalls().find((c) => c.args[3]?.method === 'PUT');
         expect(JSON.parse(put.args[3].body)).to.deep.equal({ tags: ['mas:new'] });
@@ -459,7 +462,7 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
         stubs.fetchFragmentByPath.resolves({ fragment: collection([{ id: STAGED }]), status: 200 });
         liveTags = [{ id: 'mas:a' }];
 
-        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger);
+        await core.clearStagedTagsAfterPublish([{ path: CARD, status: 'published' }], 'https://odin', 't', logger, STARTED_AT);
 
         expect(stubs.fetchOdin.getCalls().some((c) => ['PUT', 'DELETE'].includes(c.args[3]?.method))).to.be.false;
         expect(publishChunkStub).to.not.have.been.called;
@@ -525,6 +528,27 @@ describe('bulk-publish/publish-core.js — clearStagedTagsAfterPublish', () => {
 
         expect(await run()).to.deep.equal([]);
     });
+
+    for (const startedAt of [undefined, 'not-a-date']) {
+        it(`leaves staged fragments untouched when startedAt is ${startedAt}`, async () => {
+            stubs.fetchFragmentByPath.resolves({ fragment: card([STAGED]), status: 200 });
+
+            const failures = await core.clearStagedTagsAfterPublish(
+                [{ path: CARD, status: 'published' }],
+                'https://odin',
+                't',
+                logger,
+                startedAt,
+            );
+
+            expect(failures).to.deep.equal([
+                { path: CARD, reason: 'staged-clear-conflict', error: 'no publish start timestamp' },
+            ]);
+            expect(stubs.patchToOdin).to.not.have.been.called;
+            expect(stubs.fetchOdin).to.not.have.been.called;
+            expect(publishChunkStub).to.not.have.been.called;
+        });
+    }
 
     [
         ['missing', undefined],

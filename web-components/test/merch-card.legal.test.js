@@ -1,6 +1,8 @@
 import { expect } from '@esm-bundle/chai';
+import Sinon from 'sinon';
 import '../src/mas.js';
-import { hydrate } from '../src/hydrate.js';
+import { hydrate, processPrices } from '../src/hydrate.js';
+import { MINI_AEM_FRAGMENT_MAPPING } from '../src/variants/mini.js';
 import { mockFetch } from './mocks/fetch.js';
 import { withWcs } from './mocks/wcs.js';
 
@@ -22,13 +24,15 @@ describe('Mini and Try/Buy legal disclosures', () => {
         service.dataset.masFfDefaults = 'on';
         document.head.append(service);
         service.providers.price((element, options) => {
-            options.country = 'US';
-            options.language = 'en';
-            options.lang = 'en';
+            options.country =
+                element.closest('merch-card')?.dataset.country ?? 'US';
+            options.language = options.country === 'FR' ? 'fr' : 'en';
+            options.lang = options.language;
         });
     });
 
     afterEach(() => {
+        Sinon.restore();
         for (const card of cards) card.remove();
         cards.length = 0;
     });
@@ -39,8 +43,10 @@ describe('Mini and Try/Buy legal disclosures', () => {
         settings = {},
         priceLiterals = {},
         fields = {},
+        country = 'US',
     } = {}) {
         const card = document.createElement('merch-card');
+        card.dataset.country = country;
         cards.push(card);
         document.body.append(card);
         await card.updateComplete;
@@ -63,10 +69,44 @@ describe('Mini and Try/Buy legal disclosures', () => {
             card,
         );
         await card.updateComplete;
-        await card.variantLayout.postCardUpdateHook();
         await card.checkReady();
         return card;
     }
+
+    for (const displayPlanType of [undefined, true, false]) {
+        it(`configures the slotted policy before connection with displayPlanType ${displayPlanType}`, () => {
+            const card = document.createElement('div');
+            card.settings = {
+                displayCancellationPolicy: true,
+                displayPlanType,
+            };
+            let planTypeAtAppend;
+            const append = card.append.bind(card);
+            Sinon.stub(card, 'append').callsFake((element) => {
+                if (element.slot === 'legal') {
+                    planTypeAtAppend = element.dataset.displayPlanType;
+                }
+                append(element);
+            });
+            processPrices(
+                { prices: priceHTML },
+                card,
+                MINI_AEM_FRAGMENT_MAPPING,
+            );
+            expect(planTypeAtAppend).to.equal(String(displayPlanType ?? true));
+        });
+    }
+
+    it('does not reattach the connected cancellation policy', async () => {
+        const append = Sinon.spy(Node.prototype, 'appendChild');
+        const card = await renderCard({
+            settings: { displayCancellationPolicy: true },
+        });
+        const legal = card.querySelector('[slot="legal"]');
+        expect(
+            append.getCalls().filter((call) => call.args[0] === legal),
+        ).to.have.length(0);
+    });
 
     it('uses one legal slot for the cancellation policy and existing Mini legal content', async () => {
         const card = await renderCard({
@@ -112,6 +152,83 @@ describe('Mini and Try/Buy legal disclosures', () => {
                 expect(card.cancellationPolicyShort).to.equal(policyText);
                 expect(card.cancellationPolicyFull).to.be.undefined;
             });
+
+            it('finds the cancellation policy after an earlier legal token', async () => {
+                const card = await renderCard({
+                    fields: {
+                        variant,
+                        cardTitle:
+                            '<span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-plan-type="true"></span>',
+                    },
+                    settings: { displayCancellationPolicy: true },
+                });
+                expect(
+                    card
+                        .querySelector('[data-template="legal"]')
+                        .querySelector('.price-cancellation-policy'),
+                ).not.to.exist;
+                expect(card.cancellationPolicyShort).to.equal(policyText);
+                expect(card.cancellationPolicyFull).to.equal(tooltipText);
+            });
+
+            for (const tooltip of ['', '   ', `  ${tooltipText}  `]) {
+                it(`normalizes the ${JSON.stringify(tooltip)} tooltip`, async () => {
+                    const card = await renderCard({
+                        fields: { variant },
+                        settings: { displayCancellationPolicy: true },
+                    });
+                    card.querySelector(
+                        '.price-cancellation-policy [data-tooltip]',
+                    ).dataset.tooltip = tooltip;
+                    expect(card.cancellationPolicyFull).to.equal(
+                        tooltip.trim() || undefined,
+                    );
+                });
+            }
+        });
+    }
+
+    for (const variant of ['plans', 'catalog']) {
+        it(`does not expose cancellation getters on ${variant}`, async () => {
+            const card = await renderCard({
+                fields: { variant },
+                settings: { displayCancellationPolicy: true },
+            });
+            expect(card.querySelector('.price-cancellation-policy')).to.exist;
+            expect(card.cancellationPolicyShort).to.be.undefined;
+            expect(card.cancellationPolicyFull).to.be.undefined;
+        });
+    }
+
+    for (const template of [undefined, 'price', 'optical', 'annual']) {
+        it(`deduplicates French multi-price legal labels with template ${template}`, async () => {
+            const templateAttribute = template
+                ? ` data-template="${template}"`
+                : '';
+            const card = await renderCard({
+                country: 'FR',
+                settings: { displayCancellationPolicy: true },
+                fields: {
+                    prices: `<span is="inline-price"${templateAttribute} data-wcs-osi="abm" data-display-per-unit="true"></span><span is="inline-price"${templateAttribute} data-wcs-osi="puf" data-promotion-code="PROMO" data-display-per-unit="true"></span>`,
+                },
+                priceLiterals: {
+                    taxInclusiveLabel: 'Toutes taxes comprises',
+                    taxExclusiveLabel: 'Hors taxes',
+                    perUnitLabel: 'par licence',
+                    'cancellationPolicy-puf': policyHTML,
+                },
+            });
+            expect(card.planTypeText).to.equal('Annual, billed monthly');
+            expect(card.cancellationPolicyShort).to.equal(policyText);
+            expect(
+                card.querySelector('[slot="legal"]').dataset.wcsOsi,
+            ).to.equal('puf');
+            expect(
+                card.querySelectorAll('.price-tax-inclusivity:not(.disabled)'),
+            ).to.have.length(1);
+            expect(
+                card.querySelectorAll('.price-unit-type:not(.disabled)'),
+            ).to.have.length(1);
         });
     }
 
@@ -185,7 +302,6 @@ describe('Mini and Try/Buy legal disclosures', () => {
             card,
         );
         await card.updateComplete;
-        await card.variantLayout.postCardUpdateHook();
         await card.checkReady();
         expect(card.querySelectorAll('[data-template="legal"]')).to.have.length(
             1,

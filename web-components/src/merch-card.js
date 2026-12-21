@@ -1022,7 +1022,9 @@ export class MerchCard extends LitElement {
     get #cancellationPolicy() {
         if (!['mini', 'ah-try-buy-widget'].includes(this.variant))
             return undefined;
-        return this.#legal?.querySelector('.price-cancellation-policy');
+        return this.querySelector(
+            `${SELECTOR_MAS_INLINE_PRICE}[data-template="legal"] .price-cancellation-policy`,
+        );
     }
 
     get cancellationPolicyShort() {
@@ -1030,8 +1032,11 @@ export class MerchCard extends LitElement {
     }
 
     get cancellationPolicyFull() {
-        return this.#cancellationPolicy?.querySelector('[data-tooltip]')
-            ?.dataset.tooltip;
+        return (
+            this.#cancellationPolicy
+                ?.querySelector('[data-tooltip]')
+                ?.dataset.tooltip?.trim() || undefined
+        );
     }
 
     get regularPrice() {

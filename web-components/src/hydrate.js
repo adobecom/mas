@@ -507,7 +507,11 @@ export function processPrices(fields, merchCard, mapping) {
         template: 'legal',
         displayCancellationPolicy: 'true',
     });
-    if (!mapping.cancellationPolicy?.slot) {
+    if (mapping.cancellationPolicy?.slot && mapping.planType) {
+        policy.dataset.displayPlanType = String(
+            merchCard.settings?.displayPlanType ?? true,
+        );
+    } else if (!mapping.cancellationPolicy?.slot) {
         Object.assign(policy.dataset, {
             displayPlanType: 'false',
             displayPerUnit: 'false',

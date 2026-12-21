@@ -48,22 +48,31 @@ export class Mini extends VariantLayout {
 
     adjustLegal() {
         if (this.legal?.isConnected) return;
-        const price = primaryPrice([
+        const prices = [
             ...this.card.querySelectorAll(
-                `[slot="prices"] ${SELECTOR_MAS_INLINE_PRICE}[data-template="price"]`,
+                `[slot="prices"] ${SELECTOR_MAS_INLINE_PRICE}`,
             ),
-        ]);
+        ].filter((element) =>
+            [undefined, 'price', 'optical', 'annual'].includes(
+                element.dataset.template,
+            ),
+        );
+        const price = primaryPrice(prices);
         if (!price) return;
         const legal =
             this.card.querySelector('[slot="legal"]') ?? price.cloneNode(false);
         this.legal = legal;
-        price.dataset.displayTax = 'false';
-        price.dataset.displayPerUnit = 'false';
+        for (const element of prices) {
+            element.dataset.displayTax = 'false';
+            element.dataset.displayPerUnit = 'false';
+        }
         legal.dataset.template = 'legal';
         legal.dataset.displayPlanType =
             this.card?.settings?.displayPlanType ?? true;
-        legal.setAttribute('slot', 'legal');
-        this.card.appendChild(legal);
+        if (!legal.isConnected) {
+            legal.setAttribute('slot', 'legal');
+            this.card.appendChild(legal);
+        }
     }
 
     renderLayout() {

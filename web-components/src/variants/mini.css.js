@@ -19,6 +19,10 @@ merch-card[variant="mini"] [slot="legal"] {
     min-height: 17px;
 }
 
+merch-card[variant="mini"] [slot="legal"][data-display-cancellation-policy="true"] {
+    margin-top: calc(-1 * var(--consonant-merch-spacing-xxs));
+}
+
 merch-card[variant="mini"] [slot="legal"][data-display-cancellation-policy="true"] .price-legal {
     display: flex;
     flex-wrap: wrap;

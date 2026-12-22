@@ -137,6 +137,28 @@ describe('Mini and Try/Buy legal disclosures', () => {
         );
     });
 
+    for (const country of ['US', 'FR']) {
+        for (const displayPlanType of [true, false]) {
+            it(`keeps Mini legal directly below prices in ${country} with displayPlanType ${displayPlanType}`, async () => {
+                const card = await renderCard({
+                    country,
+                    settings: {
+                        displayCancellationPolicy: true,
+                        displayPlanType,
+                    },
+                });
+                expect(
+                    card.querySelector('[slot="legal"]').getBoundingClientRect()
+                        .top,
+                ).to.equal(
+                    card
+                        .querySelector('[slot="prices"]')
+                        .getBoundingClientRect().bottom,
+                );
+            });
+        }
+    }
+
     it('keeps Mini tax and plan labels together above the cancellation policy', async () => {
         const card = await renderCard({
             country: 'FR',
@@ -286,6 +308,15 @@ describe('Mini and Try/Buy legal disclosures', () => {
         expect(card.cancellationPolicyShort).to.be.undefined;
         expect(card.cancellationPolicyFull).to.be.undefined;
         expect(card.planTypeText).to.equal('Annual, billed monthly');
+        expect(
+            card.querySelector('[slot="legal"]').getBoundingClientRect().top -
+                card.querySelector('[slot="prices"]').getBoundingClientRect()
+                    .bottom,
+        ).to.equal(
+            parseFloat(
+                getComputedStyle(card.shadowRoot.querySelector('.body')).rowGap,
+            ),
+        );
     });
 
     for (const missingPolicy of [undefined, '', '   ']) {

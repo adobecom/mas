@@ -123,6 +123,44 @@ describe('Mini and Try/Buy legal disclosures', () => {
         expect(card.planTypeText).to.equal('Annual, billed monthly');
     });
 
+    it('renders the Mini plan type above the cancellation policy', async () => {
+        const card = await renderCard({
+            settings: { displayCancellationPolicy: true },
+        });
+        const plan = card.querySelector('.price-plan-type');
+        const policy = card.querySelector('.price-cancellation-policy');
+        expect(plan.getBoundingClientRect().bottom).to.be.at.most(
+            policy.getBoundingClientRect().top,
+        );
+        expect(plan.getBoundingClientRect().left).to.equal(
+            policy.getBoundingClientRect().left,
+        );
+    });
+
+    it('keeps Mini tax and plan labels together above the cancellation policy', async () => {
+        const card = await renderCard({
+            country: 'FR',
+            settings: { displayCancellationPolicy: true },
+            priceLiterals: { taxExclusiveLabel: 'Hors taxes' },
+        });
+        const tax = card.querySelector('[slot="legal"] .price-tax-inclusivity');
+        const plan = card.querySelector('.price-plan-type');
+        const policy = card.querySelector('.price-cancellation-policy');
+        expect(tax.textContent).to.include('Hors taxes');
+        expect(tax.getBoundingClientRect().top).to.equal(
+            plan.getBoundingClientRect().top,
+        );
+        expect(plan.getBoundingClientRect().left).to.be.greaterThan(
+            tax.getBoundingClientRect().right,
+        );
+        expect(tax.getBoundingClientRect().left).to.equal(
+            policy.getBoundingClientRect().left,
+        );
+        expect(plan.getBoundingClientRect().bottom).to.be.at.most(
+            policy.getBoundingClientRect().top,
+        );
+    });
+
     for (const variant of ['mini', 'ah-try-buy-widget']) {
         describe(variant, () => {
             it('returns the visible cancellation message through cancellationPolicyShort', async () => {

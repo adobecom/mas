@@ -19,6 +19,21 @@ merch-card[variant="mini"] [slot="legal"] {
     min-height: 17px;
 }
 
+merch-card[variant="mini"] [slot="legal"][data-display-cancellation-policy="true"] .price-legal {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25em;
+}
+
+merch-card[variant="mini"] [slot="legal"][data-display-cancellation-policy="true"] .price-legal > .disabled {
+    display: none;
+}
+
+merch-card[variant="mini"] [slot="legal"] .price-cancellation-policy {
+    order: 1;
+    flex-basis: 100%;
+}
+
 merch-card[variant="mini"] [slot="ctas"] {
   display: flex;
   flex: 1;

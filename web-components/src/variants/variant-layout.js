@@ -6,6 +6,7 @@ import {
     TEMPLATE_PRICE_LEGAL,
 } from '../constants.js';
 import { primaryPrice } from '../plan-type-text.js';
+import { updateCancellationPolicyCopy } from '../cancellation-policy.js';
 
 const BORDER_BOX = { box: 'border-box' };
 
@@ -210,11 +211,18 @@ export class VariantLayout {
             await Promise.race([settle, timeout]);
             clearTimeout(timeoutId);
         }
+        if (
+            this.card.isConnected &&
+            this.card.variantLayout === this &&
+            this.aemFragmentMapping?.prices
+        )
+            updateCancellationPolicyCopy(this.card, this.aemFragmentMapping);
     }
 
     async adjustPriceLegal() {
         if (!this.card.isConnected) return;
         await this.card.updateComplete;
+        if (!this.card.isConnected || this.card.variantLayout !== this) return;
         const { slot } = this.aemFragmentMapping.prices;
         const { displayPlanType, displayCancellationPolicy } =
             this.card.settings ?? {};
@@ -276,6 +284,7 @@ export class VariantLayout {
             token.toggleAttribute('data-mas-legal', enabled);
             if (
                 !enabled &&
+                token.hasAttribute('data-mas-generated-legal') &&
                 token.matches(
                     '[data-display-per-unit="false"][data-display-tax="false"]',
                 )

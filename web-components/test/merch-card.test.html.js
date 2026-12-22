@@ -38,6 +38,23 @@ runTests(async () => {
                 document.querySelector('merch-card[variant="inline-heading"]'),
             ).to.exist;
         });
+        it('completes readiness for a variant without a fragment mapping', async () => {
+            const card = document.createElement('merch-card');
+            card.variant = 'inline-heading';
+            let ready = false;
+            card.addEventListener('mas:ready', () => {
+                ready = true;
+            });
+            document.body.append(card);
+            try {
+                await card.updateComplete;
+                await card.variantLayoutPromise;
+                await card.checkReady();
+                expect(ready).to.be.true;
+            } finally {
+                card.remove();
+            }
+        });
         it('should exist an inline heading card in HTML document with CTA button', async () => {
             expect(
                 document.querySelector(

@@ -148,29 +148,51 @@
                                 ['taxText', 'excl. tax'],
                                 ['unitText', 'per license'],
                             ]) {
-                                it(`preserves ${property} from the main price when plan type is generated`, async () => {
-                                    await renderWidget(
-                                        {
-                                            displayPlanType: true,
-                                            displayCancellationPolicy: false,
-                                        },
-                                        '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span>',
-                                    );
-                                    expect(card[property]).to.equal(expected);
-                                });
+                                for (const settings of [
+                                    {
+                                        displayPlanType: true,
+                                        displayCancellationPolicy: false,
+                                    },
+                                    {
+                                        displayPlanType: false,
+                                        displayCancellationPolicy: true,
+                                    },
+                                    {
+                                        displayPlanType: true,
+                                        displayCancellationPolicy: true,
+                                    },
+                                    {
+                                        displayPlanType: false,
+                                        displayCancellationPolicy: false,
+                                    },
+                                ]) {
+                                    it(`preserves ${property} from the main price with settings ${JSON.stringify(settings)}`, async () => {
+                                        await renderWidget(
+                                            settings,
+                                            '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span>',
+                                        );
+                                        expect(card[property]).to.equal(
+                                            expected,
+                                        );
+                                    });
 
-                                it(`respects authored legal display options for ${property}`, async () => {
-                                    await renderWidget(
-                                        {
-                                            displayPlanType: true,
-                                            displayCancellationPolicy: false,
-                                        },
-                                        '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-tax="false" data-display-per-unit="false"></span>',
-                                    );
-                                    expect(card[property]).to.equal(
-                                        property === 'taxText' ? undefined : '',
-                                    );
-                                });
+                                    it(`respects authored legal display options for ${property} with settings ${JSON.stringify(settings)}`, async () => {
+                                        await renderWidget(
+                                            settings,
+                                            '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-display-tax="false" data-display-per-unit="false"></span>',
+                                        );
+                                        expect(card[property]).to.equal(
+                                            property === 'taxText'
+                                                ? undefined
+                                                : '',
+                                        );
+                                        expect(
+                                            card.querySelectorAll(
+                                                '[data-template="legal"]',
+                                            ),
+                                        ).to.have.length(1);
+                                    });
+                                }
                             }
 
                             it('places plan type above the italic cancellation policy', async () => {
@@ -228,7 +250,97 @@
                                 ]).to.deep.equal(expected);
                             });
 
-                            if (variant !== 'ah-try-buy-widget') return;
+                            for (const displayPlanType of [false, true]) {
+                                it(`restores authored terms when cancellation policy is toggled with plan type ${displayPlanType}`, async () => {
+                                    await renderWidget({
+                                        displayPlanType,
+                                        displayCancellationPolicy: false,
+                                    });
+                                    const terms = card.querySelector('em');
+                                    for (const enabled of [
+                                        true,
+                                        false,
+                                        true,
+                                        false,
+                                    ]) {
+                                        card.settings = {
+                                            ...card.settings,
+                                            displayCancellationPolicy: enabled,
+                                        };
+                                        await card.updateComplete;
+                                        await card.variantLayoutPromise;
+                                        await Promise.all(
+                                            card.prices.map((price) =>
+                                                price.onceSettled(),
+                                            ),
+                                        );
+                                        expect(
+                                            card.textContent.includes(
+                                                'Authored terms',
+                                            ),
+                                        ).to.equal(!enabled);
+                                        if (!enabled)
+                                            expect(
+                                                card.querySelector('em'),
+                                            ).to.equal(terms);
+                                        expect(
+                                            card.querySelectorAll(
+                                                '[data-template="legal"]',
+                                            ),
+                                        ).to.have.length(
+                                            Number(displayPlanType || enabled),
+                                        );
+                                    }
+                                });
+                            }
+
+                            it('does not mutate legal text after its layout is superseded', async () => {
+                                await renderWidget({
+                                    displayPlanType: false,
+                                    displayCancellationPolicy: false,
+                                });
+                                const layout = card.variantLayout;
+                                card.settings.displayPlanType = true;
+                                const pending = layout.adjustPriceLegal();
+                                card.variantLayout = {};
+                                try {
+                                    await pending;
+                                    expect(
+                                        card.querySelectorAll(
+                                            '[data-template="legal"]',
+                                        ),
+                                    ).to.have.length(0);
+                                } finally {
+                                    card.variantLayout = layout;
+                                }
+                            });
+
+                            it('renders plan-only legal text as a block', async () => {
+                                await renderWidget({
+                                    displayPlanType: true,
+                                    displayCancellationPolicy: false,
+                                });
+                                expect(
+                                    getComputedStyle(
+                                        card.querySelector('[data-mas-legal]'),
+                                    ).display,
+                                ).to.equal('block');
+                            });
+
+                            it('does not prepend whitespace to stacked authored tax and unit rows', async () => {
+                                await renderWidget(
+                                    { displayPlanType: true },
+                                    '<span is="inline-price" data-template="price" data-wcs-osi="abm"></span><span is="inline-price" data-template="legal" data-wcs-osi="abm" data-country="AU" data-language="en" data-display-tax="true" data-display-per-unit="true"></span>',
+                                );
+                                for (const row of card.querySelectorAll(
+                                    '[data-mas-legal] :is(.price-unit-type, .price-tax-inclusivity):not(.disabled)',
+                                )) {
+                                    expect(
+                                        getComputedStyle(row, '::before')
+                                            .content,
+                                    ).to.equal('none');
+                                }
+                            });
 
                             it('updates legal text without duplicates when settings are changed and restored', async () => {
                                 for (const displayPlanType of [

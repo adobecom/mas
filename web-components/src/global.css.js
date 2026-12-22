@@ -600,6 +600,16 @@ merch-card span[is="inline-price"][data-display-cancellation-policy="true"] .pri
 }
 
 merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
+    [slot="price"] span[is="inline-price"][data-mas-legal] {
+    display: block;
+}
+
+merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
+    [data-mas-legal] .price.price-legal :is(.price-unit-type, .price-tax-inclusivity)::before {
+    content: none;
+}
+
+merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
     [slot="price"] [data-mas-legal] .price.price-legal {
     display: flex;
     flex-direction: column;

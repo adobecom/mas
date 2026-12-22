@@ -15,7 +15,21 @@ export const VARIATION_SEARCH_TABS = {
 };
 
 /**
+ * Default locale of the regional locale folder in a fragment path (e.g. `en_CA` → `en_US`), or null
+ * when the path sits in a default locale folder. A regional path is a locale variation even without a parent.
+ * @param {string} [path]
+ * @param {string} [surface] - defaults to the surface in the path
+ * @returns {string|null}
+ */
+export function getRegionalDefaultLocale(path, surface = extractSurfaceFromPath(path)) {
+    const localeCode = extractLocaleFromPath(path);
+    const defaultLocale = getDefaultLocaleCode(surface, localeCode);
+    return defaultLocale && defaultLocale !== localeCode ? defaultLocale : null;
+}
+
+/**
  * Classifies a DAM path as a variation and returns the matching search tab.
+ * Precedence: promotion, then grouped, then regional locale.
  * @param {string} path
  * @returns {{ isVariation: boolean, tab: string|null }}
  */
@@ -27,13 +41,8 @@ export function classifyVariationByPath(path) {
     if (Fragment.isGroupedVariationPath(path)) {
         return { isVariation: true, tab: VARIATION_SEARCH_TABS.GROUPED };
     }
-    const localeCode = extractLocaleFromPath(path);
-    const surface = extractSurfaceFromPath(path);
-    if (localeCode && surface) {
-        const defaultLocale = getDefaultLocaleCode(surface, localeCode);
-        if (defaultLocale && defaultLocale !== localeCode) {
-            return { isVariation: true, tab: VARIATION_SEARCH_TABS.LOCALE };
-        }
+    if (getRegionalDefaultLocale(path)) {
+        return { isVariation: true, tab: VARIATION_SEARCH_TABS.LOCALE };
     }
     return { isVariation: false, tab: null };
 }
@@ -45,12 +54,9 @@ export function classifyVariationByPath(path) {
  */
 export function resolveLocaleVariationParentPath(path) {
     if (!path) return null;
-    const localeCode = extractLocaleFromPath(path);
-    const surface = extractSurfaceFromPath(path);
-    if (!localeCode || !surface) return null;
-    const defaultLocale = getDefaultLocaleCode(surface, localeCode);
-    if (!defaultLocale || defaultLocale === localeCode) return null;
-    return path.replace(`/${localeCode}/`, `/${defaultLocale}/`);
+    const defaultLocale = getRegionalDefaultLocale(path);
+    if (!defaultLocale) return null;
+    return path.replace(`/${extractLocaleFromPath(path)}/`, `/${defaultLocale}/`);
 }
 
 /**

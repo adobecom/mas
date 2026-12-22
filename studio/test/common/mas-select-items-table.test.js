@@ -202,6 +202,25 @@ describe('MasSelectItemsTable', () => {
             expect(baselinesTable.shadowRoot.textContent).to.include('Baseline title');
         });
 
+        it('hides grouped, promo and regional collections unless already selected when hideVariations is set', async () => {
+            const base = '/content/dam/mas/acom';
+            const defaultCollection = createMockCollection(`${base}/en_US/collections/default`, 'Default');
+            const grouped = createMockCollection(`${base}/en_US/merch-card-collection/pzn/default-pzn-ua`, 'Grouped');
+            const promo = createMockCollection(`${base}/en_US/promotions/bf/default`, 'Promo');
+            const regional = createMockCollection(`${base}/en_CA/collections/default`, 'Regional');
+            const taggedPromo = {
+                ...createMockCollection(`${base}/en_US/collections/tagged`, 'Tagged promo'),
+                tags: [{ id: 'mas:promotion/bf' }],
+            };
+            const savedPromo = createMockCollection(`${base}/en_US/promotions/bf/saved`, 'Saved promo');
+            setupCollectionsInStore([defaultCollection, grouped, promo, regional, taggedPromo, savedPromo]);
+            Store.translationProjects.selectedCollections.set([savedPromo.path]);
+            const el = await fixture(
+                html`<mas-select-items-table type="collections" .hideVariations=${true}></mas-select-items-table>`,
+            );
+            expect(el.itemsToDisplay.map(({ path }) => path)).to.deep.equal([defaultCollection.path, savedPromo.path]);
+        });
+
         it('exposes collection editor links without changing row selection on plain click', async () => {
             const collection = {
                 ...createMockCollection('/content/dam/mas/acom/en_US/collections/example', 'Example collection'),

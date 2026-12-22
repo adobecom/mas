@@ -77,4 +77,18 @@ describe('MasFragmentRender', () => {
         observerCallback([{ isIntersecting: true }]);
         expect(disconnectStub.calledOnce).to.be.true;
     });
+
+    it('includes metadata tags in drag data', async () => {
+        const tags = [{ id: 'mas:promotion/bf' }];
+        const fragmentStore = createFragmentStore({ tags });
+        const el = await fixture(html`<mas-fragment-render .fragmentStore=${fragmentStore}></mas-fragment-render>`);
+        const setData = sandbox.stub();
+        el.handleDragStart({
+            preventDefault: sandbox.stub(),
+            dataTransfer: { setData },
+            currentTarget: { closest: () => document.createElement('div') },
+        });
+
+        expect(JSON.parse(setData.firstCall.args[1]).tags).to.deep.equal(tags);
+    });
 });

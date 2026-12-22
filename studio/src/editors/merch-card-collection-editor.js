@@ -23,11 +23,18 @@ import { parseStudioDeepLinksFromText, previewFragmentOnPage, showToast } from '
 import { applyCorrectorToFragment } from '../utils/corrector-helper.js';
 import { renderSpIcon } from '../constants/icon-library.js';
 import { pushItemsSelectionStore, popItemsSelectionStore } from '../common/items-selection-store.js';
+import { classifyVariationByPath } from '../utils/variation-search.js';
+import { fragmentIsPromoVariation } from '../promotions/promotion-model.js';
 import '../fields/mnemonic-field.js';
 import '../common/components/mas-items-selector.js';
 import '../mas-quick-actions.js';
 
 const CARDS_SECTION = 'cards-section';
+const validateImportFragment = (fragment) => {
+    if (!classifyVariationByPath(fragment.path).isVariation && !fragmentIsPromoVariation(fragment)) return true;
+    const kind = fragment.model?.path === COLLECTION_MODEL_PATH ? 'collection' : 'card';
+    return `Variations can't be added to a collection. Add the default ${kind} instead.`;
+};
 // Surface/locale the shared picker slice was last loaded for.
 let pickerContext = null;
 
@@ -502,7 +509,12 @@ class MerchCardCollectionEditor extends LitElement {
             @sp-opened=${this.#openCardsSelector}
             @confirm=${this.#confirmCardsSelector}
         >
-            <mas-items-selector .allowedTypes=${[TABLE_TYPE.CARDS]}></mas-items-selector>
+            <mas-items-selector
+                .allowedTypes=${[TABLE_TYPE.CARDS]}
+                .selectableTabs=${[]}
+                .validateImportFragment=${validateImportFragment}
+                hide-variations
+            ></mas-items-selector>
         </sp-dialog-wrapper>`;
     }
 
@@ -635,6 +647,7 @@ class MerchCardCollectionEditor extends LitElement {
 
         let added = 0;
         let skipped = 0;
+        let variations = 0;
 
         for (const { contentType, fragmentId } of entries) {
             const targetField =
@@ -659,6 +672,11 @@ class MerchCardCollectionEditor extends LitElement {
                     skipped++;
                     continue;
                 }
+                if (validateImportFragment(raw) !== true) {
+                    skipped++;
+                    variations++;
+                    continue;
+                }
                 this.#handleExternalDrop(raw, targetField, -1, { target: this });
                 added++;
             } catch {
@@ -666,12 +684,14 @@ class MerchCardCollectionEditor extends LitElement {
             }
         }
 
+        const variationLabel = variations === skipped ? 'variations' : `${variations} variation(s)`;
+        const reason = variations ? `; ${variationLabel} aren't allowed in a collection` : '';
         if (added > 0) {
             this.collectionPasteLinksInput = '';
             this.collectionPasteLinksItems = [];
-            showToast(`Added ${added} item(s)${skipped ? `, skipped ${skipped}` : ''}`, 'positive');
+            showToast(`Added ${added} item(s)${skipped ? `, skipped ${skipped}${reason}` : ''}`, 'positive');
         } else {
-            showToast(skipped ? `Could not add items (${skipped} skipped)` : 'Nothing to add', 'negative');
+            showToast(skipped ? `Could not add items (${skipped} skipped${reason})` : 'Nothing to add', 'negative');
         }
         this.requestUpdate();
     }
@@ -775,7 +795,12 @@ class MerchCardCollectionEditor extends LitElement {
             @sp-opened=${this.#openCollectionsSelector}
             @confirm=${this.#confirmCollectionsSelector}
         >
-            <mas-items-selector .allowedTypes=${[TABLE_TYPE.COLLECTIONS]}></mas-items-selector>
+            <mas-items-selector
+                .allowedTypes=${[TABLE_TYPE.COLLECTIONS]}
+                .selectableTabs=${[]}
+                .validateImportFragment=${validateImportFragment}
+                hide-variations
+            ></mas-items-selector>
         </sp-dialog-wrapper>`;
     }
 
@@ -1151,6 +1176,12 @@ class MerchCardCollectionEditor extends LitElement {
 
         // Check for duplicates
         if (this.isFragmentAlreadyInCollection(fragmentData.path)) {
+            return;
+        }
+
+        const variationError = validateImportFragment(fragmentData);
+        if (variationError !== true) {
+            showToast(variationError, 'negative');
             return;
         }
 

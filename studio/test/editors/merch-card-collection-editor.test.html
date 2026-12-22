@@ -55,6 +55,7 @@
                 TAG_PROMOTION_PREFIX,
             } from '../../src/constants.js';
             import Store from '../../src/store.js';
+            import Events from '../../src/events.js';
             import router from '../../src/router.js';
 
             runTests(async () => {
@@ -639,6 +640,116 @@
                         expect(cardsCall).to.exist;
                         expect(cardsCall.args[0].values).to.deep.equal([cardB.path, cardA.path]);
                     });
+
+                    it('rejects host drops of variation cards and collections on an empty collection', async () => {
+                        const editor = document.createElement('merch-card-collection-editor');
+                        const updateSpy = spy();
+                        editor.updateFragment = updateSpy;
+                        editor.fragmentStore = new FragmentStore(
+                            new Fragment(
+                                promoVariationCollectionData({
+                                    fields: [
+                                        { name: 'cards', type: 'content-reference', multiple: true, values: [] },
+                                        { name: 'collections', type: 'content-reference', multiple: true, values: [] },
+                                    ],
+                                    references: [],
+                                }),
+                            ),
+                        );
+                        promoHost.appendChild(editor);
+                        await editor.updateComplete;
+
+                        const variations = [
+                            { path: '/content/dam/mas/sandbox/en_US/pzn/card-pzn', model: { path: CARD_MODEL_PATH } },
+                            { path: '/content/dam/mas/sandbox/en_CA/regional-card', model: { path: CARD_MODEL_PATH } },
+                            {
+                                path: '/content/dam/mas/sandbox/en_US/promotions/promo/collection',
+                                model: { path: COLLECTION_MODEL_PATH },
+                            },
+                        ];
+                        const toast = spy(Events.toast, 'emit');
+                        try {
+                            for (const dragData of variations) {
+                                const dropEvent = {
+                                    preventDefault: () => {},
+                                    stopPropagation: () => {},
+                                    target: editor,
+                                    dataTransfer: { getData: () => JSON.stringify(dragData), types: ['application/json'] },
+                                };
+                                editor.handleDrop(dropEvent);
+                            }
+                        } finally {
+                            toast.restore();
+                        }
+
+                        expect(updateSpy.called).to.be.false;
+                        expect(toast.getCalls().map((call) => [call.args[0].variant, call.args[0].content])).to.deep.equal([
+                            ['negative', "Variations can't be added to a collection. Add the default card instead."],
+                            ['negative', "Variations can't be added to a collection. Add the default card instead."],
+                            ['negative', "Variations can't be added to a collection. Add the default collection instead."],
+                        ]);
+                    });
+
+                    it('shows the variation rejection toast when a variation is dropped on the editor host', async () => {
+                        const editor = document.createElement('merch-card-collection-editor');
+                        const updateSpy = spy();
+                        editor.updateFragment = updateSpy;
+                        editor.fragmentStore = new FragmentStore(new Fragment(promoVariationCollectionData()));
+                        promoHost.appendChild(editor);
+                        await editor.updateComplete;
+
+                        const dragData = {
+                            path: '/content/dam/mas/sandbox/en_CA/regional-card',
+                            model: { path: CARD_MODEL_PATH },
+                        };
+                        const toast = spy(Events.toast, 'emit');
+                        try {
+                            editor.handleDrop({
+                                preventDefault: () => {},
+                                stopPropagation: () => {},
+                                target: editor,
+                                dataTransfer: { getData: () => JSON.stringify(dragData), types: ['application/json'] },
+                            });
+                        } finally {
+                            toast.restore();
+                        }
+
+                        expect(updateSpy.called).to.be.false;
+                        expect(toast.getCalls().map((call) => [call.args[0].variant, call.args[0].content])).to.deep.equal([
+                            ['negative', "Variations can't be added to a collection. Add the default card instead."],
+                        ]);
+                    });
+
+                    it('rejects a host drop of a promo variation identified only by its mas:promotion tag', async () => {
+                        const editor = document.createElement('merch-card-collection-editor');
+                        const updateSpy = spy();
+                        editor.updateFragment = updateSpy;
+                        editor.fragmentStore = new FragmentStore(new Fragment(promoVariationCollectionData()));
+                        promoHost.appendChild(editor);
+                        await editor.updateComplete;
+
+                        const dragData = {
+                            path: '/content/dam/mas/sandbox/en_US/tagged-promo-card',
+                            model: { path: CARD_MODEL_PATH },
+                            tags: [{ id: 'mas:promotion/bf' }],
+                        };
+                        const toast = spy(Events.toast, 'emit');
+                        try {
+                            editor.handleDrop({
+                                preventDefault: () => {},
+                                stopPropagation: () => {},
+                                target: editor,
+                                dataTransfer: { getData: () => JSON.stringify(dragData), types: ['application/json'] },
+                            });
+                        } finally {
+                            toast.restore();
+                        }
+
+                        expect(updateSpy.called).to.be.false;
+                        expect(toast.getCalls().map((call) => [call.args[0].variant, call.args[0].content])).to.deep.equal([
+                            ['negative', "Variations can't be added to a collection. Add the default card instead."],
+                        ]);
+                    });
                 });
 
                 describe('quick actions bar', () => {
@@ -1059,6 +1170,137 @@
 
                             tagsField.parentElement.querySelector('.field-status-inherited-link').click();
                             expect(editor.fragmentStore.get().newTags).to.deep.equal([parentTag.id, promotionTag.id]);
+                        });
+                    });
+
+                    describe('rejecting variations', () => {
+                        const VARIATION_MESSAGE = "Variations can't be added to a collection. Add the default card instead.";
+                        const cardAt = (path) => ({
+                            id: `${path}-id`,
+                            path,
+                            title: 'Card',
+                            model: { path: CARD_MODEL_PATH },
+                            fields: [],
+                            tags: [],
+                        });
+                        const promoCard = cardAt('/content/dam/mas/sandbox/en_US/promotions/bf/card');
+                        const localeCard = cardAt('/content/dam/mas/sandbox/en_CA/card');
+                        const defaultCard = cardAt('/content/dam/mas/sandbox/en_US/new-card');
+                        const taggedPromoCard = {
+                            ...cardAt('/content/dam/mas/sandbox/en_US/tagged-promo-card'),
+                            tags: [{ id: 'mas:promotion/bf' }],
+                        };
+
+                        it('rejects a promo variation identified only by its mas:promotion tag', async () => {
+                            const editor = await mountEditor(savedCollectionData());
+                            const selector = editor.shadowRoot.querySelector('mas-items-selector');
+                            expect(selector.validateImportFragment(taggedPromoCard)).to.equal(VARIATION_MESSAGE);
+                        });
+
+                        it('hides variations in both pickers and rejects imported ones', async () => {
+                            const editor = await mountEditor(savedCollectionData());
+                            for (const selector of editor.shadowRoot.querySelectorAll('mas-items-selector')) {
+                                expect(selector.selectableTabs).to.deep.equal([]);
+                                expect(selector.hideVariations).to.be.true;
+                                expect(selector.validateImportFragment(localeCard)).to.equal(VARIATION_MESSAGE);
+                                expect(selector.validateImportFragment(defaultCard)).to.be.true;
+                            }
+                        });
+
+                        it('names the default collection when rejecting a collection variation', async () => {
+                            const editor = await mountEditor(savedCollectionData());
+                            const selector = editor.shadowRoot.querySelector('mas-items-selector');
+                            const collectionVariation = {
+                                ...cardAt('/content/dam/mas/sandbox/en_CA/collection'),
+                                model: { path: COLLECTION_MODEL_PATH },
+                            };
+                            expect(selector.validateImportFragment(collectionVariation)).to.equal(
+                                "Variations can't be added to a collection. Add the default collection instead.",
+                            );
+                        });
+
+                        it('counts a pasted variation link as skipped', async () => {
+                            const toast = spy(Events.toast, 'emit');
+                            const editor = await mountEditor(savedCollectionData());
+                            editor.updateFragment = spy();
+                            const mockRepo = {
+                                aem: { sites: { cf: { fragments: { getById: async () => promoCard } } } },
+                            };
+                            const origQs = Document.prototype.querySelector;
+                            const qsStub = stub(document, 'querySelector').callsFake((sel) =>
+                                sel === 'mas-repository' ? mockRepo : origQs.call(document, sel),
+                            );
+                            try {
+                                editor.collectionPasteLinksInput =
+                                    'https://mas.adobe.com/studio.html#content-type=merch-card&page=content&path=sandbox&query=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+                                await editor.handleAddCardsPasteLinks();
+                            } finally {
+                                qsStub.restore();
+                                toast.restore();
+                            }
+                            expect(editor.updateFragment.called).to.be.false;
+                            expect(toast.lastCall.args[0].content).to.equal(
+                                "Could not add items (1 skipped; variations aren't allowed in a collection)",
+                            );
+                        });
+
+                        it('counts a pasted tag-identified promo variation link as skipped', async () => {
+                            const toast = spy(Events.toast, 'emit');
+                            const editor = await mountEditor(savedCollectionData());
+                            editor.updateFragment = spy();
+                            const mockRepo = {
+                                aem: { sites: { cf: { fragments: { getById: async () => taggedPromoCard } } } },
+                            };
+                            const origQs = Document.prototype.querySelector;
+                            const qsStub = stub(document, 'querySelector').callsFake((sel) =>
+                                sel === 'mas-repository' ? mockRepo : origQs.call(document, sel),
+                            );
+                            try {
+                                editor.collectionPasteLinksInput =
+                                    'https://mas.adobe.com/studio.html#content-type=merch-card&page=content&path=sandbox&query=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+                                await editor.handleAddCardsPasteLinks();
+                            } finally {
+                                qsStub.restore();
+                                toast.restore();
+                            }
+                            expect(editor.updateFragment.called).to.be.false;
+                            expect(toast.lastCall.args[0].content).to.equal(
+                                "Could not add items (1 skipped; variations aren't allowed in a collection)",
+                            );
+                        });
+
+                        it('reports the variation count when other pasted links are skipped too', async () => {
+                            const toast = spy(Events.toast, 'emit');
+                            const editor = await mountEditor(savedCollectionData());
+                            editor.updateFragment = spy();
+                            const variationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+                            const mockRepo = {
+                                aem: {
+                                    sites: {
+                                        cf: { fragments: { getById: async (id) => (id === variationId ? promoCard : {}) } },
+                                    },
+                                },
+                            };
+                            const origQs = Document.prototype.querySelector;
+                            const qsStub = stub(document, 'querySelector').callsFake((sel) =>
+                                sel === 'mas-repository' ? mockRepo : origQs.call(document, sel),
+                            );
+                            try {
+                                editor.collectionPasteLinksInput = [variationId, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']
+                                    .map(
+                                        (id) =>
+                                            `https://mas.adobe.com/studio.html#content-type=merch-card&page=content&path=sandbox&query=${id}`,
+                                    )
+                                    .join('\n');
+                                await editor.handleAddCardsPasteLinks();
+                            } finally {
+                                qsStub.restore();
+                                toast.restore();
+                            }
+                            expect(editor.updateFragment.called).to.be.false;
+                            expect(toast.lastCall.args[0].content).to.equal(
+                                "Could not add items (2 skipped; 1 variation(s) aren't allowed in a collection)",
+                            );
                         });
                     });
 

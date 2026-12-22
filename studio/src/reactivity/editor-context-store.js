@@ -1,6 +1,6 @@
 import { ReactiveStore } from './reactive-store.js';
 import { previewFragment } from '../../libs/fragment-client.js';
-import { getDefaultLocaleCode } from '../../../io/www/src/fragment/locales.js';
+import { getRegionalDefaultLocale } from '../utils/variation-search.js';
 import Store from '../store.js';
 import { Fragment } from '../aem/fragment.js';
 import { extractSurfaceFromPath, extractLocaleFromPath, resolvePromoVariationDefaultCard } from '../utils.js';
@@ -26,13 +26,9 @@ export class EditorContextStore extends ReactiveStore {
 
     detectVariationFromPath(fragmentPath) {
         if (!fragmentPath) return { isVariation: false, defaultLocale: null };
-        const localeCode = extractLocaleFromPath(fragmentPath);
-        if (!localeCode) return { isVariation: false, defaultLocale: null };
-        const expectedDefault = getDefaultLocaleCode(Store.surface(), localeCode);
-        if (expectedDefault && expectedDefault !== localeCode) {
-            return { isVariation: true, defaultLocale: expectedDefault, pathLocale: localeCode };
-        }
-        return { isVariation: false, defaultLocale: null };
+        const expectedDefault = getRegionalDefaultLocale(fragmentPath, Store.surface());
+        if (!expectedDefault) return { isVariation: false, defaultLocale: null };
+        return { isVariation: true, defaultLocale: expectedDefault, pathLocale: extractLocaleFromPath(fragmentPath) };
     }
 
     async loadFragmentContext(fragmentId, fragmentPath) {

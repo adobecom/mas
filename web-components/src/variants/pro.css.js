@@ -52,6 +52,8 @@ merch-card[variant="pro"][annualized] [slot="heading-m"] [is="inline-price"] .pr
        the design, tinting every card surface. */
     --consonant-merch-card-pro-bg-default: #fff;
     --consonant-merch-card-pro-bg-subtle: #f8f8f8;
+    /* Orange frame of the pro card; the palette has no orange token. */
+    --consonant-merch-card-pro-bg-accent: #f68511;
     --consonant-merch-card-pro-text-color: #000;
     --consonant-merch-card-pro-text-muted-color: #000000a3;
     --consonant-merch-card-pro-text-inverse-color: #fff;
@@ -918,7 +920,7 @@ export const SHADOW_CSS = `
         flex-direction: column;
         background: var(
             --consonant-merch-card-pro-frame-bg,
-            var(--consonant-merch-card-pro-bg-subtle, #f8f8f8)
+            var(--consonant-merch-card-pro-bg-accent, #f68511)
         );
         border-radius: 16px;
         padding: 4px;

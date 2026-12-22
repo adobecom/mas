@@ -3638,3 +3638,58 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro orange background', () => {
+    const ORANGE = 'rgb(246, 133, 17)';
+    let card;
+    let others = [];
+    afterEach(() => {
+        card?.remove();
+        others.forEach((el) => el.remove());
+        others = [];
+    });
+
+    it('paints a default pro card orange and keeps inner surfaces', async () => {
+        card = await renderCard('<h3 slot="heading-xs">Title</h3>');
+        expect(getComputedStyle(card).backgroundColor).to.equal(ORANGE);
+        expect(
+            getComputedStyle(card.shadowRoot.querySelector('.top-card'))
+                .backgroundColor,
+        ).to.equal('rgb(255, 255, 255)');
+        expect(getComputedStyle(card).color).to.equal('rgb(0, 0, 0)');
+    });
+
+    it('keeps the dark theme frame', async () => {
+        card = await renderCard('<h3 slot="heading-xs">Title</h3>');
+        card.setAttribute('background-color', 'dark');
+        await card.updateComplete;
+        expect(getComputedStyle(card).backgroundColor).to.equal(
+            'rgb(19, 19, 19)',
+        );
+    });
+
+    it('keeps the black border frame', async () => {
+        card = await renderCard('<h3 slot="heading-xs">Title</h3>');
+        card.setAttribute('border-color', 'black');
+        await card.updateComplete;
+        expect(getComputedStyle(card).backgroundColor).to.equal('rgb(0, 0, 0)');
+    });
+
+    for (const variant of ['plans', 'product']) {
+        it(`does not apply the orange to ${variant} cards`, async () => {
+            const other = document.createElement('merch-card');
+            other.setAttribute('variant', variant);
+            document.body.appendChild(other);
+            others.push(other);
+            await other.updateComplete;
+            expect(getComputedStyle(other).backgroundColor).to.not.equal(
+                ORANGE,
+            );
+            expect(
+                getComputedStyle(other)
+                    .getPropertyValue('--consonant-merch-card-pro-frame-bg')
+                    .trim(),
+            ).to.equal('');
+        });
+    }
+});

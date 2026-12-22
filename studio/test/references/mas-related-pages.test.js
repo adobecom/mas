@@ -2,6 +2,7 @@ import { aTimeout, fixture, html, expect, oneEvent, waitUntil } from '@open-wc/t
 import sinon from 'sinon';
 import '../../src/swc.js';
 import '../../src/references/mas-related-pages.js';
+import { clearReferencesCache } from '../../src/references/references-repository.js';
 
 const fragment = (id) => ({ id, path: `/content/dam/mas/acom/en_US/${id}` });
 const usagePage = (path, countries) => ({ url: `https://www.adobe.com/${path}`, locale: 'en_US', requests: 10, countries });
@@ -48,6 +49,7 @@ describe('mas-related-pages', function () {
     };
 
     beforeEach(() => {
+        clearReferencesCache();
         sandbox = sinon.createSandbox();
         ioMeta = document.createElement('meta');
         ioMeta.name = 'io-base-url';

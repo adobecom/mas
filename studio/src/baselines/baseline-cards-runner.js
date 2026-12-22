@@ -4,7 +4,7 @@ import { getFragmentByPathOrNull } from '../common/utils/fragment-api.js';
 import { processConcurrently } from '../common/utils/item-loading.js';
 import { normalizeTagId } from '../aem/tag-id-utils.js';
 import { buildBaselineTags, createBaseline, filterExistingTags } from './baseline-model.js';
-import { fieldValues, getTrialOsi } from './baseline-cards-model.js';
+import { fieldValues, getTrialOsi, isPlanTypeTag } from './baseline-cards-model.js';
 
 export const ITEM_STATUS = {
     PENDING: 'pending',
@@ -126,7 +126,8 @@ export async function findExistingItems(fragmentsApi, items) {
 
 /**
  * Creates one item; baselines through `createBaseline`, which also prepares their folder and lists them in
- * `Store.baselines.list`. The folder of cards & collections is ensured once per run.
+ * `Store.baselines.list`. The folder of cards & collections is ensured once per run. A `reused` item is never created:
+ * its fragment no longer existing fails it.
  * @param {Set<string>} folders - folders ensured during the run
  * @returns {Promise<ItemResult & { validTags?: string[] }>} `validTags`: taxonomy tags of a created baseline
  */
@@ -137,6 +138,7 @@ async function createItem(repository, item, folders) {
         if (!fragment) throw new Error('Failed to create fragment.');
         return { status: ITEM_STATUS.CREATED, fragment, validTags: tags };
     }
+    if (item.reused) throw new Error('Its fragment no longer exists.');
     if (!folders.has(item.parentPath)) {
         await repository.aem.sites.cf.fragments.ensureFolderExists(item.parentPath);
         folders.add(item.parentPath);
@@ -205,29 +207,38 @@ function setSavedTags(fragment, tagIds) {
 /**
  * Saves the tags an item's fragment misses, as tags are saved after the fragment is created and that can fail: a
  * fragment created or reused without its tags fails the item. Baseline tags missing from the taxonomy (e.g. a PA code
- * with no tag) are skipped, as when a baseline is created from the Baselines page.
+ * with no tag) are skipped, as when a baseline is created from the Baselines page. A card also loses the plan type tags
+ * of other plans, e.g. a reused ABM card still tagged M2M, its other tags being kept; a card that keeps them fails.
  * @param {ItemResult} result - result with the item fragment
  * @param {string[]} [validTags] - tags already checked against the taxonomy, saved as is
- * @returns {Promise<ItemResult>} `result` when the fragment had all its tags, a new result once its missing tags are saved
+ * @returns {Promise<ItemResult>} `result` when the fragment had the right tags, a new result once its tags are saved
  */
 async function ensureTags(repository, item, result, validTags) {
     if (!result.fragment || result.status === ITEM_STATUS.CONFLICT) return result;
     try {
         const current = (result.fragment.tags ?? []).map(normalizeTagId);
         const expected = validTags ?? (item.type === 'baseline' ? buildBaselineTags(item) : (item.tags ?? []));
+        const expectedIds = expected.map(normalizeTagId);
+        const stale = item.type === 'card' ? current.filter((tag) => isPlanTypeTag(tag) && !expectedIds.includes(tag)) : [];
         const absent = expected.filter((tag) => !current.includes(normalizeTagId(tag)));
-        if (!absent.length) return result;
+        if (!absent.length && !stale.length) return result;
         const tags = item.type === 'baseline' && !validTags ? await filterExistingTags(repository.aem.tags, absent) : absent;
         const missing = tags.map(normalizeTagId);
-        if (!missing.length) return result;
-        const saved = await repository.aem.saveValidTags(result.fragment.id, [...current, ...missing]);
+        if (!missing.length && !stale.length) return result;
+        const kept = current.filter((tag) => !stale.includes(tag));
+        const saved = await repository.aem.saveValidTags(result.fragment.id, [...kept, ...missing]);
         setSavedTags(result.fragment, saved);
         const unsaved = missing.filter((tag) => !saved.includes(tag));
-        if (!unsaved.length) return { ...result };
+        const unremoved = stale.filter((tag) => saved.includes(tag));
+        if (!unsaved.length && !unremoved.length) return { ...result };
+        const errors = [
+            unsaved.length && `Tags could not be saved: ${unsaved.join(', ')}.`,
+            unremoved.length && `Tags could not be removed: ${unremoved.join(', ')}.`,
+        ];
         return {
             status: ITEM_STATUS.FAILED,
             fragment: result.fragment,
-            error: `Tags could not be saved: ${unsaved.join(', ')}.`,
+            error: errors.filter(Boolean).join(' '),
         };
     } catch (error) {
         return { status: ITEM_STATUS.FAILED, fragment: result.fragment, error: error.message };

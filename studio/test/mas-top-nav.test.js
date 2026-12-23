@@ -556,6 +556,125 @@ describe('MasTopNav', () => {
         });
     });
 
+    describe('area-independent picker labels', () => {
+        const SURFACE_INDEPENDENT = [
+            PAGE_NAMES.PROMOTIONS,
+            PAGE_NAMES.PROMOTIONS_EDITOR,
+            PAGE_NAMES.PROMOTIONS_HISTORY,
+            PAGE_NAMES.PRODUCT_CATALOG,
+            PAGE_NAMES.PRODUCT_DETAIL,
+        ];
+        const LANGUAGE_INDEPENDENT = [
+            PAGE_NAMES.PRODUCT_CATALOG,
+            PAGE_NAMES.PRODUCT_DETAIL,
+            PAGE_NAMES.SETTINGS,
+            PAGE_NAMES.SETTINGS_EDITOR,
+            PAGE_NAMES.BULK_PUBLISH,
+            PAGE_NAMES.BULK_PUBLISH_EDITOR,
+        ];
+        let savedFolders;
+        let savedSearch;
+        let savedFilters;
+
+        const renderOn = async (page) => {
+            Store.page.value = page;
+            const el = await fixture(html`<mas-top-nav></mas-top-nav>`);
+            await el.updateComplete;
+            const folderPicker = el.querySelector('mas-nav-folder-picker');
+            const localePicker = el.querySelector('mas-locale-picker');
+            await folderPicker.updateComplete;
+            await localePicker.updateComplete;
+            return { el, folderPicker, localePicker };
+        };
+        const folderText = (picker) => picker.shadowRoot.querySelector('.folder-label').textContent.trim();
+        const localeText = (picker) => picker.shadowRoot.querySelector('.locale-label')?.textContent.trim();
+
+        beforeEach(() => {
+            savedFolders = Store.folders.data.get();
+            savedSearch = Store.search.get();
+            savedFilters = Store.filters.get();
+            Store.folders.data.set(['acom', 'express']);
+            Store.search.set((prev) => ({ ...prev, path: 'acom' }));
+            Store.filters.set((prev) => ({ ...prev, locale: 'fr_FR' }));
+        });
+
+        afterEach(() => {
+            Store.folders.data.set(savedFolders);
+            Store.search.set(savedSearch);
+            Store.filters.set(savedFilters);
+        });
+
+        it('shows disabled "All surfaces" in surface-independent areas', async () => {
+            for (const page of SURFACE_INDEPENDENT) {
+                const { folderPicker } = await renderOn(page);
+                expect(folderPicker.hasAttribute('disabled'), page).to.be.true;
+                expect(folderText(folderPicker), page).to.equal('All surfaces');
+            }
+        });
+
+        it('shows disabled "All languages" in language-independent areas', async () => {
+            for (const page of LANGUAGE_INDEPENDENT) {
+                const { localePicker } = await renderOn(page);
+                expect(localePicker.hasAttribute('disabled'), page).to.be.true;
+                expect(localeText(localePicker), page).to.equal('All languages');
+            }
+        });
+
+        it('never shows "All languages" in Promos', async () => {
+            for (const page of [PAGE_NAMES.PROMOTIONS, PAGE_NAMES.PROMOTIONS_EDITOR]) {
+                const { localePicker } = await renderOn(page);
+                expect(localePicker.hasAttribute('disabled'), page).to.be.true;
+                expect(localePicker.overrideLabel, page).to.not.be.ok;
+                expect(localeText(localePicker), page).to.not.equal('All languages');
+            }
+        });
+
+        it('keeps the real surface and locale in Store while labels are shown', async () => {
+            const { localePicker } = await renderOn(PAGE_NAMES.PRODUCT_CATALOG);
+            expect(Store.search.get().path).to.equal('acom');
+            expect(Store.filters.get().locale).to.equal('fr_FR');
+            expect(localePicker.locale).to.equal('fr_FR');
+        });
+
+        it('restores prior selection and normal behavior when returning to a specific area', async () => {
+            const { el, folderPicker, localePicker } = await renderOn(PAGE_NAMES.PRODUCT_CATALOG);
+            Store.page.set(PAGE_NAMES.CONTENT);
+            await delay(50);
+            await el.updateComplete;
+            await folderPicker.updateComplete;
+            await localePicker.updateComplete;
+            expect(folderPicker.hasAttribute('disabled')).to.be.false;
+            expect(localePicker.hasAttribute('disabled')).to.be.false;
+            expect(folderText(folderPicker)).to.equal('ACOM');
+            expect(localeText(localePicker)).to.equal('FR (FR)');
+            folderPicker.handleSelection('express');
+            expect(Store.search.get().path).to.equal('express');
+        });
+
+        it('does not add labels to other areas or other disabled-picker contexts', async () => {
+            for (const page of [
+                PAGE_NAMES.FRAGMENT_EDITOR,
+                PAGE_NAMES.TRANSLATION_EDITOR,
+                PAGE_NAMES.TRANSLATIONS,
+                PAGE_NAMES.CONTENT,
+                PAGE_NAMES.OFFER_MAPPING,
+            ]) {
+                const { folderPicker, localePicker } = await renderOn(page);
+                expect(folderPicker.overrideLabel, page).to.not.be.ok;
+                expect(localePicker.overrideLabel, page).to.not.be.ok;
+            }
+            for (const page of [PAGE_NAMES.SETTINGS_EDITOR, PAGE_NAMES.BULK_PUBLISH_EDITOR]) {
+                const { folderPicker } = await renderOn(page);
+                expect(folderPicker.hasAttribute('disabled'), page).to.be.true;
+                expect(folderPicker.overrideLabel, page).to.not.be.ok;
+            }
+            for (const page of [PAGE_NAMES.SETTINGS, PAGE_NAMES.BULK_PUBLISH]) {
+                const { folderPicker } = await renderOn(page);
+                expect(folderPicker.hasAttribute('disabled'), page).to.be.false;
+            }
+        });
+    });
+
     describe('pickersToHide', () => {
         it('should render all pickers by default when pickersToHide is empty', async () => {
             const el = await fixture(html`<mas-top-nav></mas-top-nav>`);

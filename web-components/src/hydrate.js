@@ -480,12 +480,13 @@ export function processPrices(fields, merchCard, mapping) {
         fields.prices = processMnemonicElements(fields.prices);
     }
     const container = appendSlot('prices', fields, merchCard, mapping);
-    if (container)
-        container.addEventListener(EVENT_TYPE_RESOLVED, () => {
-            if (container.parentNode === merchCard)
-                updateCancellationPolicyCopy(merchCard, mapping);
-        });
-    if (!merchCard.settings?.displayCancellationPolicy || !container) return;
+    if (!container) return;
+    const updateCopy = () => {
+        if (container.parentNode === merchCard)
+            updateCancellationPolicyCopy(merchCard, mapping);
+    };
+    container.addEventListener(EVENT_TYPE_RESOLVED, updateCopy);
+    if (!merchCard.settings?.displayCancellationPolicy) return;
     const price = primaryPrice(
         [...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE)].filter(
             (element) =>
@@ -511,7 +512,6 @@ export function processPrices(fields, merchCard, mapping) {
     policy.removeAttribute('id');
     Object.assign(policy.dataset, {
         template: 'legal',
-        masGeneratedLegal: '',
         displayCancellationPolicy: 'true',
     });
     if (mapping.cancellationPolicy?.slot && mapping.planType) {
@@ -520,12 +520,14 @@ export function processPrices(fields, merchCard, mapping) {
         );
     } else if (!mapping.cancellationPolicy?.slot) {
         Object.assign(policy.dataset, {
+            masGeneratedLegal: '',
             displayPlanType: 'false',
             displayPerUnit: 'false',
             displayTax: 'false',
         });
     }
     if (mapping.cancellationPolicy?.slot) {
+        policy.addEventListener(EVENT_TYPE_RESOLVED, updateCopy);
         policy.slot = mapping.cancellationPolicy.slot;
         merchCard.append(policy);
     } else {

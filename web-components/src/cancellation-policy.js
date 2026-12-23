@@ -22,9 +22,14 @@ function hideCopy(parent, nodes) {
 export function updateCancellationPolicyCopy(card, mapping) {
     const container = card.querySelector(`[slot="${mapping.prices?.slot}"]`);
     if (!container) return;
-    const policy = container.querySelector(
-        '[data-display-cancellation-policy="true"] .price-cancellation-policy:not(.disabled)',
-    );
+    const policyContainer = mapping.cancellationPolicy?.slot
+        ? card.querySelector(`[slot="${mapping.cancellationPolicy.slot}"]`)
+        : container;
+    const policySelector =
+        '[data-display-cancellation-policy="true"] .price-cancellation-policy:not(.disabled)';
+    const policy =
+        policyContainer?.querySelector(policySelector) ??
+        container.querySelector(policySelector);
     const state = hiddenCopies.get(container);
     if (!policy?.textContent.trim()) {
         if (!state) return;

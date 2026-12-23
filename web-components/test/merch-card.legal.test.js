@@ -183,8 +183,71 @@ describe('Mini and Try/Buy legal disclosures', () => {
         );
     });
 
+    for (const [property, expected] of [
+        ['taxText', 'Hors taxes.'],
+        ['unitText', 'par licence'],
+    ]) {
+        it(`preserves Mini ${property} when cancellation policy is enabled`, async () => {
+            const card = await renderCard({
+                country: 'FR',
+                settings: { displayCancellationPolicy: true },
+                priceLiterals: {
+                    taxExclusiveLabel: 'Hors taxes',
+                    perUnitLabel: 'par licence',
+                },
+                fields: {
+                    prices: '<span is="inline-price" data-template="price" data-wcs-osi="abm" data-display-tax="true" data-display-per-unit="true"></span>',
+                },
+            });
+            expect(card[property]).to.equal(expected);
+        });
+    }
+
     for (const variant of ['mini', 'ah-try-buy-widget']) {
         describe(variant, () => {
+            it('hides authored price copy when cancellation policy is available', async () => {
+                const card = await renderCard({
+                    fields: {
+                        variant,
+                        prices: `${priceHTML}<em>Authored terms</em>`,
+                    },
+                    settings: { displayCancellationPolicy: true },
+                });
+                expect(card.textContent).not.to.include('Authored terms');
+                expect(card.cancellationPolicyShort).to.equal(policyText);
+            });
+
+            it('hides authored price copy when an authored legal token is reused', async () => {
+                const card = await renderCard({
+                    fields: {
+                        variant,
+                        prices: `${priceHTML}<em>Authored terms</em><span is="inline-price" data-template="legal" data-wcs-osi="abm"></span>`,
+                    },
+                    settings: { displayCancellationPolicy: true },
+                });
+                expect(card.textContent).not.to.include('Authored terms');
+            });
+
+            it('restores authored price copy when cancellation policy stops rendering', async () => {
+                const card = await renderCard({
+                    fields: {
+                        variant,
+                        prices: `${priceHTML}<em>Authored terms</em>`,
+                    },
+                    settings: { displayCancellationPolicy: true },
+                });
+                const legal = card.querySelector(
+                    '[data-display-cancellation-policy="true"]',
+                );
+                for (const enabled of [false, true, false]) {
+                    legal.dataset.displayCancellationPolicy = String(enabled);
+                    await legal.onceSettled();
+                    expect(
+                        card.textContent.includes('Authored terms'),
+                    ).to.equal(!enabled);
+                }
+            });
+
             it('returns the visible cancellation message through cancellationPolicyShort', async () => {
                 const card = await renderCard({
                     fields: { variant },

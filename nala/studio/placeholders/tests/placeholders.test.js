@@ -31,7 +31,7 @@ test.describe('M@S Studio Placeholders Test Suite', () => {
             await placeholders.waitForTableToLoad();
             await expect(await placeholders.createButton).toBeVisible();
             await expect(await placeholders.searchInput).toBeVisible();
-            expect(await placeholders.searchInput.getAttribute('placeholder')).toContain('Search by key or value');
+            expect(await placeholders.searchInput.getAttribute('placeholder')).toContain('Search placeholders by key or value');
             await expect(await studio.localePicker).toBeVisible();
             await expect(await placeholders.totalPlaceholdersLabel).toBeVisible();
             expect(await placeholders.getTotalPlaceholdersCount()).toBeGreaterThan(0);

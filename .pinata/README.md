@@ -14,6 +14,7 @@ ecosystem package.
 | `floor/gates.yaml`                   | Organization minimums checked alongside the repository gates.                                          |
 | `preview.yaml`                       | Preview startup, test surfaces, and authentication requirements.                                       |
 | `pr.yaml`                            | Jira-first branch names and MAS before/after links.                                                    |
+| `jira.yaml`                          | MWPW Story creation, required Team selection, and milestone statuses.                                  |
 | `sandbox.yaml`                       | Sandbox setup, preview tool, and the only sites a sandbox may reach.                                   |
 | `scripts/check-contract.py`          | Configuration and model-reference checks.                                                              |
 | `scripts/check-dist-sync.sh`         | Rebuild web-component bundles/docs (no drift check).                                                   |
@@ -30,6 +31,11 @@ The old `.config.json`, issue-triggered agent/SDLC/review workflows, demo
 `restyle-component` workflow, and `justfile` are intentionally not migrated.
 They configure separate automation, not the installed pinata-code workflow.
 No secrets, generated run history, or shared package copies belong here.
+
+Merge the Jira configuration only after the Dev gateway and engine support
+the MAS catalog grants and those grants are active. Confirm the Story create
+screen and milestone transitions with the Jira administrator before merging.
+Project-only MWPW intake continues to route to Milo.
 
 ## Verification
 

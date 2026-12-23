@@ -36,13 +36,13 @@
 
             import { mockIms } from './mocks/ims.js';
             import { withWcs } from './mocks/wcs.js';
-            import { hydrate } from '../src/hydrate.js';
 
             runTests(async () => {
                 mockIms();
                 mockLana();
                 await mockFetch(withWcs);
                 await import('../src/mas.js');
+                const { hydrate } = await import('../src/hydrate.js');
 
                 describe('merch-card ah-try-buy-widget', () => {
                     for (const variant of [

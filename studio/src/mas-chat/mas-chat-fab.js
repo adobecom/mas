@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
-import Store from './store.js';
-import { PAGE_NAMES } from './constants.js';
-import { masaAvatar } from './img/masa-avatar.js';
+import Store from '../store.js';
+import { PAGE_NAMES } from '../constants.js';
+import { masaAvatar } from '../img/masa-avatar.js';
 
 export class MasChatFab extends LitElement {
     static properties = {

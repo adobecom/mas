@@ -506,10 +506,18 @@ export function processPrices(fields, merchCard, mapping) {
     Object.assign(policy.dataset, {
         template: 'legal',
         displayCancellationPolicy: 'true',
-        displayPlanType: 'false',
-        displayPerUnit: 'false',
-        displayTax: 'false',
     });
+    if (mapping.cancellationPolicy?.slot && mapping.planType) {
+        policy.dataset.displayPlanType = String(
+            merchCard.settings?.displayPlanType ?? true,
+        );
+    } else if (!mapping.cancellationPolicy?.slot) {
+        Object.assign(policy.dataset, {
+            displayPlanType: 'false',
+            displayPerUnit: 'false',
+            displayTax: 'false',
+        });
+    }
     policy.addEventListener(EVENT_TYPE_RESOLVED, () => {
         if (
             container.parentNode !== merchCard ||
@@ -527,7 +535,12 @@ export function processPrices(fields, merchCard, mapping) {
         }
         merchCard.removeAttribute('action-menu');
     });
-    container.append(policy);
+    if (mapping.cancellationPolicy?.slot) {
+        policy.slot = mapping.cancellationPolicy.slot;
+        merchCard.append(policy);
+    } else {
+        container.append(policy);
+    }
     return policy;
 }
 

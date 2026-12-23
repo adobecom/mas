@@ -513,11 +513,24 @@ export function processPrices(fields, merchCard, mapping) {
         template: 'legal',
         masGeneratedLegal: '',
         displayCancellationPolicy: 'true',
-        displayPlanType: 'false',
-        displayPerUnit: 'false',
-        displayTax: 'false',
     });
-    container.append(policy);
+    if (mapping.cancellationPolicy?.slot && mapping.planType) {
+        policy.dataset.displayPlanType = String(
+            merchCard.settings?.displayPlanType ?? true,
+        );
+    } else if (!mapping.cancellationPolicy?.slot) {
+        Object.assign(policy.dataset, {
+            displayPlanType: 'false',
+            displayPerUnit: 'false',
+            displayTax: 'false',
+        });
+    }
+    if (mapping.cancellationPolicy?.slot) {
+        policy.slot = mapping.cancellationPolicy.slot;
+        merchCard.append(policy);
+    } else {
+        container.append(policy);
+    }
     return policy;
 }
 

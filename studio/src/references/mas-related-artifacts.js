@@ -8,7 +8,8 @@ import './mas-related-artifacts-dialog.js';
 // "Related studio artifacts" box for the open card or collection: one count line per internal
 // artifact type, a View artifacts button that opens the per-type list, and the loading lifecycle.
 // A load starts when the fragment id differs from the last requested one, so an A -> B -> A
-// switch always reloads A; a stale or detached load is invalidated and never writes state.
+// switch always reloads A; a stale or detached load is invalidated and never writes state. The
+// `referencedBy` lookup is shared with the delete dialog for a short while (getReferencingItems).
 // A save (saveCount) reloads only when it changed the promotion tag, the one input of the result
 // the open fragment owns.
 export default class MasRelatedArtifacts extends LitElement {

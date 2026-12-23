@@ -60,7 +60,35 @@ describe('locales', function () {
         const markets = [
             ['ar', 'SA', ['DZ', 'BH', 'IQ', 'JO', 'LB', 'MA', 'OM']],
             ['el', 'GR', ['CY']],
-            ['en', 'US', ['BS', 'BD', 'BB', 'HR', 'IS', 'JM', 'MT', 'NP', 'PK', 'RS', 'LK', 'TT']],
+            [
+                'en',
+                'US',
+                [
+                    'BS',
+                    'BD',
+                    'BB',
+                    'HR',
+                    'IS',
+                    'JM',
+                    'MT',
+                    'NP',
+                    'PK',
+                    'RS',
+                    'LK',
+                    'TT',
+                    'BO',
+                    'DO',
+                    'SV',
+                    'HN',
+                    'NI',
+                    'PA',
+                    'PY',
+                    'UY',
+                    'VE',
+                    'CY',
+                    'MO',
+                ],
+            ],
             ['es', 'ES', ['BO', 'DO', 'SV', 'HN', 'NI', 'PA', 'PY', 'TT', 'US', 'UY', 'VE']],
             ['fr', 'FR', ['DZ', 'LB', 'MU', 'MA']],
             ['pt', 'BR', ['MO']],
@@ -100,6 +128,15 @@ describe('locales', function () {
 
                 it('keeps Studio and backend locale mappings aligned', function () {
                     expect(getDefaultLocales(surface)).to.deep.equal(STUDIO_DEFAULT_LOCALES[surface]);
+                });
+
+                it('selects English regional personalization for the remaining Lingo markets', function () {
+                    for (const country of ['BO', 'DO', 'SV', 'HN', 'NI', 'PA', 'PY', 'UY', 'VE', 'CY', 'MO']) {
+                        expect(
+                            computeRegionLocale({ surface, locale: 'en_US', defaultLocale: 'en_US', country }),
+                            country,
+                        ).to.equal(`en_${country}`);
+                    }
                 });
             });
         }

@@ -626,6 +626,12 @@ merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [var
     color: var(--ah-gray-500);
 }
 
+:is(.spectrum--dark, .spectrum--darkest)
+    merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
+    [slot="price"] [data-mas-legal] .price-cancellation-policy {
+    color: inherit;
+}
+
 merch-card span.placeholder-resolved[data-template='priceStrikethrough'],
 merch-card span.placeholder-resolved[data-template='strikethrough'],
 merch-card span.price.price-strikethrough {

@@ -504,7 +504,7 @@ export function processPrices(fields, merchCard, mapping) {
             element.dataset.wcsOsi === price.dataset.wcsOsi &&
             element.dataset.promotionCode === price.dataset.promotionCode,
     );
-    if (existing) {
+    if (existing && !mapping.cancellationPolicy?.slot) {
         existing.dataset.displayCancellationPolicy = 'true';
         return existing;
     }

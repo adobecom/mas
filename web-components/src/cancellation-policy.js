@@ -27,9 +27,10 @@ export function updateCancellationPolicyCopy(card, mapping) {
         : container;
     const policySelector =
         '[data-display-cancellation-policy="true"] .price-cancellation-policy:not(.disabled)';
-    const policy =
-        policyContainer?.querySelector(policySelector) ??
-        container.querySelector(policySelector);
+    const policy = card.settings?.displayCancellationPolicy
+        ? (policyContainer?.querySelector(policySelector) ??
+          container.querySelector(policySelector))
+        : undefined;
     const state = hiddenCopies.get(container);
     if (!policy?.textContent.trim()) {
         if (!state) return;

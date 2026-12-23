@@ -3638,3 +3638,54 @@ describe('pro CTAs', () => {
         }
     });
 });
+
+describe('pro plan-type info tooltip placement', () => {
+    const TIP_ICON =
+        '<div slot="heading-m"><span class="price-plan-type"><span class="icon-button tooltip-visible" data-tooltip="A much longer tooltip text that must wrap inside the card on small screens"></span></span></div>';
+    const initialViewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+    };
+    let card;
+    let icon;
+
+    const setup = async (width) => {
+        await setViewport({ width, height: 900 });
+        card = await renderCard(TIP_ICON);
+        icon = card.querySelector('.price-plan-type .icon-button');
+    };
+
+    afterEach(() => card?.remove());
+    after(() => setViewport(initialViewport));
+
+    [360, 390, 430].forEach((width) => {
+        it(`pins the tooltip above the icon inside the card at ${width}px`, async () => {
+            await setup(width);
+            const before = getComputedStyle(icon, '::before');
+            const after = getComputedStyle(icon, '::after');
+            expect(getComputedStyle(icon).position).to.equal('static');
+            expect(before.display).to.equal('block');
+            expect(before.maxWidth).to.equal('none');
+            expect(before.left).to.not.equal('auto');
+            expect(before.right).to.not.equal('auto');
+            expect(new DOMMatrix(before.transform).f).to.be.below(0);
+            expect(new DOMMatrix(after.transform).f).to.be.below(0);
+            expect(after.left).to.not.equal('50%');
+        });
+    });
+
+    it('keeps the shared above-icon placement at 1024px', async () => {
+        await setup(1024);
+        const before = getComputedStyle(icon, '::before');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        expect(before.left).to.equal('-111px');
+        expect(before.maxWidth).to.equal('140px');
+    });
+
+    it('keeps the shared right-of-icon placement at 1280px', async () => {
+        await setup(1280);
+        const before = getComputedStyle(icon, '::before');
+        expect(getComputedStyle(icon).position).to.equal('relative');
+        expect(before.left).to.equal('18px');
+    });
+});

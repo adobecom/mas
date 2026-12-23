@@ -623,6 +623,7 @@ merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [var
 merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
     [slot="price"] [data-mas-legal] .price-cancellation-policy {
     order: 1;
+    color: var(--ah-gray-500);
 }
 
 merch-card span.placeholder-resolved[data-template='priceStrikethrough'],

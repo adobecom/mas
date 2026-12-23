@@ -1,0 +1,18 @@
+project_key: MWPW
+issue_type: Story
+description_template: '${description}'
+fields:
+    customfield_12900:
+        label: Team
+        required: true
+        schema:
+            type: object
+            required: [value]
+            additionalProperties: false
+            properties:
+                value:
+                    enum: [Cosmocats, Loot Loaders]
+milestones:
+    coding_started: In Development
+    verification_started: In Test
+    pr_ready: Code Review

@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import '../src/swc.js';
-import '../src/mas-chat.js';
+import '../src/mas-chat/mas-chat.js';
 import sessionManager from '../src/services/chat-session-manager.js';
 import { MasaClientError } from '../src/mas-chat/masa-client.js';
 import { isMasaAvailable, rememberFailure, resetMasaAvailability } from '../src/mas-chat/masa-availability.js';

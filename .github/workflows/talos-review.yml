@@ -1,0 +1,146 @@
+# Automatic & on-demand Talos Code Review via Piñata (Adobe-acom/pinata-code-reviewer).
+# - Auto-reviews non-draft same-repo PRs targeting `main` (authors with push access
+#   to adobecom/mas) on open, ready_for_review, reopened, and synchronize (push).
+# - Supports manual `/talos` PR comments from OWNER/MEMBER/COLLABORATOR accounts on
+#   open same-repo PRs (note: org members with private membership may appear as
+#   CONTRIBUTOR to GitHub webhooks; make membership public or push a commit to trigger).
+# - Uses `pull_request_target` (restricted to base branch `main`) with ZERO checkout
+#   so the workflow and guards always execute from the protected `main` branch rather
+#   than an untrusted PR branch.
+# - Runs in the `talos-dispatch` GitHub Environment (configured with `main`-only
+#   deployment branch policy) so feature branches in adobecom/mas can never read
+#   `PINATA_DISPATCH_TOKEN` via an `on: push` workflow.
+# - The receiving workflow (`Adobe-acom/pinata-code-reviewer/.github/workflows/review.yml`)
+#   owns the `Talos Code Review (Piñata)` commit status lifecycle (`pending` -> terminal)
+#   so a rejected or unconfigured dispatch never leaves a PR stuck in `pending`.
+#
+# Required GitHub Environment & secret in this repo (adobecom/mas):
+#   Environment `talos-dispatch` (Deployment branches: Selected branches -> `main` only):
+#     secrets.PINATA_DISPATCH_TOKEN — token able to send `repository_dispatch` (`talos-review`)
+#                                     to Adobe-acom/pinata-code-reviewer (or a secretless relay
+#                                     repo). See docs/examples/mas-talos-trigger.yml in
+#                                     pinata-code-reviewer for all-branches ruleset / relay-repo
+#                                     security guidance.
+
+name: Talos Code Review (Piñata)
+
+on:
+    pull_request_target:
+        branches: [main]
+        types: [opened, ready_for_review, synchronize, reopened]
+    issue_comment:
+        types: [created]
+
+permissions:
+    issues: write
+    pull-requests: read
+
+jobs:
+    dispatch:
+        name: Dispatch Talos review
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        # Scopes secrets.PINATA_DISPATCH_TOKEN to refs/heads/main only; both
+        # pull_request_target (branches: [main]) and issue_comment execute on main.
+        environment: talos-dispatch
+        if: >-
+            github.repository_owner == 'adobecom' && (
+                (
+                    github.event_name == 'pull_request_target' &&
+                    !github.event.pull_request.draft &&
+                    github.event.pull_request.head.repo.full_name == github.repository
+                ) || (
+                    github.event_name == 'issue_comment' &&
+                    github.event.issue.pull_request != null &&
+                    contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+                    startsWith(github.event.comment.body, '/talos')
+                )
+            )
+        concurrency:
+            group: talos-dispatch-${{ github.event.pull_request.number || github.event.issue.number }}
+            cancel-in-progress: false
+        steps:
+            - name: Resolve PR metadata and enforce same-repo guard
+              id: pr
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  EVENT_NAME: ${{ github.event_name }}
+                  PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+                  COMMENT_BODY: ${{ github.event.comment.body }}
+              run: |
+                  set -euo pipefail
+                  if [ "$EVENT_NAME" = "issue_comment" ]; then
+                      # Match startsWith(..., '/talos') case-insensitively and enforce a word boundary
+                      # so comments like `/talos-foo` do not trigger a review.
+                      lower_body=$(printf '%s' "$COMMENT_BODY" | tr '[:upper:]' '[:lower:]')
+                      if ! [[ "$lower_body" =~ ^/talos([[:space:]]|$) ]]; then
+                          echo "::notice::Ignoring comment that does not start with standalone /talos command."
+                          echo "allowed=false" >> "$GITHUB_OUTPUT"
+                          exit 0
+                      fi
+                  fi
+
+                  [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || {
+                      echo "::error::Invalid PR number."
+                      exit 1
+                  }
+
+                  pr_json=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")
+                  pr_state=$(printf '%s' "$pr_json" | jq -r '.state // ""')
+                  head_repo=$(printf '%s' "$pr_json" | jq -r '.head.repo.full_name // ""')
+                  base_repo=$(printf '%s' "$pr_json" | jq -r '.base.repo.full_name // ""')
+                  head_sha=$(printf '%s' "$pr_json" | jq -r '.head.sha // ""')
+
+                  if [ "$pr_state" != "open" ]; then
+                      echo "::notice::Skipping Talos review for non-open PR #${PR_NUMBER} (state=${pr_state})."
+                      echo "allowed=false" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+
+                  if [ -z "$head_repo" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] || [ "$base_repo" != "$GITHUB_REPOSITORY" ]; then
+                      echo "::notice::Skipping Talos review for external fork PR #${PR_NUMBER}."
+                      echo "allowed=false" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+
+                  [[ "$head_sha" =~ ^[0-9a-fA-F]{40}$ ]] || {
+                      echo "::error::Unexpected PR head SHA format."
+                      exit 1
+                  }
+
+                  {
+                      echo "allowed=true"
+                      echo "number=${PR_NUMBER}"
+                      echo "head_sha=${head_sha}"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: Dispatch Talos review on Piñata
+              if: steps.pr.outputs.allowed == 'true'
+              env:
+                  GH_TOKEN: ${{ secrets.PINATA_DISPATCH_TOKEN }}
+                  PR_NUMBER: ${{ steps.pr.outputs.number }}
+                  HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+                  EVENT_TYPE: ${{ github.event_name == 'issue_comment' && 'mention' || github.event.action }}
+              run: |
+                  set -euo pipefail
+                  if [ -z "${GH_TOKEN:-}" ]; then
+                      echo "::error::secrets.PINATA_DISPATCH_TOKEN is not configured in environment 'talos-dispatch'; cannot dispatch Talos review."
+                      exit 1
+                  fi
+                  gh api repos/Adobe-acom/pinata-code-reviewer/dispatches \
+                      -f event_type=talos-review \
+                      -F "client_payload[target_repo]=${GITHUB_REPOSITORY}" \
+                      -F "client_payload[pr_number]=${PR_NUMBER}" \
+                      -f "client_payload[head_sha]=${HEAD_SHA}" \
+                      -f "client_payload[event_type]=${EVENT_TYPE}" \
+                      -f "client_payload[talos_tier]=standard"
+
+            - name: Acknowledge /talos comment
+              if: steps.pr.outputs.allowed == 'true' && github.event_name == 'issue_comment'
+              continue-on-error: true
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  COMMENT_ID: ${{ github.event.comment.id }}
+              run: |
+                  set -euo pipefail
+                  gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=eyes

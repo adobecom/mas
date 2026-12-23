@@ -207,6 +207,7 @@ export const TEMPLATE_REQUIRED_FIELDS = {
     'plans-students': ['cardTitle', 'prices', 'ctas'],
     'plans-education': ['cardTitle', 'prices', 'ctas'],
     fries: ['cardTitle', 'description', 'ctas'],
+    'content-rich-modal': ['cardTitle', 'description'],
     mini: ['cardTitle', 'ctas'],
     'ccd-slice': ['description', 'ctas'],
     'ccd-suggested': ['cardTitle', 'ctas'],

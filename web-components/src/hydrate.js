@@ -670,9 +670,26 @@ export function processDescription(fields, merchCard, mapping, settings) {
     processDescriptionLinks(merchCard, mapping);
     appendSlot('callout', fields, merchCard, mapping);
     processQuantitySelect(fields, merchCard, mapping, settings);
-    splitParagraphListItems(
-        appendSlot('whatsIncluded', fields, merchCard, mapping),
-    );
+    for (const fieldName of [
+        'whatsIncluded',
+        'recommendedUsage',
+        'marketingValues',
+    ]) {
+        splitParagraphListItems(
+            appendSlot(fieldName, fields, merchCard, mapping),
+        );
+    }
+}
+
+const ADDITIONAL_RICH_TEXT_FIELDS = ['additionalProductInformation'];
+
+export function processAdditionalRichTextFields(fields, merchCard, mapping) {
+    ADDITIONAL_RICH_TEXT_FIELDS.forEach((fieldName) => {
+        if (fields[fieldName]) {
+            fields[fieldName] = processMnemonicElements(fields[fieldName]);
+        }
+        appendSlot(fieldName, fields, merchCard, mapping);
+    });
 }
 
 function processCountdown(merchCard, mapping, fragment) {
@@ -1304,6 +1321,7 @@ export async function hydrate(fragment, merchCard) {
     );
     processBorderColor(fields, merchCard, mapping);
     processDescription(fields, merchCard, mapping, settings);
+    processAdditionalRichTextFields(fields, merchCard, mapping);
     processCountdown(merchCard, mapping, fragment);
     processFeatures(fields, merchCard, mapping);
     processWhatsIncludedDividerColor(fields, merchCard, mapping);

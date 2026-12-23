@@ -32,6 +32,7 @@ export const VARIANT_NAMES = {
     MARQUEE: 'marquee',
     FAQ: 'faq',
     BANNER_BLADE: 'banner-blade',
+    CONTENT_RICH_MODAL: 'content-rich-modal',
 };
 //TODO make that feed (excepts ALL maybe) dynamically served from milo
 
@@ -109,6 +110,11 @@ export const VARIANTS = [
     {
         label: 'Fries',
         value: VARIANT_NAMES.FRIES,
+        surfaces: [SURFACES.COMMERCE],
+    },
+    {
+        label: 'Content Rich Modal',
+        value: VARIANT_NAMES.CONTENT_RICH_MODAL,
         surfaces: [SURFACES.COMMERCE],
     },
     {

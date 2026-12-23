@@ -2,7 +2,13 @@
  * Variant names sharing the "headless" label + value row styling (no card chrome).
  * Add new headless-family variants here so the global overrides below reach them.
  */
-const HEADLESS_FAMILY_VARIANTS = ['headless', 'marquee', 'faq', 'banner-blade'];
+const HEADLESS_FAMILY_VARIANTS = [
+    'headless',
+    'marquee',
+    'faq',
+    'banner-blade',
+    'content-rich-modal',
+];
 
 const familySelector = (slot, suffix = '') =>
     HEADLESS_FAMILY_VARIANTS.map(
@@ -154,3 +160,8 @@ export const HEADLESS_SHADOW_CSS = headlessRowStyle('headless');
 export const MARQUEE_SHADOW_CSS = headlessRowStyle('marquee');
 export const FAQ_SHADOW_CSS = headlessRowStyle('faq');
 export const BANNER_BLADE_SHADOW_CSS = headlessRowStyle('banner-blade');
+export const CONTENT_RICH_MODAL_SHADOW_CSS = `${headlessRowStyle('content-rich-modal')}
+    :host([variant='content-rich-modal']) .headless-row[hidden] {
+        display: none;
+    }
+`;

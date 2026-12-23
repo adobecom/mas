@@ -21,6 +21,7 @@ node ./docs/src/build-docs.mjs minicompare.md ./docs/minicompare.html
 node ./docs/src/build-docs.mjs minicomparemweb.md ./docs/minicomparemweb.html
 node ./docs/src/build-docs.mjs product.md ./docs/product.html
 node ./docs/src/build-docs.mjs productc2.md ./docs/productc2.html
+node ./docs/src/build-docs.mjs candy.md ./docs/candy.html
 node ./docs/src/build-docs.mjs brand-concierge.md ./docs/brand-concierge.html
 node ./docs/src/build-docs.mjs segment.md ./docs/segment.html
 node ./docs/src/build-docs.mjs specialoffer.md ./docs/specialoffer.html

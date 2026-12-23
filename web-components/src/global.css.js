@@ -628,7 +628,9 @@ merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [var
 
 :is(.spectrum--dark, .spectrum--darkest)
     merch-card:is([variant="ah-try-buy-widget"], [variant="ah-promoted-plans"], [variant="ccd-suggested"])
-    [slot="price"] [data-mas-legal] .price-cancellation-policy .icon-button {
+    [slot="price"] [data-mas-legal] .price-cancellation-policy .icon-button,
+:is(.spectrum--dark, .spectrum--darkest)
+    merch-card[variant="mini"] [slot="legal"] .price-cancellation-policy .icon-button {
     background-image: ${infoIconUrl(14, '%23ffffffa3')};
 }
 

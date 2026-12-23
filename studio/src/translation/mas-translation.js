@@ -138,6 +138,34 @@ class MasTranslation extends LitElement {
 
     get translationsProjectsContent() {
         const isLoading = Store.translationProjects?.list?.loading?.get();
+        if (
+            isLoading &&
+            !this.#allTranslationProjectsData.length &&
+            Store.translationProjects.list.data.getMeta('surfaceSwitch')
+        ) {
+            return html` <sp-table
+                emphasized
+                .scroller=${true}
+                class="item-table"
+                style=${styleMap(this.columnResize.tableStyle())}
+                data-resized-columns=${ifDefined(this.columnResize.resizedColumns)}
+            >
+                ${this.translationProjectsTableHead}
+                <sp-table-body>
+                    <div
+                        class="surface-loading"
+                        style=${styleMap({
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            padding: '48px 0',
+                        })}
+                    >
+                        <sp-progress-circle label="Loading translation projects" indeterminate size="l"></sp-progress-circle>
+                    </div>
+                </sp-table-body>
+            </sp-table>`;
+        }
         if (isLoading && !this.translationProjectsData.length) {
             return html` <sp-table
                 emphasized

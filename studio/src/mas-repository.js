@@ -292,6 +292,10 @@ export class MasRepository extends LitElement {
     #onSearchChange = () => {
         clearDictionaryCache();
         this.#searchCursor = null;
+        if (Store.page.get() === PAGE_NAMES.TRANSLATIONS) {
+            const translationsPath = this.getTranslationsPath(Store.search.get().path);
+            if (translationsPath) this.#beginTranslationsSurfaceSwitch(translationsPath);
+        }
         if (!this.#abortControllers.search) return;
         this.#abortControllers.search.abort();
         this.#abortControllers.search = null;
@@ -1352,34 +1356,55 @@ export class MasRepository extends LitElement {
         return fetchDictionary(abortController, locale);
     }
 
-    getTranslationsPath() {
-        const surface = this.search.value.path?.split('/').filter(Boolean)[0]?.toLowerCase();
+    getTranslationsPath(path = this.search.value.path) {
+        const surface = path?.split('/').filter(Boolean)[0]?.toLowerCase();
         return surface ? `${ROOT_PATH}/${surface}/translations` : null;
+    }
+
+    /**
+     * Drops the previous surface's projects and in-flight request so they are never shown under the new surface.
+     * Does nothing on the first load or when the translations folder is unchanged.
+     */
+    #beginTranslationsSurfaceSwitch(translationsPath) {
+        const { data, loading } = Store.translationProjects.list;
+        const loadedPath = data.getMeta('translationsPath');
+        if (!loadedPath || loadedPath === translationsPath) return;
+        this.#abortControllers.translations?.abort();
+        data.setMeta('surfaceSwitch', true);
+        data.set([]);
+        loading.set(true);
     }
 
     async loadTranslationProjects() {
         const translationsPath = this.getTranslationsPath();
         if (!translationsPath) return;
+        const { data, loading } = Store.translationProjects.list;
+        this.#beginTranslationsSurfaceSwitch(translationsPath);
+        this.#abortControllers.translations?.abort();
+        const controller = new AbortController();
+        this.#abortControllers.translations = controller;
+        const isActive = () => this.#abortControllers.translations === controller;
+        loading.set(true);
         try {
-            if (this.#abortControllers.translations) this.#abortControllers.translations.abort();
-            this.#abortControllers.translations = new AbortController();
-            Store.translationProjects.list.loading.set(true);
             const fragments = await this.searchFragmentList(
                 {
                     path: translationsPath,
                     sort: [{ on: 'modifiedOrCreated', order: 'DESC' }],
                 },
                 50,
-                this.#abortControllers.translations,
+                controller,
             );
+            if (!isActive()) return;
             const translationProjects = fragments.map((fragment) => new FragmentStore(new Fragment(fragment)));
-            Store.translationProjects.list.data.set(
-                mergePendingProjects(Store.translationProjects.list.data, translationProjects, translationsPath),
-            );
+            data.setMeta('translationsPath', translationsPath);
+            data.removeMeta('surfaceSwitch');
+            data.set(mergePendingProjects(data, translationProjects, translationsPath));
         } catch (error) {
+            if (!isActive()) return;
+            data.removeMeta('surfaceSwitch');
             this.processError(error, 'Could not load translation projects.');
         } finally {
-            Store.translationProjects.list.loading.set(false);
+            if (isActive()) loading.set(false);
         }
     }
 

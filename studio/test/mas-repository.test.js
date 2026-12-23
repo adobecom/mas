@@ -658,14 +658,87 @@ describe('MasRepository dictionary helpers', () => {
     });
 
     describe('loadTranslationProjects', () => {
-        beforeEach(() => {
-            Store.translationProjects.list.data.value = [];
-            Store.translationProjects.list.data.removeMeta('pendingProjects');
+        const resetTranslationProjects = () => {
+            const { data, loading } = Store.translationProjects.list;
+            data.value = [];
+            data.removeMeta('pendingProjects');
+            data.removeMeta('translationsPath');
+            data.removeMeta('surfaceSwitch');
+            loading.set(false);
+        };
+
+        beforeEach(resetTranslationProjects);
+
+        afterEach(resetTranslationProjects);
+
+        it('ignores a stale response that resolves after a newer surface load', async () => {
+            const repository = createFullRepository();
+            repository.search = { value: { path: 'sandbox' } };
+            repository.searchFragmentList = sandbox.stub().resolves([]);
+            await repository.loadTranslationProjects();
+
+            let resolveStale;
+            let resolveLatest;
+            const searchStub = sandbox.stub();
+            searchStub.onFirstCall().returns(new Promise((resolve) => (resolveStale = resolve)));
+            searchStub.onSecondCall().returns(new Promise((resolve) => (resolveLatest = resolve)));
+            repository.searchFragmentList = searchStub;
+
+            repository.search.value.path = 'acom-cc';
+            const stale = repository.loadTranslationProjects();
+            expect(Store.translationProjects.list.data.get()).to.deep.equal([]);
+            expect(Store.translationProjects.list.data.getMeta('surfaceSwitch')).to.be.true;
+            repository.search.value.path = 'acom-dc';
+            const latest = repository.loadTranslationProjects();
+
+            resolveStale([createFragment({ id: 'stale', path: `${ROOT_PATH}/acom-cc/translations/stale` })]);
+            await stale;
+            expect(Store.translationProjects.list.loading.get()).to.be.true;
+            expect(Store.translationProjects.list.data.get()).to.deep.equal([]);
+
+            resolveLatest([createFragment({ id: 'latest', path: `${ROOT_PATH}/acom-dc/translations/latest` })]);
+            await latest;
+            expect(Store.translationProjects.list.loading.get()).to.be.false;
+            expect(Store.translationProjects.list.data.getMeta('surfaceSwitch')).to.be.null;
+            expect(Store.translationProjects.list.data.get().map((project) => project.id)).to.deep.equal(['latest']);
         });
 
-        afterEach(() => {
-            Store.translationProjects.list.data.value = [];
-            Store.translationProjects.list.data.removeMeta('pendingProjects');
+        it('does not report an error for a superseded request', async () => {
+            const repository = createFullRepository();
+            repository.search = { value: { path: 'sandbox' } };
+            repository.processError = sandbox.stub();
+            let rejectFirst;
+            const searchStub = sandbox.stub();
+            searchStub.onFirstCall().returns(new Promise((_, reject) => (rejectFirst = reject)));
+            searchStub.onSecondCall().resolves([]);
+            repository.searchFragmentList = searchStub;
+
+            const first = repository.loadTranslationProjects();
+            const second = repository.loadTranslationProjects();
+            rejectFirst(new DOMException('aborted', 'AbortError'));
+            await first;
+            await second;
+
+            expect(repository.processError.called).to.be.false;
+        });
+
+        it('leaves data empty and clears the surface switch when the new surface fails to load', async () => {
+            const repository = createFullRepository();
+            repository.search = { value: { path: 'sandbox' } };
+            repository.searchFragmentList = sandbox
+                .stub()
+                .resolves([createFragment({ id: 'old', path: `${ROOT_PATH}/sandbox/translations/old` })]);
+            await repository.loadTranslationProjects();
+
+            repository.search.value.path = 'acom-cc';
+            repository.processError = sandbox.stub();
+            repository.searchFragmentList = sandbox.stub().rejects(new Error('Network error'));
+            await repository.loadTranslationProjects();
+
+            expect(Store.translationProjects.list.data.get()).to.deep.equal([]);
+            expect(Store.translationProjects.list.data.getMeta('surfaceSwitch')).to.be.null;
+            expect(Store.translationProjects.list.loading.get()).to.be.false;
+            expect(repository.processError.calledOnce).to.be.true;
         });
 
         it('keeps a newly duplicated project first when search has not indexed it yet', async () => {

@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
-import sessionManager from './services/chat-session-manager.js';
-import { showToast } from './utils.js';
-import { confirmation } from './mas-confirm-dialog.js';
+import sessionManager from '../services/chat-session-manager.js';
+import { showToast } from '../utils.js';
+import { confirmation } from '../mas-confirm-dialog.js';
 
 export class MasChatSessionSelector extends LitElement {
     static properties = {
@@ -108,7 +108,7 @@ export class MasChatSessionSelector extends LitElement {
 
         try {
             const wasActive = sessionId === this.activeSessionId;
-            const { releaseConversationInvestigations } = await import('./mas-chat/investigation-session.js');
+            const { releaseConversationInvestigations } = await import('./investigation-session.js');
             await releaseConversationInvestigations(sessionId);
             const newActiveSessionId = sessionManager.deleteSession(sessionId);
             this.loadSessions();
@@ -160,7 +160,7 @@ export class MasChatSessionSelector extends LitElement {
 
         try {
             const sessionIds = this.sessions.map((s) => s.id);
-            const { releaseConversationInvestigations } = await import('./mas-chat/investigation-session.js');
+            const { releaseConversationInvestigations } = await import('./investigation-session.js');
             await Promise.all(sessionIds.map(releaseConversationInvestigations));
             sessionIds.forEach((id) => sessionManager.deleteSession(id));
             this.loadSessions();

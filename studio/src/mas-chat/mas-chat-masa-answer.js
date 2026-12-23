@@ -1,8 +1,8 @@
 import { html, css, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { MasaSessionElement } from './mas-chat/masa-session-element.js';
-import { isRunning } from './mas-chat/investigation-session.js';
-import { parseAnswerMarkdown } from './utils/markdown-parser.js';
+import { MasaSessionElement } from './masa-session-element.js';
+import { isRunning } from './investigation-session.js';
+import { parseAnswerMarkdown } from '../utils/markdown-parser.js';
 
 const STATUS_AFTER_MS = 15000;
 const LONG_WAIT_AFTER_MS = 120000;

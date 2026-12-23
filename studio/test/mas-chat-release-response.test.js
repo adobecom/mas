@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import '../src/swc.js';
-import '../src/mas-chat.js';
+import '../src/mas-chat/mas-chat.js';
 import { useIsolatedChatSessionStorage } from './helpers/chat-session-storage.js';
 import Store from '../src/store.js';
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { getStudioFeatures, isFeaturePageEnabled } from '../../studio/src/mas-chat/features.js';
 import { PAGE_NAMES } from '../../studio/src/constants.js';
@@ -96,8 +96,15 @@ test('Studio does not pin an older ProseMirror engine than the shared workspace'
 });
 
 test('all template-preview callers provide their own cache', async () => {
-    for (const component of ['mas-product-catalog', 'mas-product-detail', 'mas-chat-confirmation-summary']) {
+    for (const component of ['mas-product-catalog', 'mas-product-detail', 'mas-chat/mas-chat-confirmation-summary']) {
         const componentSource = await source(`studio/src/${component}.js`);
         assert.equal(/precacheTemplatePreviews\([^,]+, this\.previewCache\)/.test(componentSource), true, component);
     }
+});
+
+test('every chat-router lazy import resolves to a Studio module', async () => {
+    const router = await source('studio/src/mas-chat/chat-router.js');
+    const paths = [...router.matchAll(/\bload\('[\w-]+', '([^']+)'\)/g)].map(([, path]) => path);
+    assert.equal(paths.length, router.match(/\bload\(/g).length);
+    await Promise.all(paths.map((path) => access(new URL(`../../studio/src/${path}`, import.meta.url))));
 });

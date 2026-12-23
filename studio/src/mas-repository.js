@@ -1360,9 +1360,11 @@ export class MasRepository extends LitElement {
     async loadTranslationProjects() {
         const translationsPath = this.getTranslationsPath();
         if (!translationsPath) return;
+        let controller;
         try {
             if (this.#abortControllers.translations) this.#abortControllers.translations.abort();
-            this.#abortControllers.translations = new AbortController();
+            controller = new AbortController();
+            this.#abortControllers.translations = controller;
             Store.translationProjects.list.loading.set(true);
             const fragments = await this.searchFragmentList(
                 {
@@ -1370,16 +1372,21 @@ export class MasRepository extends LitElement {
                     sort: [{ on: 'modifiedOrCreated', order: 'DESC' }],
                 },
                 50,
-                this.#abortControllers.translations,
+                controller,
             );
+            if (this.#abortControllers.translations !== controller) return;
             const translationProjects = fragments.map((fragment) => new FragmentStore(new Fragment(fragment)));
             Store.translationProjects.list.data.set(
                 mergePendingProjects(Store.translationProjects.list.data, translationProjects, translationsPath),
             );
         } catch (error) {
-            this.processError(error, 'Could not load translation projects.');
+            if (this.#abortControllers.translations === controller) {
+                this.processError(error, 'Could not load translation projects.');
+            }
         } finally {
-            Store.translationProjects.list.loading.set(false);
+            if (this.#abortControllers.translations === controller) {
+                Store.translationProjects.list.loading.set(false);
+            }
         }
     }
 

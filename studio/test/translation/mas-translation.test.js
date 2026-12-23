@@ -2,7 +2,8 @@ import { expect } from '@esm-bundle/chai';
 import { html } from 'lit';
 import { fixture, fixtureCleanup, waitUntil } from '@open-wc/testing-helpers/pure';
 import sinon from 'sinon';
-import { PAGE_NAMES } from '../../src/constants.js';
+import { PAGE_NAMES, ROOT_PATH } from '../../src/constants.js';
+import { MasRepository } from '../../src/mas-repository.js';
 import Store from '../../src/store.js';
 import { Fragment } from '../../src/aem/fragment.js';
 import { FragmentStore } from '../../src/reactivity/fragment-store.js';
@@ -32,8 +33,33 @@ describe('MasTranslation', () => {
         return new FragmentStore(fragment);
     };
 
+    const createSurfaceProject = (surface, id) => {
+        const fragment = new Fragment({
+            id,
+            title: id,
+            path: `${ROOT_PATH}/${surface}/translations/${id}`,
+            modified: { fullName: 'John Doe' },
+            fields: [],
+        });
+        return new FragmentStore(fragment);
+    };
+
+    const createDeferred = () => {
+        const deferred = {};
+        deferred.promise = new Promise((resolve, reject) => {
+            deferred.resolve = resolve;
+            deferred.reject = reject;
+        });
+        return deferred;
+    };
+
+    const rowIds = (el) => [...el.shadowRoot.querySelectorAll('sp-table-row[data-id]')].map((row) => row.dataset.id);
+
+    let savedSearch;
+
     beforeEach(() => {
         sandbox = sinon.createSandbox();
+        savedSearch = Store.search.get();
         Store.translationProjects.list.data.value = [];
         Store.translationProjects.list.data.removeMeta('pendingProjects');
         Store.translationProjects.list.loading.value = false;
@@ -44,6 +70,7 @@ describe('MasTranslation', () => {
     afterEach(() => {
         fixtureCleanup();
         sandbox.restore();
+        Store.search.set(savedSearch);
         Store.translationProjects.list.data.value = [];
         Store.translationProjects.list.data.removeMeta('pendingProjects');
         Store.translationProjects.list.loading.value = true;
@@ -249,12 +276,12 @@ describe('MasTranslation', () => {
     });
 
     describe('loading state', () => {
-        it('should render skeleton rows when loading and no data is present', async () => {
+        it('should render the spinner instead of skeleton rows when loading and no data is present', async () => {
             Store.translationProjects.list.loading.value = true;
             Store.translationProjects.list.data.value = [];
             const el = await fixture(html`<mas-translation></mas-translation>`);
-            const skeletonRows = el.shadowRoot.querySelectorAll('.skeleton-row');
-            expect(skeletonRows.length).to.equal(5);
+            expect(el.shadowRoot.querySelector('.loading-container sp-progress-circle')).to.exist;
+            expect(el.shadowRoot.querySelectorAll('.skeleton-row').length).to.equal(0);
         });
 
         it('should not render skeleton rows when not loading', async () => {
@@ -263,6 +290,156 @@ describe('MasTranslation', () => {
             const el = await fixture(html`<mas-translation></mas-translation>`);
             const skeletonRows = el.shadowRoot.querySelectorAll('.skeleton-row');
             expect(skeletonRows.length).to.equal(0);
+        });
+    });
+
+    describe('surface switching', () => {
+        const surfaceProjects = {
+            sandbox: ['sb-1', 'sb-2'],
+            'acom-cc': ['cc-1'],
+            'acom-dc': ['dc-1'],
+        };
+        let repository;
+        let deferreds;
+
+        const createRepository = () => {
+            const repo = new MasRepository();
+            repo.search = Store.search;
+            deferreds = {};
+            repo.searchFragmentList = sandbox.stub().callsFake((options) => {
+                const surface = options.path.split('/').slice(-2)[0];
+                deferreds[surface] = createDeferred();
+                return deferreds[surface].promise;
+            });
+            return repo;
+        };
+
+        const resolveSurface = (surface) =>
+            deferreds[surface].resolve(surfaceProjects[surface].map((id) => createSurfaceProject(surface, id).get()));
+
+        const switchSurface = async (path) => {
+            Store.search.set({ path });
+            const loading = repository.loadTranslationProjects();
+            return loading;
+        };
+
+        const showSandbox = async () => {
+            Store.search.set({ path: 'sandbox' });
+            const el = await fixture(html`<mas-translation></mas-translation>`);
+            const loading = repository.loadTranslationProjects();
+            resolveSurface('sandbox');
+            await loading;
+            await el.updateComplete;
+            return el;
+        };
+
+        beforeEach(() => {
+            repository = createRepository();
+        });
+
+        it('hides previous surface projects immediately when surface changes', async () => {
+            const el = await showSandbox();
+            expect(rowIds(el)).to.deep.equal(['sb-1', 'sb-2']);
+
+            Store.search.set({ path: 'acom-cc' });
+            await el.updateComplete;
+
+            expect(rowIds(el)).to.deep.equal([]);
+        });
+
+        it('shows spinner from surface change until new surface data has loaded', async () => {
+            const el = await showSandbox();
+
+            const loading = switchSurface('acom-cc');
+            await el.updateComplete;
+            const spinner = el.shadowRoot.querySelector('.loading-container sp-progress-circle');
+            expect(spinner).to.exist;
+            expect(spinner.getAttribute('label')).to.equal('Loading translation projects');
+
+            resolveSurface('acom-cc');
+            await loading;
+            await el.updateComplete;
+            expect(el.shadowRoot.querySelector('sp-progress-circle')).to.be.null;
+        });
+
+        it('hides spinner and lists only selected surface projects after load', async () => {
+            const el = await showSandbox();
+            const loading = switchSurface('acom-cc');
+            resolveSurface('acom-cc');
+            await loading;
+            await el.updateComplete;
+
+            expect(rowIds(el)).to.deep.equal(['cc-1']);
+            expect(Store.translationProjects.list.loading.get()).to.be.false;
+        });
+
+        it('lists only acom-cc projects after switching from sandbox to acom-cc and only acom-dc projects after switching to acom-dc', async () => {
+            const el = await showSandbox();
+
+            let loading = switchSurface('acom-cc');
+            resolveSurface('acom-cc');
+            await loading;
+            await el.updateComplete;
+            expect(rowIds(el)).to.deep.equal(['cc-1']);
+
+            loading = switchSurface('acom-dc');
+            await el.updateComplete;
+            expect(rowIds(el)).to.deep.equal([]);
+            resolveSurface('acom-dc');
+            await loading;
+            await el.updateComplete;
+            expect(rowIds(el)).to.deep.equal(['dc-1']);
+        });
+
+        it('ignores stale response from earlier surface under rapid switching and keeps spinner until latest surface loads', async () => {
+            const el = await showSandbox();
+
+            const ccLoading = switchSurface('acom-cc');
+            const dcLoading = switchSurface('acom-dc');
+            resolveSurface('acom-cc');
+            await ccLoading;
+            await el.updateComplete;
+
+            expect(rowIds(el)).to.deep.equal([]);
+            expect(el.shadowRoot.querySelector('.loading-container sp-progress-circle')).to.exist;
+            expect(Store.translationProjects.list.loading.get()).to.be.true;
+
+            resolveSurface('acom-dc');
+            await dcLoading;
+            await el.updateComplete;
+            expect(rowIds(el)).to.deep.equal(['dc-1']);
+            expect(Store.translationProjects.list.loading.get()).to.be.false;
+        });
+
+        it('does not show previous surface projects or a stuck spinner when loading the selected surface fails', async () => {
+            const toast = sandbox.stub(Events.toast, 'emit');
+            const el = await showSandbox();
+
+            const loading = switchSurface('acom-cc');
+            deferreds['acom-cc'].reject(new Error('boom'));
+            await loading;
+            await el.updateComplete;
+
+            expect(rowIds(el)).to.deep.equal([]);
+            expect(el.shadowRoot.querySelector('sp-progress-circle')).to.be.null;
+            expect(el.shadowRoot.querySelector('.translation-empty-state').textContent).to.equal(
+                'No translation projects found.',
+            );
+            const errorToasts = toast.args.filter(
+                ([{ variant, content }]) => variant === 'negative' && content === 'Could not load translation projects.',
+            );
+            expect(errorToasts.length).to.equal(1);
+        });
+
+        it('exposes an accessible label on the loading spinner and removes previous projects from the DOM', async () => {
+            const el = await showSandbox();
+            Store.search.set({ path: 'acom-dc' });
+            await el.updateComplete;
+
+            expect(el.shadowRoot.querySelector('sp-progress-circle').getAttribute('label')).to.equal(
+                'Loading translation projects',
+            );
+            expect(el.shadowRoot.querySelectorAll('sp-table-row').length).to.equal(0);
         });
     });
 

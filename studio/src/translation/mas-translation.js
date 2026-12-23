@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from 'lit';
+import { LitElement, css, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -19,14 +19,6 @@ import './mas-translation-duplicate-dialog.js';
 import { renderEditorLink, renderRowLinkOverlay } from '../common/utils/editor-link.js';
 import { untrackPendingProject } from '../common/utils/project-list-utils.js';
 
-const translationSkeletonRow = () =>
-    html`<sp-table-row class="skeleton-row">
-        <sp-table-cell class="title"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
-        <sp-table-cell class="lastUpdatedBy"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
-        <sp-table-cell class="sentOn"><div class="skeleton-element skeleton-table-cell"></div></sp-table-cell>
-        <sp-table-cell class="actions"></sp-table-cell>
-    </sp-table-row>`;
-
 const TRANSLATION_COLUMNS = [
     { key: 'title', label: 'Translation Project' },
     { key: 'status', label: 'Status' },
@@ -36,7 +28,18 @@ const TRANSLATION_COLUMNS = [
 ];
 
 class MasTranslation extends LitElement {
-    static styles = [...styles, columnResizeStyles(TRANSLATION_COLUMNS, { match: 'index' })];
+    static styles = [
+        ...styles,
+        columnResizeStyles(TRANSLATION_COLUMNS, { match: 'index' }),
+        css`
+            .loading-container {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 48px 0;
+            }
+        `,
+    ];
 
     columnResize = new ColumnResizeController(this);
 
@@ -52,6 +55,15 @@ class MasTranslation extends LitElement {
     #duplicateProposedTitle = '';
     #duplicateExistingTitles = [];
     #duplicateProject = null;
+    #surface;
+
+    #onSearchChange = () => {
+        const path = Store.search.get()?.path;
+        if (!path || path === this.#surface) return;
+        this.#surface = path;
+        Store.translationProjects.list.data.set([]);
+        Store.translationProjects.list.loading.set(true);
+    };
 
     constructor() {
         super();
@@ -139,16 +151,9 @@ class MasTranslation extends LitElement {
     get translationsProjectsContent() {
         const isLoading = Store.translationProjects?.list?.loading?.get();
         if (isLoading && !this.translationProjectsData.length) {
-            return html` <sp-table
-                emphasized
-                .scroller=${true}
-                class="item-table"
-                style=${styleMap(this.columnResize.tableStyle())}
-                data-resized-columns=${ifDefined(this.columnResize.resizedColumns)}
-            >
-                ${this.translationProjectsTableHead}
-                <sp-table-body> ${Array.from({ length: 5 }, translationSkeletonRow)} </sp-table-body>
-            </sp-table>`;
+            return html`<div class="loading-container">
+                <sp-progress-circle label="Loading translation projects" indeterminate size="l"></sp-progress-circle>
+            </div>`;
         }
         if (this.translationProjectsData.length) {
             return html` <sp-table
@@ -230,6 +235,8 @@ class MasTranslation extends LitElement {
 
     async connectedCallback() {
         super.connectedCallback();
+        this.#surface = Store.search.get()?.path;
+        Store.search.subscribe(this.#onSearchChange);
 
         const currentPage = Store.page.get();
         if (currentPage !== PAGE_NAMES.TRANSLATIONS) {
@@ -245,6 +252,7 @@ class MasTranslation extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        Store.search.unsubscribe(this.#onSearchChange);
     }
 
     async #showDialog(title, message, options = {}) {

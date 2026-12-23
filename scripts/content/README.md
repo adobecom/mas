@@ -10,6 +10,47 @@ export MAS_API_KEY="your-api-key"
 
 `repair-variations.mjs` also reads these from a `scripts/content/.env` file (gitignored) if present; inline/exported values take precedence.
 
+# expand-do-country-tags.mjs
+
+Scans grouped variations (`/pzn/` paths) in **all default locale folders** for
+`--surface`, using `io/www/src/fragment/locales.js`. Regional locale folders are
+not scanned. Use `--locales en_US,fr_FR` to limit the scan to a comma-separated
+subset of the surface's default locales. Invalid or empty locale entries fail
+before any requests are made.
+
+Variations with `mas:locale/es_DO` or `mas:pzn/country/DO` get country tags for
+BO, DO, SV, HN, NI, PA, PY, UY, and VE.
+
+By default, only the `es_DO`/DO expansion runs; other locale tags are untouched.
+Pass `--convert-locale-tags` to additionally convert every
+`mas:locale/<language>_<COUNTRY>` tag to `mas:pzn/country/<COUNTRY>` (e.g.
+`mas:locale/th_TH` becomes `mas:pzn/country/TH`). Supports two- or three-letter
+lowercase languages and two-letter uppercase countries. Removes the converted
+locale tags, adds only missing country tags, and deduplicates the target country
+tags. Other tags and fields are preserved. Re-running makes no further changes.
+
+Dry-run is the default; `--apply` enables author updates with Etag protection.
+Each matching variation is logged as JSON with `variationId`, `path`,
+`tagsRemoved`, and `tagsAdded`. Apply mode logs the plan before writing and
+`updated` after success. An API error stops the script with exit code 1;
+previous successful writes are not rolled back. **Does not publish.**
+
+Uses `MAS_ACCESS_TOKEN` and `MAS_API_KEY` from the environment, as shown above.
+
+```sh
+# Preview changes (no writes)
+node expand-do-country-tags.mjs --bucket author-p22655-e59433 --surface acom --dry-run
+
+# Preview en_US only
+node expand-do-country-tags.mjs --bucket author-p22655-e59433 --surface acom --locales en_US --dry-run
+
+# Apply changes
+node expand-do-country-tags.mjs --bucket author-p22655-e59433 --surface acom --apply
+
+# Also convert all other locale tags (preview)
+node expand-do-country-tags.mjs --bucket author-p22655-e59433 --surface acom --convert-locale-tags --dry-run
+```
+
 # gen-locales.mjs
 
 Creates locale folder tree for a given surface in Odin, plus its `translations` and `bulk-publish-projects` folders. Locales are sourced from `locales.js` for the given surface. Existing folders are skipped; missing ones are created in batches of 5.

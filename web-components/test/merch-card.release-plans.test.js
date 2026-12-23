@@ -10,7 +10,7 @@ document.head.appendChild(document.createElement('mas-commerce-service'));
 const abmLabel = 'Annual, billed monthly';
 const osi = 'abm-mult';
 
-// The price markup each release-card generator emits: io/operations create-release-cards
+// The price markup each release-card generator emits: io/studio's create-release-cards operation
 // and Studio's buildReleasePrice (MASA chat and the Offers pages).
 const generatedPrices = {
     io: `<span is="inline-price" data-template="price" data-wcs-osi="${osi}" data-display-per-unit="false" data-display-recurrence="true" data-display-tax="false"></span>`,

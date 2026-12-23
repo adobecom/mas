@@ -1834,6 +1834,11 @@ class MerchCardCollectionEditor extends LitElement {
         this.#hostFragmentEditor?.deleteFragment();
     };
 
+    #handleQuickActionIntent = ({ detail }) => {
+        if (detail.action !== QUICK_ACTION.DELETE || Store.fragmentEditor.loading.get()) return;
+        this.#hostFragmentEditor?.prefetchDeleteImpact();
+    };
+
     #handleQuickActionDiscard = () => {
         this.#hostFragmentEditor?.promptDiscardChanges();
     };
@@ -1890,6 +1895,7 @@ class MerchCardCollectionEditor extends LitElement {
                 @copy=${this.#handleQuickActionCopy}
                 @history=${this.#handleQuickActionHistory}
                 @delete=${this.#handleQuickActionDelete}
+                @quick-action-intent=${this.#handleQuickActionIntent}
             ></mas-quick-actions>
         `;
     }

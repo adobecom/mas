@@ -24,6 +24,7 @@ import '@spectrum-web-components/icons-workflow/icons/sp-icon-alert.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-asterisk.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-apps.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-archive.js';
+import '@spectrum-web-components/icons-workflow/icons/sp-icon-attach.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-aspect-ratio.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-bell.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-bookmark.js';
@@ -44,6 +45,7 @@ import '@spectrum-web-components/icons-workflow/icons/sp-icon-chevron-right.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-chevron-up.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-close-circle.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-close.js';
+import '@spectrum-web-components/icons-workflow/icons/sp-icon-clock.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-cloud.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-collection.js';
 import '@spectrum-web-components/icons-workflow/icons/sp-icon-copy.js';
@@ -138,6 +140,7 @@ import '@spectrum-web-components/menu/sp-menu.js';
 import '@spectrum-web-components/number-field/sp-number-field.js';
 import '@spectrum-web-components/overlay/overlay-trigger.js';
 import '@spectrum-web-components/overlay/sp-overlay.js';
+import { Overlay } from '@spectrum-web-components/overlay/src/Overlay.js';
 import '@spectrum-web-components/picker/sp-picker.js';
 import '@spectrum-web-components/popover/sp-popover.js';
 import '@spectrum-web-components/progress-circle/sp-progress-circle.js';
@@ -172,3 +175,12 @@ import '@spectrum-web-components/tooltip/sp-tooltip.js';
 import '@spectrum-web-components/top-nav/sp-top-nav-item.js';
 import '@spectrum-web-components/top-nav/sp-top-nav.js';
 import '@spectrum-web-components/underlay/sp-underlay.js';
+
+class MasDeleteOverlay extends Overlay {
+    async makeTransition(targetOpenState) {
+        const focusEl = await super.makeTransition(targetOpenState);
+        return targetOpenState ? this.querySelector('#delete-dialog-heading') : focusEl;
+    }
+}
+
+customElements.define('mas-delete-overlay', MasDeleteOverlay);

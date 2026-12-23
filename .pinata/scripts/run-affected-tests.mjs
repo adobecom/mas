@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const WORKSPACES = ['web-components', 'io/studio', 'io/operations', 'ost', 'scripts/content', 'price'];
+const WORKSPACES = ['web-components', 'io/studio', 'ost', 'scripts/content', 'price'];
 // Own npm projects, outside the root workspaces that provisioning installs.
 const STANDALONE = ['io/www'];
 const STUDIO_TEST = /^studio\/test\/.*\.test\.(js|html)$/;

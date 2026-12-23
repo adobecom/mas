@@ -205,7 +205,6 @@ describe('model validation regressions', () => {
             __ow_headers: { authorization: 'Bearer test-token' },
             message: 'change that card',
             conversationHistory: [],
-            RAG_ENABLED: 'false',
             ENVELOPE_MODE: 'off',
             AI_FOUNDRY_API_KEY: 'test-key-not-real',
         };

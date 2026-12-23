@@ -195,7 +195,7 @@
                                 }
                             }
 
-                            it('places plan type above the italic cancellation policy', async () => {
+                            it('places plan type above the cancellation policy', async () => {
                                 await renderWidget({
                                     displayPlanType: true,
                                     displayCancellationPolicy: true,
@@ -213,7 +213,7 @@
                                 ).to.equal('normal');
                                 expect(
                                     getComputedStyle(policy).fontStyle,
-                                ).to.equal('italic');
+                                ).to.equal('normal');
                                 expect(
                                     planType.getBoundingClientRect().bottom,
                                 ).to.be.at.most(

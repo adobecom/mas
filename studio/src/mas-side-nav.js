@@ -15,6 +15,8 @@ import {
 import { parseCtas } from './editors/variation-utils.js';
 import { parseBackgroundsUrls } from './editors/backgrounds-url.js';
 import { masaIcon } from './img/masa-icon.js';
+import { placeholderTextIcon, contentTemplateIcon } from './icons.js';
+import { canAccessMasks } from './groups.js';
 import { getStudioFeatures } from './mas-chat/features.js';
 import './mas-side-nav-item.js';
 import ReactiveController from './reactivity/reactive-controller.js';
@@ -34,6 +36,7 @@ function renderPreview(preview) {
 class MasSideNav extends LitElement {
     static properties = {
         variationDataLoading: { type: Boolean, state: true },
+        expanded: { type: Boolean, reflect: true },
     };
 
     static styles = css`
@@ -41,10 +44,37 @@ class MasSideNav extends LitElement {
             display: flex;
             flex-direction: column;
             height: calc(100% - 35px);
-            width: 68px;
-            padding: 32px 12px 12px 5px;
+            padding: 12px 10px;
             box-sizing: content-box;
             overflow-y: auto;
+        }
+
+        /* Expanded rail overlays the page; the 75px grid column in style.css stays untouched. */
+        :host([expanded]) {
+            position: relative;
+            z-index: 2;
+            width: auto;
+        }
+
+        .nav-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            margin: 0 0 12px 4px;
+            padding: 0;
+            border: none;
+            border-radius: 8px;
+            background: var(--spectrum-gray-200, #e8e8e8);
+            color: var(--spectrum-gray-800, #292929);
+            cursor: pointer;
+        }
+
+        .nav-divider {
+            height: 1px;
+            margin: 8px 0;
+            background: var(--spectrum-gray-200, #e8e8e8);
         }
 
         .nav-container {
@@ -175,6 +205,7 @@ class MasSideNav extends LitElement {
     constructor() {
         super();
         this.variationDataLoading = false;
+        this.expanded = false;
     }
 
     connectedCallback() {
@@ -927,76 +958,117 @@ class MasSideNav extends LitElement {
         await this.fragmentEditor.deleteFragment();
     }
 
+    toggleExpanded() {
+        this.expanded = !this.expanded;
+    }
+
     get defaultNavigation() {
         const features = getStudioFeatures();
+        const page = Store.page.get();
+        const toggleLabel = this.expanded ? 'Collapse navigation' : 'Expand navigation';
         return html`
+            <button class="nav-toggle" aria-label=${toggleLabel} aria-expanded=${this.expanded} @click=${this.toggleExpanded}>
+                ${this.expanded ? html`<sp-icon-chevron-double-left />` : html`<sp-icon-chevron-double-right />`}
+            </button>
             <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
                 label="Home"
-                ?selected=${Store.page.get() === PAGE_NAMES.WELCOME}
+                ?selected=${page === PAGE_NAMES.WELCOME}
                 @nav-click="${router.navigateToPage(PAGE_NAMES.WELCOME)}"
             >
                 <sp-icon-home slot="icon"></sp-icon-home>
             </mas-side-nav-item>
-            ${features.offers
-                ? html`<mas-side-nav-item
-                      label="Offers"
-                      ?selected=${Store.page.get() === PAGE_NAMES.PRODUCT_CATALOG}
-                      @nav-click="${router.navigateToPage(PAGE_NAMES.PRODUCT_CATALOG)}"
-                  >
-                      <sp-icon-market slot="icon"></sp-icon-market>
-                  </mas-side-nav-item>`
-                : nothing}
             <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
                 label="Fragments"
-                ?selected=${Store.page.get() === PAGE_NAMES.CONTENT}
+                ?selected=${page === PAGE_NAMES.CONTENT}
                 @nav-click="${router.navigateToPage(PAGE_NAMES.CONTENT)}"
             >
                 <sp-icon-apps slot="icon"></sp-icon-apps>
             </mas-side-nav-item>
-            <mas-side-nav-item label="Collections" disabled>
-                <sp-icon-aspect-ratio slot="icon"></sp-icon-aspect-ratio>
+            <mas-side-nav-item rail ?expanded=${this.expanded} label="Collections" disabled>
+                <sp-icon-collection slot="icon"></sp-icon-collection>
             </mas-side-nav-item>
             <mas-side-nav-item
-                label="Promotions"
-                ?selected=${[PAGE_NAMES.PROMOTIONS, PAGE_NAMES.PROMOTIONS_EDITOR, PAGE_NAMES.PROMOTIONS_HISTORY].includes(
-                    Store.page.get(),
-                )}
-                @nav-click="${router.navigateToPage(PAGE_NAMES.PROMOTIONS)}"
-            >
-                <sp-icon-promote slot="icon"></sp-icon-promote>
-            </mas-side-nav-item>
-            ${!features.offers
-                ? html`<mas-side-nav-item label="Offers" disabled
-                      ><sp-icon-market slot="icon"></sp-icon-market
-                  ></mas-side-nav-item>`
-                : nothing}
-            <mas-side-nav-item
-                label="Placeholders"
-                ?selected=${Store.page.get() === PAGE_NAMES.PLACEHOLDERS}
-                @nav-click="${router.navigateToPage(PAGE_NAMES.PLACEHOLDERS)}"
-            >
-                <sp-icon-bookmark slot="icon"></sp-icon-bookmark>
-            </mas-side-nav-item>
-            <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
                 label="Translations"
-                ?selected=${Store.page.get() === PAGE_NAMES.TRANSLATIONS}
+                ?selected=${page === PAGE_NAMES.TRANSLATIONS}
                 @nav-click=${router.navigateToPage(PAGE_NAMES.TRANSLATIONS)}
             >
                 <sp-icon-translate slot="icon"></sp-icon-translate>
             </mas-side-nav-item>
+            <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
+                label="Placeholders"
+                ?selected=${page === PAGE_NAMES.PLACEHOLDERS}
+                @nav-click="${router.navigateToPage(PAGE_NAMES.PLACEHOLDERS)}"
+            >
+                ${placeholderTextIcon}
+            </mas-side-nav-item>
+            ${canAccessMasks(Store.surface())
+                ? html`<mas-side-nav-item
+                      rail
+                      ?expanded=${this.expanded}
+                      label="Masks"
+                      ?selected=${[PAGE_NAMES.MASKS, PAGE_NAMES.MASKS_EDITOR].includes(page)}
+                      @nav-click="${router.navigateToPage(PAGE_NAMES.MASKS)}"
+                  >
+                      <sp-icon-view-transparency slot="icon"></sp-icon-view-transparency>
+                  </mas-side-nav-item>`
+                : nothing}
+            <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
+                label="Surface baselines"
+                ?selected=${[PAGE_NAMES.BASELINES, PAGE_NAMES.BASELINE_CARDS].includes(page)}
+                @nav-click="${router.navigateToPage(PAGE_NAMES.BASELINES)}"
+            >
+                ${contentTemplateIcon}
+            </mas-side-nav-item>
+            <div class="nav-divider" role="separator"></div>
+            <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
+                label="Promotions"
+                ?selected=${[PAGE_NAMES.PROMOTIONS, PAGE_NAMES.PROMOTIONS_EDITOR, PAGE_NAMES.PROMOTIONS_HISTORY].includes(page)}
+                @nav-click="${router.navigateToPage(PAGE_NAMES.PROMOTIONS)}"
+            >
+                <sp-icon-promote slot="icon"></sp-icon-promote>
+            </mas-side-nav-item>
+            ${features.offers
+                ? html`<mas-side-nav-item
+                      rail
+                      ?expanded=${this.expanded}
+                      label="Products"
+                      ?selected=${page === PAGE_NAMES.PRODUCT_CATALOG}
+                      @nav-click="${router.navigateToPage(PAGE_NAMES.PRODUCT_CATALOG)}"
+                  >
+                      <sp-icon-template slot="icon"></sp-icon-template>
+                  </mas-side-nav-item>`
+                : html`<mas-side-nav-item rail ?expanded=${this.expanded} label="Products" disabled
+                      ><sp-icon-template slot="icon"></sp-icon-template
+                  ></mas-side-nav-item>`}
             ${features.assistant
                 ? html`<mas-side-nav-item
+                      rail
+                      ?expanded=${this.expanded}
                       label="MASA"
-                      ?selected=${Store.page.get() === PAGE_NAMES.AI_ASSISTANT}
+                      ?selected=${page === PAGE_NAMES.AI_ASSISTANT}
                       @nav-click="${router.navigateToPage(PAGE_NAMES.AI_ASSISTANT)}"
                   >
                       ${masaIcon}
                   </mas-side-nav-item>`
                 : nothing}
             <mas-side-nav-item
+                rail
+                ?expanded=${this.expanded}
                 class="bottom"
                 label="Advanced tools"
-                ?selected=${Store.page.get() === PAGE_NAMES.ADVANCED_TOOLS}
+                ?selected=${page === PAGE_NAMES.ADVANCED_TOOLS}
                 @nav-click="${router.navigateToPage(PAGE_NAMES.ADVANCED_TOOLS)}"
             >
                 <sp-icon-briefcase slot="icon"></sp-icon-briefcase>

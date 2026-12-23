@@ -1,9 +1,9 @@
 import { LitElement, html, nothing } from 'lit';
-import { openOfferSelectorTool, closeOfferSelectorTool } from './rte/ost.js';
-import { EVENT_OST_OFFER_SELECT, EVENT_OST_MULTI_OFFER_SELECT, EVENT_OST_SELECT } from './constants.js';
-import './rte/rte-field.js';
-import { pasteTextFromClipboardHtml } from './utils/chat-paste.js';
-import { IMAGE_TYPES, MAX_IMAGES } from './mas-chat/investigation-session.js';
+import { openOfferSelectorTool, closeOfferSelectorTool } from '../rte/ost.js';
+import { EVENT_OST_OFFER_SELECT, EVENT_OST_MULTI_OFFER_SELECT, EVENT_OST_SELECT } from '../constants.js';
+import '../rte/rte-field.js';
+import { pasteTextFromClipboardHtml } from '../utils/chat-paste.js';
+import { IMAGE_TYPES, MAX_IMAGES } from './investigation-session.js';
 
 /**
  * Chat Input Component

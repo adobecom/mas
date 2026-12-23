@@ -1,6 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import {
     classifyVariationByPath,
+    getRegionalDefaultLocale,
     resolveLocaleVariationParentPath,
     resolvePromoVariationParentPath,
     VARIATION_SEARCH_TABS,
@@ -37,6 +38,30 @@ describe('classifyVariationByPath', () => {
     it('returns non-variation for default-locale parent', () => {
         const path = `${ROOT_PATH}/acom/en_US/my-card`;
         expect(classifyVariationByPath(path).isVariation).to.be.false;
+    });
+
+    it('classifies a regional locale path as a locale variation even without a parent', () => {
+        const path = `${ROOT_PATH}/sandbox/en_CA/orphan-card`;
+        expect(classifyVariationByPath(path).tab).to.equal(VARIATION_SEARCH_TABS.LOCALE);
+    });
+
+    it('returns non-variation for a translation default locale', () => {
+        const path = `${ROOT_PATH}/acom/fr_FR/my-card`;
+        expect(classifyVariationByPath(path).isVariation).to.be.false;
+    });
+});
+
+describe('getRegionalDefaultLocale', () => {
+    it('returns the default locale of a regional locale folder', () => {
+        expect(getRegionalDefaultLocale(`${ROOT_PATH}/acom/en_CA/my-card`)).to.equal('en_US');
+    });
+
+    it('returns null for a default locale folder', () => {
+        expect(getRegionalDefaultLocale(`${ROOT_PATH}/acom/en_US/my-card`)).to.equal(null);
+    });
+
+    it('resolves the locale against an explicit surface', () => {
+        expect(getRegionalDefaultLocale(`${ROOT_PATH}/sandbox/fr_CA/my-card`, 'acom')).to.equal('fr_FR');
     });
 });
 

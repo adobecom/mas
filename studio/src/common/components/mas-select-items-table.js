@@ -20,6 +20,7 @@ import { shouldIgnoreRowClickForSelection, getStudioFragmentDisplayPath, getOffe
 import { renderEditorLink } from '../utils/editor-link.js';
 import { fragmentIsPromoVariation } from '../../promotions/promotion-model.js';
 import { Fragment } from '../../aem/fragment.js';
+import { classifyVariationByPath } from '../../utils/variation-search.js';
 
 class MasSelectItemsTable extends LitElement {
     static styles = styles;
@@ -37,6 +38,7 @@ class MasSelectItemsTable extends LitElement {
         renderFragmentStatusCell: { type: Function },
         selectableTabs: { type: Array },
         hidePromoVariations: { type: Boolean },
+        hideVariations: { type: Boolean },
         tabs: { type: Array },
         renderActionsCell: { type: Function },
         renderPreviewCell: { type: Function },
@@ -93,6 +95,7 @@ class MasSelectItemsTable extends LitElement {
         this.renderActionsCell = null;
         this.renderPreviewCell = null;
         this.hidePromoVariations = false;
+        this.hideVariations = false;
         this.viewOnlyFragmentsFetchedByParent = false;
         this.groupedVariationsManageOnly = false;
         this.hideGroupedVariations = false;
@@ -316,7 +319,16 @@ class MasSelectItemsTable extends LitElement {
                 ? items.filter((item) => !Fragment.isBaselinePath(item.path))
                 : items;
         const visible = this.hidePromoVariations ? cards.filter((item) => !fragmentIsPromoVariation(item)) : cards;
-        return this.#sortItems(visible);
+        return this.#sortItems(this.hideVariations ? this.#withoutNewVariations(visible) : visible);
+    }
+
+    /** Already selected variations stay listed so legacy references can still be deselected. */
+    #withoutNewVariations(items) {
+        const selected = this.selectedInTable;
+        return items.filter(
+            (item) =>
+                selected.has(item.path) || !(classifyVariationByPath(item.path).isVariation || fragmentIsPromoVariation(item)),
+        );
     }
 
     #sortItems(items) {

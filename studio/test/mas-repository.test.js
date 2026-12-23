@@ -1975,6 +1975,36 @@ describe('MasRepository dictionary helpers', () => {
                 }
             });
 
+            it('clears list and stores when locale variation parent returns 404', async () => {
+                const repository = createFullRepository();
+                repository.page = { value: PAGE_NAMES.CONTENT };
+                const variationPath = `${ROOT_PATH}/acom/en_CA/my-card`;
+                const variationFragment = createFragment({ id: variationUuid, path: variationPath, fields: [] });
+                repository.search = { value: { path: 'acom', query: variationUuid } };
+                repository.filters = { value: { locale: 'en_US', tags: '' } };
+                const getByPathStub = sandbox.stub().rejects(Object.assign(new Error('Not Found'), { status: 404 }));
+                repository.aem = createAemMock({
+                    fragments: {
+                        getById: sandbox.stub().resolves(variationFragment),
+                        getByPath: getByPathStub,
+                        search: sandbox.stub(),
+                    },
+                });
+                const { Store, mockDataStore, restore } = await setupVariationUuidSearch();
+                const processErrorStub = sandbox.stub(repository, 'processError');
+                try {
+                    await repository.searchFragments();
+                    expect(getByPathStub.calledOnceWith(`${ROOT_PATH}/acom/en_US/my-card`)).to.be.true;
+                    expect(processErrorStub.called).to.be.false;
+                    expect(mockDataStore.set.calledWith([])).to.be.true;
+                    expect(Store.fragments.expandedId.get()).to.be.null;
+                    expect(Store.fragments.highlightedVariationId.get()).to.be.null;
+                    expect(Store.fragments.variationSearchTab.get()).to.be.null;
+                } finally {
+                    restore();
+                }
+            });
+
             it('ignores stale variation parent resolution when search is superseded', async () => {
                 const repository = createFullRepository();
                 repository.page = { value: PAGE_NAMES.CONTENT };

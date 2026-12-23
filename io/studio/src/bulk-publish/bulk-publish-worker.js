@@ -203,6 +203,7 @@ async function runWorker(input, deps = {}) {
     details.push(...(await publishIndexes(details, odinEndpoint, authToken, logger)));
 
     const result = buildResult({ details, startedAt, finishedAt: now().toISOString() });
+    result.attemptedPaths = details.map(({ path }) => path);
     const status = terminalStatus(result);
     const finalSnapshots = removePendingMarker(snapshotEntries);
 

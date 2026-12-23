@@ -320,6 +320,123 @@ describe('mas-bulk-publish-editor (computed getters)', () => {
     });
 });
 
+describe('mas-bulk-publish-editor (report)', () => {
+    afterEach(() => {
+        sinon.restore();
+        Store.bulkPublishProjects.inEdit.set(null);
+    });
+
+    const completeStatuses = [
+        BULK_PUBLISH_STATUS.PUBLISHED,
+        BULK_PUBLISH_STATUS.PARTIALLY_PUBLISHED,
+        BULK_PUBLISH_STATUS.FAILED,
+    ];
+    const incompleteStatuses = [
+        BULK_PUBLISH_STATUS.DRAFT,
+        BULK_PUBLISH_STATUS.PUBLISHING,
+        BULK_PUBLISH_STATUS.LOCKED,
+        BULK_PUBLISH_STATUS.REVERTING,
+        BULK_PUBLISH_STATUS.REVERTED,
+    ];
+
+    for (const status of completeStatuses) {
+        it(`canReport is true for ${status}`, async () => {
+            const el = await makeEditor();
+            Store.bulkPublishProjects.inEdit.set(makeFragmentStore({ status }));
+            await el.updateComplete;
+            expect(el.canReport).to.equal(true);
+        });
+    }
+
+    for (const status of incompleteStatuses) {
+        it(`canReport is false for ${status}`, async () => {
+            const el = await makeEditor();
+            Store.bulkPublishProjects.inEdit.set(makeFragmentStore({ status }));
+            await el.updateComplete;
+            expect(el.canReport).to.equal(false);
+        });
+    }
+
+    it('handleDownloadReport calls the report action with the project id and downloads a CSV', async () => {
+        sessionStorage.setItem('masAccessToken', 'tok');
+        const meta = document.createElement('meta');
+        meta.name = 'io-base-url';
+        meta.content = 'https://io.example';
+        document.head.append(meta);
+        const report = {
+            generatedAt: '2026-01-01T00:00:00.000Z',
+            projectPublishedAt: '',
+            summary: { total: 0, live: 0, failed: 0, notLive: 0 },
+            missingIndexes: [],
+            rows: [],
+        };
+        const fetchStub = sinon
+            .stub(window, 'fetch')
+            .resolves(new Response(JSON.stringify(report), { status: 200, headers: { 'content-type': 'application/json' } }));
+        const createObjectURL = sinon.stub(URL, 'createObjectURL').returns('blob:report');
+        sinon.stub(URL, 'revokeObjectURL');
+        const click = sinon.stub(HTMLAnchorElement.prototype, 'click');
+
+        try {
+            const el = await makeEditor();
+            Store.bulkPublishProjects.inEdit.set(makeFragmentStore({ status: BULK_PUBLISH_STATUS.PUBLISHED }));
+            await el.updateComplete;
+            await el.handleDownloadReport();
+
+            const [url, init] = fetchStub.firstCall.args;
+            expect(url).to.equal('https://io.example/bulk-report');
+            expect(JSON.parse(init.body).projectId).to.equal('frag-id-1');
+            expect(createObjectURL.calledOnce).to.equal(true);
+            expect(click.firstCall.thisValue.download).to.not.match(/[<>:"/\\|?*]/);
+        } finally {
+            sessionStorage.removeItem('masAccessToken');
+            meta.remove();
+        }
+    });
+
+    async function requestReportWithAemBaseUrl(baseUrl) {
+        sessionStorage.setItem('masAccessToken', 'tok');
+        const meta = document.createElement('meta');
+        meta.name = 'io-base-url';
+        meta.content = 'https://io.example';
+        document.head.append(meta);
+        const report = {
+            generatedAt: '2026-01-01T00:00:00.000Z',
+            projectPublishedAt: '',
+            summary: { total: 0, live: 0, failed: 0, notLive: 0 },
+            missingIndexes: [],
+            rows: [],
+        };
+        const fetchStub = sinon
+            .stub(window, 'fetch')
+            .resolves(new Response(JSON.stringify(report), { status: 200, headers: { 'content-type': 'application/json' } }));
+        sinon.stub(URL, 'createObjectURL').returns('blob:report');
+        sinon.stub(URL, 'revokeObjectURL');
+        sinon.stub(HTMLAnchorElement.prototype, 'click');
+        sinon.stub(customElements.get('mas-bulk-publish-editor').prototype, 'repository').get(() => ({ aem: { baseUrl } }));
+        try {
+            const el = await makeEditor();
+            Store.bulkPublishProjects.inEdit.set(makeFragmentStore({ status: BULK_PUBLISH_STATUS.PUBLISHED }));
+            await el.updateComplete;
+            await el.handleDownloadReport();
+            return JSON.parse(fetchStub.firstCall.args[1].body);
+        } finally {
+            sessionStorage.removeItem('masAccessToken');
+            meta.remove();
+        }
+    }
+
+    it('handleDownloadReport sends the AEM endpoint Studio is connected to', async () => {
+        const body = await requestReportWithAemBaseUrl('https://author-p22655-e59433.adobeaemcloud.com');
+        expect(body.aemOdinEndpoint).to.equal('https://author-p22655-e59433.adobeaemcloud.com');
+    });
+
+    it('handleDownloadReport does not send a localhost AEM endpoint', async () => {
+        const body = await requestReportWithAemBaseUrl('http://localhost:8080');
+        expect(body).to.not.have.property('aemOdinEndpoint');
+    });
+});
+
 describe('mas-bulk-publish-editor (field handlers)', () => {
     afterEach(() => Store.bulkPublishProjects.inEdit.set(null));
 

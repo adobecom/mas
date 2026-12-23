@@ -28,7 +28,7 @@ import {
     DELETE_SVG,
     REVERT_SVG,
 } from './bulk-publish-icons.js';
-import { generateLinkToUse, showToast, extractSurfaceFromPath } from '../utils.js';
+import { generateLinkToUse, showToast, extractSurfaceFromPath, normalizeKey } from '../utils.js';
 import { canAccessBulkPublish } from '../groups.js';
 import {
     buildProjectPayload,
@@ -218,6 +218,11 @@ class MasBulkPublishEditor extends LitElement {
         return document.querySelector('mas-repository');
     }
 
+    get aemOdinEndpoint() {
+        const aemBaseUrl = this.repository?.aem?.baseUrl;
+        return aemBaseUrl?.startsWith('http://localhost') ? undefined : aemBaseUrl;
+    }
+
     get token() {
         return sessionStorage.getItem('masAccessToken') ?? window.adobeIMS?.getAccessToken()?.token;
     }
@@ -369,6 +374,11 @@ class MasBulkPublishEditor extends LitElement {
 
     get canRevert() {
         return this.status === BULK_PUBLISH_STATUS.PUBLISHED || this.status === BULK_PUBLISH_STATUS.PARTIALLY_PUBLISHED;
+    }
+
+    get canReport() {
+        const { PUBLISHED, PARTIALLY_PUBLISHED, FAILED } = BULK_PUBLISH_STATUS;
+        return !this.isNewProject && [PUBLISHED, PARTIALLY_PUBLISHED, FAILED].includes(this.status);
     }
 
     get isPublishing() {
@@ -887,6 +897,34 @@ class MasBulkPublishEditor extends LitElement {
         });
     }
 
+    async handleDownloadReport() {
+        await this.#withPendingAction('report', async () => {
+            try {
+                const [{ reportAction }, { toReportCsv }] = await Promise.all([
+                    import('./bulk-publish-client.js'),
+                    import('./csv.js'),
+                ]);
+                const report = await reportAction({
+                    ioBaseUrl: this.ioBaseUrl,
+                    projectId: this.project.id,
+                    token: this.token,
+                    aemOdinEndpoint: this.aemOdinEndpoint,
+                });
+                const url = URL.createObjectURL(new Blob([toReportCsv(report)], { type: 'text/csv' }));
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `bulk-publish-report-${normalizeKey(this.title)}-${report.generatedAt.replaceAll(':', '-')}.csv`;
+                link.click();
+                URL.revokeObjectURL(url);
+                const { live, failed, notLive } = report.summary;
+                showToast(`Report downloaded: ${live} live, ${failed} failed, ${notLive} not live.`, 'positive');
+            } catch (err) {
+                console.error('Failed to generate report:', err);
+                showToast(err.message || 'Failed to generate the report.', 'negative');
+            }
+        });
+    }
+
     handleRevert() {
         this.revertDialogOpen = true;
     }
@@ -924,12 +962,11 @@ class MasBulkPublishEditor extends LitElement {
         try {
             const outcome = await this.#withPendingAction(QUICK_ACTION.PUBLISH, async () => {
                 const { startPublishing } = await import('./bulk-publish-store.js');
-                const aemBaseUrl = this.repository?.aem?.baseUrl;
                 return startPublishing({
                     project: this.project,
                     token: this.token,
                     ioBaseUrl: this.ioBaseUrl,
-                    aemOdinEndpoint: aemBaseUrl?.startsWith('http://localhost') ? undefined : aemBaseUrl,
+                    aemOdinEndpoint: this.aemOdinEndpoint,
                     repository: this.repository,
                     includeVariations,
                     includeCards,
@@ -990,6 +1027,8 @@ class MasBulkPublishEditor extends LitElement {
                 .urls=${this.urls}
                 .isPublished=${this.isPublished}
                 .modifications=${this.modifications}
+                .canReport=${this.canReport}
+                .reportPending=${this.pendingActions.has('report')}
                 ?disabled=${this.isLocked || this.isPublished}
                 @urls-change=${this.handleUrlsChange}
                 @validate-items=${this.validate}
@@ -997,6 +1036,7 @@ class MasBulkPublishEditor extends LitElement {
                 @url-remove=${this.handleUrlRemove}
                 @remove-all=${this.handleRemoveAll}
                 @check-modifications=${this.handleCheckModifications}
+                @download-report=${this.handleDownloadReport}
             ></mas-bulk-publish-items>
             <mas-bulk-publish-locales
                 .locales=${this.locales}

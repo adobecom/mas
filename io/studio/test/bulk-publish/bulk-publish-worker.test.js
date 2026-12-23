@@ -116,6 +116,27 @@ describe('bulk-publish-worker — runWorker', () => {
         expect(deps.updateProjectFragment.lastCall.args[3].status).to.equal('Published');
     });
 
+    it('persists attempted cascaded paths even when their snapshot fails', async () => {
+        const collection = '/content/dam/mas/acom/en_US/collection';
+        const card = '/content/dam/mas/acom/en_US/card';
+        deps.getProjectPaths.returns([collection]);
+        deps.getProjectLocales.returns([]);
+        deps.createSnapshot.resolves({
+            expandedPaths: [collection, card],
+            entries: [],
+            failures: [{ path: card, error: 'snapshot failed' }],
+        });
+        deps.publishResolved.resolves([
+            { path: collection, status: 'published' },
+            { path: card, status: 'failed', reason: 'not-found' },
+        ]);
+
+        await worker.runWorker({ projectId: 'proj-1', odinEndpoint: ODIN, authToken: 't', includeCards: true }, deps);
+
+        const result = JSON.parse(deps.updateProjectFragment.lastCall.args[3].lastResult);
+        expect(result.attemptedPaths).to.deep.equal([collection, card]);
+    });
+
     it('reports Partially published when the index publish fails', async () => {
         deps.getProjectPaths.returns(['/content/dam/mas/acom/en_US/dictionary/free']);
         deps.getProjectLocales.returns([]);

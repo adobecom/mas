@@ -93,6 +93,7 @@ class MasRteFieldItem extends LitElement {
                     @change=${this.#handleLabelChange}
                 ></sp-textfield>
                 <rte-field
+                    enable-spellcheck
                     styling
                     link
                     list

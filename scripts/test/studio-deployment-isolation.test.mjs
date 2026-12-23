@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import appConfig from '@adobe/aio-cli-lib-app-config';
-import { getDeploymentActions, getDeploymentRules } from '../../io/studio/scripts/deploy-actions.mjs';
+import { deployActions, getDeploymentActions, getDeploymentRules } from '../../io/studio/scripts/deploy-actions.mjs';
 
 const manifest = await appConfig.coalesce(new URL('../../io/studio/app.config.yaml', import.meta.url).pathname);
 
@@ -117,6 +117,10 @@ test('assistant deployment schedules nothing', () => {
     assert.deepEqual(getDeploymentRules(manifest.config, 'assistant'), { actions: [], triggers: [], rules: [] });
 });
 
+test('MASA deployment schedules nothing', () => {
+    assert.deepEqual(getDeploymentRules(manifest.config, 'masa'), { actions: [], triggers: [], rules: [] });
+});
+
 test('deployment groups cover every rule without overlap', () => {
     const core = getDeploymentRules(manifest.config, 'core').rules;
     const assistant = getDeploymentRules(manifest.config, 'assistant').rules;
@@ -133,6 +137,46 @@ test('deployment groups cover every rule without overlap', () => {
 
 test('unknown deployment groups fail closed', () => {
     assert.throws(() => getDeploymentActions(manifest.config, 'all'), /Unknown deployment group/);
+});
+
+test('every deployment group bypasses the action cache without widening its filter', async (t) => {
+    for (const group of ['core', 'assistant', 'masa']) {
+        await t.test(group, async () => {
+            const spawned = [];
+            const deployedRules = [];
+            const application = manifest.config.application;
+            const status = await deployActions(group, {
+                config: {
+                    coalesce: async () => manifest,
+                    load: async () => ({ all: { application } }),
+                },
+                spawn: (...args) => {
+                    spawned.push(args);
+                    return { status: 0 };
+                },
+                deployRules: async (...args) => deployedRules.push(args),
+            });
+            assert.equal(status, 0);
+            assert.deepEqual(spawned, [
+                [
+                    'npx',
+                    [
+                        'aio',
+                        'app',
+                        'deploy',
+                        '-v',
+                        '--force-deploy',
+                        ...getDeploymentActions(manifest.config, group).flatMap((action) => ['--action', action]),
+                    ],
+                    { stdio: 'inherit' },
+                ],
+            ]);
+            assert.deepEqual(
+                deployedRules,
+                group === 'core' ? [[application, { filterEntities: getDeploymentRules(manifest.config, group) }]] : [],
+            );
+        });
+    }
 });
 
 test('AI secret retrieval is separate from required core secrets', async () => {

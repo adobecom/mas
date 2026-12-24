@@ -54,30 +54,14 @@ import {
     PRODUCT_PRICING_AEM_FRAGMENT_MAPPING,
 } from './product-pricing.js';
 import { ProductC2, PRODUCT_C2_AEM_FRAGMENT_MAPPING } from './product-c2.js';
-
-// Registry for dynamic variants
-const variantRegistry = new Map();
-
-const variantState = new WeakMap();
-
-// Cache for variant stylesheets to avoid duplicates
-const variantStyleSheets = new Map();
-
-// Function to register a new variant
-export const registerVariant = (
-    name,
-    variantClass,
-    fragmentMapping = null,
-    style = null,
-    collectionOptions,
-) => {
-    variantRegistry.set(name, {
-        class: variantClass,
-        fragmentMapping,
-        style,
-        collectionOptions,
-    });
-};
+import {
+    getCollectionOptions,
+    getFragmentMapping,
+    getTemplate,
+    getVariantLayout,
+    registerVariant,
+    whenTemplate,
+} from '../template-registry.js';
 
 // Add core variants to registry
 registerVariant(
@@ -86,7 +70,6 @@ registerVariant(
     CATALOG_AEM_FRAGMENT_MAPPING,
     Catalog.variantStyle,
 );
-registerVariant('image', Image);
 registerVariant('inline-heading', InlineHeading);
 registerVariant(
     'mini-compare-chart',
@@ -220,73 +203,11 @@ registerVariant(
     ProductC2.variantStyle,
 );
 
-const applyStyleSheet = (card, style, state) => {
-    try {
-        let sheet = variantStyleSheets.get(card.variant);
-        if (!sheet) {
-            sheet = new CSSStyleSheet();
-            sheet.replaceSync(style);
-            variantStyleSheets.set(card.variant, sheet);
-        }
-
-        // Remove old sheet if exists and it's different
-        if (state?.styleSheet && state.styleSheet !== sheet) {
-            const index = card.shadowRoot.adoptedStyleSheets.indexOf(
-                state.styleSheet,
-            );
-            if (index !== -1) {
-                card.shadowRoot.adoptedStyleSheets.splice(index, 1);
-            }
-        }
-
-        if (!card.shadowRoot.adoptedStyleSheets.includes(sheet)) {
-            card.shadowRoot.adoptedStyleSheets.push(sheet);
-        }
-
-        return { styleSheet: sheet };
-    } catch (e) {
-        // Fallback for browsers without CSSStyleSheet constructor
-        const styleElement = document.createElement('style');
-        styleElement.textContent = style;
-        styleElement.setAttribute('data-variant-style', card.variant);
-
-        // Remove old style element
-        const oldElement =
-            state?.styleElement ||
-            card.shadowRoot.querySelector('[data-variant-style]');
-        if (oldElement) oldElement.remove();
-
-        card.shadowRoot.appendChild(styleElement);
-        return { styleElement };
-    }
+export {
+    getCollectionOptions,
+    getFragmentMapping,
+    getTemplate,
+    getVariantLayout,
+    registerVariant,
+    whenTemplate,
 };
-
-const getVariantLayout = (card) => {
-    const variantInfo = variantRegistry.get(card.variant);
-    if (!variantInfo) return undefined;
-
-    const { class: VariantClass, style } = variantInfo;
-    const state = variantState.get(card);
-
-    if (state?.appliedVariant === card.variant) {
-        return new VariantClass(card);
-    }
-
-    const styleState = style ? applyStyleSheet(card, style, state) : {};
-    variantState.set(card, {
-        appliedVariant: card.variant,
-        ...styleState,
-    });
-
-    return new VariantClass(card);
-};
-
-export function getFragmentMapping(variant) {
-    return variantRegistry.get(variant)?.fragmentMapping;
-}
-
-export function getCollectionOptions(variant) {
-    return variantRegistry.get(variant)?.collectionOptions;
-}
-
-export { getVariantLayout };

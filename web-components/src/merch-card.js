@@ -5,7 +5,9 @@ import './merch-gradient.js';
 import './merch-addon.js';
 import {
     getVariantLayout,
+    getTemplate,
     registerVariant,
+    whenTemplate,
     getFragmentMapping,
     getCollectionOptions,
 } from './variants/variants.js';
@@ -239,6 +241,10 @@ export class MerchCard extends LitElement {
 
     static registerVariant = registerVariant;
 
+    static getTemplate = getTemplate;
+
+    static whenTemplate = whenTemplate;
+
     static getCollectionOptions = getCollectionOptions;
 
     #contextPromotionCode;
@@ -318,11 +324,34 @@ export class MerchCard extends LitElement {
         this.variantLayout?.connectedCallbackHook();
     }
 
+    #awaitedTemplate;
+
+    #waitForTemplate() {
+        const { variant } = this;
+        if (!variant || this.#awaitedTemplate === variant) return;
+        this.#awaitedTemplate = variant;
+        whenTemplate(variant).then(
+            () => {
+                if (!this.isConnected || this.variant !== variant) return;
+                this.#awaitedTemplate = undefined;
+                this.requestUpdate('variant');
+            },
+            (error) => {
+                if (!this.isConnected || this.variant !== variant) return;
+                this.#awaitedTemplate = undefined;
+                this.#fail(error.message);
+            },
+        );
+    }
+
     willUpdate(changedProperties) {
         if (changedProperties.has('variant') || !this.variantLayout) {
             this.variantLayout?.disconnectedCallbackHook();
             this.variantLayout = getVariantLayout(this);
             this.variantLayout?.connectedCallbackHook();
+            if (this.variant && !this.variantLayout) {
+                this.#waitForTemplate();
+            }
         }
     }
 
@@ -698,6 +727,7 @@ export class MerchCard extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.#awaitedTemplate = undefined;
         this.variantLayout?.disconnectedCallbackHook();
 
         this.removeEventListener(
@@ -780,6 +810,17 @@ export class MerchCard extends LitElement {
                 intersectionObserver.observe(this);
             }
             this.#hydrationPromise = undefined;
+            if (!this.isConnected || this.failed) return;
+        }
+        if (this.variant && !this.variantLayout) {
+            try {
+                await whenTemplate(this.variant);
+            } catch {
+                return;
+            }
+            await Promise.resolve();
+            await this.updateComplete;
+            if (!this.isConnected || this.failed) return;
         }
         if (this.variantLayoutPromise) {
             await this.variantLayoutPromise;

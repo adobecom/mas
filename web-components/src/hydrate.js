@@ -7,6 +7,7 @@ import {
     EVENT_TYPE_RESOLVED,
 } from './constants.js';
 import { primaryPrice } from './plan-type-text.js';
+import { updateCancellationPolicyCopy } from './cancellation-policy.js';
 import {
     UptLink,
     createTag,
@@ -479,7 +480,13 @@ export function processPrices(fields, merchCard, mapping) {
         fields.prices = processMnemonicElements(fields.prices);
     }
     const container = appendSlot('prices', fields, merchCard, mapping);
-    if (!merchCard.settings?.displayCancellationPolicy || !container) return;
+    if (!container) return;
+    const updateCopy = () => {
+        if (container.parentNode === merchCard)
+            updateCancellationPolicyCopy(merchCard, mapping);
+    };
+    container.addEventListener(EVENT_TYPE_RESOLVED, updateCopy);
+    if (!merchCard.settings?.displayCancellationPolicy) return;
     const price = primaryPrice(
         [...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE)].filter(
             (element) =>
@@ -489,18 +496,18 @@ export function processPrices(fields, merchCard, mapping) {
         ),
     );
     if (!price) return;
-    const removeCopy = (parent) => {
-        for (const node of [...parent.childNodes]) {
-            if (node.nodeType === Node.ELEMENT_NODE) {
-                if (node.matches(SELECTOR_MAS_INLINE_PRICE)) continue;
-                if (node.querySelector(SELECTOR_MAS_INLINE_PRICE)) {
-                    removeCopy(node);
-                    continue;
-                }
-            }
-            node.remove();
-        }
-    };
+    const existing = [
+        ...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE),
+    ].find(
+        (element) =>
+            element.dataset.template === 'legal' &&
+            element.dataset.wcsOsi === price.dataset.wcsOsi &&
+            element.dataset.promotionCode === price.dataset.promotionCode,
+    );
+    if (existing && !mapping.cancellationPolicy?.slot) {
+        existing.dataset.displayCancellationPolicy = 'true';
+        return existing;
+    }
     const policy = price.cloneNode(false);
     policy.removeAttribute('id');
     Object.assign(policy.dataset, {
@@ -513,29 +520,14 @@ export function processPrices(fields, merchCard, mapping) {
         );
     } else if (!mapping.cancellationPolicy?.slot) {
         Object.assign(policy.dataset, {
+            masGeneratedLegal: '',
             displayPlanType: 'false',
             displayPerUnit: 'false',
             displayTax: 'false',
         });
     }
-    policy.addEventListener(EVENT_TYPE_RESOLVED, () => {
-        if (
-            container.parentNode !== merchCard ||
-            !policy
-                .querySelector('.price-cancellation-policy')
-                ?.textContent.trim()
-        )
-            return;
-        removeCopy(container);
-        const shortDescriptionSlot = mapping.shortDescription?.slot;
-        if (shortDescriptionSlot) {
-            merchCard
-                .querySelector(`[slot="${shortDescriptionSlot}"]`)
-                ?.remove();
-        }
-        merchCard.removeAttribute('action-menu');
-    });
     if (mapping.cancellationPolicy?.slot) {
+        policy.addEventListener(EVENT_TYPE_RESOLVED, updateCopy);
         policy.slot = mapping.cancellationPolicy.slot;
         merchCard.append(policy);
     } else {

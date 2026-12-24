@@ -9,6 +9,7 @@ export const CCD_SUGGESTED_AEM_FRAGMENT_MAPPING = {
     description: { tag: 'div', slot: 'body-xs' },
     mnemonics: { size: 'l' },
     prices: { tag: 'p', slot: 'price' },
+    planType: true,
     size: [],
     subtitle: { tag: 'h4', slot: 'detail-s' },
     title: { tag: 'h3', slot: 'heading-xs' },
@@ -53,6 +54,7 @@ export class CCDSuggested extends VariantLayout {
     async postCardUpdateHook(changedProperties) {
         if (changedProperties.has('backgroundImage'))
             this.styleBackgroundImage();
+        await this.adjustPriceLegal();
         await super.postCardUpdateHook();
     }
 

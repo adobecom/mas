@@ -271,6 +271,31 @@
                                 'modal-trigger',
                             ),
                         ).to.be.true;
+
+                        const icon = ccAllApps.querySelector('merch-icon');
+                        const cta = ccAllApps.querySelector(
+                            'a.button.placeholder-resolved[data-modal]',
+                        );
+                        let syncCalled = false;
+                        cta.checkoutActionHandler = () => {
+                            syncCalled = true;
+                        };
+                        icon.click();
+                        icon.dispatchEvent(
+                            new KeyboardEvent('keypress', {
+                                code: 'Enter',
+                                bubbles: true,
+                            }),
+                        );
+                        expect(syncCalled).to.be.true;
+                        expect(icon.getAttribute('aria-labelledby')).to.equal(
+                            cta.id,
+                        );
+                        expect(
+                            ccAllApps.titleElement.getAttribute(
+                                'aria-labelledby',
+                            ),
+                        ).to.equal(cta.id);
                     });
                     it('should render addon checkbox', () => {
                         const [masCommerceService, photoshopWithAddon] =

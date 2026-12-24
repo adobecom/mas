@@ -35,7 +35,11 @@ import {
 } from './constants.js';
 import { VariantLayout } from './variants/variant-layout.js';
 import { hydrate, ANALYTICS_SECTION_ATTR } from './hydrate.js';
-import { setForegroundTimeout, clearForegroundTimeout } from './utils.js';
+import {
+    setForegroundTimeout,
+    clearForegroundTimeout,
+    getRandomIdentifier,
+} from './utils.js';
 import {
     getService,
     printMeasure,
@@ -678,30 +682,34 @@ export class MerchCard extends LitElement {
     }
 
     makeElementModalTrigger(tag, slot) {
-        const isIcon = tag === 'merch-icon';
-        const trigger = this.querySelector(
-            `${tag}[slot="${slot}"]:not(.modal-trigger)`,
-        );
-        if (!trigger) return;
         const cta = this.querySelector(
             'a.button.placeholder-resolved[data-modal]',
         );
         if (!cta) return;
-        trigger.setAttribute('tabindex', '0');
-        trigger.addEventListener('click', (e) => {
-            cta.checkoutActionHandler?.(e);
+
+        const ctaId = cta.id || getRandomIdentifier();
+        if (!cta.id) cta.setAttribute('id', ctaId);
+        const isIcon = tag === 'merch-icon';
+        this.querySelectorAll(
+            `${tag}[slot="${slot}"]:not(.modal-trigger)`,
+        ).forEach((trigger, i) => {
+            trigger.setAttribute('tabindex', '0');
+            trigger.addEventListener('click', (e) => {
+                cta.checkoutActionHandler?.(e);
+            });
+            trigger.addEventListener('keypress', (e) => {
+                if (e.code === 'Enter') cta.checkoutActionHandler?.(e);
+            });
+            trigger.classList.add('modal-trigger');
+            const titleDaaLL = this.title.replace(/\s+/g, '-').toLowerCase();
+            const daaLL = `${titleDaaLL}${isIcon ? '-icon' : ''}-${i + 1}--${this.analyticsId}--card`;
+            trigger.setAttribute('daa-ll', daaLL);
+            trigger.setAttribute('role', 'link');
+            trigger.setAttribute('aria-labelledby', ctaId);
+            if (isIcon) {
+                trigger.setAttribute('alt', this.title);
+            }
         });
-        trigger.addEventListener('keypress', (e) => {
-            if (e.code === 'Enter') cta.checkoutActionHandler?.(e);
-        });
-        trigger.classList.add('modal-trigger');
-        const titleDaaLL = this.title.replace(/\s+/g, '-').toLowerCase();
-        const daaLL = `${titleDaaLL}${isIcon ? '-icon' : ''}--${this.analyticsId}--card`;
-        trigger.setAttribute('daa-ll', daaLL);
-        trigger.setAttribute('role', 'link');
-        if (isIcon) {
-            trigger.setAttribute('alt', this.title);
-        }
     }
 
     disconnectedCallback() {

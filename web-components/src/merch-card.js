@@ -1023,7 +1023,7 @@ export class MerchCard extends LitElement {
 
     get #legal() {
         return this.querySelector(
-            `${SELECTOR_MAS_INLINE_PRICE}[data-template="legal"]`,
+            `${SELECTOR_MAS_INLINE_PRICE}[data-template="legal"]:not([data-mas-generated-legal])`,
         );
     }
 
@@ -1113,7 +1113,7 @@ export class MerchCard extends LitElement {
 
     get planTypeText() {
         return this.querySelector(
-            '[is="inline-price"][data-template="legal"] span.price-plan-type',
+            '[is="inline-price"][data-template="legal"] span.price-plan-type:not(.disabled)',
         )?.textContent?.trim();
     }
 

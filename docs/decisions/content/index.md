@@ -1,0 +1,8 @@
+# Decisions: content
+
+* [CONT-26001. Organize merch content by surface and locale under /content/dam/mas](CONT-26001-organize-content-by-surface-and-locale.md) - All M@S content lives under /content/dam/mas, by surface then locale, with the same fragment path in every locale, so that paths alone tell a fragment's surface, locale and role.
+* [CONT-26002. Store placeholders as indexed dictionary entries layered from acom](CONT-26002-store-placeholders-as-dictionary-entries.md) - Placeholders are one dictionary entry fragment per key, listed by a dictionary index per surface and locale, and resolved over the shared acom baseline.
+* [CONT-26003. Model promotions as cross-surface projects with per-locale variations](CONT-26003-model-promotions-as-projects-and-variations.md) - A promotion is a cross-surface project fragment plus per-locale variations found by path, activated at delivery by its surfaces, geos and dates.
+* [CONT-26004. Scope settings and offer mappings per surface with targeted overrides](CONT-26004-scope-settings-per-surface.md) - Surface-wide settings and offer mappings live in locale-free index and entry fragments, with targeted overrides scored over a default.
+* [CONT-26005. Layer merch content through product, template and market segment baselines](CONT-26005-layer-merch-content-through-baselines.md) - Merch content is resolved as partial layers, from the product, template and market segment baselines up to the fragment and at most one variation.
+* [CONT-26006. Select one promotion, regional or PZN variation per fragment](CONT-26006-select-one-fragment-variation.md) - Exactly one variation is merged over a fragment, an active promotion first, else a regional variation, else the best-scored PZN variation.

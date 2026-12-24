@@ -49,7 +49,7 @@ npm install
 
 ### Shared price rendering
 
-Web-components adapts the [shared price renderer](../price/README.md) through
+Web-components adapts the [shared price renderer](../docs/specs/commerce/SPEC-COM-price-rendering.md) through
 relative `.js` imports, retaining option collection, tax defaults, WCS fetching,
 DOM updates and browser diagnostics. `buildPriceHTML(offers, options)` remains
 unchanged, including the query-string fallback for missing/falsy `instant`.

@@ -1,12 +1,14 @@
 ---
-id: CONT-0003
+type: Decision
+id: 'CONT-26003'
 title: Model promotions as cross-surface projects with per-locale variations
-status: active
+description: A promotion is a cross-surface project fragment plus per-locale variations found by path, activated at delivery by its surfaces, geos and dates.
+status: stable
 scope: project
-related: ['CONT-0001', 'CONT-0006']
+related: ['CONT-26001', 'CONT-26006']
 ---
 
-# CONT-0003. Model promotions as cross-surface projects with per-locale variations
+# CONT-26003. Model promotions as cross-surface projects with per-locale variations
 
 ## Context
 
@@ -29,8 +31,8 @@ We will model a promotion as a **project** plus **promotion variations**:
     - They are found by path, not referenced from the parent fragment.
 3. **Activation at delivery.**
     - A project applies when it lists the request surface, its `geos` match the request (or are empty), and the request instant is within its dates. Seasonal projects win over evergreen ones, and newer over older.
-    - For a fragment, the first project that maps one of its OSIs, has a wildcard code, or (for seasonal projects) lists it, is selected. Its variation is merged over the fragment (CONT-0006) and its codes and substitutions are applied to the offers.
-    - A project's OSI substitutions win over the surface offer mapping (CONT-0004).
+    - For a fragment, the first project that maps one of its OSIs, has a wildcard code, or (for seasonal projects) lists it, is selected. Its variation is merged over the fragment (CONT-26006) and its codes and substitutions are applied to the offers.
+    - A project's OSI substitutions win over the surface offer mapping (CONT-26004).
 
 ## Rationale
 
@@ -49,7 +51,7 @@ We will model a promotion as a **project** plus **promotion variations**:
 ### Costs and risks
 
 - Expired projects and their variations stay in the DAM. Deleting a project orphans its variations; cleanup is manual.
-- A promotion replaces the regional or PZN variation of a fragment (CONT-0006).
+- A promotion replaces the regional or PZN variation of a fragment (CONT-26006).
 - The 50-variation limit is duplicated in Studio and `io/www`.
 - Activation depends on the pipeline cache (about 5 minutes published, 60 seconds in preview).
 

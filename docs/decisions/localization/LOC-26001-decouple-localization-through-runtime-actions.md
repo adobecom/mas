@@ -1,11 +1,13 @@
 ---
-id: LOC-0001
+type: Decision
+id: 'LOC-26001'
 title: Decouple localization through Runtime actions
-status: active
+description: Translation projects are submitted, queued, dispatched and processed by separate I/O Runtime actions coordinated through I/O State.
+status: stable
 scope: project
 ---
 
-# LOC-0001. Decouple localization through Runtime actions
+# LOC-26001. Decouple localization through Runtime actions
 
 ## Context
 

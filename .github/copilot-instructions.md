@@ -62,27 +62,9 @@ Other top-level areas include `io/www/` (a Node.js >=22 service), `nala/` (Playw
 | `promotions/`   | Views and models for promotions view                                         |
 | `translation/`  | Views and models for translation view                                        |
 
-## Code style
+## Knowledge and rules
 
-- Modern JavaScript only — no TypeScript.
-- Use `const`/`let`, arrow functions, optional chaining (`?.`), nullish coalescing (`??`), destructuring, template literals.
-- `async/await` over `.then()` chains; `for...of` over `.forEach()`; early returns over nested conditionals.
-- No defensive code: no runtime type checks, no `typeof` guards, no `method && method()` patterns, no `try/catch` unless there is a known recoverable failure mode.
-- Prefer named exports over default exports. Barrel `index.js` files re-export only — no logic.
-- Co-locate related code; avoid scattering logic across many tiny utility files.
-- Always follow Prettier rules — single quotes, 4-space indent, 128-char line width (root); single quotes, 4-space indent (web-components). Write code that passes `npm run format` without changes.
-
-## Web Components (Lit + Adobe Spectrum)
-
-- Use Lit for all custom elements with reactive properties (`static properties`).
-- Use `render()` for declarative templates — no imperative DOM manipulation.
-- Use getters (for example `get headerTemplate()`) for rendering HTML sections, not `renderXyz()` methods.
-- Only use per-item render functions when iterating over a list.
-- Use Adobe Spectrum Web Components (`@spectrum-web-components/*`) for UI primitives. Do not reinvent what Spectrum provides.
-- CSS via `static styles` and CSS custom properties — avoid inline styles. Use `styleMap`/`classMap` for dynamic styles.
-- In `web-components/src`, keep CSS in `*.css.js` modules that export only CSS strings (no Lit `css`, no DOM access); the build minifies them. Lit components wrap them with `unsafeCSS()`.
-- Dispatch custom events (not callbacks) for child-to-parent communication.
-- In Lit components, use `willUpdate()` for derived state — avoid computing in `render()`.
+Follow [`AGENTS.md`](../AGENTS.md): read core's index, then [`docs/index.md`](../docs/index.md), then the ADRs and specs of the area you change, and apply the guideline rules it lists.
 
 ## Testing
 

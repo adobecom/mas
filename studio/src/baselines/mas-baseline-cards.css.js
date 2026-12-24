@@ -226,6 +226,19 @@ export default [
             margin-bottom: 20px;
         }
 
+        .items-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .items-summary {
+            color: var(--spectrum-gray-700);
+            font-size: 13px;
+        }
+
         .items {
             overflow: hidden;
             border: 1px solid var(--spectrum-gray-200);

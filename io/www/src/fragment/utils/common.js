@@ -42,7 +42,7 @@ const VALID_PARAMETER_VALUE_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 const PZN_FOLDER = '/pzn/';
 
-function isGroupedVariationFragmentPath(fragmentPath) {
+function isPznVariationFragmentPath(fragmentPath) {
     return typeof fragmentPath === 'string' && fragmentPath.includes(PZN_FOLDER);
 }
 
@@ -381,7 +381,7 @@ export {
     COLLECTION_MODEL_ID,
     VALID_PARAMETER_VALUE_REGEX,
     PZN_FOLDER,
-    isGroupedVariationFragmentPath,
+    isPznVariationFragmentPath,
     createTimeoutPromise,
     internalFetch as fetch,
     clearPendingFetches,

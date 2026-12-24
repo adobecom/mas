@@ -86,6 +86,7 @@
             import '../../../web-components/src/mas-commerce-service.js';
             import '../../../web-components/src/aem-fragment.js';
             import '../../../web-components/src/merch-card.js';
+            import '../../../web-components/src/mas.js';
             // Import data classes
             import { Fragment } from '../../src/aem/fragment.js';
             import generateFragmentStore from '../../src/reactivity/source-fragment-store.js';
@@ -946,6 +947,37 @@
                             const indicators = editor.querySelectorAll(SETTINGS_OVERRIDE_INDICATORS_QUERY);
                             expect(indicators.length).to.equal(0);
                         });
+
+                        for (const variant of ['ah-try-buy-widget', 'ah-promoted-plans', 'ccd-suggested']) {
+                            it(`exposes independent legal controls and settings defaults for ${variant}`, async () => {
+                                await setupSettingsTest({
+                                    isVariation: false,
+                                    testId: `${variant}-legal`,
+                                    variationOverrides: { variant: [variant] },
+                                    settingsRows: ['displayPlanType', 'displayCancellationPolicy'].map((name) =>
+                                        createSettingRow({
+                                            name,
+                                            value: true,
+                                            templateIds: [variant],
+                                        }),
+                                    ),
+                                });
+                                await editor.toggleFields();
+                                for (const id of ['planType', 'cancellationPolicy']) {
+                                    const group = editor.querySelector(`#${id}`);
+                                    expect(getComputedStyle(group).display).not.to.equal('none');
+                                    const field = group.querySelector('mas-plan-type-field');
+                                    await field.updateComplete;
+                                    expect(field.checked).to.be.true;
+                                }
+                                const toggle = editor.querySelector('#planType sp-switch');
+                                toggle.checked = false;
+                                toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                await editor.updateComplete;
+                                expect(fragmentStore.get().getFieldValue('showPlanType')).to.equal('false');
+                                expect(`${editor.getEffectiveSettingValue('showCancellationPolicy')}`).to.equal('true');
+                            });
+                        }
 
                         it('shows and edits the Mweb quantity selector inherited from global settings', async () => {
                             await setupSettingsTest({

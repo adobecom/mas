@@ -12,6 +12,7 @@ export const AH_PROMOTED_PLANS_AEM_FRAGMENT_MAPPING = {
         withSuffix: false,
     },
     prices: { tag: 'p', slot: 'price' },
+    planType: true,
     ctas: { slot: 'cta', size: 'S' },
     backgroundImage: { tag: 'div', slot: 'image' },
     backgroundColor: { attribute: 'background-color' },
@@ -25,6 +26,11 @@ export const AH_PROMOTED_PLANS_AEM_FRAGMENT_MAPPING = {
 };
 
 export class AHPromotedPlans extends VariantLayout {
+    async postCardUpdateHook() {
+        await this.adjustPriceLegal();
+        await super.postCardUpdateHook();
+    }
+
     getGlobalCSS() {
         return CSS;
     }

@@ -1,6 +1,12 @@
 import { html, nothing } from 'lit';
 import { getFragmentMapping } from './variants';
-import { MERCH_CARD_LOAD_TIMEOUT } from '../constants.js';
+import {
+    MERCH_CARD_LOAD_TIMEOUT,
+    SELECTOR_MAS_INLINE_PRICE,
+    TEMPLATE_PRICE_LEGAL,
+} from '../constants.js';
+import { primaryPrice } from '../plan-type-text.js';
+import { updateCancellationPolicyCopy } from '../cancellation-policy.js';
 
 const BORDER_BOX = { box: 'border-box' };
 
@@ -204,6 +210,86 @@ export class VariantLayout {
             });
             await Promise.race([settle, timeout]);
             clearTimeout(timeoutId);
+        }
+        if (
+            this.card.isConnected &&
+            this.card.variantLayout === this &&
+            this.aemFragmentMapping?.prices
+        )
+            updateCancellationPolicyCopy(this.card, this.aemFragmentMapping);
+    }
+
+    async adjustPriceLegal() {
+        if (!this.card.isConnected) return;
+        await this.card.updateComplete;
+        if (!this.card.isConnected || this.card.variantLayout !== this) return;
+        const { slot } = this.aemFragmentMapping.prices;
+        const { displayPlanType, displayCancellationPolicy } =
+            this.card.settings ?? {};
+        if (
+            displayPlanType === undefined &&
+            displayCancellationPolicy === undefined
+        )
+            return;
+        const container = this.card.querySelector(`[slot="${slot}"]`);
+        if (!container) return;
+        const prices = [
+            ...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE),
+        ];
+        const legals = prices.filter(
+            (element) => element.dataset.template === TEMPLATE_PRICE_LEGAL,
+        );
+        const price = primaryPrice(
+            prices.filter((element) =>
+                [undefined, 'price', 'optical', 'annual'].includes(
+                    element.dataset.template,
+                ),
+            ),
+        );
+        if (!price) return;
+        let legal = legals.findLast(
+            (token) =>
+                token.dataset.wcsOsi === price.dataset.wcsOsi &&
+                token.dataset.promotionCode === price.dataset.promotionCode,
+        );
+        if (!legal) {
+            if (!displayPlanType && !displayCancellationPolicy) return;
+            legal = price.cloneNode(false);
+            legal.removeAttribute('id');
+            Object.assign(legal.dataset, {
+                template: TEMPLATE_PRICE_LEGAL,
+                masGeneratedLegal: '',
+                displayPerUnit: 'false',
+                displayTax: 'false',
+            });
+            container.append(legal);
+            legals.push(legal);
+        }
+        for (const token of legals) {
+            Object.assign(token.dataset, {
+                displayPlanType: String(
+                    displayPlanType === undefined
+                        ? (token.dataset.displayPlanType ?? false)
+                        : token === legal && displayPlanType,
+                ),
+                displayCancellationPolicy: String(
+                    displayCancellationPolicy === undefined
+                        ? (token.dataset.displayCancellationPolicy ?? false)
+                        : token === legal && displayCancellationPolicy,
+                ),
+            });
+            const enabled =
+                token.dataset.displayPlanType === 'true' ||
+                token.dataset.displayCancellationPolicy === 'true';
+            token.toggleAttribute('data-mas-legal', enabled);
+            if (
+                !enabled &&
+                token.hasAttribute('data-mas-generated-legal') &&
+                token.matches(
+                    '[data-display-per-unit="false"][data-display-tax="false"]',
+                )
+            )
+                token.remove();
         }
     }
 

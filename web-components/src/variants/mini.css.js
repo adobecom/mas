@@ -36,6 +36,7 @@ merch-card[variant="mini"] [slot="legal"][data-display-cancellation-policy="true
 merch-card[variant="mini"] [slot="legal"] .price-cancellation-policy {
     order: 1;
     flex-basis: 100%;
+    color: var(--ah-gray-500);
 }
 
 merch-card[variant="mini"] [slot="ctas"] {

@@ -137,10 +137,9 @@ capture_hosts:
       auth: da-dc-token
     - host: '--mas--adobecom.aem.live'
       capture_on: '--mas--adobecom.aem.page'
-    - host: '--da-cc--adobecom.aem.live'
-      capture_on: '--da-cc--adobecom.aem.page'
-    - host: '--da-dc--adobecom.aem.live'
-      capture_on: '--da-dc--adobecom.aem.page'
+    # DC and CC pages render their cards on .aem.live; their .aem.page copy shows none in the sandbox
+    - '--da-cc--adobecom.aem.live'
+    - '--da-dc--adobecom.aem.live'
 
 # IMS login for Studio surfaces (capture_hosts with auth: ims), as MAS's own
 # test account. The engine holds its user and password.

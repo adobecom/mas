@@ -2204,13 +2204,7 @@ export default class MasFragmentEditor extends LitElement {
         if (!this.showDeleteDialog) return nothing;
         const deleteDisabled = this.deleteInProgress || this.deleteImpactLoading;
         return html`
-            <sp-overlay
-                type="modal"
-                open
-                receives-focus="auto"
-                @sp-opened=${(event) => event.currentTarget.querySelector('#delete-dialog-heading').focus()}
-                @sp-closed=${this.#handleDeleteOverlayClosed}
-            >
+            <mas-delete-overlay type="modal" open receives-focus="auto" @sp-closed=${this.#handleDeleteOverlayClosed}>
                 <sp-underlay open @click="${this.deleteInProgress ? undefined : this.cancelDelete}"></sp-underlay>
                 <sp-dialog
                     class="delete-impact-dialog"
@@ -2246,7 +2240,7 @@ export default class MasFragmentEditor extends LitElement {
                         Delete
                     </sp-button>
                 </sp-dialog>
-            </sp-overlay>
+            </mas-delete-overlay>
         `;
     }
 

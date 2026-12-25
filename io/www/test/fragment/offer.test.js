@@ -148,6 +148,25 @@ describe('offer transformer', () => {
     });
 
     describe('without fragment id', () => {
+        it('returns 403 without unhandled rejections when WCS rejects offer-based request initialization', async () => {
+            mockOdin();
+            fetchStub
+                .withArgs(sinon.match((url) => isWcsCall(url)))
+                .returns(createResponse(403, { title: 'ErrInvalidAPIKey', error_code: 403003, message: 'API key is invalid' }));
+            const unhandled = sinon.spy();
+            process.on('unhandledRejection', unhandled);
+
+            try {
+                const response = await getFragment({ offer: OSI, template: 'plans', surface: 'sandbox', locale: 'en_US' });
+                await new Promise((resolve) => setImmediate(resolve));
+                expect(response.statusCode).to.equal(403);
+                expect(response.body).to.deep.equal({ message: 'api_key not onboarded on WCS' });
+                expect(unhandled.called).to.be.false;
+            } finally {
+                process.off('unhandledRejection', unhandled);
+            }
+        });
+
         it('keeps the offer baseline icon when higher layers deliver unset icons as empty arrays', async () => {
             const fields = { ...FRAGMENT_BASELINE.fields, mnemonicIcon: [], mnemonicAlt: [] };
             mockOdin({ fragmentBaseline: { ...FRAGMENT_BASELINE, fields } });
@@ -332,6 +351,15 @@ describe('offer transformer', () => {
                     locale: 'en_US',
                 });
                 expect(statusCode).to.equal(503);
+            });
+
+            it('does not deny the caller API key when the internal AOS key receives 403', async () => {
+                mockOdin();
+                fetchStub.withArgs(aosUrl()).returns(createResponse(403, { detail: 'Forbidden' }));
+                expect((await request()).statusCode).to.equal(503);
+                fetchStub.withArgs(aosUrl()).returns(createResponse(200, AOS_EDU_OFFER));
+
+                expect((await request()).statusCode).to.equal(200);
             });
         });
 

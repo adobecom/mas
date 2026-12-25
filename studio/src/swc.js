@@ -141,6 +141,7 @@ import '@spectrum-web-components/menu/sp-menu.js';
 import '@spectrum-web-components/number-field/sp-number-field.js';
 import '@spectrum-web-components/overlay/overlay-trigger.js';
 import '@spectrum-web-components/overlay/sp-overlay.js';
+import { Overlay } from '@spectrum-web-components/overlay/src/Overlay.js';
 import '@spectrum-web-components/picker/sp-picker.js';
 import '@spectrum-web-components/popover/sp-popover.js';
 import '@spectrum-web-components/progress-circle/sp-progress-circle.js';
@@ -185,3 +186,12 @@ customElements.get('sp-textfield').elementStyles.push(css`
         color: var(--spectrum-gray-600);
     }
 `);
+
+class MasDeleteOverlay extends Overlay {
+    async makeTransition(targetOpenState) {
+        const focusEl = await super.makeTransition(targetOpenState);
+        return targetOpenState ? this.querySelector('#delete-dialog-heading') : focusEl;
+    }
+}
+
+customElements.define('mas-delete-overlay', MasDeleteOverlay);

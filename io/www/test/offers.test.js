@@ -9,7 +9,7 @@ import {
     offersIndexStateKey,
     OFFERS_LOCALES_STATE_KEY,
 } from '../src/offers/index.js';
-import { resetCache } from '../src/fragment/utils/configuration.js';
+import { denyApiKey, resetCache } from '../src/fragment/utils/configuration.js';
 import { MockState } from './fragment/mocks/MockState.js';
 import { createResponse } from './fragment/mocks/MockFetch.js';
 
@@ -315,6 +315,19 @@ describe('offers action', () => {
             expect((await get({ locale: 'en_US', pa: 'phsp_direct_individual', api_key: 'custom_v2' })).statusCode).to.equal(
                 200,
             );
+        });
+
+        it('rejects a key already denied in its own runtime before reading offer baselines', async () => {
+            denyApiKey({ api_key: 'AdobeExpressWeb' });
+            const stateGet = sinon.spy(state, 'get');
+
+            const response = await get({ locale: 'en_US' });
+
+            expect(response.statusCode).to.equal(403);
+            expect(decode(response)).to.deep.equal({ message: 'api_key not onboarded on WCS' });
+            expect(response.headers['Cache-Control']).to.equal('no-store');
+            expect(stateGet.getCalls().filter(({ args: [key] }) => key !== 'configuration')).to.be.empty;
+            expect(fetchStub.called).to.be.false;
         });
 
         it('serves every offer baseline of a locale without pa, falling back to en_US', async () => {

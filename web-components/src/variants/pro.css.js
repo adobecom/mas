@@ -274,13 +274,13 @@ merch-card[variant="pro"] [slot="body-xs"] {
     color: var(--consonant-merch-card-pro-text-color);
 }
 
-merch-card[variant="pro"] .price-plan-type .icon-button {
+merch-card[variant="pro"] :is(.price-plan-type, .price-cancellation-policy) .icon-button {
     width: 18px;
     height: 18px;
     background-image: ${infoIconUrl(14, '%23000000a3')};
 }
 
-merch-card[variant="pro"][background-color="dark"] .price-plan-type .icon-button {
+merch-card[variant="pro"][background-color="dark"] :is(.price-plan-type, .price-cancellation-policy) .icon-button {
     background-image: ${infoIconUrl(14, '%23ffffffa3')};
 }
 

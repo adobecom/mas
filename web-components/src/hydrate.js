@@ -4,7 +4,9 @@ import {
     HEADLESS_STYLE_CTA_VARIANTS,
     MERCH_CARD_LOAD_TIMEOUT,
     TRIAL_TO_BUY_CTA_ANALYTICS_IDS,
+    EVENT_TYPE_RESOLVED,
 } from './constants.js';
+import { primaryPrice } from './plan-type-text.js';
 import {
     UptLink,
     createTag,
@@ -476,7 +478,57 @@ export function processPrices(fields, merchCard, mapping) {
     if (fields.prices) {
         fields.prices = processMnemonicElements(fields.prices);
     }
-    appendSlot('prices', fields, merchCard, mapping);
+    const container = appendSlot('prices', fields, merchCard, mapping);
+    if (!merchCard.settings?.displayCancellationPolicy || !container) return;
+    const price = primaryPrice(
+        [...container.querySelectorAll(SELECTOR_MAS_INLINE_PRICE)].filter(
+            (element) =>
+                [undefined, 'price', 'optical', 'annual'].includes(
+                    element.dataset.template,
+                ),
+        ),
+    );
+    if (!price) return;
+    const removeCopy = (parent) => {
+        for (const node of [...parent.childNodes]) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                if (node.matches(SELECTOR_MAS_INLINE_PRICE)) continue;
+                if (node.querySelector(SELECTOR_MAS_INLINE_PRICE)) {
+                    removeCopy(node);
+                    continue;
+                }
+            }
+            node.remove();
+        }
+    };
+    const policy = price.cloneNode(false);
+    policy.removeAttribute('id');
+    Object.assign(policy.dataset, {
+        template: 'legal',
+        displayCancellationPolicy: 'true',
+        displayPlanType: 'false',
+        displayPerUnit: 'false',
+        displayTax: 'false',
+    });
+    policy.addEventListener(EVENT_TYPE_RESOLVED, () => {
+        if (
+            container.parentNode !== merchCard ||
+            !policy
+                .querySelector('.price-cancellation-policy')
+                ?.textContent.trim()
+        )
+            return;
+        removeCopy(container);
+        const shortDescriptionSlot = mapping.shortDescription?.slot;
+        if (shortDescriptionSlot) {
+            merchCard
+                .querySelector(`[slot="${shortDescriptionSlot}"]`)
+                ?.remove();
+        }
+        merchCard.removeAttribute('action-menu');
+    });
+    container.append(policy);
+    return policy;
 }
 
 /**

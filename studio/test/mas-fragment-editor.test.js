@@ -531,7 +531,7 @@ describe('MasFragmentEditor', () => {
             expect(el.deleteImpactLoading).to.be.true;
             const container = document.createElement('div');
             render(el.deleteConfirmationDialog, container);
-            expect(container.querySelector('sp-overlay').open).to.be.true;
+            expect(container.querySelector('mas-delete-overlay').open).to.be.true;
             expect(container.querySelector('sp-button[variant="negative"]').disabled).to.be.true;
             const impact = container.querySelector('mas-delete-impact');
             fixtureSync(impact);
@@ -2222,14 +2222,25 @@ describe('MasFragmentEditor', () => {
                     container = await fixture(html`<div></div>`);
                     await el.deleteFragment();
                     let opened = false;
+                    let focusSettled = false;
+                    const Overlay = customElements.get('sp-overlay');
+                    const applyFocus = Overlay.prototype.applyFocus;
+                    sandbox.stub(Overlay.prototype, 'applyFocus').callsFake(async function (targetOpenState, focusEl) {
+                        if (targetOpenState) {
+                            await waitUntil(() => opened, 'The delete dialog should finish opening', modalTransition);
+                        }
+                        await applyFocus.call(this, targetOpenState, focusEl);
+                        if (targetOpenState) focusSettled = true;
+                    });
                     container.addEventListener('sp-opened', () => (opened = true), { once: true, capture: true });
                     renderDialog();
                     await waitUntil(() => opened, 'The delete dialog should finish opening', modalTransition);
+                    await waitUntil(() => focusSettled, 'The delete dialog should finish applying focus', modalTransition);
                     await waitUntil(dialogHasFocus, 'Focus should move into the delete dialog', modalTransition);
                 });
 
                 afterEach(async () => {
-                    const overlay = container.querySelector('sp-overlay');
+                    const overlay = container.querySelector('mas-delete-overlay');
                     if (overlay?.open) {
                         const closed = new Promise((resolve) => {
                             overlay.addEventListener('sp-closed', resolve, { once: true });
@@ -2241,7 +2252,7 @@ describe('MasFragmentEditor', () => {
                     render(nothing, container);
                 });
 
-                it('initially focuses the heading', async () => {
+                it('initially focuses the heading after Spectrum finishes applying focus', async () => {
                     await waitUntil(
                         () => document.activeElement === container.querySelector('#delete-dialog-heading'),
                         'Focus should move to the delete dialog heading',
@@ -2326,7 +2337,7 @@ describe('MasFragmentEditor', () => {
                     await sendKeys({ press: 'Escape' });
 
                     expect(el.showDeleteDialog).to.be.true;
-                    expect(container.querySelector('sp-overlay').open).to.be.true;
+                    expect(container.querySelector('mas-delete-overlay').open).to.be.true;
                     pendingDelete.resolve({});
                     await deleting;
                 });

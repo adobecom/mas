@@ -34,6 +34,7 @@ describe('bulk-publish/save-snapshot-action.js', () => {
         errorResponseStub = sinon.stub().callsFake((code, msg) => ({ statusCode: code, body: { error: msg } }));
 
         action = proxyquire('../../src/bulk-publish/save-snapshot-action.js', {
+            './access.js': { requireBulkPublishAccess: sinon.stub().resolves({ allowed: true }) },
             './snapshot.js': { '@noCallThru': true, recordSnapshot: recordSnapshotStub },
             './project.js': {
                 '@noCallThru': true,

@@ -8,11 +8,13 @@ const { buildSiblingActionName } = require('../../src/common.js');
 chai.use(sinonChai);
 
 describe('bulk-publish/index.js — dispatcher', () => {
-    let action, invokeAsyncActionStub, isAllowedStub;
+    let action, invokeAsyncActionStub, isAllowedStub, requireAccessStub;
     beforeEach(() => {
         invokeAsyncActionStub = sinon.stub().resolves({ activationId: 'act-1' });
         isAllowedStub = sinon.stub().resolves(true);
+        requireAccessStub = sinon.stub().resolves({ allowed: true });
         action = proxyquire('../../src/bulk-publish/index.js', {
+            './access.js': { requireBulkPublishAccess: requireAccessStub },
             '../common.js': {
                 invokeAsyncAction: invokeAsyncActionStub,
                 buildSiblingActionName,
@@ -54,6 +56,7 @@ describe('bulk-publish/index.js — dispatcher', () => {
 
     it('returns 400 and does not invoke worker when projectId missing', async () => {
         action = proxyquire('../../src/bulk-publish/index.js', {
+            './access.js': { requireBulkPublishAccess: requireAccessStub },
             '../common.js': {
                 invokeAsyncAction: invokeAsyncActionStub,
                 buildSiblingActionName,
@@ -79,14 +82,14 @@ describe('bulk-publish/index.js — dispatcher', () => {
         expect(invokeAsyncActionStub).to.not.have.been.called;
     });
 
-    it('dispatches with the existing token check without additional IMS or membership cache requests', async () => {
-        const fetchStub = sinon.stub(global, 'fetch').rejects(new Error('Membership service unavailable'));
+    it('does not dispatch when membership verification fails', async () => {
+        requireAccessStub.rejects(Object.assign(new Error('Unable to verify IMS membership'), { statusCode: 502 }));
 
         const result = await action.main(valid);
 
-        expect(result.statusCode).to.equal(202);
+        expect(result.statusCode).to.equal(502);
         expect(isAllowedStub).to.have.been.calledOnce;
-        expect(fetchStub).not.to.have.been.called;
+        expect(invokeAsyncActionStub).not.to.have.been.called;
     });
 
     it('returns 500 when invoking the worker rejects', async () => {

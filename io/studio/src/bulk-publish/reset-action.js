@@ -15,6 +15,7 @@ const {
     removePendingMarker,
 } = require('./project.js');
 const { exposeRequestId } = require('../response-headers.js');
+const { requireBulkPublishAccess, assertBulkPublishProject } = require('./access.js');
 
 const logger = Core.Logger('bulk-publish-reset', { level: 'info' });
 
@@ -33,11 +34,13 @@ async function main(params) {
         if (!(await isAllowed(authToken))) {
             return errorResponse(401, 'Authorization failed', logger);
         }
+        const access = await requireBulkPublishAccess(authToken);
 
         const missing = checkMissingRequestInputs(params, ['projectId'], ['Authorization']);
         if (missing) return errorResponse(400, missing, logger);
 
         const { projectId } = params;
+        await assertBulkPublishProject({ projectId, odinEndpoint, authToken, access });
         logger.info(JSON.stringify({ event: 'project-reset-start', projectId }));
 
         let fragment;
@@ -62,7 +65,7 @@ async function main(params) {
         return { statusCode: 200, body: { status: PROJECT_STATUS.DRAFT } };
     } catch (error) {
         logger.error(JSON.stringify({ event: 'reset-error', error: error.message }));
-        return errorResponse(500, error.message || 'Internal server error', logger);
+        return errorResponse(error.statusCode || 500, error.message || 'Internal server error', logger);
     }
 }
 

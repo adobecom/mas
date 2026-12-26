@@ -1,11 +1,24 @@
 name: IO WWW Deploy
 on:
     workflow_call:
+        inputs:
+            workspace:
+                description: 'Deploy to the change workspace of the PR branch (.github/scripts/io-workspace.mjs), keeping only the io/www settings of ENV_CONTENT'
+                type: boolean
+                default: false
         secrets:
             ENV_CONTENT:
                 required: true
             AIO_CONTENT:
-                required: true
+                required: false
+            AIO_CONSOLE_IMS_CLIENT_ID:
+                required: false
+            AIO_CONSOLE_IMS_CLIENT_SECRET:
+                required: false
+        outputs:
+            namespace:
+                description: 'I/O runtime namespace of the change workspace, set when workspace is true'
+                value: ${{ jobs.deploy.outputs.namespace }}
 
 jobs:
     deploy:
@@ -13,6 +26,8 @@ jobs:
         defaults:
             run:
                 working-directory: io/www
+        outputs:
+            namespace: ${{ steps.workspace.outputs.namespace }}
 
         steps:
             - name: Checkout repository
@@ -42,6 +57,7 @@ jobs:
               run: npm install -g @adobe/aio-cli@11.1.0
 
             - name: Prepare .aio and .env files
+              if: ${{ !inputs.workspace }}
               env:
                   ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
                   AIO_CONTENT: ${{ secrets.AIO_CONTENT }}
@@ -60,6 +76,25 @@ jobs:
                   printf '%s' "$ENV_CONTENT" > .env
                   printf '%s' "$AIO_CONTENT" > .aio
 
+            - name: Use the change workspace
+              id: workspace
+              if: inputs.workspace
+              env:
+                  ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
+                  AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
+                  AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
+                  BRANCH: ${{ github.event.pull_request.head.ref }}
+              run: |
+                  set -euo pipefail
+                  # Keep the io/www settings, drop the runtime credentials so nothing deploys to their workspace.
+                  printf '%s\n' "$ENV_CONTENT" | grep -v '^AIO_' > .env
+                  node ../../.github/scripts/io-workspace.mjs use "$BRANCH" www workspace.json
+                  aio app use workspace.json --no-input
+                  rm workspace.json
+                  ns=$(grep -E '^AIO_runtime_namespace=' .env | head -n1 | cut -d= -f2-)
+                  if [ -z "$ns" ]; then echo "::error::AIO_runtime_namespace not found in .env"; exit 1; fi
+                  echo "namespace=$ns" >> "$GITHUB_OUTPUT"
+
             - name: Record deploy time for the info action
               run: echo "DEPLOY_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
@@ -72,3 +107,11 @@ jobs:
                   DEPLOY_PR: ${{ github.event.pull_request.number }}
                   DEPLOY_RUN_ID: ${{ github.run_id }}
               run: aio app deploy -v
+
+            - name: Post the test URLs on the PR
+              if: inputs.workspace
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  BRANCH: ${{ github.event.pull_request.head.ref }}
+                  PR: ${{ github.event.pull_request.number }}
+              run: node ../../.github/scripts/io-workspace.mjs comment "$BRANCH" "$PR"

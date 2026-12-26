@@ -317,7 +317,7 @@ jobs:
               run: chmod +x ./nala/utils/gh.run.sh
 
             - name: Set MAS_IO_URL when io/www has changes
-              if: steps.filter.outputs.io-www == 'true'
+              if: steps.filter.outputs.io-www == 'true' && !contains(github.event.pull_request.labels.*.name, 'io-workspace')
               env:
                   ACTOR_NS: ${{ secrets[format('AIO_NS_{0}', needs.identity.outputs.secret_suffix)] }}
                   ACTOR_LOGIN: ${{ github.event.pull_request.user.login }}
@@ -329,6 +329,42 @@ jobs:
                   fi
                   echo "Using AIO namespace for PR author ${ACTOR_LOGIN}"
                   echo "MAS_IO_URL=?mas-io-url=https://${ACTOR_NS}.adobeioruntime.net/api/v1/web/MerchAtScale" >> "$GITHUB_ENV"
+
+            # Waits for the IO WWW PR Check of this commit, so a push does not race its own deploy.
+            - name: Set MAS_IO_URL to the change workspace
+              if: steps.filter.outputs.io-www == 'true' && contains(github.event.pull_request.labels.*.name, 'io-workspace')
+              uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+              env:
+                  BRANCH: ${{ needs.check-approvals.outputs.head-branch }}
+                  HEAD_SHA: ${{ needs.check-approvals.outputs.head-sha }}
+              with:
+                  script: |
+                      const { slug } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/io-workspace.mjs`);
+                      const { BRANCH: branch, HEAD_SHA: sha } = process.env;
+                      const name = slug(branch);
+                      const deadline = Date.now() + 10 * 60_000;
+                      let deploy;
+                      for (;;) {
+                          const { data } = await github.rest.actions.listWorkflowRuns({
+                              ...context.repo, workflow_id: 'io-pr.yaml', head_sha: sha, per_page: 1,
+                          });
+                          const run = data.workflow_runs[0];
+                          if (run) {
+                              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                                  ...context.repo, run_id: run.id,
+                              });
+                              deploy = jobs.find((job) => job.name.startsWith('Deploy io/www to workspace'));
+                              if (deploy?.status === 'completed' || run.status === 'completed') break;
+                          }
+                          if (Date.now() > deadline) break;
+                          await new Promise((resolve) => setTimeout(resolve, 30_000));
+                      }
+                      if (deploy?.conclusion !== 'success') {
+                          core.setFailed(`The io/www deploy to workspace ${name} did not succeed for ${sha} (${deploy?.conclusion ?? deploy?.status ?? 'not found'}). Re-run this job once IO WWW PR Check has deployed this commit.`);
+                          return;
+                      }
+                      core.info(`Using workspace ${name}: ${deploy.html_url}`);
+                      core.exportVariable('MAS_IO_URL', `?mas-io-url=${name}`);
 
             - name: Run Nala Docs Tests via gh.run.sh
               run: ./nala/utils/gh.run.sh

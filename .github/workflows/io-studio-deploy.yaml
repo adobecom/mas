@@ -27,9 +27,14 @@ on:
                 required: false
                 default: 2
             vault-path:
-                description: 'Vault secret path (relative to the cloudtech_wcms mount) holding the workspace creds: env, aio'
+                description: 'Vault secret path (relative to the cloudtech_wcms mount) holding the workspace creds: env, aio. Unused when workspace is true.'
                 type: string
-                required: true
+                required: false
+                default: ''
+            workspace:
+                description: 'Deploy to the change workspace of the PR branch (.github/scripts/io-workspace.mjs) instead of the one in vault-path'
+                type: boolean
+                default: false
             odin-bucket-path:
                 description: 'Vault secret path holding the odin_bucket for the target environment. Defaults to vault-path when omitted.'
                 type: string
@@ -40,6 +45,10 @@ on:
                 required: true
             VAULT_SECRET_ID:
                 required: true
+            AIO_CONSOLE_IMS_CLIENT_ID:
+                required: false
+            AIO_CONSOLE_IMS_CLIENT_SECRET:
+                required: false
         outputs:
             namespace:
                 description: 'I/O runtime workspace namespace the app was deployed to'
@@ -97,6 +106,7 @@ jobs:
               run: npm ci
 
             - name: Fetch workspace secrets from Vault
+              if: ${{ !inputs.workspace }}
               uses: ./.github/actions/vault-secrets
               with:
                   role-id: ${{ secrets.VAULT_ROLE_ID }}
@@ -104,6 +114,18 @@ jobs:
                   path: ${{ inputs.vault-path }}
                   file-fields: env=.env,aio=.aio
                   working-directory: io/studio
+
+            - name: Use the change workspace
+              if: inputs.workspace
+              env:
+                  AIO_CONSOLE_IMS_CLIENT_ID: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_ID }}
+                  AIO_CONSOLE_IMS_CLIENT_SECRET: ${{ secrets.AIO_CONSOLE_IMS_CLIENT_SECRET }}
+                  BRANCH: ${{ github.event.pull_request.head.ref }}
+              run: |
+                  set -euo pipefail
+                  node ../../.github/scripts/io-workspace.mjs use "$BRANCH" studio workspace.json
+                  npx aio app use workspace.json --no-input
+                  rm workspace.json
 
             # odin_bucket is environment-level (QA for PRs, stage/prod on merge), not
             # per-workspace — fetched from its own path (defaults to vault-path).
@@ -189,3 +211,11 @@ jobs:
             - name: Report optional AI deployment failure
               if: inputs.deploy_ai && (steps.ai-secrets.outcome == 'failure' || steps.ai-deploy.outcome == 'failure')
               run: echo '::warning::AI actions were not updated. Core Studio actions were deployed successfully.'
+
+            - name: Post the test URLs on the PR
+              if: inputs.workspace
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  BRANCH: ${{ github.event.pull_request.head.ref }}
+                  PR: ${{ github.event.pull_request.number }}
+              run: node ../../.github/scripts/io-workspace.mjs comment "$BRANCH" "$PR"

@@ -86,6 +86,21 @@ const OPENABLE = new Set([
 ]);
 
 const ITEM_TYPE_LABELS = { baseline: 'Baseline', card: 'Card', collection: 'Collection' };
+
+const COPIED_RESET_MS = 2000;
+
+const SUMMARY_PARTS = [
+    { status: ITEM_STATUS.CREATED, label: (count) => `${count} created` },
+    { status: ITEM_STATUS.EXISTS, label: (count) => `${count} reused` },
+    { status: ITEM_STATUS.ENABLE_BASELINES, label: (count) => `baselines to enable on ${count}` },
+    { status: ITEM_STATUS.BASELINES_ENABLED, label: (count) => `baselines enabled on ${count}` },
+    { status: ITEM_STATUS.CONFLICT, label: (count) => `${count} conflicting` },
+    { status: ITEM_STATUS.FAILED, label: (count) => `${count} failed` },
+    { status: ITEM_STATUS.BLOCKED, label: (count) => `${count} blocked` },
+];
+
+const pluralize = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
 const TRIAL_WARNINGS = [
     ['wrongTrialCardIds', 'Wrong ABM trial: the card keeps its Free trial CTA, fix it on the card.'],
     ['uncheckedTrialCardIds', 'The ABM trial could not be checked: the card keeps its Free trial CTA.'],
@@ -147,6 +162,7 @@ export class MasBaselineCards extends LitElement {
         existing: { state: true },
         results: { state: true },
         running: { state: true },
+        copied: { state: true },
     };
 
     #surface;
@@ -172,6 +188,8 @@ export class MasBaselineCards extends LitElement {
     #statusByPath = new Map();
     #sharedTemplateCards = new Map();
     #freeCardPlans = new Map();
+    #copiedTimeout = null;
+    #copyId = 0;
 
     constructor() {
         super();
@@ -188,6 +206,7 @@ export class MasBaselineCards extends LitElement {
         this.existing = new Map();
         this.results = new Map();
         this.running = false;
+        this.copied = false;
         this.links = [];
         this.cardIds = [];
         this.freeCards = [];
@@ -212,6 +231,7 @@ export class MasBaselineCards extends LitElement {
         this.#runAbortController?.abort();
         clearTimeout(this.#lookUpTimeout);
         clearTimeout(this.#linksTimeout);
+        clearTimeout(this.#copiedTimeout);
     }
 
     #onBeforeUnload = (event) => {
@@ -280,8 +300,10 @@ export class MasBaselineCards extends LitElement {
         const linksChanged =
             surfaceChanged || landscapeChanged || this.#linksStale || changed.has('linksText') || changed.has('freeOverrides');
         if (linksChanged) this.#updateLinks();
+        if (!this.running && changed.has('existing')) this.#resetCopied();
         if (linksChanged || ['products', 'checks', 'offers', 'label'].some((name) => changed.has(name))) {
             this.items = this.#buildItems();
+            this.#resetCopied();
             this.#pruneResults();
             const items = this.items.filter(({ path }) => !this.#lookedUpPaths.has(path) && !this.#pendingLookups.has(path));
             for (const { path } of items) this.#pendingLookups.add(path);
@@ -555,7 +577,7 @@ export class MasBaselineCards extends LitElement {
         try {
             const found = await findExistingItems(this.repository.aem.sites.cf.fragments, items);
             for (const { path } of items) this.#lookedUpPaths.add(path);
-            this.existing = new Map([...this.existing, ...found]);
+            if (found.size) this.existing = new Map([...this.existing, ...found]);
         } catch (error) {
             this.repository.processError(error, 'Could not check which items already exist.');
         } finally {
@@ -570,8 +592,8 @@ export class MasBaselineCards extends LitElement {
 
     #buildStatus(item) {
         const result = this.results.get(item.path);
-        if (result) return result;
         const fragment = this.existing.get(item.path);
+        if (result) return result.fragment || !fragment ? result : { ...result, fragment };
         if (fragment) return reuse(item, fragment);
         if (this.#pendingLookups.has(item.path)) return { status: CHECKING };
         return { status: ITEM_STATUS.PENDING };
@@ -586,10 +608,9 @@ export class MasBaselineCards extends LitElement {
         const toRun = this.items.filter((item) => TO_CREATE.has(this.#statusOf(item).status));
         const updateCount = toRun.filter(({ path }) => this.existing.has(path)).length;
         const createCount = toRun.length - updateCount;
-        const items = (count) => `${count} ${count === 1 ? 'item' : 'items'}`;
-        if (!updateCount) return `Create ${items(createCount)}`;
-        if (!createCount) return `Update ${items(updateCount)}`;
-        return `Create ${items(createCount)}, update ${items(updateCount)}`;
+        if (!updateCount) return `Create ${pluralize(createCount, 'item')}`;
+        if (!createCount) return `Update ${pluralize(updateCount, 'item')}`;
+        return `Create ${pluralize(createCount, 'item')}, update ${pluralize(updateCount, 'item')}`;
     }
 
     get #hasUncreatedItems() {
@@ -623,6 +644,7 @@ export class MasBaselineCards extends LitElement {
     async #create() {
         if (!this.#canCreate) return;
         const hadFocus = Boolean(this.shadowRoot.activeElement);
+        this.#resetCopied();
         this.running = true;
         Store.baselines.creating.set(true);
         const { items } = this;
@@ -647,8 +669,8 @@ export class MasBaselineCards extends LitElement {
             const notCreated = statuses.filter((status) => NOT_CREATED.has(status)).length;
             const seconds = ((performance.now() - start) / 1000).toFixed(1);
             const outcomes = [
-                (created || !enabled) && `${created} items created`,
-                enabled && `baselines enabled on ${enabled} existing ${enabled === 1 ? 'item' : 'items'}`,
+                (created || !enabled) && `${pluralize(created, 'item')} created`,
+                enabled && `baselines enabled on ${pluralize(enabled, 'existing item')}`,
             ].filter(Boolean);
             const summary = outcomes.join(' and ');
             if (notCreated) showToast(`${notCreated} of ${items.length} items could not be created.`, 'negative');
@@ -670,6 +692,64 @@ export class MasBaselineCards extends LitElement {
         if (focused && !focused.disabled) return;
         const button = this.shadowRoot.querySelector('.create-actions sp-button');
         (button.disabled ? this.shadowRoot.getElementById('items-heading') : button).focus();
+    }
+
+    get #copyableItems() {
+        return this.items.map((item) => ({ item, ...this.#statusOf(item) })).filter(({ fragment }) => fragment);
+    }
+
+    #countOf(count, word) {
+        if (count === this.items.length) return pluralize(count, word);
+        return `${count} of ${pluralize(this.items.length, word)}`;
+    }
+
+    get #summary() {
+        const statuses = this.items.map((item) => this.#statusOf(item).status);
+        const parts = SUMMARY_PARTS.map(({ status, label }) => {
+            const count = statuses.filter((entry) => entry === status).length;
+            return count && label(count);
+        }).filter(Boolean);
+        return [this.#countOf(this.#copyableItems.length, 'item'), parts.join(', ')].filter(Boolean).join(' · ');
+    }
+
+    #linkOf({ item, fragment, status }) {
+        const { href } = new URL(buildEditorHref(fragment), window.location.href);
+        const type = item.plan ? `${ITEM_TYPE_LABELS[item.type]} · ${item.plan.toUpperCase()}` : ITEM_TYPE_LABELS[item.type];
+        const note = OPENABLE.has(status) ? '' : ` (${STATUS_LABELS[status].toLowerCase()})`;
+        const anchor = document.createElement('a');
+        anchor.setAttribute('href', href);
+        anchor.textContent = `${type} : ${item.title}${note}`;
+        return { href, richText: anchor.outerHTML };
+    }
+
+    async #copyAllLinks() {
+        const copyId = ++this.#copyId;
+        const links = this.#copyableItems.map((entry) => this.#linkOf(entry));
+        const text = links.map(({ href }) => href).join('\n');
+        const htmlText = links.map(({ richText }) => richText).join('<br>');
+        const message = `${this.#countOf(links.length, 'link')} copied to clipboard`;
+        try {
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    'text/plain': new Blob([text], { type: 'text/plain' }),
+                    'text/html': new Blob([htmlText], { type: 'text/html' }),
+                }),
+            ]);
+        } catch {
+            showToast('Failed to copy links', 'negative');
+            return;
+        }
+        showToast(message, 'positive');
+        if (!this.isConnected || copyId !== this.#copyId) return;
+        this.copied = true;
+        clearTimeout(this.#copiedTimeout);
+        this.#copiedTimeout = setTimeout(() => (this.copied = false), COPIED_RESET_MS);
+    }
+
+    #resetCopied() {
+        this.#copyId++;
+        clearTimeout(this.#copiedTimeout);
+        this.copied = false;
     }
 
     #setLinksText(text) {
@@ -976,6 +1056,24 @@ export class MasBaselineCards extends LitElement {
         </sp-table-row>`;
     }
 
+    get #itemsToolbarTemplate() {
+        if (!this.#copyableItems.length) return nothing;
+        return html`<div class="items-toolbar">
+            <span class="items-summary">${this.#summary}</span>
+            <sp-button
+                class="copy-links"
+                variant="secondary"
+                treatment="outline"
+                ?disabled=${this.running}
+                @click=${this.#copyAllLinks}
+            >
+                ${this.copied
+                    ? html`<sp-icon-checkmark slot="icon"></sp-icon-checkmark>Links copied`
+                    : html`<sp-icon-link slot="icon"></sp-icon-link>Copy all links`}
+            </sp-button>
+        </div>`;
+    }
+
     get #itemsTemplate() {
         let content = html`<div class="empty-state">
             <sp-icon-apps size="xl"></sp-icon-apps>
@@ -1016,7 +1114,7 @@ export class MasBaselineCards extends LitElement {
                     @input=${(event) => (this.label = event.target.value)}
                 ></sp-textfield>
             </div>
-            ${content}
+            ${this.#itemsToolbarTemplate} ${content}
             <div class="create-actions">
                 <span class="visually-hidden" aria-live="polite">${this.#runProgress}</span>
                 <sp-button variant="accent" ?disabled=${!this.#canCreate} @click=${this.#create}>

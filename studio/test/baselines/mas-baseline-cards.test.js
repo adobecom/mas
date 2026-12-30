@@ -1058,6 +1058,7 @@ describe('mas-baseline-cards', () => {
             'Baselines will be enabled on the existing fragment.',
         );
         expect(createButton(el).textContent.trim()).to.equal('Update 1 item');
+        expect(query(el, '.items-summary').textContent).to.equal('3 items · 2 reused, baselines to enable on 1');
 
         const toast = sandbox.spy(Events.toast, 'emit');
         createButton(el).click();
@@ -1070,6 +1071,7 @@ describe('mas-baseline-cards', () => {
         ]);
         expect(toast.firstCall.args[0]).to.deep.include({ variant: 'positive' });
         expect(toast.firstCall.args[0].content).to.match(/^Baselines enabled on 1 existing item in \d/);
+        expect(query(el, '.items-summary').textContent).to.equal('3 items · 2 reused, baselines enabled on 1');
         expect(el.hasChanges).to.be.false;
     });
 
@@ -1445,5 +1447,287 @@ describe('mas-baseline-cards', () => {
         expect(open.textContent.trim()).to.equal('open');
         expect(open.target).to.equal('_blank');
         expect(open.getAttribute('href')).to.include(`fragmentId=${encodeURIComponent(row.getAttribute('value'))}`);
+    });
+
+    describe('Copy all links', () => {
+        const copyButton = (el) => query(el, '.items-toolbar sp-button');
+        const clipboardText = async (write, type) => {
+            const [[item]] = write.lastCall.args;
+            return (await item.getType(type)).text();
+        };
+
+        const runCreate = async (el) => {
+            const toast = sandbox.spy(Events.toast, 'emit');
+            createButton(el).click();
+            await waitUntil(() => toast.called, 'run toast not shown');
+            await el.updateComplete;
+            toast.resetHistory();
+            return toast;
+        };
+
+        it('shows the toolbar once a pasted card is found', async () => {
+            const el = await mount();
+            expect(copyButton(el)).to.be.null;
+
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            expect(copyButton(el)).to.exist;
+        });
+
+        it('disables the toolbar while running', async () => {
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            let release;
+            const gate = new Promise((resolve) => (release = resolve));
+            const original = repository.createFragment;
+            repository.createFragment = sandbox.stub().callsFake(async (...args) => {
+                if (repository.createFragment.callCount > 1) await gate;
+                return original(...args);
+            });
+
+            createButton(el).click();
+            await waitUntil(() => copyButton(el), 'toolbar not shown');
+            expect(copyButton(el).disabled).to.be.true;
+            release();
+            await waitUntil(() => !el.running, 'run not finished');
+            await el.updateComplete;
+            expect(copyButton(el).disabled).to.be.false;
+        });
+
+        it('copies the links of the created items in table order', async () => {
+            const write = sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            const toast = await runCreate(el);
+
+            expect(query(el, '.items-summary').textContent).to.equal('3 items · 2 created, baselines enabled on 1');
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+            await el.updateComplete;
+
+            expect(toast.calledOnceWithExactly({ variant: 'positive', content: '3 links copied to clipboard' })).to.be.true;
+            const urls = (await clipboardText(write, 'text/plain')).split('\n');
+            const params = urls.map((url) => new URLSearchParams(new URL(url).hash.slice(1)));
+            expect(urls.every((url) => new URL(url).origin === window.location.origin)).to.be.true;
+            expect(params.map((param) => param.get('page'))).to.deep.equal(Array(3).fill(PAGE_NAMES.FRAGMENT_EDITOR));
+            const [baseline, card, collection] = el.items;
+            expect(params.map((param) => param.get('fragmentId'))).to.deep.equal([baseline.path, CARD_ID, collection.path]);
+            const anchors = new DOMParser().parseFromString(await clipboardText(write, 'text/html'), 'text/html').links;
+            expect([...anchors].map((anchor) => anchor.getAttribute('href'))).to.deep.equal(urls);
+            expect(anchors[0].textContent).to.equal(`Baseline : ${baseline.title}`);
+            expect(anchors[1].textContent).to.equal(`Card · ${card.plan.toUpperCase()} : ${card.title}`);
+            expect(copyButton(el).textContent.trim()).to.equal('Links copied');
+        });
+
+        it('skips the items without a fragment', async () => {
+            const write = sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            repository.createFragment.onSecondCall().rejects(new Error('Failed to create collection.'));
+            const toast = await runCreate(el);
+
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+
+            expect(query(el, '.items-summary').textContent).to.equal(
+                '2 of 3 items · 1 created, baselines enabled on 1, 1 failed',
+            );
+            expect(toast.calledOnceWithExactly({ variant: 'positive', content: '2 of 3 links copied to clipboard' })).to.be
+                .true;
+            const urls = (await clipboardText(write, 'text/plain')).split('\n');
+            expect(urls.map((url) => new URLSearchParams(new URL(url).hash.slice(1)).get('fragmentId'))).to.deep.equal([
+                el.items[0].path,
+                CARD_ID,
+            ]);
+        });
+
+        it('copies the link of a conflicting fragment', async () => {
+            const write = sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            repository.createFragment.onSecondCall().callsFake(async ({ parentPath, name }) => {
+                const path = `${parentPath}/${name}`;
+                createdFragments.set(path, { id: path, path, model: { id: 'other-model' }, fields: [], tags: [] });
+                throw new Error('Failed to create fragment: 409 Conflict');
+            });
+            const toast = await runCreate(el);
+
+            expect(query(el, '.items-summary').textContent).to.equal(
+                '3 items · 1 created, baselines enabled on 1, 1 conflicting',
+            );
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+
+            const urls = (await clipboardText(write, 'text/plain')).split('\n');
+            expect(urls.map((url) => new URLSearchParams(new URL(url).hash.slice(1)).get('fragmentId'))).to.deep.equal([
+                el.items[0].path,
+                CARD_ID,
+                el.items[2].path,
+            ]);
+            const anchors = new DOMParser().parseFromString(await clipboardText(write, 'text/html'), 'text/html').links;
+            expect(anchors[2].textContent).to.match(/ \(conflict\)$/);
+            expect(anchors[1].textContent).to.not.include('(');
+        });
+
+        const mountWithCardMissingBaselines = async () => {
+            let el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            createButton(el).click();
+            await waitUntil(() => !el.running && allDone(el), 'items not created');
+            const cardPath = query(el, 'sp-table-row[data-type="card"]').getAttribute('value');
+            const createdCard = createdFragments.get(cardPath);
+            createdFragments.set(cardPath, {
+                ...createdCard,
+                fields: createdCard.fields.map((field) =>
+                    field.name === 'enableBaselines' ? { ...field, values: [false] } : field,
+                ),
+            });
+            fixtureCleanup();
+            el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            return el;
+        };
+
+        it('keeps the toolbar while enabling baselines on existing items', async () => {
+            const el = await mountWithCardMissingBaselines();
+            let release;
+            const gate = new Promise((resolve) => (release = resolve));
+            repository.aem.sites.cf.fragments.save = sandbox.stub().callsFake(async (fragment) => {
+                await gate;
+                return fragment;
+            });
+
+            createButton(el).click();
+            await waitUntil(() => statuses(el).includes('enabling-baselines'), 'baselines not being enabled');
+            await el.updateComplete;
+
+            expect(copyButton(el).disabled).to.be.true;
+            expect(query(el, '.items-summary').textContent).to.equal('3 items · 2 reused');
+            release();
+            await waitUntil(() => !el.running, 'run not finished');
+        });
+
+        it('keeps an existing fragment whose baselines could not be enabled', async () => {
+            const write = sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mountWithCardMissingBaselines();
+            repository.aem.sites.cf.fragments.save = sandbox.stub().rejects(new Error('Failed to save.'));
+            const toast = await runCreate(el);
+
+            expect(query(el, '.items-summary').textContent).to.equal('3 items · 1 reused, 1 failed, 1 blocked');
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+
+            const anchors = new DOMParser().parseFromString(await clipboardText(write, 'text/html'), 'text/html').links;
+            expect(anchors).to.have.lengthOf(3);
+            expect(anchors[1].textContent).to.match(/ \(failed\)$/);
+            expect(anchors[2].textContent).to.match(/ \(blocked\)$/);
+        });
+
+        it('resets the copied state after a delay', async () => {
+            sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            await runCreate(el);
+            const clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldClearNativeTimers: true });
+
+            copyButton(el).click();
+            await clock.tickAsync(0);
+            await el.updateComplete;
+            expect(copyButton(el).textContent.trim()).to.equal('Links copied');
+
+            await clock.tickAsync(2000);
+            await el.updateComplete;
+            expect(copyButton(el).textContent.trim()).to.equal('Copy all links');
+        });
+
+        it('resets the copied state when the links change', async () => {
+            sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            const toast = await runCreate(el);
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+            await el.updateComplete;
+            expect(copyButton(el).textContent.trim()).to.equal('Links copied');
+
+            await pasteLinks(el, `${CARD_ID}\n`);
+
+            expect(copyButton(el).textContent.trim()).to.equal('Copy all links');
+        });
+
+        it('resets the copied state when a lookup finds more items to copy', async () => {
+            sandbox.stub(navigator.clipboard, 'write').resolves();
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            const toast = await runCreate(el);
+            const collectionPath = () => query(el, 'sp-table-row[data-type="collection"]').getAttribute('value');
+            const collection = createdFragments.get(collectionPath());
+            let release;
+            const gate = new Promise((resolve) => (release = resolve));
+            repository.aem.sites.cf.fragments.getByPath.callsFake(async (path) => {
+                await gate;
+                if (!createdFragments.has(path)) throw notFound();
+                return createdFragments.get(path);
+            });
+            const label = query(el, '#collection-label');
+            label.value = 'CC Pro';
+            label.dispatchEvent(new Event('input'));
+            await el.updateComplete;
+            createdFragments.set(collectionPath(), { ...collection, id: collectionPath(), path: collectionPath() });
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+            await el.updateComplete;
+            expect(toast.calledOnceWithExactly({ variant: 'positive', content: '2 of 3 links copied to clipboard' })).to.be
+                .true;
+            expect(copyButton(el).textContent.trim()).to.equal('Links copied');
+
+            release();
+            await waitUntil(() => el.existing.has(collectionPath()), 'collection lookup not resolved');
+            await el.updateComplete;
+
+            expect(copyButton(el).textContent.trim()).to.equal('Copy all links');
+        });
+
+        it('keeps the copied state reset when the links change during the clipboard write', async () => {
+            let release;
+            sandbox.stub(navigator.clipboard, 'write').returns(new Promise((resolve) => (release = resolve)));
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            const toast = await runCreate(el);
+            copyButton(el).click();
+            await pasteLinks(el, `${CARD_ID}\n`);
+
+            release();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+            await el.updateComplete;
+
+            expect(toast.calledOnceWithExactly({ variant: 'positive', content: '3 links copied to clipboard' })).to.be.true;
+            expect(copyButton(el).textContent.trim()).to.equal('Copy all links');
+        });
+
+        it('reports a clipboard failure in a negative toast', async () => {
+            sandbox.stub(navigator.clipboard, 'write').rejects(new Error('denied'));
+            const el = await mount();
+            await pasteLinks(el, CARD_ID);
+            await waitForCreatable(el, 3);
+            const toast = await runCreate(el);
+
+            copyButton(el).click();
+            await waitUntil(() => toast.called, 'copy toast not shown');
+            await el.updateComplete;
+
+            expect(toast.calledOnceWithExactly({ variant: 'negative', content: 'Failed to copy links' })).to.be.true;
+            expect(copyButton(el).textContent.trim()).to.equal('Copy all links');
+        });
     });
 });

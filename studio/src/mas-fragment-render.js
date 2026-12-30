@@ -83,6 +83,7 @@ class MasFragmentRender extends LitElement {
                 label: fragment.getField('label')?.values[0],
                 references: fragment.references || [],
                 fields: fragment.fields || [],
+                tags: fragment.tags || [],
             };
 
             // Set data for the drag operation

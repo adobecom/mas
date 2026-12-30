@@ -57,6 +57,7 @@ class MasItemsSelector extends LitElement {
         getDisplayName: { type: Function },
         renderFragmentStatusCell: { type: Function },
         hidePromoVariations: { type: Boolean, attribute: 'hide-promo-variations' },
+        hideVariations: { type: Boolean, attribute: 'hide-variations' },
         hideGroupedVariations: { type: Boolean, attribute: 'hide-grouped-variations' },
         hideImportUrl: { type: Boolean, attribute: 'hide-import-url' },
         /** @type {string|string[]} */
@@ -90,6 +91,7 @@ class MasItemsSelector extends LitElement {
         this.getDisplayName = getStudioFragmentDisplayPath;
         this.renderFragmentStatusCell = renderFragmentStatusCell;
         this.hidePromoVariations = false;
+        this.hideVariations = false;
         this.hideGroupedVariations = false;
         this.hideImportUrl = false;
         this.importMode = false;
@@ -527,6 +529,7 @@ class MasItemsSelector extends LitElement {
                 .getDisplayName=${this.getDisplayName}
                 .renderFragmentStatusCell=${this.renderFragmentStatusCell}
                 .hidePromoVariations=${this.hidePromoVariations}
+                .hideVariations=${this.hideVariations}
                 .hideGroupedVariations=${this.hideGroupedVariations}
                 .variationColumns=${this.variationColumns}
                 .variationCells=${this.variationCells}

@@ -2392,7 +2392,7 @@ export class MasRepository extends LitElement {
         if (tab === VARIATION_SEARCH_TABS.LOCALE) {
             const parentPath = resolveLocaleVariationParentPath(path);
             if (!parentPath) return null;
-            return await this.aem.sites.cf.fragments.getByPath(parentPath);
+            return await getFragmentByPathOrNull(this.aem.sites.cf.fragments, parentPath);
         }
         return null;
     }

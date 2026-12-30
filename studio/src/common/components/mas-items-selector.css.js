@@ -251,6 +251,12 @@ export const styles = [
             color: var(--spectrum-gray-600, #505050);
         }
 
+        .import-item-status sp-icon-alert,
+        .import-item-status sp-icon-checkmark-circle,
+        .import-invalid-warning sp-icon-alert {
+            flex-shrink: 0;
+        }
+
         .import-invalid-warning {
             display: flex;
             align-items: flex-start;

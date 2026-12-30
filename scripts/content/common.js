@@ -85,9 +85,9 @@ export async function fetchIndexFragment(baseUrl, headers, indexPath) {
 
 // Reference implementation: AEM#searchFragment in studio/src/aem/aem.js
 // Uses GET with query serialized as JSON string in 'query' URL param.
-export async function listFolderFragments(baseUrl, headers, folderPath) {
+export async function listFolderFragments(baseUrl, headers, folderPath, filter = {}) {
     const fragments = [];
-    const query = JSON.stringify({ filter: { path: folderPath }, sort: [{ on: 'created', order: 'ASC' }] });
+    const query = JSON.stringify({ filter: { ...filter, path: folderPath }, sort: [{ on: 'created', order: 'ASC' }] });
     let cursor = null;
     do {
         const params = new URLSearchParams({ query });

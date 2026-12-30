@@ -59,6 +59,15 @@ node repair-dictionary-entry.mjs author-*-* sandbox de_DE --dry-run
 node repair-dictionary-entry.mjs author-*-* sandbox de_DE --publish
 ```
 
+# audit-collection-variations.mjs
+
+Read-only audit of collections that reference variations in their `cards` or `collections` fields. Collections may only reference default fragments. Variations are classified by path, with the same rule Studio uses: grouped (`/pzn/`), promo (`promotions/` folder) or locale (regional locale folder such as `en_CA`). Prints counts per surface and kind, and writes a CSV of `collectionPath, field, variationPath, kind`. Without `--surface`, every surface except `sandbox` is audited.
+
+```sh
+node audit-collection-variations.mjs
+node audit-collection-variations.mjs --surface acom --out acom-collection-variations.csv
+```
+
 # bulk-publish.mjs
 
 Invokes the deployed `bulk-publish` IO Runtime action to publish many content fragments in one go. The action chunks paths per locale (≤ 50 per request — Odin silently drops anything past 50), retries transient failures, and returns a summary plus per-path details.

@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import '../src/swc.js';
-import '../src/mas-chat.js';
+import '../src/mas-chat/mas-chat.js';
 import '../src/mas-top-nav.js';
 import '../src/mas-confirm-dialog.js';
 import sessionManager from '../src/services/chat-session-manager.js';

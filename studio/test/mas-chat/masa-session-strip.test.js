@@ -2,7 +2,7 @@ import { expect } from '@esm-bundle/chai';
 import { fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../../src/swc.js';
-import '../../src/mas-chat-masa-session.js';
+import '../../src/mas-chat/mas-chat-masa-session.js';
 import { InvestigationSession } from '../../src/mas-chat/investigation-session.js';
 import { spTheme } from '../utils.js';
 

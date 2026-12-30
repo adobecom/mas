@@ -2,9 +2,9 @@ import { expect } from '@esm-bundle/chai';
 import { fixture, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../../src/swc.js';
-import '../../src/mas-chat-message.js';
-import '../../src/mas-chat-masa-answer.js';
-import '../../src/mas-chat-masa-session.js';
+import '../../src/mas-chat/mas-chat-message.js';
+import '../../src/mas-chat/mas-chat-masa-answer.js';
+import '../../src/mas-chat/mas-chat-masa-session.js';
 import {
     InvestigationSession,
     findingText,

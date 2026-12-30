@@ -75,6 +75,18 @@
                     expect(fixture.querySelector('mas-chat-drawer').hasAttribute('open')).to.equal(true);
                 });
 
+                it('renders the enabled assistant page after loading it from the mas-chat folder', () => {
+                    assistantFlag.content = 'true';
+                    const imports = [];
+                    const load = (name, path) => {
+                        imports.push(path);
+                        return true;
+                    };
+                    render(renderChatPages(PAGE_NAMES.AI_ASSISTANT, load), fixture);
+                    expect(imports).to.deep.equal(['./mas-chat/mas-chat.js']);
+                    expect(fixture.querySelector('.mas-feature > mas-chat')).to.not.equal(null);
+                });
+
                 it('contains an unavailable feature import without rendering its page', () => {
                     offersFlag.content = 'true';
                     render(

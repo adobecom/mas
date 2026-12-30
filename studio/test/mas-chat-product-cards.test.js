@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import { fixture, html, oneEvent } from '@open-wc/testing';
 import '../src/swc.js';
-import '../src/mas-chat-product-cards.js';
+import '../src/mas-chat/mas-chat-product-cards.js';
 import { spTheme } from './utils.js';
 
 const products = [

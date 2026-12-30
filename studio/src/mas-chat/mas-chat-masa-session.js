@@ -1,6 +1,6 @@
 import { html, css, nothing } from 'lit';
-import { MasaSessionElement } from './mas-chat/masa-session-element.js';
-import { MasaClientError } from './mas-chat/masa-client.js';
+import { MasaSessionElement } from './masa-session-element.js';
+import { MasaClientError } from './masa-client.js';
 
 /** Session lease status, expiry warning and renewal for a conversation's MASA questions. */
 export class MasChatMasaSession extends MasaSessionElement {

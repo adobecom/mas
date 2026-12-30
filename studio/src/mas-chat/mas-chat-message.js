@@ -1,18 +1,18 @@
 import { LitElement, html, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import './mas-prompt-suggestions.js';
-import './mas-operation-result.js';
+import '../mas-prompt-suggestions.js';
+import '../mas-operation-result.js';
 import './mas-chat-button-group.js';
 import './mas-chat-product-cards.js';
 import './mas-chat-confirmation-summary.js';
 import './mas-chat-masa-answer.js';
-import { linkifyText, parseMarkdown } from './utils/markdown-parser.js';
-import { masaAvatar } from './img/masa-avatar.js';
-import { typingIndicator } from './mas-chat/typing-indicator.js';
-import { buildStudioFragmentHref, showToast } from './utils.js';
-import { prepareTextReveal } from './utils/text-reveal.js';
-import Store from './store.js';
-import { MASA_UNAVAILABLE_MESSAGE } from './mas-chat/masa-availability.js';
+import { linkifyText, parseMarkdown } from '../utils/markdown-parser.js';
+import { masaAvatar } from '../img/masa-avatar.js';
+import { typingIndicator } from './typing-indicator.js';
+import { buildStudioFragmentHref, showToast } from '../utils.js';
+import { prepareTextReveal } from '../utils/text-reveal.js';
+import Store from '../store.js';
+import { MASA_UNAVAILABLE_MESSAGE } from './masa-availability.js';
 
 const assistantAvatar = html`<div class="message-avatar">${masaAvatar}</div>`;
 
